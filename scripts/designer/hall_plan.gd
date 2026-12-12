@@ -29,7 +29,9 @@ func _draw() -> void:
 	var upright: bool = model.rostrum in ["left", "right"]
 	var stand := Vector2(1.33, spot.span) if upright else Vector2(spot.span, 1.33)
 	# Tables are 1.8 m along the wall; behind them is the rostrum's, so leave it clear.
-	var keep := Rect2(Vector2(spot.x, spot.y) - stand / 2.0, stand)
+	var deck := Rect2(Vector2(spot.x, spot.y) - stand / 2.0, stand)
+	var steps := TrackGeometry.STEPS_RUN
+	var keep := deck.grow_individual(0, steps, 0, steps) if upright else deck.grow_individual(steps, 0, steps, 0)
 	for side in HallMargins.SIDES:
 		if not m[side].pitTables:
 			continue
@@ -44,5 +46,6 @@ func _draw() -> void:
 			var table := Rect2(at - box / 2.0, box)
 			if side != model.rostrum or not table.grow(0.3).intersects(keep):
 				draw_rect(table, TABLE)
-	draw_rect(keep, Color("e54b38"))
+	draw_rect(keep.grow_individual(-0.25, 0, -0.25, 0) if upright else keep.grow_individual(0, -0.25, 0, -0.25), Color("a33a2c"))
+	draw_rect(deck, Color("e54b38"))
 	draw_rect(hall.grow(px * 1.5), WALL, false, 3.0 * px)

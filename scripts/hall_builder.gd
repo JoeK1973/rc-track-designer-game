@@ -159,9 +159,12 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		clear.append(Vector2(long - (0.8 if with_tables == 1 else 1.6), long + 1.0))
 		if wall == club.wall_c and margins[rostrum_side].gap < HallMargins.ROSTRUM_ROOM + HallMargins.TABLE_ROOM:
 			var stand: float = (wall.affine_inverse() * Vector3(placement.x, 0, placement.y)).x
-			clear.append(Vector2(stand - back - 1.35, stand + back + 0.1)) # with its steps
+			var half := back + TrackGeometry.STEPS_ROOM + 0.1 # with its steps
+			clear.append(Vector2(stand - half, stand + half))
 		elif wall == club.wall_b and club.width < 8.0:
 			clear.append(Vector2(long - margins[rostrum_side].gap - 0.3, long))
+		elif wall == club.wall_d and club.width < 8.0:
+			clear.append(Vector2(0.0, margins[rostrum_side].gap + 0.3))
 		clear.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
 		var from: float = clear[0].y
 		for c: Vector2 in clear:
@@ -559,11 +562,14 @@ func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D, banner_te
 			section.position = Vector3(0, 0, -span / 2 + ((i + 0.5) * span) / count)
 			section.scale = Vector3(1, 1, span / (count * bay_length))
 			group.add_child(section)
-		var stairs := steps.duplicate() as Node3D
-		stairs.transform = Transform3D.IDENTITY
-		stairs.position = Vector3(-0.1, 0, span / 2)
-		stairs.rotation.y = PI
-		group.add_child(stairs)
+		# Steps up at both ends (the model's run 1.2 m).
+		for end in [-1.0, 1.0]:
+			var stairs := steps.duplicate() as Node3D
+			stairs.transform = Transform3D.IDENTITY
+			stairs.position = Vector3(-0.1, 0, end * span / 2)
+			stairs.rotation.y = PI if end > 0.0 else 0.0
+			stairs.scale = Vector3(1, 1, TrackGeometry.STEPS_RUN / 1.2)
+			group.add_child(stairs)
 	else:
 		var alu := _plain(Color8(0xc4, 0xc9, 0xcf), 0.35, 0.8)
 		var deck := _plain(Color8(0x3d, 0x3f, 0x42), 0.9)
@@ -590,7 +596,9 @@ func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D, banner_te
 	var label := Label3D.new()
 	label.text = banner_text
 	label.font_size = 96
-	label.pixel_size = 0.0025
+	# A long name on a short rostrum is written smaller.
+	var name_width := ThemeDB.fallback_font.get_string_size(banner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
+	label.pixel_size = minf(0.0025, banner_w * 0.94 / maxf(1.0, name_width))
 	label.outline_size = 0
 	label.modulate = Color(1, 1, 1)
 	label.shaded = true

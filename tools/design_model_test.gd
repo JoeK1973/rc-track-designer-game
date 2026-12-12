@@ -129,6 +129,11 @@ func _run() -> void:
 			var stand: Dictionary = TrackGeometry.rostrum_placement(side, size.x, size.y, HallMargins.none())
 			var front := Vector2(stand.x, stand.y) + Vector2(cos(stand.facing), sin(stand.facing)) * 0.665
 			check("rostrum at the %s of %s is off the track" % [side, size], not Rect2(Vector2.ZERO, size).has_point(front), front)
+			var along: float = stand.x if side in ["top", "bottom"] else stand.y
+			var across: float = size.x if side in ["top", "bottom"] else size.y
+			var half: float = stand.span / 2.0 + TrackGeometry.STEPS_RUN
+			var spare := maxf(0.0, HallMargins.MIN_HALL - across) / 2.0
+			check("both sets of steps fit at the %s of %s" % [side, size], along - half >= -spare and along + half <= across + spare, [along, half])
 	var tight := TrackGeometry.build_track([], 12.0, 8.0, null, HallMargins.none(), "left")
 	check("the fence is the wall where there's no gap", TrackGeometry.clearance_at(6.0, 0.1, tight.segments, tight.circles) < 0.101)
 	check("format_length", DesignModel.format_length(0.3) == "30cm" and DesignModel.format_length(2.5) == "2.5m" and DesignModel.format_length(1.0) == "1m",

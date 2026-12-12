@@ -40,6 +40,11 @@ const PHYSICS_DT := 1.0 / 500.0
 const ROSTRUM_HEIGHT := HallBuilder.ROSTRUM_HEIGHT
 ## Driver eye height above the rostrum deck: at least 40 cm over the rail.
 const EYE_MIN := 1.5 # max(1.5, rail height 1.0 + 0.4)
+## How far ahead of the middle of the rostrum a driver's eyes are in VR: 5 cm
+## behind the front rail in the hall. An outdoor track's rostrum has its front
+## 0.85 m ahead.
+const VR_EYE_HALL := 0.56
+const VR_EYE_OUTDOOR := 0.65
 const EYE_MAX := 2.0
 const DESKTOP_CAMERAS := ["rostrum", "chase", "onboard", "top"]
 const VR_CAMERAS := ["rostrum", "chase", "onboard"]
@@ -2264,7 +2269,8 @@ func _update_camera(dt: float) -> void:
 			var eye_lift := clampf(real_eye, EYE_MIN, EYE_MAX) - real_eye if real_eye > 0.2 else 0.0
 			# Stand at the front of the deck, just behind the rail, like a driver.
 			var f: float = placement.facing
-			origin.position = Vector3(placement.x + cos(f) * 0.45, rostrum_deck + rostrum_eye_raise + eye_lift, placement.y + sin(f) * 0.45)
+			var ahead := VR_EYE_HALL if outdoor == null else VR_EYE_OUTDOOR
+			origin.position = Vector3(placement.x + cos(f) * ahead, rostrum_deck + rostrum_eye_raise + eye_lift, placement.y + sin(f) * ahead)
 			origin.rotation = Vector3(0, -f - PI / 2, 0)
 			vr_hud.visible = false
 		return

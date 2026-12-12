@@ -17,6 +17,9 @@ const OVAL_LOOP_RADIUS := 0.075
 const MARKER_RADIUS := 0.15
 const FENCE_OFFSET := 0.25
 const FENCE_RADIUS := 0.05
+## The steps at each end of the rostrum: how far they run, and the room they need.
+const STEPS_RUN := 1.0
+const STEPS_ROOM := 1.05
 ## Which side of the track is on the right of drivers on a rostrum there.
 const RIGHT_OF := {"top": "left", "bottom": "right", "left": "bottom", "right": "top"}
 
@@ -240,16 +243,15 @@ static func rostrum_placement(side: String, track_length: float, track_width: fl
 	var span := minf(6.0, across * 0.6)
 	var shift := 0.0
 	if margins != null:
-		# The steps are at the drivers' right-hand end. Where the walls leave no
-		# room for them the rostrum moves over, then gets shorter.
-		const STEPS := 1.25
+		# There are steps at both ends. Where the walls leave no room for them
+		# the rostrum moves over, then gets shorter.
 		var right: float = across / 2.0 + m[RIGHT_OF[side]].gap
 		var left: float = across / 2.0 + m[HallMargins.OPPOSITE[RIGHT_OF[side]]].gap
 		var narrow := maxf(0.0, HallMargins.MIN_HALL - left - right) / 2.0
 		left += narrow
 		right += narrow
-		span = maxf(1.5, minf(span, left + right - STEPS - 0.1))
-		shift = maxf(0.0, span / 2.0 + STEPS - right)
+		span = maxf(0.9, minf(span, left + right - 2.0 * STEPS_ROOM))
+		shift = maxf(0.0, span / 2.0 + STEPS_ROOM - right) - maxf(0.0, span / 2.0 + STEPS_ROOM - left)
 	match side:
 		"top":
 			return {"x": track_length / 2.0 + shift, "y": -offset, "facing": PI / 2.0, "span": span}
