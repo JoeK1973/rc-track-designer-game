@@ -11,6 +11,9 @@ extends RefCounted
 signal changed
 
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const CrashMats = preload("res://scripts/crash_mats.gd")
+const HallBoards = preload("res://scripts/hall_boards.gd")
+const PitTables = preload("res://scripts/pit_tables.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 
 const MARKER_DIAMETER := 0.3
@@ -29,6 +32,11 @@ var rostrum := "bottom"
 ## The gaps between the track and the hall's walls (see HallMargins), or null
 ## for a track that has never had any set.
 var hall_margins = null
+## The race information board and the TV (see HallBoards; null: where they
+## usually go).
+var hall_boards = null
+## Pit tables placed one at a time (see pit_tables.gd).
+var pit_tables: Array = []
 var direction_arrow = null # {x, y, rotation} or null
 ## The start / timing line: {a: Vector2 m, b: Vector2 m} or null. Cars cross
 ## it to the left of a -> b (TrackGeometry.clean_start_line).
@@ -879,6 +887,92 @@ func set_margin(side: String, gap: float, pit_tables: bool) -> void:
 	touch()
 
 
+## The wall the crash mats stand at: the end of the straight.
+func mats_side() -> String:
+	var dir := start_direction()
+	if start_line == null and direction_arrow is Dictionary:
+		dir = Vector2.from_angle(deg_to_rad(float(direction_arrow.get("rotation", 0.0))))
+	return CrashMats.side(rostrum, dir)
+
+
+## hall_margins, with room for the crash mats.
+func real_margins():
+	return HallMargins.with_mats(hall_margins, mats_side())
+
+
+## The hall's extents, for HallBoards.
+func hall_bounds() -> Dictionary:
+	var m := HallMargins.effective(real_margins(), rostrum)
+	var deep := HallMargins.WALL_DEPTH
+	return {"minX": -m.left.gap - deep, "maxX": safe_length() + m.right.gap + deep, "minZ": -m.top.gap - deep, "maxZ": safe_width() + m.bottom.gap + deep}
+
+
+## Changes one of the boards on the walls ("info" or "tv"): its "on", "side" or "at".
+func set_board(key: String, what: String, value) -> void:
+	if hall_boards == null:
+		hall_boards = HallBoards.standard(rostrum, hall_bounds())
+	hall_boards[key][what] = value
+	touch()
+
+
+## Adds a pit table in the first free place against a wall (the rostrum's
+## last): its number, or -1 when there's no room for one.
+func add_pit_table() -> int:
+	if pit_tables.size() >= PitTables.MOST:
+		return -1
+	var m := HallMargins.effective(real_margins(), rostrum)
+	var others := HallMargins.SIDES.filter(func(s: String) -> bool: return s != rostrum)
+	for want: bool in [false, true]: # (best away from a whole row of them)
+		for side: String in others:
+			if m[side].pitTables == want and _add_on(side, m[side].gap, true):
+				return pit_tables.size() - 1
+	# By the rostrum, which makes room if it has to.
+	for clear: bool in [true, false]:
+		if _add_on(rostrum, m[rostrum].gap, clear):
+			return pit_tables.size() - 1
+	return -1
+
+
+func _add_on(side: String, gap: float, clear_of_rostrum: bool) -> bool:
+	if gap < PitTables.DEEP:
+		return false
+	var stand := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables)
+	var now := PitTables.placed(pit_tables, real_margins(), rostrum, safe_length(), safe_width())
+	var level: bool = side in ["top", "bottom"]
+	var long := safe_length() if level else safe_width()
+	var out: float = gap - PitTables.DEEP / 2.0
+	var across := snappedf(-out if side in ["top", "left"] else (safe_width() if level else safe_length()) + out, 0.001)
+	for i in int(maxf(0.0, long - PitTables.LONG) / 0.1 + 1e-6) + 1:
+		var along := snappedf(PitTables.LONG / 2.0 + i * 0.1, 0.001)
+		var t := {"x": along if level else across, "y": across if level else along, "turn": 0 if level else 90}
+		if clear_of_rostrum and PitTables.under_rostrum(t, stand, TrackGeometry.STEPS_RUN + PitTables.LANDING):
+			continue
+		var h := PitTables.half(t)
+		if now.any(func(o) -> bool: return absf(o.x - t.x) < h.x + PitTables.half(o).x + 0.049 and absf(o.y - t.y) < h.y + PitTables.half(o).y + 0.05):
+			continue
+		pit_tables.append(t)
+		var moved := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables)
+		if pit_tables.any(func(o) -> bool: return PitTables.under_rostrum(o, moved, TrackGeometry.STEPS_RUN)):
+			pit_tables.pop_back()
+			continue
+		touch()
+		return true
+	return false
+
+
+## Moves a pit table to the nearest place to there that it fits, to 5 cm.
+func move_pit_table(i: int, to: Vector2, turn: int) -> void:
+	var t = PitTables.fit({"x": snappedf(to.x, 0.05), "y": snappedf(to.y, 0.05), "turn": turn}, real_margins(), rostrum, safe_length(), safe_width())
+	if t != null:
+		pit_tables[i] = {"x": snappedf(t.x, 0.001), "y": snappedf(t.y, 0.001), "turn": turn}
+		touch()
+
+
+func remove_pit_table(i: int) -> void:
+	pit_tables.remove_at(i)
+	touch()
+
+
 # --- Saving ------------------------------------------------------------------------------
 
 ## The website's trackDesigns shape (also what the drive and track files read).
@@ -900,6 +994,9 @@ func to_dict() -> Dictionary:
 	}
 	if hall_margins != null:
 		out["hallMargins"] = hall_margins.duplicate(true)
+	if hall_boards != null:
+		out["hallBoards"] = hall_boards.duplicate(true)
+	out["pitTables"] = pit_tables.duplicate(true)
 	if website_id != "":
 		out["copiedFrom"] = website_id
 	return out
@@ -914,6 +1011,8 @@ func load_dict(d: Dictionary) -> void:
 	if rostrum not in ["top", "bottom", "left", "right"]:
 		rostrum = "bottom"
 	hall_margins = HallMargins.normalise(d.get("hallMargins"))
+	hall_boards = HallBoards.normalise(d.get("hallBoards"))
+	pit_tables = PitTables.normalise(d.get("pitTables"))
 	track_set_id = str(d.get("trackSetId", "")) if d.get("trackSetId") != null else ""
 	var arrow = d.get("directionArrow")
 	direction_arrow = null

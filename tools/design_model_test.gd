@@ -115,6 +115,14 @@ func _run() -> void:
 	check("round trip", n.pieces.size() == 2 and n.measurements.size() == 1 and is_equal_approx(n.measurements[0].distance, 5.0)
 		and n.direction_arrow.rotation == 45.0 and n.track_length == 12.0 and n.name == "Test")
 	# Margins: kept only once set, and what the hall makes of them.
+	# The boards: the same.
+	check("no boards until set", not data.has("hallBoards") and n.hall_boards == null)
+	m.set_board("tv", "side", "left")
+	m.set_board("tv", "at", 0.25)
+	m.set_board("info", "on", false)
+	n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+	check("boards round trip", n.hall_boards == m.hall_boards and n.hall_boards.tv.side == "left" and not n.hall_boards.info.on, n.hall_boards)
+	check("boards reach the sim", TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hallBoards.tv.at == 0.25)
 	check("no margins until set", not data.has("hallMargins") and n.hall_margins == null)
 	m.hall_margins = HallMargins.none()
 	m.rostrum = "left"
@@ -125,6 +133,7 @@ func _run() -> void:
 	var loaded: Dictionary = TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict())))
 	var real := HallMargins.effective(loaded.hallMargins, "left")
 	check("a 0 m rostrum side still fits the rostrum", real.left.gap == HallMargins.ROSTRUM_ROOM and real.bottom.gap == 0.0, real)
+	check("40 cm between the track and the rostrum", absf(-TrackGeometry.rostrum_placement("left", 12.0, 8.0, HallMargins.none()).x - TrackGeometry.ROSTRUM_FRONT - 0.4) < 1e-6)
 	check("tables only where they fit", real.right.pitTables and not real.top.pitTables and not real.left.pitTables, real)
 	for side in HallMargins.SIDES:
 		for size in [Vector2(12, 8), Vector2(3, 2), Vector2(1, 1), Vector2(50, 10)]:

@@ -19,6 +19,10 @@ config/description="Standalone desktop + OpenXR drive simulator for tracks from 
 run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
+[audio]
+
+general/text_to_speech=true
+
 [display]
 
 window/size/viewport_width=1600

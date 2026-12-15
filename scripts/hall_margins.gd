@@ -9,8 +9,12 @@ extends RefCounted
 const SIDES := ["top", "right", "bottom", "left"]
 const MAX_GAP := 20.0
 ## What the rostrum needs between the track and the wall. Its side of the hall
-## is never tighter than this, whatever the gap says.
-const ROSTRUM_ROOM := 1.65
+## is never tighter than this, whatever the gap says: 40 cm of floor between
+## the track and the rostrum's front, and its own depth.
+const ROSTRUM_CLEAR := 0.4
+const ROSTRUM_ROOM := 1.77
+## What the crash mats need, at the end of the straight (see crash_mats.gd).
+const MATS_ROOM := 0.4
 ## The least gap pit tables and their chairs fit in.
 const TABLE_ROOM := 1.5
 ## A hall is never smaller than this, or the rostrum and its steps wouldn't fit.
@@ -59,4 +63,13 @@ static func effective(margins, rostrum: String) -> Dictionary:
 	out[rostrum].gap = maxf(out[rostrum].gap, ROSTRUM_ROOM)
 	for side in SIDES:
 		out[side].pitTables = out[side].pitTables and out[side].gap >= TABLE_ROOM - 0.001
+	return out
+
+
+## margins (or null) with room for the crash mats on their side ("": none).
+static func with_mats(margins, side: String):
+	if not (margins is Dictionary) or side == "" or margins[side].gap >= MATS_ROOM:
+		return margins
+	var out: Dictionary = margins.duplicate(true)
+	out[side].gap = MATS_ROOM
 	return out

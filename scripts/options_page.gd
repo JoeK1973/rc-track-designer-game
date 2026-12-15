@@ -49,6 +49,11 @@ var _line_style: OptionButton
 var _volume: HSlider
 var _volume_value: Label
 var _mute_row: HBoxContainer
+var _voice: OptionButton
+var _say_laps: TextureButton
+var _say_best: TextureButton
+var _voice_row: HBoxContainer
+var _voice_ids: Array = []
 # Controls
 var _keycaps := {} # "action:slot" -> Button
 var _waiting := [] # [action, slot] while listening for a key
@@ -211,6 +216,14 @@ func _build_sound(p: VBoxContainer) -> void:
 	box.add_child(_volume_value)
 	UiStyle.setting_row(g, "Master volume", "Engine, tyres, crashes and the crowd", box)
 	_mute_row = UiStyle.setting_row(g, "Mute key", "", null)
+	g = UiStyle.group(p, "Race announcer", "volume")
+	_voice = UiStyle.select(func(i: int) -> void: action.emit("voice", _voice_ids[i]), 300)
+	_voice_row = UiStyle.setting_row(g, "Voice", "", _voice)
+	g = UiStyle.group(p, "Spoken lap times", "stopwatch")
+	_say_laps = UiStyle.switch(func(on: bool) -> void: action.emit("say_laps", on))
+	UiStyle.setting_row(g, "Say every lap time", "In practice, as you cross the line", _say_laps)
+	_say_best = UiStyle.switch(func(on: bool) -> void: action.emit("say_best", on))
+	UiStyle.setting_row(g, "Say when it's the fastest lap", "In practice, when you beat your best of the session", _say_best)
 
 
 static func _percent(v: float) -> String:
@@ -545,6 +558,19 @@ func refresh(s: Dictionary) -> void:
 	_volume.set_value_no_signal(float(s.get("volume_value", 1.0)))
 	_volume_value.text = _percent(_volume.value)
 	UiStyle.set_note(_mute_row, "%s mutes and unmutes (change in Controls)" % _keys_text("sound"))
+	var voices: Array = s.get("voices", [])
+	_voice.clear()
+	_voice_ids = voices.map(func(v) -> String: return v.id)
+	for v in voices:
+		_voice.add_item(v.label)
+	_voice_ids.append("off")
+	_voice.add_item("Off")
+	# Not chosen yet (or not on this computer): the first, a British man's if there is one.
+	_voice.select(maxi(0, _voice_ids.find(s.get("voice", ""))))
+	UiStyle.set_note(_voice_row, "Calls the heats and finals. These are the voices installed in Windows" if not voices.is_empty()
+		else "No English voices found: add one in Windows settings, under Time & language, Speech")
+	_say_laps.set_pressed_no_signal(s.get("say_laps", false))
+	_say_best.set_pressed_no_signal(s.get("say_best", false))
 	# Controls
 	if _waiting.is_empty():
 		_refresh_keys()

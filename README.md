@@ -36,7 +36,8 @@ Register at https://rc-track-sim.vercel.app.
 |---|---|---|
 | Throttle | W or ↑ | Right trigger |
 | Brake | S or ↓ | Left trigger |
-| Steer | A / D or ← / → | Left stick |
+| Steer | A / D | Left stick |
+| Move along the rostrum | ← / → | |
 | Put the car back on track (marshal) | Space | |
 | Reset to the start | R | B |
 | Change camera | C | Y |
@@ -56,8 +57,8 @@ controller needs a quick one-off setup. Plug it in, open
 
 - **Single player**: open practice, timed practice, or a race against up to
   five computer cars. Choose Beginner, Club or Modified speed. In practice, a
-  ghost car shows your best lap. Tibshelf, Ashby, CMCC and Crystal Palace are
-  built in.
+  ghost car shows your best lap. Tibshelf, Ashby, Colchester, Crystal
+  Palace and Snetterton are built in.
 - **Multiplayer**: host a room and share its code, or join a friend's. Players
   on the website can join in too. The host can also run a whole race meeting,
   with qualifying heats and finals.

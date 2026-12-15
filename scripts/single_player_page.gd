@@ -1,7 +1,7 @@
 ## Single player: the chosen track up top (name, details and a map), then
 ## three steps side by side (session, its options, car class) and Race.
-## "Change track" swaps the steps for the track browser (this computer, your
-## website tracks or public tracks). A page of the in-app menu, so it works on
+## "Change track" swaps the steps for the track browser (the outdoor tracks, your
+## designs on this computer, your website tracks or public tracks). A page of the in-app menu, so it works on
 ## the desktop and on the VR panel.
 extends VBoxContainer
 
@@ -16,17 +16,18 @@ const TrackMap = preload("res://scripts/track_map.gd")
 ## "setup", "back".
 signal request(what: String, arg)
 
-const SOURCES := {"local": "This computer", "mine": "My tracks", "public": "Public tracks"}
+const SOURCES := {"local": "Outdoor tracks", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
 const DIM := Color(0.62, 0.64, 0.68)
 const FAINT := Color(0.5, 0.53, 0.58)
-const MINUTES := [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 30]
+const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
 const CLASSES := ["beginner", "club", "modified"]
 
 var client # FirebaseClient
-var local_tracks: Array = []
+var local_tracks: Array = [] # the outdoor tracks
+var designs: Array = [] # from the track designer, and the open file's tracks
 var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}
 ## Picking the track for an online room: Start becomes "Host room".
 var host_mode := false
@@ -70,7 +71,7 @@ var _ai_count: Label
 var _skill_row: HBoxContainer
 var _skill: PanelContainer
 var _minutes_row: HBoxContainer
-var _minutes: Label
+var _minutes: SpinBox
 var _ghost_row: HBoxContainer
 var _ghost: TextureButton
 # Bottom
@@ -216,9 +217,25 @@ func _build_steps() -> void:
 		labels.append(AiDriver.SKILLS[k].label)
 	_skill = UiStyle.segmented(labels, func(i: int) -> void: _set_pref("skill", AiDriver.SKILLS.keys()[i]))
 	_skill_row = _option_row(col, "AI", _skill)
-	var min_box := _stepper(func(d: int) -> void: _step_list("minutes", MINUTES, d))
-	_minutes = min_box.get_meta("value")
-	_minutes_row = _option_row(col, "Length", min_box)
+	# Typed in, or a minute at a time with the arrows.
+	_minutes = SpinBox.new()
+	_minutes.min_value = 1
+	_minutes.max_value = MOST_MINUTES
+	_minutes.step = 1
+	_minutes.rounded = true
+	_minutes.suffix = "min"
+	_minutes.select_all_on_focus = true
+	_minutes.custom_minimum_size = Vector2(136, 38)
+	_minutes.add_theme_constant_override("buttons_width", 30)
+	_minutes.get_line_edit().add_theme_font_override("font", UiStyle.FONT_BOLD)
+	_minutes.get_line_edit().add_theme_font_size_override("font_size", 20)
+	# A click picks the whole number, so typing replaces it.
+	_minutes.get_line_edit().gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+			_minutes.get_line_edit().select_all.call_deferred())
+	_minutes.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_minutes.value_changed.connect(func(v: float) -> void: _set_pref("minutes", int(v)))
+	_minutes_row = _option_row(col, "Length", _minutes)
 	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
 	_ghost_row = _option_row(col, "Ghost car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"
@@ -399,6 +416,9 @@ func _build_bottom() -> void:
 			request.emit("leaderboard", _selected_track()), bottom)
 	_board.icon = UiStyle.icon("trophy")
 	_board.custom_minimum_size = Vector2(0, 52)
+	var times := _button("Lap times", func() -> void: request.emit("lap_times", null), bottom)
+	times.icon = UiStyle.icon("stopwatch")
+	times.custom_minimum_size = Vector2(0, 52)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(gap)
@@ -454,15 +474,15 @@ func refresh() -> void:
 	_ghost_row.visible = not racing
 	_laps.text = "%d laps" % int(prefs.race_laps)
 	_ai_count.text = "%d car%s" % [int(prefs.ai), "" if int(prefs.ai) == 1 else "s"]
-	_minutes.text = "%d min" % int(prefs.minutes)
+	_minutes.set_value_no_signal(int(prefs.minutes))
 	_ghost.set_pressed_no_signal(bool(prefs.ghost))
 	UiStyle.segmented_select(_skill, AiDriver.SKILLS.keys().find(prefs.skill))
 	_start.text = ("Open the meeting" if meeting else "Host room") if host_mode else ("Race" if racing else "Drive")
 	_start.icon = UiStyle.icon("flag" if host_mode and meeting else ("users" if host_mode else "player-play"))
-	var online: bool = prefs.source != "local"
+	var online: bool = prefs.source in ["mine", "public"]
 	var signed_in: bool = client != null and client.is_signed_in()
 	_search.visible = online
-	_open_file.visible = not online
+	_open_file.visible = prefs.source == "files"
 	_refresh.visible = online and signed_in
 	_sign_in.visible = online and not signed_in
 	if online and signed_in and _online[prefs.source] == null and _loading != prefs.source:
@@ -504,6 +524,9 @@ func _fill_list() -> void:
 	var text := ""
 	if prefs.source == "local":
 		_shown = local_tracks
+		text = "Real outdoor circuits that come with the game. They can't be raced online yet." if host_mode else "Real outdoor circuits that come with the game."
+	elif prefs.source == "files":
+		_shown = designs
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
 	elif not signed_in:
 		text = "Sign in with your rc-track-sim account (the website's) to drive your own tracks and everyone's public ones."
@@ -577,7 +600,7 @@ func _show_track() -> void:
 	_done.visible = t != null
 	_change.text = "Back to the race" if browse and t != null else "Change track"
 	_start.disabled = t == null
-	_board.visible = prefs.source != "local" and not host_mode
+	_board.visible = prefs.source in ["mine", "public"] and not host_mode
 	_board.disabled = t == null or str(t.get("id", "")) == ""
 
 
@@ -592,6 +615,7 @@ func _start_pressed() -> void:
 	var t = _selected_track()
 	if t == null:
 		return
+	_minutes.apply() # a number typed but not entered yet
 	request.emit("host" if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": prefs.speed_class, "meeting": host_mode and meeting,
-		"leaderboard": prefs.source != "local" and str(t.get("id", "")) != "",
+		"leaderboard": prefs.source in ["mine", "public"] and str(t.get("id", "")) != "",
 		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps)})

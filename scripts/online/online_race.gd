@@ -12,6 +12,7 @@ extends Node
 
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const RaceEvent = preload("res://scripts/online/race_event.gd")
+const RaceBoard = preload("res://scripts/online/race_board.gd")
 
 ## A race is starting: grid slot (-1: you're watching), local start time
 ## (RoomConnection.now_ms()), laps (0 for a timed race), minutes (0 for laps).
@@ -27,6 +28,17 @@ const SEND_INTERVAL_MS := 1000.0 / 30.0
 ## Remote cars are drawn this far in the past, so there's a packet either side.
 const INTERPOLATION_DELAY_MS := 100.0
 const COUNTDOWN_MS := 4000.0
+## An event's races: this long before the start the cars are put in their
+## places and held there.
+const LOCK_MS := 30000.0
+## Finals: the beeps stop this long before the countdown ends, then the start
+## comes after a random pause of this many more.
+const FINAL_BEEPS_END_MS := 3000.0
+## The gap to the next race starts when the announcer has finished with the
+## last one: the last car, "race over" and the finishing order.
+const RACE_OVER_MS := 5500.0
+const RACE_OVER_CAR_MS := 550.0
+const FINAL_PAUSE_MS := [3000.0, 5000.0]
 ## After the first car finishes, the others have this long.
 const FINISH_WINDOW_MS := 45000.0
 ## A timed race: once the time is up, drivers have this long to finish their lap.
@@ -57,6 +69,12 @@ var race_title := ""
 var event = null # the race event (race_event.gd), or null
 var break_ends_at := 0.0 # local time the event's comfort break ends (0: none)
 var event_race := false # the current race is the event's next race
+var next_at := 0.0 # local time the event's next race is due to start (0: not set)
+var next_held := -1.0 # or, with the countdown on hold, the ms left on it
+## The event race being run, or the last one run: its index in the event's
+## races (-1: the race isn't one of an event's).
+var race_index := -1
+var count_to := 0.0 # local time the current race's countdown reaches 0
 ## The current race starts as qualifying does: cars leave a queue one a
 ## second (in grid order) and each car's run is timed from its own first
 ## crossing. Otherwise a grid start, timed from the start signal.
@@ -75,6 +93,7 @@ var _results: Array = [] # timed races: [{id, laps, time}] from the host
 var _rng := RandomNumberGenerator.new()
 var _first_finish_at := 0.0
 var _self_race := {"laps": 0, "lastCross": -1.0}
+var _lap_log := {} # id -> {laps, cross, best}: each car's best lap this race
 var _standings_key := ""
 
 
@@ -197,7 +216,8 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			var who: Array = msg.get("drivers") if msg.get("drivers") is Array else []
 			_begin_race(float(msg.get("startAt", 0.0)), int(msg.get("laps", 5)), grid,
 				int(msg.get("minutes", 0)) if msg.get("minutes") is float or msg.get("minutes") is int else 0,
-				who.map(func(x) -> String: return str(x)), str(msg.get("title", "")), msg.get("rolling") == true)
+				who.map(func(x) -> String: return str(x)), str(msg.get("title", "")), msg.get("rolling") == true,
+				float(msg.countTo) if msg.get("countTo") is float or msg.get("countTo") is int else 0.0)
 		"finish":
 			if host:
 				_record_finish(from_id, float(msg.get("time", NAN)), int(msg.get("laps", -1)) if msg.has("laps") else -1)
@@ -227,6 +247,14 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				_numbers(event)
 			var left = msg.get("breakLeft")
 			break_ends_at = RoomConnection.now_ms() + float(left) if (left is float or left is int) and float(left) > 0.0 else 0.0
+			var gap = msg.get("nextLeft")
+			next_at = 0.0
+			next_held = -1.0
+			if gap is float or gap is int:
+				if msg.get("nextHeld") == true:
+					next_held = float(gap)
+				else:
+					next_at = RoomConnection.now_ms() + float(gap)
 			changed.emit()
 
 
@@ -268,34 +296,43 @@ func start_race() -> void:
 	_begin_race(start_at, laps, grid)
 
 
-## Host: runs the event's next race (its drivers race, the rest watch).
+## Host: gets the event's next race ready (its drivers race, the rest watch):
+## cars to their places now, the start when the countdown ends.
 func start_event_race() -> void:
 	if not is_host() or event == null or phase in ["countdown", "racing"]:
 		return
 	var next = RaceEvent.next_race(event)
 	if next == null:
 		return
-	var grid: Array = next.drivers.filter(func(id) -> bool: return players.has(id))
+	var grid: Array = RaceBoard.start_order(event, next).filter(func(id) -> bool: return players.has(id))
 	if grid.is_empty():
 		# Nobody in this race is still here: it counts as run.
 		RaceEvent.record(event, [])
 		_after_event_race()
 		return
-	var start_at := RoomConnection.now_ms() + COUNTDOWN_MS
+	var zero := maxf(next_at, RoomConnection.now_ms() + LOCK_MS)
+	var start_at := zero
+	if next.kind == "final":
+		start_at = zero - FINAL_BEEPS_END_MS + _rng.randf_range(FINAL_PAUSE_MS[0], FINAL_PAUSE_MS[1])
 	var title := RaceEvent.race_title(next)
 	event_race = true
 	# Seeding and qualifying are run as at a club meeting: one car at a time.
 	var roll: bool = next.kind in ["seed", "qual"]
 	connection.send_control({"t": "start", "startAt": start_at, "laps": 0, "grid": grid, "drivers": grid,
-		"minutes": int(next.minutes), "title": title, "rolling": roll})
-	_begin_race(start_at, 0, grid, int(next.minutes), grid, title, roll)
+		"minutes": int(next.minutes), "title": title, "rolling": roll, "countTo": zero})
+	_begin_race(start_at, 0, grid, int(next.minutes), grid, title, roll, zero)
 
 
 func back_to_lobby() -> void:
 	if not is_host():
 		return
 	connection.send_control({"t": "lobby"})
+	var stopped := event_race and phase in ["countdown", "racing"]
 	_to_lobby()
+	if stopped:
+		event_race = false
+		_schedule_next() # the race is run again
+		_publish_event()
 
 
 func _to_lobby() -> void:
@@ -313,8 +350,16 @@ func _to_lobby() -> void:
 	lobby.emit()
 
 
-func _begin_race(start_at_host: float, race_laps: int, grid: Array, race_minutes := 0, who: Array = [], title := "", roll := false) -> void:
+func _begin_race(start_at_host: float, race_laps: int, grid: Array, race_minutes := 0, who: Array = [], title := "", roll := false, zero := 0.0) -> void:
 	_start_at_host = start_at_host
+	count_to = (zero if zero > 0.0 else start_at_host) - _clock_offset
+	next_at = 0.0
+	next_held = -1.0
+	var next = RaceEvent.next_race(event) if event != null else null
+	race_index = int(event.current) if next != null and title != "" and RaceEvent.race_title(next) == title else -1
+	_lap_log.clear()
+	_standings_key = ""
+	_self_race = {"laps": 0, "lastCross": -1.0}
 	rolling = roll and race_minutes > 0
 	grid_size = grid.size()
 	_finish_times.clear()
@@ -372,7 +417,7 @@ func _publish_results() -> void:
 	if event_race and event != null:
 		event_race = false
 		RaceEvent.record(event, _results)
-		_after_event_race()
+		_after_event_race(_results.filter(func(r) -> bool: return int(r.laps) > 0).size())
 	changed.emit()
 
 
@@ -447,6 +492,7 @@ func update(pose: Dictionary, race: Dictionary) -> void:
 		packet.append_array(floats.to_byte_array())
 		connection.send_state(packet)
 		_self_race = race
+		_log_laps()
 		if phase == "racing" or phase == "countdown":
 			var rows := _compute_standings()
 			var key := JSON.stringify(rows)
@@ -469,10 +515,33 @@ func _roll_allowance() -> float:
 	return (maxi(0, grid_size - 1) * RELEASE_MS + ROLL_IN_MS) if rolling else 0.0
 
 
+## Each car's best lap, from when its state says it last crossed the line.
+func _log_laps() -> void:
+	if phase != "racing":
+		return
+	for id in players:
+		if not is_racing(id):
+			continue
+		var list: Array = _samples.get(id, [])
+		if id != self_id and list.is_empty():
+			continue
+		var now: Dictionary = _self_race if id == self_id else list[list.size() - 1]
+		var done := int(now.laps)
+		var cross := float(now.lastCross)
+		var log_: Dictionary = _lap_log.get(id, {"laps": 0, "cross": 0.0, "best": -1.0})
+		if done > int(log_.laps) and cross > float(log_.cross):
+			var lap: float = (cross - log_.cross) / (done - log_.laps)
+			log_.best = lap if log_.best < 0.0 else minf(log_.best, lap)
+			log_.laps = done
+			log_.cross = cross
+		_lap_log[id] = log_
+
+
 func _compute_standings() -> Array:
 	if phase == "results" and not _results.is_empty():
 		return _results.map(func(r) -> Dictionary:
-			return {"id": r.id, "name": _name_of(r.id), "laps": r.laps, "finished": true, "time": r.time, "self": r.id == self_id})
+			return {"id": r.id, "name": _name_of(r.id), "laps": r.laps, "finished": true, "time": r.time, "self": r.id == self_id,
+				"cross": r.time if r.laps > 0 else -1.0, "best": float(_lap_log.get(r.id, {}).get("best", -1.0))})
 	var rows: Array = []
 	for player in players.values():
 		if not is_racing(player.id):
@@ -486,13 +555,14 @@ func _compute_standings() -> Array:
 		if time == null and latest != null and float(latest.finishTime) >= 0.0:
 			time = float(latest.finishTime)
 		rows.append({"id": player.id, "name": player.name, "laps": lap_count, "finished": time != null,
-			"time": time, "self": me, "lastCross": last_cross})
+			"time": time, "self": me, "lastCross": last_cross, "cross": last_cross, "best": float(_lap_log.get(player.id, {}).get("best", -1.0))})
 	if minutes > 0:
 		# Timed: laps, then who got there first.
 		for r in rows:
 			if r.finished:
 				r.laps = int(_finish_laps.get(r.id, r.laps))
 				r.lastCross = float(r.time)
+				r.cross = r.lastCross
 		rows.sort_custom(func(a, b) -> bool:
 			if a.laps != b.laps:
 				return a.laps > b.laps
@@ -528,6 +598,8 @@ func remote_cars() -> Array:
 		var player = players.get(id)
 		if phase in ["countdown", "racing"] and not is_racing(id):
 			continue # watching this race
+		if not can_drive(id):
+			continue # not their practice
 		var list: Array = _samples[id]
 		if player == null or list.is_empty() or now - float(list[list.size() - 1].at) > 3000.0:
 			continue
@@ -608,16 +680,177 @@ func event_start() -> void:
 		return
 	_rng.randomize()
 	RaceEvent.start(event, _rng)
+	_schedule_next()
 	_publish_event()
 
 
-## The comfort break is over (or the host starts the finals early).
-func event_start_finals() -> void:
+## The comfort break is over (or the host starts the finals early). seconds:
+## until the first of them (0: the usual gap).
+func event_start_finals(seconds := 0.0) -> void:
 	if not is_host() or event == null or event.stage != "break":
 		return
 	break_ends_at = 0.0
 	RaceEvent.start_finals(event)
+	_schedule_next(seconds)
 	_publish_event()
+
+
+## Host: the countdown to the event's next race starts (0: the usual gap),
+## after a pause of after_ms.
+func _schedule_next(seconds := 0.0, after_ms := 0.0) -> void:
+	next_held = -1.0
+	next_at = 0.0
+	if event != null and event.stage in ["seeding", "qualifying", "finals"] and RaceEvent.next_race(event) != null:
+		next_at = RoomConnection.now_ms() + (seconds if seconds > 0.0 else float(event.config.gapSeconds)) * 1000.0 + after_ms
+
+
+## Host: stops the countdown to the next race, or carries on with it.
+func event_hold(on: bool) -> void:
+	if not is_host() or event == null or phase in ["countdown", "racing"]:
+		return
+	if on and next_at > 0.0:
+		next_held = maxf(LOCK_MS, next_at - RoomConnection.now_ms())
+		next_at = 0.0
+	elif not on and next_held >= 0.0:
+		next_at = RoomConnection.now_ms() + next_held
+		next_held = -1.0
+	_publish_event()
+
+
+## Host: no more waiting: cars to their places, and the start in 30 seconds.
+func event_skip() -> void:
+	if not is_host() or event == null or phase in ["countdown", "racing"]:
+		return
+	next_at = RoomConnection.now_ms() + LOCK_MS
+	next_held = -1.0
+	start_event_race()
+
+
+## Seconds to the event's next race, or null. (Never more than the gap, which
+## waits for the announcer: see RACE_OVER_MS.)
+func next_left():
+	var left = _next_ms()
+	return null if left == null else minf(left / 1000.0, _most_gap())
+
+
+func _next_ms():
+	if next_held >= 0.0:
+		return next_held
+	return maxf(0.0, next_at - RoomConnection.now_ms()) if next_at > 0.0 else null
+
+
+func _most_gap() -> float:
+	return float(event.config.get("gapSeconds", INF)) if event != null else INF
+
+
+## The event race that's next, between races (null: none, or it isn't known when).
+func _next_due():
+	if event == null or phase in ["countdown", "racing"] or not event.stage in ["seeding", "qualifying", "finals"]:
+		return null
+	return RaceEvent.next_race(event)
+
+
+## Between an event's races the track is for the drivers in the next one.
+func can_drive(id: String) -> bool:
+	if phase in ["countdown", "racing"]:
+		return is_racing(id)
+	var next = _next_due()
+	return next == null or not event.config.has("gapSeconds") or next.drivers.has(id)
+
+
+## A car's number in the current (or last) race.
+func _car_number(id: String) -> int:
+	if race_index >= 0 and event != null and race_index < event.races.size():
+		return RaceBoard.car_number(event.races[race_index], id)
+	var ids: Array = drivers if not drivers.is_empty() else sorted_players().map(func(p) -> String: return p.id)
+	return ids.find(id) + 1
+
+
+## The current (or last) race's cars for the boards.
+func _board_rows() -> Array:
+	var cars: Array = standings.map(func(r) -> Dictionary:
+		return {"id": r.id, "car": _car_number(r.id), "name": r.name, "laps": int(r.laps), "cross": float(r.cross), "best": float(r.best)})
+	var known: bool = race_index >= 0 and event != null and race_index < event.races.size()
+	# Once it's over: what they did, not what they were heading for.
+	var total: float = minf(0.001, minutes) if phase == "results" else minutes * 60.0
+	return RaceBoard.rows(cars, total, event if known else null, race_index)
+
+
+static func _most_laps(rows: Array) -> int:
+	return rows.reduce(func(most: int, r) -> int: return maxi(most, int(r.laps)), 0)
+
+
+## What the race information board and the TV show:
+## {timer, number, round, laps, title, caption, rows}.
+func board_state() -> Dictionary:
+	var now := RoomConnection.now_ms()
+	var out := {"timer": null, "number": 0, "round": 0, "laps": 0, "title": str(track.get("name", "")), "caption": "", "rows": []}
+	var busy: bool = phase in ["countdown", "racing"]
+	var shown = null # the event race the clock and number are for
+	if busy:
+		var start := _start_at_host - _clock_offset
+		out.timer = (now - start) / 1000.0 if now >= start else ceilf(maxf(0.0, count_to - now) / 1000.0)
+		if race_index >= 0 and event != null:
+			shown = event.races[race_index]
+		out.caption = race_title if race_title != "" else "%d laps" % laps
+		if phase == "countdown" and shown != null:
+			out.rows = RaceBoard.line_up(event, shown)
+		else:
+			out.rows = _board_rows()
+			out.laps = _most_laps(standings)
+	else:
+		shown = _next_due()
+		out.timer = next_left()
+		if out.timer != null:
+			out.timer = ceilf(out.timer)
+		var waiting: bool = out.timer == null or out.timer > 60.0 or next_held >= 0.0 or _next_ms() > _most_gap() * 1000.0
+		if phase == "results" and (shown == null or waiting):
+			out.rows = _board_rows()
+			out.laps = _most_laps(standings)
+			out.caption = "Result: " + (race_title if race_title != "" else "%d laps" % laps)
+		elif shown != null:
+			out.rows = RaceBoard.line_up(event, shown)
+			out.caption = "Next: " + RaceEvent.race_title(shown)
+		if event != null and event.stage == "break":
+			out.timer = ceilf(maxf(0.0, break_ends_at - now) / 1000.0) if break_ends_at > 0.0 else null
+			out.title = "Comfort break"
+	if shown != null:
+		out.number = RaceBoard.race_number(event, shown)
+		out.round = RaceBoard.round_number(shown)
+	return out
+
+
+## What the announcer needs to know (see announcer.gd), or null outside an
+## event's races.
+func announcement():
+	if event == null or not event.config.has("gapSeconds"):
+		return null
+	var now := RoomConnection.now_ms()
+	var busy: bool = phase in ["countdown", "racing"]
+	if busy and race_index < 0:
+		return null
+	var index: int = race_index if busy else int(event.current)
+	var race: Dictionary = event.races[index] if index < event.races.size() else {}
+	var out := {"id": "%s:%d" % [event.get("id", ""), index], "name": "", "kind": "heat", "gap": float(event.config.gapSeconds),
+		"left": null, "since": null, "minutes": 0, "order": [], "standings": [], "finished": [], "over": null}
+	if not race.is_empty():
+		out.name = RaceBoard.spoken_name(race)
+		out.kind = "final" if race.kind == "final" else "heat"
+		out.minutes = int(race.minutes)
+	if busy:
+		if phase == "countdown":
+			out.left = (count_to - now) / 1000.0
+		out.since = (now - (_start_at_host - _clock_offset)) / 1000.0
+		out.order = drivers.map(_car_number)
+	elif next_at > 0.0 and _next_due() != null:
+		out.left = (next_at - now) / 1000.0
+	if race_index >= 0 and phase in ["racing", "results"]:
+		out.standings = standings.map(func(r) -> int: return _car_number(r.id))
+		out.finished = standings.filter(func(r) -> bool: return _finish_times.has(r.id) if phase == "results" else r.finished).map(func(r) -> int: return _car_number(r.id))
+		if phase == "results":
+			out.over = {"id": "%s:%d" % [event.get("id", ""), race_index],
+				"order": standings.filter(func(r) -> bool: return int(r.laps) > 0).map(func(r) -> int: return _car_number(r.id))}
+	return out
 
 
 func end_event() -> void:
@@ -625,17 +858,23 @@ func end_event() -> void:
 		return
 	event = null
 	break_ends_at = 0.0
+	next_at = 0.0
+	next_held = -1.0
+	race_index = -1
+	event_race = false
 	connection.send_control({"t": "event", "event": null})
 	changed.emit()
 
 
-func _after_event_race() -> void:
+## cars: how many the announcer will call (below 0: the race wasn't run).
+func _after_event_race(cars := -1) -> void:
 	if event.stage == "break":
 		if event.config.breakOn:
 			break_ends_at = RoomConnection.now_ms() + event.config.breakMinutes * 60000.0
 		event_save.emit()
 	elif event.stage == "done":
 		event_save.emit()
+	_schedule_next(0.0, RACE_OVER_MS + RACE_OVER_CAR_MS * cars if cars >= 0 else 0.0)
 	_publish_event()
 
 
@@ -664,14 +903,26 @@ func _publish_event() -> void:
 	var msg := {"t": "event", "event": event}
 	if break_ends_at > 0.0:
 		msg["breakLeft"] = maxf(0.0, break_ends_at - RoomConnection.now_ms())
+	var gap = _next_ms()
+	if gap != null:
+		msg["nextLeft"] = gap
+		msg["nextHeld"] = next_held >= 0.0
 	connection.send_control(msg)
 	changed.emit()
 
 
-## Every frame (host): the comfort break runs out.
+## Every frame (host): the comfort break runs out (the first final starts as
+## it ends), and the next race gets ready 30 seconds before its start.
 func update_event() -> void:
-	if is_host() and event != null and event.stage == "break" and break_ends_at > 0.0 and RoomConnection.now_ms() >= break_ends_at:
-		event_start_finals()
+	if not is_host() or event == null:
+		return
+	var now := RoomConnection.now_ms()
+	if event.stage == "break" and break_ends_at > 0.0:
+		var left := (break_ends_at - now) / 1000.0
+		if left <= float(event.config.gapSeconds):
+			event_start_finals(maxf(LOCK_MS / 1000.0, left))
+	if next_at > 0.0 and now >= next_at - LOCK_MS and not phase in ["countdown", "racing"]:
+		start_event_race()
 
 
 ## JSON numbers arrive as floats: make the event's whole numbers ints again.

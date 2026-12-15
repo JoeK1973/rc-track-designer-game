@@ -23,6 +23,7 @@ var _sub: Label
 var _room: Label # the room code, while in a live room
 var _content: VBoxContainer
 var _break_label: Label
+var _next_label: Label
 var _key := ""
 
 
@@ -46,6 +47,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _next_label != null and is_instance_valid(_next_label) and race != null:
+		var until = race.next_left()
+		if until != null:
+			_next_label.text = "Starts in %d:%02d" % [ceili(until) / 60, ceili(until) % 60] + (" · on hold" if race.next_held >= 0.0 else "")
 	if _break_label != null and is_instance_valid(_break_label) and race != null and race.break_ends_at > 0.0:
 		var left := maxf(0.0, (race.break_ends_at - RoomConnection.now_ms()) / 1000.0)
 		_break_label.text = "Finals start in %d:%02d" % [int(left) / 60, int(left) % 60]
@@ -173,13 +178,14 @@ func refresh() -> void:
 	_room.visible = race != null
 	if race != null:
 		_room.text = "Room %s   ·   give your drivers this code" % race.connection.code if _host() else "Room %s" % race.connection.code
-	var key := JSON.stringify([ev, race.phase if race != null else "", _host(), race.players.keys() if race != null else []])
+	var key := JSON.stringify([ev, race.phase if race != null else "", race.next_held >= 0.0 if race != null else false, _host(), race.players.keys() if race != null else []])
 	if key == _key:
 		return
 	_key = key
 	for c in _content.get_children():
 		c.queue_free()
 	_break_label = null
+	_next_label = null
 	if ev == null:
 		UiStyle.set_title(_top, "Race event")
 		if _host():
@@ -218,6 +224,23 @@ func _setup(ev: Dictionary) -> void:
 	if cfg.aLegs > 1:
 		_stepper(_content, "A final legs that count", "aCountBest", 1, cfg.aLegs)
 	_content.add_child(_label("Finals run from the lowest letter up; the A final is last. Other finals are one leg.", 16, DIM))
+	_section("Between races")
+	var gap_row := _row(_content)
+	var gap_name := _label("Gap to next heat", 18, DIM)
+	gap_name.custom_minimum_size = Vector2(230, 0)
+	gap_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gap_row.add_child(gap_name)
+	var gap: int = cfg.get("gapSeconds", 120)
+	var gap_text := _label("%d:%02d min" % [gap / 60, gap % 60], 18)
+	gap_text.custom_minimum_size = Vector2(90, 0)
+	gap_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gap_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if _host():
+		_button("−", func() -> void: _set_config("gapSeconds", gap - 30), gap_row).disabled = gap <= 30
+	gap_row.add_child(gap_text)
+	if _host():
+		_button("+", func() -> void: _set_config("gapSeconds", gap + 30), gap_row).disabled = gap >= 600
+	_content.add_child(_label("Each race starts by itself this long after the last one ends. The drivers in it can practise until 30 seconds before, when their cars are put in their starting places.", 16, DIM))
 	_section("Comfort break before the finals")
 	_choice(_content, "Break", "breakOn", [false, true], ["Host starts the finals", "Timed"])
 	if cfg.breakOn:
@@ -283,10 +306,14 @@ func _running(ev: Dictionary) -> void:
 			var mine: bool = next.drivers.has(me)
 			_content.add_child(_label("Next: " + RaceEvent.race_title(next) + ("  (you're in it)" if mine else ""), 22, ACCENT if mine else Color.WHITE))
 			_content.add_child(_label(_names(next.drivers) + "   ·   %d min" % next.minutes, 18, DIM))
+			_next_label = _label("", 24, ACCENT)
+			_content.add_child(_next_label)
+			var r := _row(_content)
+			UiStyle.primary(_button("Practise" if race.can_drive(me) else "Watch", func() -> void: request.emit("drive", null), r), "flag").custom_minimum_size = Vector2(180, 56)
 			if _host():
-				UiStyle.primary(_button("Start " + RaceEvent.race_title(next), func() -> void: race.start_event_race(), _row(_content)), "flag").custom_minimum_size = Vector2(300, 56)
-			else:
-				_content.add_child(_label("Waiting for the host to start it.", 18, DIM))
+				var holding: bool = race.next_held >= 0.0
+				_button("Carry on" if holding else "Hold the countdown", func() -> void: race.event_hold(not holding), r)
+				_button("Start in 30 seconds", func() -> void: race.event_skip(), r)
 		if ev.stage == "qualifying" and RaceEvent.can_edit_heats(ev):
 			_section("Qualifying heats (from the seeding run)")
 			_heats(ev)

@@ -71,6 +71,8 @@ var wall_d: Transform3D
 var hoop_folded := false
 ## Stretches of each wall, along it, where nothing can stand: its doors.
 var keep_clear := {}
+## Where wall_d's whiteboard is (nothing: no whiteboard).
+var whiteboard := Vector2.ZERO
 
 var _parent: Node3D
 var _roof_layer := 1
@@ -406,6 +408,7 @@ func _build_wall_d(track, track_length: float, track_width: float) -> void:
 		# Last bay but one: the whiteboard, with a grill above.
 		var board := (bays[n - 2] + bays[n - 1]) / 2.0 - 0.1
 		_whiteboard(wall_d, board, track, track_length, track_width)
+		whiteboard = Vector2(board - 0.7, board + 0.7)
 		_louvre_grill(wall_d, Vector2(board + 0.15, 2.9))
 		_socket(wall_d, bays[n - 2] - 0.2, 1.3, false)
 

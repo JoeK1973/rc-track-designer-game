@@ -15,8 +15,10 @@ const DesignModel = preload("res://scripts/designer/design_model.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const DesignCanvas = preload("res://scripts/designer/design_canvas.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
+const PitTables = preload("res://scripts/pit_tables.gd")
 const HallPlan = preload("res://scripts/designer/hall_plan.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const HallBoards = preload("res://scripts/hall_boards.gd")
 const PdfExport = preload("res://scripts/designer/pdf_export.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -74,7 +76,12 @@ var _width: SpinBox
 var _rostrum_buttons := {}
 var _margin_rows := {} # side: {on: CheckBox, gap: SpinBox, tables: CheckBox}
 var _margin_note: Label
+var _board_rows := {} # "info" / "tv": {on: CheckBox, side: OptionButton, at: HSlider}
 var _hall_plan: HallPlan
+var _table_add: Button
+var _table_turn: Button
+var _table_remove: Button
+var _table_note: Label
 var _grid_count: SpinBox
 var _grid_gap: SpinBox
 var _sets: OptionButton
@@ -239,6 +246,7 @@ func _build_settings(root: VBoxContainer) -> void:
 	row.add_child(ros)
 	_visibility_box = VBoxContainer.new()
 	row.add_child(_visibility_box)
+	_build_boards(row)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)
@@ -288,9 +296,9 @@ func _build_settings(root: VBoxContainer) -> void:
 ## Margins: a gap between the track and the wall on each side, how big, and
 ## whether it has pit tables; with a plan of the hall they make. Returns the
 ## row they are in. Kept low, to leave room for the track area.
-func _build_margins(rows: VBoxContainer) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
+func _build_margins(rows: VBoxContainer) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 24)
 	rows.add_child(row)
 	var box := VBoxContainer.new()
 	row.add_child(box)
@@ -336,10 +344,66 @@ func _build_margins(rows: VBoxContainer) -> HBoxContainer:
 		_margin_rows[side] = {"on": on, "gap": gap, "tables": tables}
 	_hall_plan = HallPlan.new()
 	_hall_plan.model = model
-	_hall_plan.custom_minimum_size = Vector2(190, 105)
-	_hall_plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hall_plan.custom_minimum_size = Vector2(280, 130)
+	_hall_plan.tooltip_text = "The hall: drag a pit table to move it"
 	row.add_child(_hall_plan)
+	_hall_plan.picked.connect(_refresh_margins)
+	_hall_plan.moved.connect(_mark_dirty)
+	var tables := VBoxContainer.new()
+	tables.add_theme_constant_override("separation", 4)
+	row.add_child(tables)
+	_table_add = _button("Add a pit table", _add_table, tables, "Puts a folding table (1.8 × 0.75 m) by a wall: then drag it on the plan")
+	var line := HBoxContainer.new()
+	tables.add_child(line)
+	_table_turn = _button("↻ Turn", func() -> void:
+		var t: Dictionary = model.pit_tables[_hall_plan.selected]
+		model.move_pit_table(_hall_plan.selected, Vector2(t.x, t.y), 0 if t.turn == 90 else 90)
+		_mark_dirty(), line, "Turns the table picked on the plan")
+	_table_remove = _button("Remove", func() -> void:
+		model.remove_pit_table(_hall_plan.selected)
+		_hall_plan.pick(-1)
+		_mark_dirty(), line, "Takes away the table picked on the plan")
+	_table_note = _label("", 13, DIM)
+	_table_note.custom_minimum_size = Vector2(190, 0)
+	_table_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tables.add_child(_table_note)
 	return row
+
+
+## The race information board and the TV: on or off, which wall and where along it.
+func _build_boards(row: HBoxContainer) -> void:
+	var boards := VBoxContainer.new()
+	boards.add_theme_constant_override("separation", 2)
+	row.add_child(boards)
+	for key: String in HallBoards.KEYS:
+		var on := CheckBox.new()
+		on.text = "Race board" if key == "info" else "TV"
+		on.add_theme_color_override("font_color", HallPlan.BOARDS[key].lightened(0.35))
+		on.add_theme_font_size_override("font_size", 15)
+		on.custom_minimum_size = Vector2(130, 0)
+		on.focus_mode = Control.FOCUS_NONE
+		on.tooltip_text = "Is there a %s on a wall?" % HallBoards.LABELS[key].to_lower().replace("tv", "TV")
+		var side := OptionButton.new()
+		side.add_theme_font_size_override("font_size", 15)
+		side.tooltip_text = "Which wall"
+		for s: String in HallMargins.SIDES:
+			side.add_item(s.capitalize())
+		var at := HSlider.new()
+		at.min_value = 0.0
+		at.max_value = 1.0
+		at.step = 0.01
+		at.custom_minimum_size = Vector2(90, 0)
+		at.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		at.tooltip_text = "Where along the wall (it keeps clear of doors)"
+		on.toggled.connect(func(yes: bool) -> void: _set_board(key, "on", yes))
+		side.item_selected.connect(func(i: int) -> void: _set_board(key, "side", HallMargins.SIDES[i]))
+		at.value_changed.connect(func(v: float) -> void: _set_board(key, "at", v))
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		for c: Control in [on, side, at]:
+			line.add_child(c)
+		boards.add_child(line)
+		_board_rows[key] = {"on": on, "side": side, "at": at}
 
 
 func _set_margin(side: String, gap: float, tables: bool) -> void:
@@ -347,9 +411,33 @@ func _set_margin(side: String, gap: float, tables: bool) -> void:
 	_mark_dirty()
 
 
+func _add_table() -> void:
+	var i := model.add_pit_table()
+	if i < 0:
+		_table_note.text = "No room: the gap by a wall needs to be %s m or more." % PitTables.DEEP
+		_table_note.add_theme_color_override("font_color", UiStyle.ACCENT)
+		return
+	_hall_plan.pick(i)
+	_mark_dirty()
+
+
+func _set_board(key: String, what: String, value) -> void:
+	model.set_board(key, what, value)
+	_mark_dirty()
+
+
 func _refresh_margins() -> void:
+	var walls: Dictionary = model.hall_boards if model.hall_boards != null else HallBoards.standard(model.rostrum, model.hall_bounds())
+	for key: String in _board_rows:
+		var r: Dictionary = _board_rows[key]
+		r.on.set_pressed_no_signal(walls[key].on)
+		r.side.select(HallMargins.SIDES.find(walls[key].side))
+		r.at.set_value_no_signal(walls[key].at)
+		r.on.disabled = read_only
+		r.side.disabled = read_only or not walls[key].on
+		r.at.editable = not read_only and walls[key].on
 	var m: Dictionary = model.hall_margins if model.hall_margins != null else HallMargins.standard(model.rostrum)
-	var real := HallMargins.effective(m, model.rostrum)
+	var real := HallMargins.effective(HallMargins.with_mats(m, model.mats_side()), model.rostrum)
 	var notes: Array[String] = []
 	var tight := false
 	for side: String in _margin_rows:
@@ -364,11 +452,26 @@ func _refresh_margins() -> void:
 		r.tables.disabled = read_only or (not fits and not m[side].pitTables)
 		if side == model.rostrum and gap < HallMargins.ROSTRUM_ROOM:
 			notes.append("%s: just enough room is left for the rostrum (%s m)." % [side.capitalize(), HallMargins.ROSTRUM_ROOM])
+		elif side == model.mats_side() and gap < HallMargins.MATS_ROOM:
+			notes.append("%s: just enough room is left for the crash mats (%s m)." % [side.capitalize(), HallMargins.MATS_ROOM])
 		elif not fits and (gap > 0.0 or m[side].pitTables):
 			tight = true
 	if tight:
 		notes.append("Pit tables need a gap of %s m or more." % HallMargins.TABLE_ROOM)
 	_margin_note.text = "  ".join(notes)
+	if _hall_plan.selected >= model.pit_tables.size():
+		_hall_plan.selected = -1
+	_hall_plan.read_only = read_only
+	var one := _hall_plan.selected >= 0
+	_table_add.disabled = read_only or model.pit_tables.size() >= PitTables.MOST
+	_table_turn.disabled = read_only or not one
+	_table_remove.disabled = read_only or not one
+	var stand := TrackGeometry.rostrum_placement(model.rostrum, model.safe_length(), model.safe_width(), model.real_margins(), model.pit_tables)
+	var kept := PitTables.placed(model.pit_tables, model.real_margins(), model.rostrum, model.safe_length(), model.safe_width())
+	var lost := model.pit_tables.size() - kept.filter(func(t) -> bool: return not PitTables.under_rostrum(t, stand, TrackGeometry.STEPS_RUN)).size()
+	_table_note.add_theme_color_override("font_color", UiStyle.ACCENT if lost > 0 else DIM)
+	_table_note.text = "%d table%s left out: no room with the rostrum and track." % [lost, "" if lost == 1 else "s"] if lost > 0 \
+		else ("Drag tables on the plan. The rostrum makes room for them." if not model.pit_tables.is_empty() else "")
 	_hall_plan.queue_redraw()
 
 

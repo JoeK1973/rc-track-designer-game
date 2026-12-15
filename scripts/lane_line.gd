@@ -218,6 +218,74 @@ func marshal_pose(car_x: float, car_y: float, car_heading: float, travel) -> Dic
 	return {"x": px, "y": py, "heading": atan2(along_y, along_x)}
 
 
+## Where a marshal puts the car on a track with a racing line (points, a
+## closed loop in race order): in the middle of the lane as marshal_pose, but
+## always facing the way the race goes, towards the line a little way ahead.
+## Somewhere the line can't be reached from (over the perimeter, or in a
+## corner the track doesn't use) it's put on the line itself, or with onto_line
+## false (an outdoor pit lane) left there, lined up the way the line goes.
+func marshal_to_line(car_x: float, car_y: float, car_heading: float, points: PackedVector2Array, onto_line := true) -> Dictionary:
+	var n := points.size()
+	var pose := marshal_pose(car_x, car_y, car_heading, null)
+	var p := Vector2(pose.x, pose.y)
+	var i := _nearest_on(points, p, true)
+	var reached := i >= 0
+	if not reached:
+		i = _nearest_on(points, Vector2(car_x, car_y), false)
+	var along := (points[(i + 3) % n] - points[(i - 3 + n) % n]).normalized()
+	if not reached:
+		if onto_line:
+			return {"x": points[i].x, "y": points[i].y, "heading": along.angle()}
+		if Vector2.from_angle(pose.heading).dot(along) < 0.0:
+			pose.heading = wrapf(pose.heading + PI, -PI, PI)
+		return pose
+	pose.heading = along.angle()
+	for ahead: float in [1.2, 0.9, 0.6]:
+		var k := i
+		var gone := 0.0
+		while gone < ahead:
+			gone += points[k].distance_to(points[(k + 1) % n])
+			k = (k + 1) % n
+		var to := points[k] - p
+		if to.length() > 0.3 and to.dot(along) > 0.0 and _open(p, points[k]):
+			pose.heading = to.angle()
+			break
+	return pose
+
+
+## The nearest point of the line to p (with in_sight, no barrier between), or -1.
+func _nearest_on(points: PackedVector2Array, p: Vector2, in_sight: bool) -> int:
+	# Every third point, nearest first, until one's in sight; then the points
+	# either side of it. (Looking along every line of sight is slow.)
+	var order: Array = []
+	for i in range(0, points.size(), 3):
+		order.append([points[i].distance_squared_to(p), i])
+	order.sort()
+	for o in order:
+		if in_sight and not _open(p, points[o[1]]):
+			continue
+		var found: int = o[1]
+		var best: float = o[0]
+		for k in range(-2, 3):
+			var i := posmod(o[1] + k, points.size())
+			var d := points[i].distance_squared_to(p)
+			if d < best and (not in_sight or _open(p, points[i])):
+				best = d
+				found = i
+		return found
+	return -1
+
+
+## Is there nothing but track between a and b?
+func _open(a: Vector2, b: Vector2) -> bool:
+	var steps := maxi(1, int(ceil(a.distance_to(b) / 0.025)))
+	for i in steps + 1:
+		var q := a.lerp(b, float(i) / steps)
+		if at(q.x, q.y) < 0.02:
+			return false
+	return true
+
+
 func _run(px: float, py: float, dx: float, dy: float) -> float:
 	var d := 0.0
 	while d < 4.0 and at(px + dx * d, py + dy * d) > 0.1:

@@ -12,6 +12,8 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const ClubHall = preload("res://scripts/club_hall.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const PitTables = preload("res://scripts/pit_tables.gd")
+const CrashMats = preload("res://scripts/crash_mats.gd")
 
 ## Height of the rostrum deck above the floor (metres).
 const ROSTRUM_HEIGHT := 1.0
@@ -27,6 +29,12 @@ const CARPET_BRIGHTNESS := 0.42
 const BEAM_W := 0.064
 const BEAM_H := 0.05
 const BEAM_CORNER := 0.008
+## The perimeter: 100 mm square white downpipe in 4 m lengths, joined at the
+## corners by wooden L-pieces that push into it.
+const PIPE := 0.1
+const PIPE_LENGTH := 4.0
+const PIPE_CORNER := 0.011
+const PIPE_WOOD := 0.092
 ## The tape texture covers once round the beam and 0.3 m along it.
 const TAPE_TILE := 0.3
 
@@ -41,6 +49,11 @@ var rostrum := {}
 ## The gap on each side of the track and whether it has pit tables, as built
 ## (see HallMargins).
 var margins := {}
+## Stretches of each side's wall with doors and so on: {side: [[from, to]]}
+## along the track's x or y (see HallBoards.place).
+var wall_clear := {}
+## The stretch of wall behind the crash mats, by wall (no pit tables there).
+var mats_zone := {}
 ## The hall floor and the race carpet (they get the baked ground occlusion).
 var ground: Array[MeshInstance3D] = []
 ## The race carpet's shader material and the area it covers (x, z), for the
@@ -49,21 +62,17 @@ var carpet_material: ShaderMaterial
 var carpet_rect := Rect2()
 
 
-## The race carpet's area (x, z): the track plus 0.45 m all round, or up to
-## the wall. track_margins: the track's hallMargins, or null.
-static func carpet_area(track_length: float, track_width: float, track_margins, rostrum_side: String) -> Rect2:
-	var m := HallMargins.effective(track_margins, rostrum_side)
-	var over := func(side: String) -> float: return minf(0.45, m[side].gap + HallMargins.WALL_DEPTH)
-	return Rect2(0, 0, track_length, track_width).grow_individual(over.call("left"), over.call("top"), over.call("right"), over.call("bottom"))
-
-
-## track_margins: the track's hallMargins, or null for the standard hall.
-func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, banner_text: String, track_margins = null) -> Node3D:
+## track_margins: the track's hallMargins, or null for the standard hall;
+## pit_tables: its pitTables.
+func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, track_margins = null, pit_tables: Array = []) -> Node3D:
 	hall = Node3D.new()
 	hall.name = "Hall"
 	parent.add_child(hall)
-	var placement := TrackGeometry.rostrum_placement(rostrum_side, track_length, track_width, track_margins)
+	track_margins = HallMargins.with_mats(track_margins, track.mats_side)
+	var placement := TrackGeometry.rostrum_placement(rostrum_side, track_length, track_width, track_margins, pit_tables)
 	rostrum = placement
+	var own_tables := PitTables.placed(pit_tables, track_margins, rostrum_side, track_length, track_width).filter(func(t) -> bool:
+		return not PitTables.under_rostrum(t, placement, TrackGeometry.STEPS_RUN))
 
 	# Hall size: the track plus the gap on each side. A track with no gaps of
 	# its own gets a hall with room for all of the club's doors and so on.
@@ -130,19 +139,28 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	club.hoop_folded = behind < 1.3
 	club.build(hall, bounds, placement.facing, _macro_noise(), ROOF_LAYER, track, track_length, track_width)
 
-	# Blue crash mats, stood in the corner by the single door.
-	var mat_mat := _plain(Color8(0x1d, 0x3f, 0x7e), 0.6)
 	var sides := {} # each wall's side of the track
 	sides[club.wall_c] = rostrum_side
 	sides[club.wall_a] = HallMargins.OPPOSITE[rostrum_side]
 	sides[club.wall_b] = TrackGeometry.RIGHT_OF[rostrum_side]
 	sides[club.wall_d] = HallMargins.OPPOSITE[sides[club.wall_b]]
-	var mats: bool = margins[sides[club.wall_d]].gap >= 0.6 and margins[sides[club.wall_a]].gap >= 1.0 and club.length - club.bays[-2] > 2.6
-	if mats:
-		club.keep_clear[club.wall_d].append(Vector2(club.length - 1.5, club.length))
-	for i in 3 if mats else 0:
-		var crash := _box(hall, mat_mat, Vector3(1.25, 1.2, 0.05), Vector3.ZERO)
-		crash.transform = club.wall_d * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(club.length - 0.72 - i * 0.05, 0.6, 0.12 + i * 0.06))
+	# The two crash mats, at the end of the straight.
+	if not track.mats.is_empty():
+		var wall: Transform3D = sides.find_key(track.mats.side)
+		var at: float = track.mats.at
+		_build_mats(club, wall, (wall.affine_inverse() * (Vector3(at, 0, 0) if track.mats.side in ["top", "bottom"] else Vector3(0, 0, at))).x, track.mats.count)
+
+	for wall: Transform3D in sides:
+		var zones: Array = club.keep_clear[wall].duplicate()
+		if wall == club.wall_d and club.whiteboard != Vector2.ZERO:
+			zones.append(club.whiteboard)
+		var level: bool = sides[wall] in ["top", "bottom"]
+		wall_clear[sides[wall]] = zones.map(func(z: Vector2) -> Array:
+			var ends: Array = [z.x, z.y].map(func(u: float) -> float:
+				var p := wall * Vector3(u, 0, 0)
+				return p.x if level else p.z)
+			ends.sort()
+			return ends)
 
 	# Pit tables along the walls that have them (Blender models), clear of the
 	# doors, the rostrum and each other.
@@ -159,12 +177,17 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		clear.append(Vector2(long - (0.8 if with_tables == 1 else 1.6), long + 1.0))
 		if wall == club.wall_c and margins[rostrum_side].gap < HallMargins.ROSTRUM_ROOM + HallMargins.TABLE_ROOM:
 			var stand: float = (wall.affine_inverse() * Vector3(placement.x, 0, placement.y)).x
-			var half := back + TrackGeometry.STEPS_ROOM + 0.1 # with its steps
+			var half := back + TrackGeometry.STEPS_ROOM + PitTables.LANDING # with its steps, and a way off them
 			clear.append(Vector2(stand - half, stand + half))
-		elif wall == club.wall_b and club.width < 8.0:
-			clear.append(Vector2(long - margins[rostrum_side].gap - 0.3, long))
-		elif wall == club.wall_d and club.width < 8.0:
-			clear.append(Vector2(0.0, margins[rostrum_side].gap + 0.3))
+		elif wall in [club.wall_b, club.wall_d]:
+			# Beside the rostrum's steps, unless there's room to get off them.
+			var off: float = (wall.affine_inverse() * Vector3(placement.x, 0, placement.y)).z - back - TrackGeometry.STEPS_ROOM
+			if club.width < 8.0 or off < 1.0 + PitTables.LANDING:
+				var deep_end: float = margins[rostrum_side].gap + 0.3
+				clear.append(Vector2(long - deep_end, long) if wall == club.wall_b else Vector2(0.0, deep_end))
+		clear.append_array(_on_wall(own_tables, wall, 1.2))
+		if mats_zone.has(wall):
+			clear.append(mats_zone[wall])
 		clear.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
 		var from: float = clear[0].y
 		for c: Vector2 in clear:
@@ -195,8 +218,12 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		for spot in pit_spots:
 			_box(hall, top_mat, Vector3(1.8, 0.04, 0.75), Vector3.ZERO, true).transform = spot * Transform3D(Basis(), Vector3(0, 0.74, 0))
 
+	_build_tables(own_tables)
+
 	# Race carpet ------------------------------------------------------------
-	carpet_rect = carpet_area(track_length, track_width, track_margins, rostrum_side)
+	# The carpet ends at the track's edge, under the downpipe: the gaps to the
+	# walls are bare floor.
+	carpet_rect = Rect2(0, 0, track_length, track_width)
 	var carpet_w := carpet_rect.size.x
 	var carpet_d := carpet_rect.size.y
 	# Photo colour, fibre detail, rubbered-in racing line (added once the
@@ -211,42 +238,80 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	carpet_mat.set_shader_parameter("brightness", CARPET_BRIGHTNESS)
 	carpet_mat.set_shader_parameter("photo_tile", CARPET_TILE)
 	carpet_mat.set_shader_parameter("fibre_tile", FIBRE_TILE)
-	carpet_mat.set_shader_parameter("roll_origin", -0.45)
+	carpet_mat.set_shader_parameter("roll_origin", 0.0)
 	carpet_mat.set_shader_parameter("roll_width", 2.0)
 	carpet_material = carpet_mat
 	var carpet := PlaneMesh.new()
 	carpet.size = Vector2(carpet_w, carpet_d)
 	ground.append(_mesh(hall, carpet, carpet_mat, Vector3(carpet_rect.get_center().x, 0, carpet_rect.get_center().y)))
 
-	# Low black edging boards around the carpet, except where there's only
-	# the wall: the others run up to it.
-	var edge_mat := _plain(Color8(0x1c, 0x1e, 0x22), 0.55)
-	var cap_mat := _plain(Color8(0xb8, 0xbe, 0xc6), 0.35, 0.7)
-	var board := func(side: String) -> bool: return margins[side].gap >= 0.3
-	var o := func(side: String) -> float: return 0.25 if board.call(side) else margins[side].gap + deep
-	var edges := Rect2(0, 0, track_length, track_width).grow_individual(o.call("left"), o.call("top"), o.call("right"), o.call("bottom"))
-	var mid := edges.get_center()
-	for e in [
-		["top", mid.x, edges.position.y, edges.size.x, 0.0],
-		["bottom", mid.x, edges.end.y, edges.size.x, 0.0],
-		["left", edges.position.x, mid.y, edges.size.y, PI / 2],
-		["right", edges.end.x, mid.y, edges.size.y, PI / 2],
-	]:
-		if not board.call(e[0]):
-			continue
-		var b := _box(hall, edge_mat, Vector3(e[3], 0.18, 0.025), Vector3(e[1], 0.09, e[2]), true)
-		b.rotation.y = e[4]
-		var c := _box(hall, cap_mat, Vector3(e[3], 0.012, 0.035), Vector3(e[1], 0.186, e[2]))
-		c.rotation.y = e[4]
-
-	_build_barriers(track)
+	_build_perimeter(track_length, track_width)
+	_build_barriers(_fitted(track.pipes, track_length, track_width))
 	_build_markers(track)
 	_build_start_line(track)
 	_build_grid(track)
-	_build_rostrum(placement, bay, steps, banner_text)
+	_build_rostrum(placement, bay, steps)
 	if props != null:
 		props.free()
 	return hall
+
+
+## The crash mats, side by side with their middle u along a wall.
+func _build_mats(club: ClubHall, wall: Transform3D, u: float, count: int) -> void:
+	var vinyl := _plain(Color8(0x1b, 0x4a, 0x9c), 0.36)
+	var trim := _plain(Color8(0x10, 0x2a, 0x5c), 0.5)
+	var mat := CrashMats.mesh()
+	var half := (count * CrashMats.LONG + (count - 1) * CrashMats.SPARE) / 2.0
+	mats_zone[wall] = Vector2(u - half - 0.1, u + half + 0.1)
+	var lean := CrashMats.LEAN
+	var h := CrashMats.HIGH / 2.0
+	var t := CrashMats.THICK / 2.0
+	for i in count:
+		# Their top back edges rest on the columns; the foam gives on the floor.
+		var group := Node3D.new()
+		group.name = "CrashMat%d" % (i + 1)
+		group.transform = wall * Transform3D(Basis(Vector3.RIGHT, -lean), Vector3(u - half + CrashMats.LONG / 2.0 + i * (CrashMats.LONG + CrashMats.SPARE),
+			h * cos(lean) + t * sin(lean) - 0.008, HallMargins.WALL_DEPTH + h * sin(lean) + t * cos(lean)))
+		hall.add_child(group)
+		_mesh(group, mat, vinyl, Vector3.ZERO)
+		# The cover's seams, round the edges of both faces, and its handles.
+		var x := CrashMats.LONG / 2.0 - 0.006
+		var y := h - 0.006
+		for z: float in [t - 0.006, -t + 0.006]:
+			var p := [Vector3(-x, -y, z), Vector3(x, -y, z), Vector3(x, y, z), Vector3(-x, y, z)]
+			for k in 4:
+				_tube(group, trim, 0.006, p[k], p[(k + 1) % 4])
+		for side: float in [-0.5, 0.5]:
+			_box(group, trim, Vector3(0.2, 0.012, 0.03), Vector3(side, h + 0.004, 0))
+
+
+## The stretches of a wall with any of these tables within reach of it.
+func _on_wall(tables: Array, wall: Transform3D, reach: float) -> Array:
+	var out: Array = []
+	for t in tables:
+		var h := PitTables.half(t)
+		var a := wall.affine_inverse() * Vector3(t.x - h.x, 0, t.y - h.y)
+		var b := wall.affine_inverse() * Vector3(t.x + h.x, 0, t.y + h.y)
+		if minf(a.z, b.z) < reach:
+			out.append(Vector2(minf(a.x, b.x) - 0.1, maxf(a.x, b.x) + 0.1))
+	return out
+
+
+## The tables placed one at a time (tools/blender/make_pit_table.py).
+func _build_tables(tables: Array) -> void:
+	if tables.is_empty():
+		return
+	var model := Assets.scene("res://assets/models/pit_table.glb")
+	if model == null:
+		return
+	for mi in Assets.meshes(model):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for t in tables:
+		var table := model.duplicate() as Node3D
+		table.position = Vector3(t.x, 0, t.y)
+		table.rotation.y = PI / 2.0 if t.turn == 90 else 0.0
+		hall.add_child(table)
+	model.free()
 
 
 func _tune_prop_materials(root: Node) -> void:
@@ -267,10 +332,103 @@ func _tune_prop_materials(root: Node) -> void:
 				m.set_surface_override_material(s, sm)
 
 
+# The perimeter: its outside is along the track's edges, with the lengths on
+# each side stopping short of the corners, where the L-pieces show. The last
+# length on a side is cut to fit (a 19 m side has four and a 2.8 m one).
+func _build_perimeter(track_length: float, track_width: float) -> void:
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_texture = Assets.texture(TEX + "downpipe/pipe_diff.jpg")
+	plastic.roughness = 0.38
+	plastic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var wood := StandardMaterial3D.new()
+	wood.albedo_texture = Assets.texture(TEX + "downpipe/pine_diff.jpg")
+	wood.roughness = 0.8
+	var joint := _plain(Color8(0x55, 0x54, 0x50), 0.8)
+	var h := PIPE / 2.0
+	var count := 0
+	for side in [[Vector2(0, h), Vector2(1, 0), track_length], [Vector2(track_length - h, 0), Vector2(0, 1), track_width],
+			[Vector2(track_length, track_width - h), Vector2(-1, 0), track_length], [Vector2(h, track_width), Vector2(0, -1), track_width]]:
+		var from: Vector2 = side[0]
+		var along: Vector2 = side[1]
+		var turn := -along.angle()
+		var lengths := pipe_lengths(side[2])
+		var at := PIPE
+		for i in lengths.size():
+			var size: float = lengths[i]
+			var mid := from + along * (at + size / 2.0)
+			# (a hair's gap where two lengths meet, with the joint inside showing)
+			var pipe := _mesh(hall, _beam_mesh(size - 0.003, PIPE, PIPE, PIPE_CORNER, PIPE_LENGTH, count * 0.37), plastic, Vector3(mid.x, 0, mid.y))
+			pipe.rotation.y = turn
+			pipe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			count += 1
+			at += size
+			if i < lengths.size() - 1:
+				var p := from + along * at
+				_box(hall, joint, Vector3(0.1, PIPE_WOOD, PIPE_WOOD), Vector3(p.x, h, p.y)).rotation.y = turn
+		# The L-piece at this side's start: one arm into this side's pipe and
+		# one (from the other side's face) into the last side's.
+		var spare := (PIPE - PIPE_WOOD) / 2.0
+		var across := Vector2(-along.y, along.x)
+		for arm in [[along, spare, 0.15, 0.0], [across, PIPE - spare, 0.15, 1.0]]:
+			var c: Vector2
+			var long: float = arm[2] - arm[1]
+			if arm[3] == 0.0:
+				c = from + along * (arm[1] + long / 2.0)
+			else:
+				c = from + along * h + across * (arm[1] + long / 2.0 - h)
+			var block := _box(hall, wood, Vector3(long, PIPE_WOOD, PIPE_WOOD), Vector3(c.x, h, c.y), true)
+			block.rotation.y = -(arm[0] as Vector2).angle()
+
+
+## The barrier pieces cut to fit inside the perimeter: one that reaches the
+## track's edge stops against the downpipe (just inside it, so a slanted end
+## leaves no gap) instead of coming out of the other side.
+static func _fitted(pipes: Array, track_length: float, track_width: float) -> Array:
+	var out: Array = []
+	var low := PIPE / 2.0
+	for pipe in pipes:
+		var a: Vector2 = pipe.a
+		var d: Vector2 = pipe.b - a
+		var from := 0.0
+		var to := 1.0
+		for side in [[a.x, d.x, track_length - low], [a.y, d.y, track_width - low]]:
+			if absf(side[1]) < 1e-9:
+				if side[0] < low or side[0] > side[2]:
+					to = -1.0
+				continue
+			var t0: float = (low - side[0]) / side[1]
+			var t1: float = (side[2] - side[0]) / side[1]
+			from = maxf(from, minf(t0, t1))
+			to = minf(to, maxf(t0, t1))
+		if to <= from:
+			continue
+		var cut: Dictionary = pipe.duplicate()
+		if from > 0.0:
+			cut.a = a + d * from
+		if to < 1.0:
+			cut.b = a + d * to
+			cut.oval = false # (its loop would be past the downpipe)
+		out.append(cut)
+	return out
+
+
+## The lengths of downpipe along a side this long: 4 m ones, then what's left,
+## between the corners.
+static func pipe_lengths(side: float) -> Array:
+	var out: Array = []
+	var left := side - 2.0 * PIPE
+	while left > PIPE_LENGTH + 0.005:
+		out.append(PIPE_LENGTH)
+		left -= PIPE_LENGTH
+	if left > 0.005:
+		out.append(left)
+	return out
+
+
 # Barrier pieces: square foam beams wrapped in glass-fibre filament tape,
 # screwed together, with a translucent strap loop ("woggle") on the end of
 # oval pieces.
-func _build_barriers(track) -> void:
+func _build_barriers(pipes: Array) -> void:
 	var barrier_mat := StandardMaterial3D.new()
 	barrier_mat.albedo_texture = Assets.texture(TEX + "tape/tape_diff.jpg")
 	barrier_mat.albedo_color = Color(1.35, 1.35, 1.35).linear_to_srgb()
@@ -295,7 +453,7 @@ func _build_barriers(track) -> void:
 
 	# Where piece ends meet, and in which directions the pieces leave.
 	var ends := {}
-	for pipe in track.pipes:
+	for pipe in pipes:
 		var a: Vector2 = pipe.a
 		var b: Vector2 = pipe.b
 		var seg_len := a.distance_to(b)
@@ -307,7 +465,7 @@ func _build_barriers(track) -> void:
 
 	var fixings: Array = []
 	var beam_index := 0
-	for pipe in track.pipes:
+	for pipe in pipes:
 		var a: Vector2 = pipe.a
 		var b: Vector2 = pipe.b
 		var full_length := a.distance_to(b)
@@ -396,20 +554,21 @@ func _extension(ends: Dictionary, p: Vector2, outward: Vector2) -> float:
 	return BEAM_W * 0.35
 
 
-## A square beam with rounded edges, lying along x, standing on y = 0.
-func _beam_mesh(length: float) -> ArrayMesh:
+## A square beam with rounded edges, lying along x, standing on y = 0. Its
+## texture goes once round it and covers `tile` metres along it.
+func _beam_mesh(length: float, wide := BEAM_W, high := BEAM_H, corner := BEAM_CORNER, tile := TAPE_TILE, shift := 0.0) -> ArrayMesh:
 	var section: Array = []
-	var hw := BEAM_W / 2.0
+	var hw := wide / 2.0
 	var corners := [
-		[hw - BEAM_CORNER, BEAM_CORNER, -PI / 2],
-		[hw - BEAM_CORNER, BEAM_H - BEAM_CORNER, 0.0],
-		[-hw + BEAM_CORNER, BEAM_H - BEAM_CORNER, PI / 2],
-		[-hw + BEAM_CORNER, BEAM_CORNER, PI],
+		[hw - corner, corner, -PI / 2],
+		[hw - corner, high - corner, 0.0],
+		[-hw + corner, high - corner, PI / 2],
+		[-hw + corner, corner, PI],
 	]
 	for c in corners:
 		for i in 5:
 			var ang: float = c[2] + (i / 4.0) * (PI / 2)
-			section.append(Vector2(c[0] + cos(ang) * BEAM_CORNER, c[1] + sin(ang) * BEAM_CORNER))
+			section.append(Vector2(c[0] + cos(ang) * corner, c[1] + sin(ang) * corner))
 	section.append(section[0])
 	var along := [0.0]
 	for i in range(1, section.size()):
@@ -422,7 +581,7 @@ func _beam_mesh(length: float) -> ArrayMesh:
 		var x: float = end * length / 2.0
 		for i in n:
 			var s: Vector2 = section[i]
-			st.set_uv(Vector2(along[i] / perimeter, x / TAPE_TILE))
+			st.set_uv(Vector2(along[i] / perimeter, shift + x / tile))
 			st.add_vertex(Vector3(x, s.y, s.x))
 	# Godot's front faces wind clockwise (three.js: anticlockwise), so each
 	# triangle of the web version is reversed.
@@ -437,11 +596,11 @@ func _beam_mesh(length: float) -> ArrayMesh:
 	for cap in [[-1.0, true], [1.0, false]]:
 		var start := 2 * n + (0 if cap[0] < 0 else n + 1)
 		var x: float = cap[0] * length / 2.0
-		st.set_uv(Vector2(0.5, x / TAPE_TILE))
-		st.add_vertex(Vector3(x, BEAM_H / 2.0, 0))
+		st.set_uv(Vector2(0.5, shift + x / tile))
+		st.add_vertex(Vector3(x, high / 2.0, 0))
 		for i in n:
 			var s: Vector2 = section[i]
-			st.set_uv(Vector2(0.5 + s.x / BEAM_W, x / TAPE_TILE + s.y / TAPE_TILE))
+			st.set_uv(Vector2(0.5 + s.x / wide, shift + (x + s.y) / tile))
 			st.add_vertex(Vector3(x, s.y, s.x))
 		for i in n - 1:
 			if cap[1]:
@@ -567,7 +726,7 @@ func _build_grid(track) -> void:
 
 
 # Driver rostrum: aluminium staging (Blender model) with a club banner.
-func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D, banner_text: String) -> void:
+func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D) -> void:
 	var group := Node3D.new()
 	group.name = "Rostrum"
 	group.position = Vector3(placement.x, 0, placement.y)
@@ -605,31 +764,23 @@ func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D, banner_te
 			for x in [-0.6, 0.6]:
 				_tube(group, alu, 0.024, Vector3(x, 0, z), Vector3(x, ROSTRUM_HEIGHT - 0.06, z))
 
-	# Banner on the front rail, facing the track; plain back.
-	var banner_w := minf(span * 0.6, 3.2)
+	# The club's banner on the front rail, facing the track; plain back
+	# (tools/make_club_banner.py draws it).
+	var size := Vector2(1.0, 400.0 / 2048.0) * minf(span * 0.6, 3.2)
 	var banner := QuadMesh.new()
-	banner.size = Vector2(banner_w, 0.42)
-	var banner_mat := _plain(Color8(0x12, 0x2a, 0x5c), 0.7)
+	banner.size = size
+	var banner_mat := _plain(Color(0.92, 0.92, 0.92), 0.6)
+	banner_mat.albedo_texture = Assets.texture(TEX + "banner/frome_banner.png")
+	banner_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	banner_mat.cull_mode = BaseMaterial3D.CULL_BACK
-	var front := _mesh(group, banner, banner_mat, Vector3(0.645, ROSTRUM_HEIGHT + 0.72, 0), false)
-	front.rotation.y = PI / 2
-	var back := _mesh(group, banner, _plain(Color8(0x2a, 0x2c, 0x2f), 0.8), Vector3(0.641, ROSTRUM_HEIGHT + 0.72, 0), false)
-	back.rotation.y = -PI / 2
-	var label := Label3D.new()
-	label.text = banner_text
-	label.font_size = 96
-	# A long name on a short rostrum is written smaller.
-	var name_width := ThemeDB.fallback_font.get_string_size(banner_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
-	label.pixel_size = minf(0.0025, banner_w * 0.94 / maxf(1.0, name_width))
-	label.outline_size = 0
-	label.modulate = Color(1, 1, 1)
-	label.shaded = true
-	label.double_sided = false
-	label.position = Vector3(0.648, ROSTRUM_HEIGHT + 0.72, 0)
-	label.rotation.y = PI / 2
-	label.width = banner_w / label.pixel_size
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	group.add_child(label)
+	# Printed vinyl catches more light than the hall's lamps give an upright.
+	banner_mat.emission_enabled = true
+	banner_mat.emission_texture = banner_mat.albedo_texture
+	banner_mat.emission_energy_multiplier = 0.3
+	# Tied to the outside of the rails, its top just under the top rail's.
+	var at := Vector3(0.685, ROSTRUM_HEIGHT + 0.99 - size.y / 2.0, 0)
+	_mesh(group, banner, banner_mat, at, false).rotation.y = PI / 2
+	_mesh(group, banner, _plain(Color8(0x2a, 0x2c, 0x2f), 0.8), at - Vector3(0.004, 0, 0), false).rotation.y = -PI / 2
 
 
 # --- Building blocks ---------------------------------------------------------

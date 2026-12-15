@@ -75,12 +75,31 @@ const TYRE_SIDE_FRICTION := 0.9
 const SLIDE_EPS := 0.05 # m/s: below this, friction fades to stop jitter
 ## Barriers: low beams and the taller fence (r 0.05), and posts/markers.
 const BEAM_HEIGHT := 0.066
-const FENCE_HEIGHT := 0.18
-## Outdoor tracks' fences, hoardings and water barriers: too tall to climb.
+const FENCE_HEIGHT := 0.1
+## The hall's walls, and outdoor tracks' fences, hoardings and water barriers: too tall to climb.
 const TALL_HEIGHT := 3.0
-const RESTITUTION := 0.3
-const SHELL_RESTITUTION := 0.2
-const FRICTION := 0.25
+## The barriers are thin PVC guttering and downpipe held down with velcro, and
+## the car's bumper and shell flex too. A light knock is nearly all elastic, so
+## the car springs off; a harder one (GIVE_SPEED is half way, m/s into the
+## barrier) also shoves the barrier a few mm along its velcro and creases the
+## shell, which soaks energy up. Plastic slides along plastic easily, tyre
+## sidewalls less so.
+const LIGHT_BOUNCE := 0.8
+const HARD_BOUNCE := 0.45
+const GIVE_SPEED := 2.5
+const SHELL_SCRAPE := 0.10
+const TYRE_SCRAPE := 0.14
+## How high up the car a knock pushes, as a share of the contact's height from
+## the centre of mass. A light one is taken by the shell and rolls the car away
+## from the barrier (well over true, so it shows); in a harder one
+## (LIFT_SPEED is half way) the shell folds and the low bumper and chassis
+## carry the load, which keeps cars from flipping at every big hit.
+const LIGHT_LIFT := 2.6
+const HARD_LIFT := 0.0
+const LIFT_SPEED := 2.0
+## Tall walls (brick, boards) neither give nor slide like that.
+const WALL_BOUNCE := 0.25
+const WALL_FRICTION := 0.25
 ## Corner markers: rubber dishes 30 cm across and 10 mm high, flush with the
 ## carpet at the rim, a shallow parabola to the middle. Cars drive over them.
 const BUMP_RADIUS := 0.15
@@ -795,7 +814,7 @@ static func _integrate_orientation(car: State, dt: float) -> void:
 static func barrier_height(radius: float) -> float:
 	if absf(radius - 0.05) < 1e-6:
 		return FENCE_HEIGHT
-	# Outdoor tracks only (see OutdoorTrack): tall walls and solids.
+	# The hall's walls, and outdoor tracks' (see OutdoorTrack) tall walls and solids.
 	if absf(radius - 0.04) < 1e-6 or radius >= 0.1:
 		return TALL_HEIGHT
 	return BEAM_HEIGHT
@@ -831,7 +850,7 @@ static func resolve_collisions(car: State, colliders) -> void:
 		var mnx := 0.0
 		var mny := 0.0
 		var mnz := 0.0
-		var me := 0.0
+		var mmu := 0.0
 		for si in car.sph.size() / 4:
 			var sx := car.sph[si * 4]
 			var sy := car.sph[si * 4 + 1]
@@ -887,7 +906,7 @@ static func resolve_collisions(car: State, colliders) -> void:
 			mnx += nx * pen
 			mny += ny * pen
 			mnz += nz * pen
-			me += (SHELL_RESTITUTION if si < 7 else RESTITUTION) * pen
+			mmu += (SHELL_SCRAPE if si < 7 else TYRE_SCRAPE) * pen
 		if w <= 0.0:
 			continue
 		var nl := sqrt(mnx * mnx + mny * mny + mnz * mnz)
@@ -899,7 +918,7 @@ static func resolve_collisions(car: State, colliders) -> void:
 		car.x += mnx * max_pen
 		car.y += mny * max_pen
 		car.z -= mnz * max_pen
-		_barrier_impulse(car, R, mx / w, my / w, mz / w, mnx, mny, mnz, me / w)
+		_barrier_impulse(car, R, mx / w, my / w, mz / w, mnx, mny, mnz, mmu / w, top >= TALL_HEIGHT)
 
 
 ## The closest point (x, y) of a segment or circle centre to (px, py).
@@ -917,13 +936,20 @@ static func _closest(segs: PackedFloat64Array, circs: PackedFloat64Array, is_seg
 	return [ax + abx * t, ay + aby * t]
 
 
-static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: float, az: float, nx: float, ny: float, nz: float, e: float) -> void:
+static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: float, az: float, nx: float, ny: float, nz: float, mu: float, wall: bool) -> void:
+	if not wall and nz > -0.5: # (not landing on top of it)
+		var into := ((car.vx - car.yawRate * ay) * nx + (car.vy + car.yawRate * ax) * ny) / LIFT_SPEED
+		az *= HARD_LIFT + (LIGHT_LIFT - HARD_LIFT) / (1.0 + into * into)
 	var pvx := car.vx + car.wy * az - car.yawRate * ay
 	var pvy := car.vy + car.yawRate * ax - car.wx * az
 	var pvz := -car.vz + car.wx * ay - car.wy * ax
 	var vn := pvx * nx + pvy * ny + pvz * nz
 	if vn >= 0.0:
 		return
+	var hard := (vn / GIVE_SPEED) * (vn / GIVE_SPEED)
+	var e := WALL_BOUNCE if wall else HARD_BOUNCE + (LIGHT_BOUNCE - HARD_BOUNCE) / (1.0 + hard)
+	if wall:
+		mu = WALL_FRICTION
 	var j := -(1.0 + e) * vn / _inv_mass_along(R, ax, ay, az, nx, ny, nz)
 	var jx := j * nx
 	var jy := j * ny
@@ -937,7 +963,7 @@ static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: f
 		var tx := tvx / vt
 		var ty := tvy / vt
 		var tz := tvz / vt
-		var jt := minf(vt / _inv_mass_along(R, ax, ay, az, tx, ty, tz), FRICTION * j)
+		var jt := minf(vt / _inv_mass_along(R, ax, ay, az, tx, ty, tz), mu * j)
 		jx -= jt * tx
 		jy -= jt * ty
 		jz -= jt * tz
@@ -951,7 +977,7 @@ static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: f
 # points (momentum is conserved), with the spin each impulse gives each car
 # in all three axes: a wheel striking another car's side above its centre of
 # mass can roll it over. Polycarbonate shells over foam bumpers give a soft
-# knock: much less bounce than a barrier, and the shells grip a little as
+# knock: less bounce than a barrier, and the shells grip a little as
 # they rub. The tyres (step_car) then fight the sideways slide.
 
 const CAR_RESTITUTION := 0.2

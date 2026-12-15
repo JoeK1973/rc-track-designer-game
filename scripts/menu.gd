@@ -13,6 +13,7 @@ const EventPage = preload("res://scripts/event_page.gd")
 const ResultsPage = preload("res://scripts/results_page.gd")
 const LeaderboardPage = preload("res://scripts/leaderboard_page.gd")
 const OptionsPage = preload("res://scripts/options_page.gd")
+const LapTimesPage = preload("res://scripts/lap_times_page.gd")
 const Assets = preload("res://scripts/assets.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const Version = preload("res://scripts/version.gd")
@@ -59,6 +60,7 @@ var _event: EventPage
 var _results: ResultsPage
 var _leaderboard: LeaderboardPage
 var _options: OptionsPage
+var _lap_times: LapTimesPage
 var _pause_restart: Button
 var _pause_main: Button
 var _pause_room: Button
@@ -167,6 +169,9 @@ func _ready() -> void:
 		if what == "back":
 			back())
 	_add_page(stack, "leaderboard", _leaderboard)
+	_lap_times = LapTimesPage.new()
+	_lap_times.request.connect(func(_what: String, _arg) -> void: back())
+	_add_page(stack, "lap_times", _lap_times)
 	_show_page("home")
 
 
@@ -495,6 +500,8 @@ func _on_single_request(what: String, arg) -> void:
 			go("signin")
 		"setup":
 			go("setup")
+		"lap_times":
+			_go_lap_times()
 		"leaderboard":
 			_leaderboard.client = client
 			go("leaderboard")
@@ -503,6 +510,11 @@ func _on_single_request(what: String, arg) -> void:
 			action.emit("online_host", arg)
 		_:
 			action.emit(what, arg)
+
+
+func _go_lap_times() -> void:
+	go("lap_times")
+	_lap_times.refresh()
 
 
 # --- Multiplayer ---------------------------------------------------------------------
@@ -597,6 +609,7 @@ func _build_pause(p: VBoxContainer) -> void:
 	r = _row(p)
 	_button("Setup sheet…", func() -> void: go("setup"), r)
 	_button("Options…", func() -> void: go("options"), r)
+	_button("Lap times…", _go_lap_times, r)
 	r = _row(p)
 	_pause_room = _button("Room…", func() -> void: go("multi"), r)
 	_pause_restart = _button("Restart session", func() -> void: action.emit("restart", null), r)
@@ -619,6 +632,7 @@ func _build_results(p: VBoxContainer) -> void:
 	p.add_child(_results_detail)
 	var r := _row(p)
 	_button("Drive again", func() -> void: action.emit("restart", null), r)
+	_button("Save lap times…", _go_lap_times, r)
 	_button("Single player", func() -> void:
 		action.emit("main_menu", null)
 		go("single"), r)
@@ -701,6 +715,8 @@ func refresh(s: Dictionary) -> void:
 	if s.has("setup"):
 		_pages.setup.set_setup(s.setup)
 	_single.local_tracks = s.tracks
+	_single.designs = s.get("designs", [])
+	_lap_times.log_ = s.lap_log
 	if s.has("prefs"):
 		_single.prefs = s.prefs.duplicate()
 	_single.refresh()

@@ -10,19 +10,24 @@ const CarSetup = preload("res://scripts/car_setup.gd")
 const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
-const HallMargins = preload("res://scripts/hall_margins.gd")
+const HallBoards = preload("res://scripts/hall_boards.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
 const Menu = preload("res://scripts/menu.gd")
 const CarAudio = preload("res://scripts/car_audio.gd")
-const TimingBoard = preload("res://scripts/timing_board.gd")
+const InfoBoard = preload("res://scripts/info_board.gd")
+const RaceTv = preload("res://scripts/race_tv.gd")
+const RaceVoice = preload("res://scripts/race_voice.gd")
+const Announcer = preload("res://scripts/online/announcer.gd")
+const RaceBoard = preload("res://scripts/online/race_board.gd")
 const TibshelfBoard = preload("res://scripts/tibshelf_board.gd")
 const RaceLights = preload("res://scripts/race_lights.gd")
 const GroundBake = preload("res://scripts/ground_bake.gd")
 const FirebaseClient = preload("res://scripts/firebase_client.gd")
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const OnlineRace = preload("res://scripts/online/online_race.gd")
+const RaceEvent = preload("res://scripts/online/race_event.gd")
 const Designer = preload("res://scripts/designer/designer.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
 const Ghost = preload("res://scripts/ghost.gd")
@@ -32,6 +37,8 @@ const CarpetWear = preload("res://scripts/carpet_wear.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 const TripleScreen = preload("res://scripts/triple_screen.gd")
+const LapLog = preload("res://scripts/lap_log.gd")
+const RaceHud = preload("res://scripts/race_hud.gd")
 const Version = preload("res://scripts/version.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const LiveryViewer = preload("res://scripts/livery_viewer.gd")
@@ -64,14 +71,25 @@ var xr_cam: XRCamera3D
 var left_ctrl: XRController3D
 var right_ctrl: XRController3D
 var vr_hud: Label3D
-var hud: Label
+var hud: Label # the text one, on the desktop mirror in VR
+var race_hud: RaceHud # the monitor's: laps, clock and positions
 var fps_label: Label # the FPS counter (Options → Graphics), top right over everything
 var vr_fps: Label3D # the same in the headset: fixed to the view, up and to the right
 var _fps_timer := 0.0
 var toast_label: Label
 var help_label: Label
 var car_visual: CarVisual
-var board: TimingBoard
+## On the hall's walls, if the track has them (see HallBoards).
+var info_board: InfoBoard
+var race_tv: RaceTv
+var boards_timer := 0.0
+var board_clock := 0.0
+var voice: RaceVoice
+var announcer := Announcer.new()
+## Online, between an event's races: this driver isn't in the next one, so
+## their car is off the track.
+var sidelined := false
+var last_cross := -1.0 # race time (s) at our last line crossing (single player)
 ## Outdoor tracks: the club's scoreboard and the race lights box (else null).
 var club_board: TibshelfBoard
 var race_lights: RaceLights
@@ -130,6 +148,7 @@ var trail: Array = [] # [t, x, y]
 # Laps
 var lap_start = null
 var lap_valid := true
+var lap_whole := true # false: it began on a grid past the line, so it's short of a lap (no record)
 var last_lap = null
 var best_lap = null
 var laps := 0
@@ -147,6 +166,12 @@ var cam_position := Vector3.ZERO
 var cam_look := Vector3.ZERO
 var rig_yaw := 0.0
 var rostrum_eye := Vector3.ZERO
+var rostrum_middle := Vector3.ZERO # the eye's place in the middle of the rostrum
+## Where along the rostrum you stand: metres to the right of the middle, and
+## how far there you've got.
+var stand := 0.0
+var stand_now := 0.0
+var _stand_place := "" # the place last given out
 
 var hud_timer := 0.0
 var toast_timer := 0.0
@@ -184,14 +209,16 @@ const MSAA_MODES := {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport
 ## two keys (0 = none). Esc (pause / back) and F11 (fullscreen) are fixed.
 const KEY_ACTIONS := [["throttle", "Throttle"], ["brake", "Brake / reverse"], ["left", "Steer left"],
 	["right", "Steer right"], ["reset", "Reset car"], ["camera", "Change camera"], ["marshal", "Marshal"],
-	["line", "Racing line"], ["sound", "Mute sound"], ["help", "Show / hide help"], ["pause", "Pause"]]
-const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT],
-	"right": [KEY_D, KEY_RIGHT], "reset": [KEY_R, 0], "camera": [KEY_C, 0], "marshal": [KEY_SPACE, 0],
-	"line": [KEY_L, 0], "sound": [KEY_M, 0], "help": [KEY_H, 0], "pause": [KEY_TAB, 0]}
+	["line", "Racing line"], ["sound", "Mute sound"], ["help", "Show / hide help"], ["pause", "Pause"],
+	["stand_left", "Move left on the rostrum"], ["stand_right", "Move right on the rostrum"]]
+const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "left": [KEY_A, 0],
+	"right": [KEY_D, 0], "reset": [KEY_R, 0], "camera": [KEY_C, 0], "marshal": [KEY_SPACE, 0],
+	"line": [KEY_L, 0], "sound": [KEY_M, 0], "help": [KEY_H, 0], "pause": [KEY_TAB, 0],
+	"stand_left": [KEY_LEFT, 0], "stand_right": [KEY_RIGHT, 0]}
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "linear", "vr_scale": 1.0, "msaa": 2, "vr_runtime": "", "vr_drive": false, "volume": 1.0, "fullscreen": false, "show_fps": false,
+var settings := {"colour": "linear", "vr_scale": 1.0, "msaa": 2, "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false,
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -207,10 +234,13 @@ var session := {} # what Start was pressed with: {track, mode, minutes, speed_cl
 ## "countdown" → "running" → (timed) "final" (time's up, finishing the lap) → "done"
 var session_state := "running"
 var countdown := 0.0
+var start_pause := 0.0 # a race against the computer: the lights wait this long after 0
+var solo_order: Array = [] # ... and its finishing order (car numbers), for the announcer
 var go_time := 0.0
 var end_time := INF
 var lap_times: Array = []
 var lap_counted: Array = []
+var lap_log := LapLog.new() # every session's laps, for the Lap times page
 var current_track: Dictionary = {}
 const SESSION_TRACK_PATH := "user://cache/session_track.json"
 const VOLUMES := [1.0, 0.75, 0.5, 0.25, 0.0]
@@ -275,6 +305,8 @@ func _ready() -> void:
 	add_child(audio)
 	beeper = AudioStreamPlayer.new()
 	add_child(beeper)
+	voice = RaceVoice.new()
+	add_child(voice)
 	_apply_volume()
 	speed_class = settings.single.speed_class
 	var args := _args()
@@ -381,6 +413,11 @@ func _load_settings() -> void:
 			settings.colour = data.colour
 		if data.get("volume") is float:
 			settings.volume = clampf(data.volume, 0.0, 1.0)
+		if data.get("voice") is String:
+			settings.voice = data.voice
+		for k in ["say_laps", "say_best"]:
+			if data.get(k) is bool:
+				settings[k] = data[k]
 		if data.get("single") is Dictionary:
 			for k in settings.single:
 				if data.single.has(k) and typeof(data.single[k]) == typeof(settings.single[k]) or (settings.single[k] is int and data.single.get(k) is float):
@@ -406,6 +443,15 @@ func _load_settings() -> void:
 				var v = data.keys.get(k)
 				if v is Array and v.size() == 2:
 					settings.keys[k] = [int(v[0]), int(v[1])]
+			if not data.keys.has("stand_left"):
+				# The arrows steered until they moved you along the rostrum. Anyone
+				# who chose their own steering keys keeps them.
+				for k in [["left", KEY_A, KEY_LEFT, "stand_left"], ["right", KEY_D, KEY_RIGHT, "stand_right"]]:
+					if settings.keys[k[0]] == [k[1], k[2]]:
+						settings.keys[k[0]] = [k[1], 0]
+					for a in settings.keys:
+						if a != k[3] and settings.keys[a].has(k[2]):
+							settings.keys[k[3]] = [0, 0]
 		elif data.get("line_key") is float and not FIXED_KEYS.has(int(data.line_key)):
 			settings.keys.line = [int(data.line_key), 0] # the old single racing line key
 		if RacingLineView.STYLES.has(data.get("line_style")):
@@ -611,6 +657,7 @@ func _layout_hud() -> void:
 		return
 	var off := triple.centre_screen().position.x if triple != null and triple.active else 0.0
 	hud.position.x = 16 + off
+	race_hud.side = off
 	help_label.offset_left = 16 + off
 	help_label.offset_right = -off
 	fps_label.offset_left = -140 - off
@@ -631,6 +678,9 @@ func _apply_volume() -> void:
 	if audio != null:
 		audio.volume = float(settings.volume)
 		audio.set_enabled(not menu_open)
+	if voice != null:
+		voice.volume = float(settings.volume)
+		voice.choice = settings.voice
 
 
 func _apply_colour() -> void:
@@ -808,6 +858,9 @@ func _build_scene_graph() -> void:
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 6)
 	layer.add_child(hud)
+	race_hud = RaceHud.new()
+	race_hud.visible = false
+	layer.add_child(race_hud)
 	toast_label = Label.new()
 	toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toast_label.offset_top = 60
@@ -830,8 +883,8 @@ func _build_scene_graph() -> void:
 
 
 func _update_help_text() -> void:
-	help_label.text = "%s pause · %s throttle · %s brake · %s %s steer · %s marshal · %s reset · %s camera · %s racing line · %s sound · %s hide help\n" % [
-			_keys_text("pause", "Esc"), _keys_text("throttle"), _keys_text("brake"), _keys_text("left"), _keys_text("right"),
+	help_label.text = "%s pause · %s throttle · %s brake · %s %s steer · %s %s move on the rostrum · %s marshal · %s reset · %s camera · %s racing line · %s sound · %s hide help\n" % [
+			_keys_text("pause", "Esc"), _keys_text("throttle"), _keys_text("brake"), _keys_text("left"), _keys_text("right"), _keys_text("stand_left"), _keys_text("stand_right"),
 			_keys_text("marshal"), _keys_text("reset"), _keys_text("camera"), _keys_text("line"), _keys_text("sound"), _keys_text("help")] \
 		+ "Gamepad: RT throttle, LT brake, left stick steer, B reset, Y camera, Start pause\n" \
 		+ "VR: right trigger throttle, left trigger brake, stick steer, A/X reset, B camera, left Y pause"
@@ -1065,7 +1118,7 @@ func _menu_outdoor_tracks() -> Array:
 
 func _menu_state() -> Dictionary:
 	return {
-		"tracks": _design_tracks() + _menu_outdoor_tracks() + tracks, "track_index": track_index, "speed_class": speed_class,
+		"tracks": _menu_outdoor_tracks(), "designs": _design_tracks() + tracks, "track_index": track_index, "speed_class": speed_class,
 		"camera_mode": camera_mode, "cameras": VR_CAMERAS if in_vr else DESKTOP_CAMERAS,
 		"camera_labels": CAMERA_LABELS, "in_vr": in_vr, "xr_ready": _xr_ready(),
 		"colour": COLOUR_LABELS[settings.colour],
@@ -1087,6 +1140,8 @@ func _menu_state() -> Dictionary:
 		"vr_scale_value": float(settings.vr_scale), "vr_scales": VR_SCALES,
 		"msaa_value": int(settings.msaa), "msaa_levels": MSAA_LEVELS,
 		"volume_value": float(settings.volume),
+		"say_laps": settings.say_laps, "say_best": settings.say_best,
+		"voice": settings.voice, "voices": RaceVoice.voices(),
 		"runtimes": XrRuntimes.available(), "runtime_wanted": _wanted_runtime(), "runtime_default": _runtime_text_default(),
 		"line_style_key": settings.line_style, "line_styles": RacingLineView.STYLES, "line_style_labels": RacingLineView.STYLE_LABELS,
 		"bindings": bindings,
@@ -1097,6 +1152,7 @@ func _menu_state() -> Dictionary:
 		"prefs": settings.single,
 		"session_text": _session_text(),
 		"online": online != null,
+		"lap_log": lap_log,
 		"from_designer": from_designer,
 	}
 
@@ -1179,6 +1235,7 @@ func _on_menu_action(what: String, arg) -> void:
 				await _leave_room()
 				return
 			session_mode = "none"
+			voice.quiet()
 			record_track = ""
 			_clear_ai()
 			ghost_on = false
@@ -1258,6 +1315,18 @@ func _on_menu_action(what: String, arg) -> void:
 			settings.keys = DEFAULT_KEYS.duplicate(true)
 			_save_settings()
 			_update_help_text()
+			menu.refresh(_menu_state())
+		"voice":
+			settings.voice = str(arg)
+			_apply_volume()
+			_save_settings()
+			voice.say("2 minutes to the start of Heat 1", true)
+			menu.refresh(_menu_state())
+		"say_laps", "say_best":
+			settings[what] = bool(arg)
+			_save_settings()
+			if arg:
+				voice.lap("Fastest lap, 10.28" if what == "say_best" else "10.28")
 			menu.refresh(_menu_state())
 		"volume":
 			var vi := VOLUMES.find(float(settings.volume))
@@ -1368,7 +1437,7 @@ func _on_designer_request(what: String, arg) -> void:
 			menu._single.clear_online()
 
 
-## Designs saved by the designer, as tracks (listed under "This computer").
+## Designs saved by the designer, as tracks (listed under "My designs").
 func _design_tracks() -> Array:
 	var out: Array = []
 	for d in DesignStore.list():
@@ -1477,18 +1546,17 @@ func _build_world(track: Dictionary) -> void:
 	track_length = track.trackLength
 	track_width = track.trackWidth
 	rostrum_side = track.rostrum
-	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"))
+	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"), track.get("pitTables", []))
 	colliders = TrackColliders.new(built.segments, built.circles, built.bumps())
 
 	# Distance to the nearest barrier everywhere, for the marshal (on a thread).
 	field = LaneLine.new()
 	# Then the racing line, and the rubber it lays on the carpet.
 	field_thread = Thread.new()
-	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, HallBuilder.carpet_area(track_length, track_width, track.get("hallMargins"), rostrum_side)))
+	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, Rect2(0, 0, track_length, track_width)))
 
-	var banner: String = track.name.strip_edges().to_upper() if track.name.strip_edges() != "" else "RC TRACK SIM"
 	var builder := HallBuilder.new()
-	builder.build(world, built, track_length, track_width, rostrum_side, banner, track.get("hallMargins"))
+	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []))
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
 	var hb: Dictionary = builder.bounds
@@ -1518,32 +1586,38 @@ func _build_world(track: Dictionary) -> void:
 	car_visual.livery = settings.livery
 	world.add_child(car_visual)
 
-	# LED timing board just off the right-hand edge of the track, as seen from
-	# the rostrum, angled to face the drivers (as in the web sim).
-	board = TimingBoard.new()
-	world.add_child(board)
-	# Where the gap there is too small for it to stand in, or has pit tables,
-	# it hangs on the wall above the cars instead.
-	var gap: Dictionary = builder.margins[TrackGeometry.RIGHT_OF[rostrum_side]]
-	var on_wall: bool = gap.gap < 2.6 or gap.pitTables
-	board.build(track.name.strip_edges() if track.name.strip_edges() != "" else "RC Track Sim", not on_wall)
-	var fwd := Vector2(cos(placement.facing), sin(placement.facing))
-	var side := Vector2(-fwd.y, fwd.x)
-	var half_right := (absf(side.x) * track_length + absf(side.y) * track_width) / 2.0
-	var half_fwd := (absf(fwd.x) * track_length + absf(fwd.y) * track_width) / 2.0
-	# On the wall, one edge touches it and the other swings out towards them.
-	var board_scale := clampf(half_right / 3.0, 0.4, 1.0) if on_wall else 1.0
-	var out: float = gap.gap + HallMargins.WALL_DEPTH - 1.05 * board_scale if on_wall else 1.2
-	var bx := track_length / 2.0 + side.x * (half_right + out) - fwd.x * half_fwd * 0.4
-	var bz := track_width / 2.0 + side.y * (half_right + out) - fwd.y * half_fwd * 0.4
-	board.position = Vector3(bx, 2.24 - 1.24 * board_scale if on_wall else 0.0, bz)
-	board.rotation.y = atan2(-side.x, -side.y) + deg_to_rad(48.0) if on_wall else atan2(placement.x - bx, placement.y - bz)
-	board.scale = Vector3.ONE * board_scale
-	if on_wall:
-		# Over the track: no shadow on it, and out of the top-down camera's way.
-		for mi: GeometryInstance3D in board.find_children("*", "GeometryInstance3D", true, false):
-			mi.layers = HallBuilder.ROOF_LAYER
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The race information board and the TV, on the walls the track wants them.
+	info_board = null
+	race_tv = null
+	var spots := HallBoards.place(track.get("hallBoards"), rostrum_side, hb, builder.wall_clear)
+	for key in spots:
+		var spot: Dictionary = spots[key]
+		var b: Node3D
+		if key == "info":
+			info_board = InfoBoard.new()
+			b = info_board
+		else:
+			race_tv = RaceTv.new()
+			b = race_tv
+		world.add_child(b)
+		b.build()
+		# On a bracket, clear of the steel columns and whatever else sticks out.
+		var deep := 0.16
+		b.rotation.y = PI / 2.0 - spot.facing
+		b.position = Vector3(spot.x + cos(spot.facing) * deep, HallBoards.CENTRE, spot.y + sin(spot.facing) * deep)
+		var bracket := MeshInstance3D.new()
+		var arm := BoxMesh.new()
+		arm.size = Vector3(0.5, 0.5, deep)
+		bracket.mesh = arm
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color(0.03, 0.03, 0.035)
+		steel.roughness = 0.5
+		bracket.material_override = steel
+		bracket.position.z = -deep / 2.0
+		b.add_child(bracket)
+		for mi: GeometryInstance3D in b.find_children("*", "GeometryInstance3D", true, false):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # (the key light isn't really overhead)
+	boards_timer = 0.0
 
 	# Soft contact shadows on the floor and carpet from everything standing
 	# on them, baked on the GPU over the next few dozen frames.
@@ -1551,10 +1625,11 @@ func _build_world(track: Dictionary) -> void:
 	world.add_child(bake)
 	var ground: Array[MeshInstance3D] = builder.ground
 	bake.finished.connect(func(tex: Texture2D) -> void: _apply_ground_occlusion(ground, tex, hb))
-	bake.bake([builder.hall, board], hb)
+	bake.bake([builder.hall], hb)
 
 	var f: float = placement.facing
-	rostrum_eye = Vector3(placement.x + cos(f) * 0.45, rostrum_deck + 1.7, placement.y + sin(f) * 0.45)
+	rostrum_middle = Vector3(placement.x + cos(f) * 0.45, rostrum_deck + 1.7, placement.y + sin(f) * 0.45)
+	_take_place(true)
 
 	laps = 0
 	last_lap = null
@@ -1626,11 +1701,13 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	var f: float = placement.facing
 	# Right up to the front opening (its inside face is 0.85 m ahead of the
 	# placement): further back, the hut's end wall and roof fill the edges.
-	rostrum_eye = Vector3(placement.x + cos(f) * 0.75, rostrum_deck + rostrum_eye_raise + 1.7, placement.y + sin(f) * 0.75)
+	rostrum_middle = Vector3(placement.x + cos(f) * 0.75, rostrum_deck + rostrum_eye_raise + 1.7, placement.y + sin(f) * 0.75)
+	_take_place(true)
 
-	# The club's own scoreboard (on race control) instead of the hall's board,
+	# The club's own scoreboard (on race control) instead of the hall's boards,
 	# and the race lights box across the track from the rostrum.
-	board = null
+	info_board = null
+	race_tv = null
 	club_board = null
 	race_lights = null
 	gantry_lights = null
@@ -1644,13 +1721,31 @@ func _build_outdoor_world(track: Dictionary) -> void:
 		club_board.position = Vector3(float(sb.pos[0]), _ground_height(float(sb.pos[0]), float(sb.pos[1])) + float(sb.height), float(sb.pos[1]))
 		club_board.rotation.y = atan2(cos(sf), sin(sf))
 		club_board.translate_object_local(Vector3(0, 0, 0.005))
+	# The hall's race information board and TV, where the track has them.
+	var boards = outdoor.meta.get("boards")
+	if boards is Dictionary:
+		for key in boards:
+			var spot: Dictionary = boards[key]
+			var b: Node3D
+			if key == "info":
+				info_board = InfoBoard.new()
+				b = info_board
+			else:
+				race_tv = RaceTv.new()
+				b = race_tv
+			world.add_child(b)
+			b.build()
+			var bf := float(spot.facing)
+			b.position = Vector3(float(spot.pos[0]), float(spot.height), float(spot.pos[1]))
+			b.rotation.y = atan2(cos(bf), sin(bf))
+		boards_timer = 0.0
 	var lt = outdoor.meta.get("lights")
 	if lt is Dictionary:
 		race_lights = RaceLights.new()
 		world.add_child(race_lights)
 		race_lights.build()
 		var lf := float(lt.facing)
-		race_lights.position = Vector3(float(lt.pos[0]), _ground_height(float(lt.pos[0]), float(lt.pos[1])), float(lt.pos[1]))
+		race_lights.position = Vector3(float(lt.pos[0]), _ground_height(float(lt.pos[0]), float(lt.pos[1])) + float(lt.get("height", 0.0)), float(lt.pos[1]))
 		race_lights.rotation.y = atan2(cos(lf), sin(lf))
 	# the start gantry's lights work the same way
 	var gl = outdoor.meta.get("gantry_lights")
@@ -1733,7 +1828,7 @@ func _join_field_thread() -> void:
 	field_thread = null
 	if _wear_image != null and carpet_material != null:
 		carpet_material.set_shader_parameter("groove_tex", ImageTexture.create_from_image(_wear_image))
-		carpet_material.set_shader_parameter("groove_rect", _rect_vec(HallBuilder.carpet_area(track_length, track_width, current_track.get("hallMargins"), rostrum_side)))
+		carpet_material.set_shader_parameter("groove_rect", _rect_vec(Rect2(0, 0, track_length, track_width)))
 		carpet_material.set_shader_parameter("groove_strength", 1.0)
 	_wear_image = null
 
@@ -1785,7 +1880,9 @@ func _marshal() -> void:
 		if sim_time - p[0] <= 1.5:
 			travel = [car.x - p[1], car.y - p[2]]
 			break
-	var pose := field.marshal_pose(car.x, car.y, car.heading, travel)
+	# Facing the way the track goes, towards the racing line.
+	var line = ai_line if ai_line != null and ai_line_built == built and ai_line.ok else null
+	var pose := field.marshal_pose(car.x, car.y, car.heading, travel) if line == null else field.marshal_to_line(car.x, car.y, car.heading, line.points, outdoor == null)
 	car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
 	trail.clear()
 	# Being put back on the track doesn't count as crossing the line.
@@ -1819,15 +1916,25 @@ func _process(delta: float) -> void:
 	_update_session(dt)
 	if _update_race():
 		input = [0.0, 1.0, input[2]] # held on the grid until the lights go out
+	var out_now: bool = online != null and not race.active and not online.can_drive(online.self_id)
+	if out_now != sidelined:
+		sidelined = out_now
+		if not sidelined and online != null and not race.active:
+			_reset_car() # on the track again
+		cam_initialised = false
+	if sidelined:
+		_follow_leader()
+	_announce()
 	_update_remotes()
 	# The driving HUD only while driving (not behind the main menu).
 	var driving := session_mode != "none"
-	hud.visible = driving
+	hud.visible = driving and in_vr
+	race_hud.visible = driving and not in_vr and not menu_open
 	help_label.visible = driving and help_shown
-	vr_hud.visible = driving
+	vr_hud.visible = driving and in_vr
 	# The car waits while the menu is open, and on the grid until "GO".
 	# Online the race goes on while the menu is open (the car just coasts).
-	var watching: bool = race.active and race.watching
+	var watching: bool = (race.active and race.watching) or sidelined
 	var held := (menu_open and online == null) or session_state == "countdown" or session_mode == "none" or watching
 	accumulator = 0.0 if held else accumulator + dt
 	if menu_open and in_vr:
@@ -1840,7 +1947,7 @@ func _process(delta: float) -> void:
 		prev_quat = CarPhysics.view_quat(car)
 		CarPhysics.step_car(car, input[0], input[1], input[2], speed_class, PHYSICS_DT, colliders, derived)
 		if CarPhysics.update_tipped(car, PHYSICS_DT):
-			_toast("Marshal")
+			_marshal()
 		sim_time += PHYSICS_DT
 		_update_laps()
 		if ghost_on and lap_start != null:
@@ -1885,8 +1992,11 @@ func _process(delta: float) -> void:
 	if audio != null:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.maxSpeedFactor
 		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, float(setup.fdr), input[1], dt)
-	if board != null:
-		board.update_board(laps, last_lap, best_lap, null if lap_start == null else sim_time - lap_start, absf(car.forwardSpeed) * 3.6)
+	if info_board != null or race_tv != null:
+		boards_timer -= dt
+		if boards_timer <= 0.0:
+			boards_timer = 0.1
+			_update_boards()
 	if club_board != null or race_lights != null or gantry_lights != null:
 		club_board_timer -= dt
 		if club_board_timer <= 0.0:
@@ -1949,6 +2059,13 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if designer_open:
 		return
+	if event is InputEventKey and event.pressed and session_mode != "none" and not menu_open:
+		# (held down, it keeps going)
+		match _key_action(event.physical_keycode):
+			"stand_left":
+				_step_along(-1)
+			"stand_right":
+				_step_along(1)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE:
 			_menu_key()
@@ -2235,7 +2352,55 @@ static func _shortest_angle(from: float, to: float) -> float:
 	return d
 
 
+## One person's width on the rostrum (m), and how close to its ends you can stand.
+const STAND_STEP := 0.55
+const STAND_END := 0.4
+
+func _along(distance: float) -> Vector3:
+	return Vector3(-sin(placement.facing), 0, cos(placement.facing)) * distance
+
+
+func _stand_limit() -> float:
+	return maxf(0.0, float(placement.span) / 2.0 - STAND_END)
+
+
+## A step along the rostrum (the arrow keys): -1 left, 1 right.
+func _step_along(dir: int) -> void:
+	if camera_mode != "rostrum":
+		return
+	stand = clampf(stand + dir * STAND_STEP, -_stand_limit(), _stand_limit())
+
+
+## Your place on the rostrum: the middle, or in a room one of your own, with
+## everyone side by side in car order (the website's standPlace is the same).
+## It's given out again when who's there changes; until then you can move.
+func _take_place(fresh := false) -> void:
+	var ids: Array = []
+	if online != null:
+		ids = online.drivers if online.phase in ["countdown", "racing"] and online.drivers.has(online.self_id) \
+			else online.sorted_players().map(func(p) -> String: return p.id)
+	var at := ids.find(online.self_id) if online != null else -1
+	var place := "%d of %d" % [at, ids.size()]
+	if place == _stand_place and not fresh:
+		return
+	_stand_place = place
+	stand = stand_place(at, ids.size(), _stand_limit())
+	if fresh:
+		stand_now = stand
+		rostrum_eye = rostrum_middle + _along(stand_now)
+
+
+static func stand_place(at: int, count: int, limit: float) -> float:
+	if at < 0 or count < 2:
+		return 0.0
+	return (at - (count - 1) / 2.0) * minf(STAND_STEP * 1.3, 2.0 * limit / (count - 1))
+
+
 func _update_camera(dt: float) -> void:
+	_take_place()
+	if stand_now != stand:
+		stand_now = move_toward(stand_now, stand, dt * 3.0)
+		rostrum_eye = rostrum_middle + _along(stand_now)
 	var fx := cos(view_heading)
 	var fz := sin(view_heading)
 	# The ground under the car (outdoor tracks have hills and banking).
@@ -2270,7 +2435,7 @@ func _update_camera(dt: float) -> void:
 			# Stand at the front of the deck, just behind the rail, like a driver.
 			var f: float = placement.facing
 			var ahead := VR_EYE_HALL if outdoor == null else VR_EYE_OUTDOOR
-			origin.position = Vector3(placement.x + cos(f) * ahead, rostrum_deck + rostrum_eye_raise + eye_lift, placement.y + sin(f) * ahead)
+			origin.position = Vector3(placement.x + cos(f) * ahead, rostrum_deck + rostrum_eye_raise + eye_lift, placement.y + sin(f) * ahead) + _along(stand_now)
 			origin.rotation = Vector3(0, -f - PI / 2, 0)
 			vr_hud.visible = false
 		return
@@ -2336,11 +2501,21 @@ func _within_line(x: float, y: float) -> bool:
 	return t >= -0.05 and t <= 1.05
 
 
-## Seconds on this car's race clock: from the start signal or, in a rolling
-## start, from its own first crossing.
+## Seconds on this car's race clock: from the start signal or, in a heat,
+## from when it was called.
 func _race_clock() -> float:
 	var from: float = race.own_start if race.rolling else race.start_at
 	return (RoomConnection.now_ms() - from) / 1000.0
+
+
+## Practice: says the lap just done, if it's wanted (Options → Sound).
+func _speak_lap(time: float, is_best: bool) -> void:
+	var best: bool = settings.say_best and is_best
+	if not settings.say_laps and not best:
+		return
+	var minutes := floori(snappedf(time, 0.01) / 60.0)
+	var said := ("%d minute%s " % [minutes, "" if minutes == 1 else "s"] if minutes > 0 else "") + "%.2f" % (snappedf(time, 0.01) - minutes * 60.0)
+	voice.lap(("Fastest lap, " if best else "") + said)
 
 
 func _update_laps() -> void:
@@ -2352,26 +2527,27 @@ func _update_laps() -> void:
 			if lap_start == null:
 				lap_start = sim_time
 				lap_valid = true
-				if race.active and race.rolling and not race.watching and race.own_start < 0.0:
-					race.own_start = RoomConnection.now_ms() # this car's run starts now
+				lap_whole = true
 				if ghost_on:
 					ghost.begin_lap()
 				_line_crossed()
 			elif sim_time - lap_start > 2.0:
 				var time: float = sim_time - lap_start
 				if ghost_on:
-					if ghost.end_lap(time, lap_valid) and lap_valid:
-						_toast.call_deferred("New ghost · " + _format_time(time))
+					ghost.end_lap(time, lap_valid)
 					ghost.begin_lap()
 				lap_times.append(time)
 				lap_counted.append(lap_valid)
+				if not (race.active and race.finished): # (the slowing-down laps)
+					lap_log.add(time, lap_valid)
 				if lap_valid:
 					laps += 1
 					last_lap = time
+					last_cross = sim_time - go_time
 					var is_best: bool = best_lap == null or time < best_lap
 					if is_best:
 						best_lap = time
-					if record_track != "" and time < record_best and session_mode in ["open", "timed", "race"]:
+					if record_track != "" and lap_whole and time < record_best and session_mode in ["open", "timed", "race"]:
 						record_best = time
 						_save_record.call_deferred(record_track, speed_class, time)
 					if race.active and not race.finished and race.minutes > 0:
@@ -2380,31 +2556,20 @@ func _update_laps() -> void:
 							race.finished = true
 							online.finish(race.last_cross, laps)
 							_beep(1320.0, 0.8)
-							_toast("Finished! %d lap%s in %s" % [laps, "" if laps == 1 else "s", _format_time(race.last_cross)])
-						else:
-							_toast("Lap %d · %s" % [laps, _format_time(time)])
 					elif race.active and not race.finished and not race.watching:
 						race.last_cross = _race_clock()
 						if laps >= race.laps:
 							race.finished = true
 							online.finish(race.last_cross)
 							_beep(1320.0, 0.8)
-							_toast("Finished! " + _format_time(race.last_cross))
-						else:
-							var left: int = race.laps - laps
-							_toast(("Last lap" if left == 1 else "%d to go" % left) + " · " + _format_time(time))
 					elif session_mode == "race":
 						if laps >= race_laps and session_state != "done":
 							_finish_ai_race()
-						else:
-							var left := race_laps - laps
-							_toast(("Last lap" if left == 1 else "%d to go" % left) + " · " + _format_time(time))
-					else:
-						_toast(("Best lap " if is_best else "Lap ") + _format_time(time))
-				else:
-					_toast("Lap not counted")
+					if not race.active and session_mode != "race":
+						_speak_lap(time, is_best)
 				lap_start = sim_time
 				lap_valid = true
+				lap_whole = true
 				_line_crossed()
 		elif previous_side >= 0.0 and side < 0.0 and lap_start != null:
 			lap_valid = false
@@ -2425,6 +2590,10 @@ static func _format_time(seconds) -> String:
 
 func _update_hud() -> void:
 	var current = null if lap_start == null else sim_time - lap_start
+	if race_hud.visible:
+		race_hud.right_drop = 30.0 if fps_label.visible else 0.0
+		race_hud.show_state(_hud_state(current))
+	toast_label.offset_top = maxf(60.0, race_hud.below_clock() + 8.0) if race_hud.visible else 60.0
 	var timing := "Lap %s   Last %s   Best %s   Laps %d%s" % [
 		_format_time(current), _format_time(last_lap), _format_time(best_lap), laps,
 		"" if lap_valid else "  (cut)"]
@@ -2435,6 +2604,86 @@ func _update_hud() -> void:
 	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, CarPhysics.SPEED_CLASSES[speed_class].label,
 		CAMERA_LABELS[camera_mode], "   VR" if in_vr else ""]
 	vr_hud.text = "%s%.0f km/h\n%s\nBest %s" % [line + "\n" if line != "" else "", speed, _format_time(current), _format_time(best_lap)]
+
+
+## What the monitor's display shows (see race_hud.gd).
+func _hud_state(current) -> Dictionary:
+	var out := {"what": "", "time": "", "note": "", "driving": true, "laps": laps, "total": null,
+		"lap": _format_time(current), "last": _format_time(last_lap), "best": _format_time(best_lap), "valid": lap_valid,
+		"timing": built.has_start_line, "speed": absf(car.forwardSpeed) * 3.6,
+		"speed_class": CarPhysics.SPEED_CLASSES[speed_class].label, "places": []}
+	if not built.has_start_line:
+		out.note = "No start line: no lap timing"
+	if session_mode == "online":
+		if online != null:
+			_online_hud(out)
+		return out
+	var waiting := session_state == "countdown"
+	if waiting:
+		out.time = _clock_text(countdown)
+		out.note = "to the start" if countdown > 0.0 else "Stand by"
+	elif session_state != "done":
+		out.time = _elapsed_text(sim_time - go_time)
+	match session_mode:
+		"open":
+			out.what = "Open practice"
+		"timed":
+			out.what = "Timed practice · %d min" % session.minutes
+			if not waiting:
+				out.note = _left_text(end_time - sim_time)
+		"race":
+			out.what = "Race · %d laps" % race_laps
+			out.total = race_laps
+			out.places = _solo_cars().map(func(c) -> Dictionary:
+				return {"car": c.car, "name": c.name, "laps": c.laps, "finished": c.finished, "you": c.car == 1})
+	return out
+
+
+func _online_hud(out: Dictionary) -> void:
+	var now := RoomConnection.now_ms()
+	if race.active:
+		out.driving = not race.watching
+		out.total = race.laps if race.minutes <= 0 else null
+		out.what = "%s · %s" % [online.race_title if online.race_title != "" else "Race",
+			"%d min" % race.minutes if race.minutes > 0 else "%d laps" % race.laps]
+		if now < race.start_at:
+			out.time = _clock_text((online.count_to - now) / 1000.0)
+			out.note = "to the start" if now < online.count_to else "Stand by"
+		else:
+			var clock: float = (now - race.start_at) / 1000.0 if race.watching else maxf(0.0, _race_clock())
+			out.time = _elapsed_text(clock)
+			if race.finished:
+				out.note = "Finished"
+			elif race.rolling and not race.watching and now < race.release_at:
+				out.note = "Wait to be called"
+			elif race.minutes > 0:
+				out.note = _left_text(race.minutes * 60.0 - clock)
+		if race.watching:
+			out.note = "Watching" + (" · " + out.note if out.note != "" else "")
+	else:
+		out.driving = not sidelined
+		var until = online.next_left()
+		var due = online._next_due()
+		out.what = "Room %s" % online.connection.code
+		out.note = "Watching" if sidelined else "Practice"
+		if due != null and until != null:
+			out.what = "Next: " + RaceEvent.race_title(due)
+			out.time = _clock_text(until)
+			if online.next_held >= 0.0:
+				out.note += " · on hold"
+	if online.phase in ["countdown", "racing", "results"]:
+		out.places = online.standings.map(func(r) -> Dictionary:
+			return {"car": online._car_number(r.id), "name": r.name, "laps": int(r.laps), "finished": bool(r.finished), "you": bool(r.self)})
+
+
+static func _left_text(seconds: float) -> String:
+	return _clock_text(seconds) + " left" if seconds > 0.0 else "Finish this lap"
+
+
+## m:ss for a clock going up.
+static func _elapsed_text(seconds: float) -> String:
+	var s := maxi(0, floori(seconds))
+	return "%d:%02d" % [s / 60, s % 60]
 
 
 # --- Racing line on the carpet ------------------------------------------------------------
@@ -2505,6 +2754,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 		_build_world(cfg.track)
 	_reset_car()
 	_clear_ai()
+	voice.quiet()
 	record_track = ""
 	record_best = INF
 	if bool(cfg.get("leaderboard", false)) and client.is_signed_in():
@@ -2523,19 +2773,30 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	best_lap = null
 	lap_times = []
 	lap_counted = []
+	_begin_laps({"open": "Open practice", "timed": "Timed practice · %d min" % int(cfg.get("minutes", 0)), "race": "Race · %d laps" % race_laps}[session_mode])
+	last_cross = -1.0
 	end_time = INF
 	heat_no += 1
 	progress_log = {}
 	session_state = "countdown" if with_countdown else "running"
-	countdown = 3.0
+	# Timed practice is run like a heat and a race like a final: held on the
+	# line for the last 30 seconds, a final with a random pause at the end.
+	countdown = 3.0 if session_mode == "open" else 30.0
+	start_pause = 0.0
+	solo_order = []
+	if session_mode == "race":
+		start_pause = randf_range(OnlineRace.FINAL_PAUSE_MS[0], OnlineRace.FINAL_PAUSE_MS[1]) / 1000.0 - OnlineRace.FINAL_BEEPS_END_MS / 1000.0
 	if not with_countdown:
 		go_time = sim_time
 		if session_mode == "timed":
 			end_time = go_time + cfg.minutes * 60.0
 	_set_menu(false)
-	if with_countdown:
+	if with_countdown and session_mode == "open":
 		_beep(880.0, 0.15)
-		_toast("3")
+
+
+func _begin_laps(what: String) -> void:
+	lap_log.begin(what, str(current_track.get("name", "")), CarPhysics.SPEED_CLASSES[speed_class].label)
 
 
 func _update_session(dt: float) -> void:
@@ -2544,7 +2805,7 @@ func _update_session(dt: float) -> void:
 	if session_state == "countdown":
 		var before := ceili(countdown)
 		countdown -= dt
-		if countdown <= 0.0:
+		if countdown <= -start_pause:
 			session_state = "running"
 			go_time = sim_time
 			end_time = go_time + session.minutes * 60.0 if session_mode == "timed" else INF
@@ -2553,18 +2814,17 @@ func _update_session(dt: float) -> void:
 				# the first crossing completes lap 1.
 				if ai_grid_ahead:
 					lap_start = sim_time
+					lap_whole = false
 				for d in ai_cars:
 					if d.grid_ahead:
 						d.lap_start = sim_time
-			_beep(1320.0, 0.5)
-			_toast("GO!")
-		elif ceili(countdown) != before:
+			if session_mode == "open": # (the announcer does the others)
+				_beep(1320.0, 0.5)
+		elif session_mode == "open" and ceili(countdown) != before:
 			_beep(880.0, 0.15)
-			_toast(str(ceili(countdown)))
 	elif session_state == "running" and sim_time >= end_time:
 		session_state = "final"
 		_beep(1100.0, 0.25)
-		_toast("Time! Finish your lap")
 
 
 ## The car crossed the start/finish line (forwards).
@@ -2590,11 +2850,11 @@ func _session_text() -> String:
 			if race.active and race.watching:
 				var what: String = online.race_title if online.race_title != "" else "The race"
 				if now < race.start_at:
-					return "%s starts in %d · watching" % [what, ceili((race.start_at - now) / 1000.0)]
+					return "%s %s · watching" % [what, _until_start(now)]
 				return "Watching %s" % what + (" · %s left" % _clock_text(race.minutes * 60.0 - (now - race.start_at) / 1000.0) if race.minutes > 0 else "")
 			if race.active:
 				if now < race.start_at:
-					return "Race starts in %d" % ceili((race.start_at - now) / 1000.0)
+					return "%s %s" % [online.race_title if online.race_title != "" else "Race", _until_start(now)]
 				var position := 0
 				for i in online.standings.size():
 					if online.standings[i].self:
@@ -2602,13 +2862,18 @@ func _session_text() -> String:
 				var count: int = maxi(1, online.standings.size())
 				if race.finished:
 					return "Finished P%d of %d" % [position, count]
-				if race.rolling and race.own_start < 0.0:
-					return "Wait to be called" if now < race.release_at else "Go! Your run starts at the line"
+				if race.rolling and now < race.release_at:
+					return "Wait to be called"
 				if race.minutes > 0:
 					var left: float = race.minutes * 60.0 - _race_clock()
 					return "P%d of %d · %d lap%s · %s" % [position, count, laps, "" if laps == 1 else "s",
 						(_clock_text(left) + " left") if left > 0.0 else "finish this lap"]
 				return "P%d of %d · Lap %d/%d" % [position, count, mini(laps + 1, race.laps), race.laps]
+			var until = online.next_left()
+			var due = online._next_due()
+			if due != null and until != null:
+				return "%s in %s%s · %s" % [RaceEvent.race_title(due), _clock_text(until), " (on hold)" if online.next_held >= 0.0 else "",
+					"watching" if sidelined else "practice"]
 			match online.phase:
 				"results":
 					return "Room %s · results" % online.connection.code
@@ -2617,14 +2882,14 @@ func _session_text() -> String:
 			return "Open practice" if session_state != "countdown" else "Get ready…"
 		"race":
 			if session_state == "countdown":
-				return "Race · get ready…"
+				return "Race · starts in %s" % _clock_text(countdown) if countdown > 0.0 else "Race · stand by"
 			if session_state == "done":
 				return "Race · finished"
 			return "P%d of %d · Lap %d/%d" % [_race_position(), ai_cars.size() + 1, mini(laps + 1, race_laps), race_laps]
 		"timed":
 			match session_state:
 				"countdown":
-					return "Timed practice · get ready…"
+					return "Timed practice · starts in %s" % _clock_text(countdown)
 				"running":
 					var left := maxf(0.0, end_time - sim_time)
 					return "Timed practice · %d:%02d left" % [floori(left / 60.0), floori(fmod(left, 60.0))]
@@ -2633,6 +2898,83 @@ func _session_text() -> String:
 				"done":
 					return "Timed practice · finished"
 	return ""
+
+
+## "starts in 0:12", then (a final's random pause) "stand by".
+func _until_start(now: float) -> String:
+	return "starts in %s" % _clock_text((online.count_to - now) / 1000.0) if now < online.count_to else "· stand by"
+
+
+## Race control's voice and beeps: an online event's races, timed practice and
+## races against the computer (you are car 1, the computer's cars 2 on).
+func _announce() -> void:
+	var now = null
+	if online != null:
+		now = online.announcement()
+	elif session_mode == "timed" and not menu_open:
+		var going := session_state != "countdown"
+		now = {"id": "solo%d" % heat_no, "name": "timed practice", "kind": "solo", "gap": 30.0,
+			"left": null if going else countdown, "since": sim_time - go_time if going else null,
+			"minutes": session.minutes, "order": [1], "standings": [1], "finished": [], "over": null}
+	elif session_mode == "race" and (not menu_open or session_state == "done"):
+		var going := session_state != "countdown"
+		var id := "solo%d" % heat_no
+		var finished := []
+		for i in ai_cars.size():
+			if ai_cars[i].finished:
+				finished.append(i + 2)
+		now = {"id": id, "name": "the race", "kind": "final", "gap": 30.0,
+			"left": null if going else countdown, "since": sim_time - go_time if going else null,
+			"minutes": 0, "order": [], "standings": [], "finished": finished,
+			"over": {"id": id, "order": solo_order} if session_state == "done" else null}
+	if now != null:
+		voice.play(announcer.tick(now))
+
+
+## The race information board and the TV (about ten times a second).
+func _update_boards() -> void:
+	var state: Dictionary = online.board_state() if online != null else _solo_board()
+	if info_board != null:
+		info_board.show_state(state)
+	if race_tv != null:
+		race_tv.show_state(state)
+
+
+## The same for single player: you are car 1, the computer's cars 2 on.
+func _solo_board() -> Dictionary:
+	var out := {"timer": null, "number": 0, "round": 0, "laps": 0, "title": str(current_track.get("name", "")), "caption": "", "rows": []}
+	if session_mode == "none":
+		return out
+	var waiting := session_state == "countdown"
+	match session_mode:
+		"open":
+			out.caption = "Open practice"
+		"timed":
+			out.caption = "Timed practice · %d min" % session.minutes
+		"race":
+			out.caption = "Race · %d laps" % race_laps
+	if session_state != "done":
+		board_clock = ceilf(maxf(0.0, countdown)) if waiting else sim_time - go_time
+	out.timer = board_clock
+	var cars := _solo_cars()
+	out.laps = cars.reduce(func(most: int, c) -> int: return maxi(most, int(c.laps)), 0)
+	out.rows = RaceBoard.rows(cars, session.minutes * 60.0 if session_mode == "timed" else 0.0)
+	return out
+
+
+## You and the computer's cars, in race order.
+func _solo_cars() -> Array:
+	var cars := [{"id": "1", "car": 1, "name": _driver_name() if client.is_signed_in() else "You", "laps": laps, "cross": last_cross if laps > 0 else -1.0,
+		"best": best_lap if best_lap != null else -1.0, "at": 0.0, "finished": session_state == "done"}]
+	if not ai_cars.is_empty() and ai_line != null:
+		cars[0].at = 1.0e6 - last_cross if session_state == "done" else _progress(car, laps, lap_start != null)
+		for i in ai_cars.size():
+			var d = ai_cars[i]
+			cars.append({"id": str(i + 2), "car": i + 2, "name": d.name, "laps": d.laps, "cross": d.last_cross,
+				"best": d.best_lap if d.best_lap != null else -1.0, "finished": d.finished,
+				"at": 1.0e6 - d.finish_time if d.finished else _progress(d.car, d.laps, d.lap_start != null, d.index)})
+		cars.sort_custom(func(a, b) -> bool: return a.at > b.at)
+	return cars
 
 
 ## A short start-light beep.
@@ -2675,6 +3017,8 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"trackWidth": float(t.trackWidth),
 		"rostrum": t.rostrum,
 		"hallMargins": t.get("hallMargins"),
+		"hallBoards": t.get("hallBoards"),
+		"pitTables": t.get("pitTables", []),
 		"directionArrow": {"x": float(arrow.x), "y": float(arrow.y), "rotation": float(arrow.rotation)} if arrow is Dictionary else null,
 		"startLine": TrackGeometry.clean_start_line(t.get("startLine")),
 		"gridPositions": TrackGeometry.clean_grid(t.get("gridPositions")),
@@ -2741,7 +3085,12 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	add_child(online)
 	online.setup(conn, client.uid, my_name, _room_track(track))
 	online.race_start.connect(_on_race_start)
-	online.lobby.connect(func() -> void: race.active = false)
+	online.lobby.connect(func() -> void:
+		if race.active and race.watching:
+			_reset_car()
+		if race.active:
+			_begin_laps("Online practice")
+		race.active = false)
 	online.changed.connect(_on_online_changed)
 	online.event_save.connect(_save_event)
 	_last_phase = online.phase
@@ -2756,6 +3105,7 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	laps = 0
 	last_lap = null
 	best_lap = null
+	_begin_laps("Online practice")
 
 
 func _leave_room() -> void:
@@ -2764,6 +3114,8 @@ func _leave_room() -> void:
 	var leaving := online
 	online = null
 	race.active = false
+	sidelined = false
+	voice.quiet()
 	for id in remotes.keys():
 		_free_remote(id)
 	if colliders != null:
@@ -2808,8 +3160,10 @@ func _on_race_start(slot: int, start_at_local: float, race_laps: int, race_minut
 	var release: float = start_at_local + (slot * StartSpots.RELEASE_SECONDS * 1000.0 if online.rolling else 0.0)
 	race = {"active": true, "start_at": start_at_local, "laps": race_laps, "minutes": race_minutes, "last_cross": -1.0,
 		"finished": false, "go": false, "count": 0, "watching": false, "time_up": false, "rolling": online.rolling,
-		"release_at": release, "own_start": -1.0, "ahead": spots.ahead[slot], "released": slot == 0}
+		"release_at": release, "own_start": release, "ahead": spots.ahead[slot], "released": slot == 0}
 	cam_initialised = false
+	_begin_laps("%s · %s" % [online.race_title if online.race_title != "" else "Race",
+		"%d min" % race_minutes if race_minutes > 0 else "%d laps" % race_laps])
 	_set_menu(false)
 
 
@@ -2817,6 +3171,9 @@ func _on_online_changed() -> void:
 	if online == null:
 		return
 	if online.phase == "results" and _last_phase != "results":
+		if race.active and not race.watching:
+			lap_log.finish(online.standings.map(func(r) -> Dictionary:
+				return {"name": r.name, "laps": int(r.laps), "time": float(r.time) if r.get("time") != null else 0.0, "best": float(r.best), "you": bool(r.self)}))
 		_set_menu(true, "home")
 		menu.go("multi")
 		if online.event != null:
@@ -2845,34 +3202,34 @@ func _update_race() -> bool:
 		return false
 	if online == null or online.phase not in ["countdown", "racing"]:
 		race.active = false
+		if race.watching:
+			_reset_car() # (it was on the leader)
+		_begin_laps("Online practice")
 		return false
 	var now := RoomConnection.now_ms()
 	if now < race.start_at:
 		var secs := ceili((race.start_at - now) / 1000.0)
-		if secs <= 3 and secs != race.count:
+		if online.race_index < 0 and secs <= 3 and secs != race.count: # (the announcer does an event's)
 			race.count = secs
 			_beep(880.0, 0.15)
-			_toast(str(secs))
 		return true
 	if not race.go:
 		race.go = true
 		online.mark_racing()
-		_beep(1320.0, 0.5)
-		_toast("Wait to be called" if race.rolling and not race.released and not race.watching else "GO!")
+		if online.race_index < 0:
+			_beep(1320.0, 0.5)
 		if race.ahead and not race.watching:
 			lap_start = sim_time # from the grid past the line: the clock runs from now
+			lap_whole = false
 	if race.rolling and not race.watching and not race.released:
 		if now < race.release_at:
 			return true
 		race.released = true
-		_beep(1320.0, 0.4)
-		_toast("GO!")
 	var run_from: float = race.own_start if race.rolling else race.start_at
 	if race.minutes > 0 and not race.time_up and run_from >= 0.0 and now - run_from >= race.minutes * 60000.0:
 		race.time_up = true
 		if not race.watching:
 			_beep(990.0, 0.6)
-			_toast("Time's up: finish this lap")
 	if race.watching:
 		_follow_leader()
 		return true
@@ -2907,7 +3264,7 @@ func _start_spots(count: int, rolling: bool) -> Dictionary:
 		return {"poses": StartSpots.queue_poses(field, built, count), "ahead": _repeat(false, count)}
 	var grid := StartSpots.grid_poses(field, built, count)
 	if not grid.is_empty():
-		return {"poses": grid, "ahead": grid.map(_is_past_line) if built.own_grid else _repeat(true, count)}
+		return {"poses": grid, "ahead": grid.map(_is_past_line) if built.own_grid or not built.grid_marks.is_empty() else _repeat(true, count)}
 	var poses: Array = []
 	for i in count:
 		poses.append(_grid_pose(i))
@@ -3044,6 +3401,9 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		d.grid_ahead = spots.ahead[i]
 		d.car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
 		d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
+		# (drawn in its place on the grid until the start)
+		d.prev_o = CarPhysics.view_origin(d.car)
+		d.prev_q = CarPhysics.view_quat(d.car)
 		d.previous_side = _line_side(d.car.x, d.car.y)
 		var visual := CarVisual.new()
 		visual.livery = d.livery
@@ -3101,8 +3461,11 @@ func _step_ai(dt: float) -> void:
 		d.prev_o = CarPhysics.view_origin(d.car)
 		d.prev_q = CarPhysics.view_quat(d.car)
 		CarPhysics.step_car(d.car, d.ctl[0], d.ctl[1], d.ctl[2], speed_class, dt, colliders, derived)
-		CarPhysics.update_tipped(d.car, dt)
-		if d.check_stuck(dt):
+		if CarPhysics.update_tipped(d.car, dt):
+			d.back_on_line()
+			d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
+			d.previous_side = _line_side(d.car.x, d.car.y)
+		elif d.check_stuck(dt):
 			d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
 			d.previous_side = _line_side(d.car.x, d.car.y)
 		_ai_laps(d)
@@ -3116,6 +3479,7 @@ func _ai_laps(d) -> void:
 		elif sim_time - d.lap_start > 2.0:
 			var time: float = sim_time - d.lap_start
 			d.laps += 1
+			d.last_cross = sim_time - go_time
 			d.best_lap = time if d.best_lap == null else minf(d.best_lap, time)
 			d.lap_start = sim_time
 			if d.laps >= race_laps and not d.finished:
@@ -3213,9 +3577,10 @@ func _finish_ai_race() -> void:
 	session_state = "done"
 	_beep(1320.0, 0.8)
 	var total := sim_time - go_time
-	var rows := [{"name": _driver_name(), "you": true, "finished": true, "time": total, "laps": laps, "best": best_lap, "progress": INF}]
-	for d in ai_cars:
-		rows.append({"name": d.name, "you": false, "finished": d.finished, "time": d.finish_time, "laps": d.laps,
+	var rows := [{"name": _driver_name(), "you": true, "car": 1, "finished": true, "time": total, "laps": laps, "best": best_lap, "progress": INF}]
+	for i in ai_cars.size():
+		var d = ai_cars[i]
+		rows.append({"name": d.name, "you": false, "car": i + 2, "finished": d.finished, "time": d.finish_time, "laps": d.laps,
 			"best": d.best_lap, "progress": _progress(d.car, d.laps, d.lap_start != null, d.index)})
 	rows.sort_custom(func(a, b) -> bool:
 		if a.finished != b.finished:
@@ -3223,10 +3588,13 @@ func _finish_ai_race() -> void:
 		if a.finished:
 			return a.time < b.time
 		return a.progress > b.progress)
+	solo_order = rows.filter(func(r) -> bool: return r.laps > 0).map(func(r) -> int: return r.car)
 	var track_name: String = str(current_track.get("name", ""))
 	menu.show_race_results({"track": track_name if track_name.strip_edges() != "" else "(unnamed track)",
 		"laps": race_laps, "skill": str(session.get("skill", "medium")), "rows": rows,
 		"lap_times": lap_times.duplicate(), "lap_valid": lap_counted.duplicate(), "best": best_lap})
+	lap_log.finish(rows.map(func(r) -> Dictionary:
+		return {"name": r.name, "laps": r.laps, "time": r.time if r.finished else 0.0, "best": r.best if r.best != null else 0.0, "you": r.you}))
 	_set_menu(true)
 
 

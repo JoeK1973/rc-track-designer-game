@@ -33,6 +33,7 @@ const DEFAULT_CONFIG := {
 	"aCountBest": 1,
 	"breakOn": false, # a timed comfort break before the finals
 	"breakMinutes": 10,
+	"gapSeconds": 120, # from the end of a race to the start of the next
 }
 
 
@@ -64,6 +65,7 @@ static func clean_config(c: Dictionary) -> Dictionary:
 	out.aCountBest = clampi(int(out.aCountBest), 1, out.aLegs)
 	out.breakOn = out.breakOn == true
 	out.breakMinutes = clampi(int(out.breakMinutes), 1, 60)
+	out.gapSeconds = clampi(roundi(float(out.gapSeconds) / 30.0) * 30, 30, 600)
 	return out
 
 

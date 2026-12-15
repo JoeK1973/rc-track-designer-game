@@ -1,0 +1,222 @@
+## The driving display on the monitor (VR has its own): laps and lap times top
+## left, the clock top centre and the race positions top right. The website's
+## RaceHud.tsx shows the same in the website's own style.
+extends Control
+
+const UiStyle = preload("res://scripts/ui_style.gd")
+
+const PANEL := Color(0.055, 0.062, 0.08, 0.82)
+const BAD := Color(1.0, 0.5, 0.42)
+const MAX_ROWS := 10
+## The window height (px) it's drawn at its own size for.
+const HEIGHT := 900.0
+
+## Window px kept clear at each side (triple screens: the side screens).
+var side := 0.0
+## Window px kept clear at the top right (the FPS counter).
+var right_drop := 0.0
+
+var _laps_panel: PanelContainer
+var _laps: Label
+var _total: Label
+var _times := {}
+var _speed: Label
+var _class: Label
+var _clock_panel: PanelContainer
+var _what: Label
+var _time: Label
+var _note: Label
+var _places_panel: PanelContainer
+var _rows: Array = []
+var _numbers := FontVariation.new()
+
+
+func _init() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	# Figures of one width, so the clock doesn't shake.
+	_numbers.base_font = UiStyle.FONT_BOLD
+	_numbers.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+	_build_laps()
+	_build_clock()
+	_build_places()
+
+
+func _panel() -> Array:
+	var p := PanelContainer.new()
+	var style := UiStyle.card_style(14, PANEL)
+	style.content_margin_top = 9
+	style.content_margin_bottom = 11
+	p.add_theme_stylebox_override("panel", style)
+	p.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(p)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.mouse_filter = MOUSE_FILTER_IGNORE
+	p.add_child(col)
+	return [p, col]
+
+
+func _label(parent: Control, text: String, px: int, colour := UiStyle.TEXT, font: Font = null) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font if font != null else _numbers)
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", colour)
+	parent.add_child(l)
+	return l
+
+
+func _build_laps() -> void:
+	var made := _panel()
+	_laps_panel = made[0]
+	_laps_panel.custom_minimum_size.x = 216
+	var col: VBoxContainer = made[1]
+	_label(col, "LAPS", 17, UiStyle.ACCENT_TEXT, UiStyle.FONT_BOLD)
+	col.add_child(UiStyle.rule())
+	var big := HBoxContainer.new()
+	big.add_theme_constant_override("separation", 4)
+	col.add_child(big)
+	_laps = _label(big, "0", 56, Color.WHITE)
+	_total = _label(big, "", 30, UiStyle.DIM)
+	_total.size_flags_vertical = SIZE_SHRINK_END
+	for l: Label in [_laps, _total]:
+		l.add_theme_constant_override("line_spacing", 0)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", -2)
+	col.add_child(grid)
+	for key in ["Lap", "Last", "Best"]:
+		_label(grid, key, 20, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+		var v := _label(grid, "", 22)
+		v.size_flags_horizontal = SIZE_EXPAND_FILL
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_times[key] = v
+	var foot := HBoxContainer.new()
+	col.add_child(foot)
+	_speed = _label(foot, "", 22)
+	_speed.size_flags_horizontal = SIZE_EXPAND_FILL
+	_class = _label(foot, "", 18, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+
+
+func _build_clock() -> void:
+	var made := _panel()
+	_clock_panel = made[0]
+	_clock_panel.custom_minimum_size.x = 220
+	var col: VBoxContainer = made[1]
+	col.add_theme_constant_override("separation", -4)
+	_what = _label(col, "", 18, UiStyle.ACCENT_TEXT, UiStyle.FONT_BOLD)
+	_time = _label(col, "", 58, Color.WHITE)
+	_note = _label(col, "", 19, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+	for l: Label in [_what, _time, _note]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _build_places() -> void:
+	var made := _panel()
+	_places_panel = made[0]
+	_places_panel.custom_minimum_size.x = 270
+	var col: VBoxContainer = made[1]
+	col.add_theme_constant_override("separation", 2)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	_label(head, "POSITIONS", 17, UiStyle.ACCENT_TEXT, UiStyle.FONT_BOLD).size_flags_horizontal = SIZE_EXPAND_FILL
+	_label(head, "LAPS", 15, UiStyle.DIM, UiStyle.FONT_BOLD)
+	col.add_child(UiStyle.rule())
+	for i in MAX_ROWS:
+		var p := PanelContainer.new()
+		col.add_child(p)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		p.add_child(row)
+		var pos := _label(row, "", 23, Color.WHITE)
+		pos.custom_minimum_size.x = 22
+		pos.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var car := _label(row, "", 17, UiStyle.TEXT)
+		car.custom_minimum_size.x = 26
+		car.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		car.size_flags_vertical = SIZE_SHRINK_CENTER
+		var chip := UiStyle._box(Color(1, 1, 1, 0.1), 5, Color(0, 0, 0, 0))
+		car.add_theme_stylebox_override("normal", chip)
+		var who := _label(row, "", 21, UiStyle.TEXT, UiStyle.FONT_SEMIBOLD)
+		who.size_flags_horizontal = SIZE_EXPAND_FILL
+		who.clip_text = true
+		who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var flag := TextureRect.new()
+		flag.texture = UiStyle.icon("flag")
+		flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		flag.custom_minimum_size = Vector2(18, 18)
+		flag.modulate = UiStyle.ACCENT_TEXT
+		row.add_child(flag)
+		var laps := _label(row, "", 22)
+		laps.custom_minimum_size.x = 24
+		laps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_rows.append({"panel": p, "pos": pos, "car": car, "name": who, "flag": flag, "laps": laps})
+
+
+## s: {what, time (text, "" for none), note, driving (false: just watching),
+##  laps, total (null: not over laps), lap, last, best (texts), valid, timing
+##  (false: the track has no start line), speed, speed_class,
+##  places: [{car, name, laps, finished, you}] in race order}
+func show_state(s: Dictionary) -> void:
+	_laps_panel.visible = s.driving
+	_laps.text = str(s.laps) if s.timing else "–"
+	_total.text = "/ %d" % s.total if s.total != null else ""
+	_times.Lap.text = s.lap + ("" if s.valid else "  cut")
+	_times.Lap.add_theme_color_override("font_color", UiStyle.TEXT if s.valid else BAD)
+	_times.Last.text = s.last
+	_times.Best.text = s.best
+	_speed.text = "%.0f km/h" % s.speed
+	_class.text = s.speed_class
+	_what.text = str(s.what).to_upper()
+	_time.text = s.time
+	_time.visible = s.time != ""
+	_note.text = s.note
+	_note.visible = s.note != ""
+	var places: Array = s.places
+	_places_panel.visible = not places.is_empty()
+	# Too many to fit: the leaders, and you at the bottom if you're further back.
+	var you := -1
+	for i in places.size():
+		if places[i].you:
+			you = i
+	for k in MAX_ROWS:
+		var r: Dictionary = _rows[k]
+		r.panel.visible = k < places.size()
+		if k >= places.size():
+			continue
+		var i: int = you if k == MAX_ROWS - 1 and you > k else k
+		var p: Dictionary = places[i]
+		r.pos.text = str(i + 1)
+		r.car.text = str(p.car)
+		r.name.text = p.name
+		r.flag.visible = p.finished
+		r.laps.text = str(p.laps)
+		r.name.add_theme_color_override("font_color", Color.WHITE if p.you else UiStyle.TEXT)
+		if r.get("you") != p.you:
+			r.you = p.you
+			var back := UiStyle._box(Color(UiStyle.ACCENT, 0.22) if p.you else Color(0, 0, 0, 0), 6, Color(UiStyle.ACCENT, 0.75) if p.you else Color(0, 0, 0, 0))
+			back.content_margin_left = 4
+			back.content_margin_right = 8
+			r.panel.add_theme_stylebox_override("panel", back)
+	_place()
+
+
+## Window px from the top to just below the clock.
+func below_clock() -> float:
+	return (_clock_panel.position.y + _clock_panel.size.y) * scale.y
+
+
+func _place() -> void:
+	var window := get_viewport_rect().size
+	var each := window.x - side * 2.0
+	var k := clampf(minf(window.y / HEIGHT, each / 1100.0), 0.6, 2.5)
+	scale = Vector2(k, k)
+	position = Vector2(side, 0)
+	size = Vector2(each, window.y) / k
+	for p: PanelContainer in [_laps_panel, _clock_panel, _places_panel]:
+		p.size = p.get_combined_minimum_size()
+	_laps_panel.position = Vector2(14, 14)
+	_clock_panel.position = Vector2((size.x - _clock_panel.size.x) / 2.0, 14)
+	_places_panel.position = Vector2(size.x - _places_panel.size.x - 14, 14 + right_drop / k)

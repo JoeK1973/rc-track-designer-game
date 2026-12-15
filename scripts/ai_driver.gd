@@ -435,6 +435,7 @@ class AiDriver:
 	var previous_side := 0.0
 	var finished := false
 	var finish_time := 0.0
+	var last_cross := -1.0 # race time at its last line crossing
 	var prev := Vector3.ZERO # x, y, heading before the last step
 	var prev_o := Vector3.ZERO # the model's origin and orientation before the last step
 	var prev_q := Quaternion.IDENTITY
@@ -593,10 +594,14 @@ class AiDriver:
 			stuck = 0.0
 		if stuck < 1.5:
 			return false
+		back_on_line()
+		return true
+
+	## A marshal puts the car on the line, facing along it.
+	func back_on_line() -> void:
 		stuck = 0.0
 		var n := line.points.size()
 		var i := (line.nearest(Vector2(car.x, car.y), index) + 4) % n
 		var d := line.points[(i + 1) % n] - line.points[i]
 		car = CarPhysics.create_state(line.points[i].x, line.points[i].y, atan2(d.y, d.x))
 		index = i
-		return true

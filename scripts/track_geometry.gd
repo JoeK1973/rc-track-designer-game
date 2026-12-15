@@ -13,14 +13,21 @@ extends RefCounted
 const StartSpots = preload("res://scripts/start_spots.gd")
 
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const PitTables = preload("res://scripts/pit_tables.gd")
+const CrashMats = preload("res://scripts/crash_mats.gd")
 
 const PIPE_RADIUS := 0.033
 const OVAL_LOOP_RADIUS := 0.075
 const MARKER_RADIUS := 0.15
-const FENCE_OFFSET := 0.25
+## The perimeter is 100 mm square downpipe, its outside along the track's edges.
 const FENCE_RADIUS := 0.05
+## The hall's walls: solid for cars that get over the perimeter. (This radius
+## is how CarPhysics knows something's too tall to climb.)
+const WALL_RADIUS := 0.04
 ## The steps at each end of the rostrum: how far they run, and the room they need.
 const STEPS_RUN := 1.0
+## From the middle of the rostrum to its front, banner and all (and its back).
+const ROSTRUM_FRONT := 0.685
 const STEPS_ROOM := 1.05
 ## Which side of the track is on the right of drivers on a rostrum there.
 const RIGHT_OF := {"top": "left", "bottom": "right", "left": "bottom", "right": "top"}
@@ -49,6 +56,9 @@ class Built:
 	var release_back := -1.0
 	## A track's own painted finals grid, pole first: [x, y, heading] each.
 	var grid_marks: Array = []
+	## The wall the crash mats are at, and where (CrashMats.spot; {}: no room).
+	var mats_side := ""
+	var mats := {}
 	## The grid was placed in the designer (GRID positions), not part of the scenery.
 	var own_grid := false
 	var has_start_line := false
@@ -197,9 +207,16 @@ static func raycast(ox: float, oy: float, dx: float, dy: float, max_distance: fl
 	return max_distance
 
 
+static func _add_ring(segments: PackedFloat64Array, x0: float, y0: float, x1: float, y1: float, r: float) -> void:
+	segments.append_array(PackedFloat64Array([x0, y0, x1, y0, r, x1, y0, x1, y1, r, x1, y1, x0, y1, r, x0, y1, x0, y0, r]))
+
+
 ## margins: the track's hallMargins (see hall_margins.gd), or null.
-static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom", start_line = null, grid = null) -> Built:
+static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom", start_line = null, grid = null, pit_tables: Array = []) -> Built:
 	var built := Built.new()
+	var start := race_start(start_line, direction_arrow, track_length, track_width)
+	built.mats_side = CrashMats.side(rostrum, start[1])
+	margins = HallMargins.with_mats(margins, built.mats_side)
 	var segments := PackedFloat64Array()
 	var circles := PackedFloat64Array()
 
@@ -230,23 +247,12 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 			# The oval/hairpin loop sits around the "end" endpoint.
 			circles.append_array(PackedFloat64Array([bx, by, OVAL_LOOP_RADIUS + PIPE_RADIUS]))
 
-	# Perimeter fence just outside the track area, or the hall's wall where
-	# that is closer.
+	# The downpipe perimeter along the edges, and the walls round it.
 	var m := HallMargins.effective(margins, rostrum)
-	var top := -minf(FENCE_OFFSET, m.top.gap + FENCE_RADIUS)
-	var left_side := -minf(FENCE_OFFSET, m.left.gap + FENCE_RADIUS)
-	var right_side := track_length + minf(FENCE_OFFSET, m.right.gap + FENCE_RADIUS)
-	var bottom := track_width + minf(FENCE_OFFSET, m.bottom.gap + FENCE_RADIUS)
-	var corners := [
-		[left_side, top],
-		[right_side, top],
-		[right_side, bottom],
-		[left_side, bottom],
-	]
-	for i in 4:
-		var p: Array = corners[i]
-		var q: Array = corners[(i + 1) % 4]
-		segments.append_array(PackedFloat64Array([p[0], p[1], q[0], q[1], FENCE_RADIUS]))
+	var r := FENCE_RADIUS
+	_add_ring(segments, r, r, track_length - r, track_width - r, r)
+	r = WALL_RADIUS
+	_add_ring(segments, -m.left.gap - r, -m.top.gap - r, track_length + m.right.gap + r, track_width + m.bottom.gap + r, r)
 
 	for g in clean_grid(grid):
 		built.grid_marks.append([g.x, g.y, deg(g.rotation)])
@@ -340,29 +346,62 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 		built.start_y = best_y
 		built.start_heading = best_heading
 
+	# The crash mats, as solid as the walls.
+	built.mats = CrashMats.spot(built.mats_side, start[0], margins, rostrum, track_length, track_width,
+		rostrum_placement(rostrum, track_length, track_width, margins, pit_tables), pit_tables, STEPS_RUN)
+	for wall in CrashMats.outline(built.mats, margins, rostrum, track_length, track_width, WALL_RADIUS):
+		segments.append_array(PackedFloat64Array([wall[0].x, wall[0].y, wall[1].x, wall[1].y, WALL_RADIUS]))
+
 	built.segments = segments
 	built.circles = circles
 	return built
 
 
+## Where the race starts and which way it goes, as [centre (null: the track
+## doesn't say), direction (zero: likewise)].
+static func race_start(start_line, direction_arrow, track_length: float, track_width: float) -> Array:
+	var line = clean_start_line(start_line)
+	if line != null:
+		return [Vector2(line.a.x + line.b.x, line.a.y + line.b.y) / 2.0, start_line_direction(line)]
+	if direction_arrow is Dictionary:
+		return [Vector2(float(direction_arrow.get("x", 50.0)) / 100.0 * track_length, float(direction_arrow.get("y", 50.0)) / 100.0 * track_width),
+			Vector2.from_angle(deg(float(direction_arrow.get("rotation", 0.0))))]
+	return [null, Vector2.ZERO]
+
+
 ## Where the rostrum (driver stand) sits, in track metres.
-## With little room behind it, it moves up to the track.
-static func rostrum_placement(side: String, track_length: float, track_width: float, margins = null) -> Dictionary:
+## With little room behind it, it moves up to the track; and it moves along,
+## or gets shorter, to leave a way off it past any pit tables.
+static func rostrum_placement(side: String, track_length: float, track_width: float, margins = null, tables: Array = []) -> Dictionary:
 	var m := HallMargins.effective(margins, side)
-	var offset := minf(1.3, m[side].gap - 0.685)
+	var offset := minf(1.3, m[side].gap - ROSTRUM_FRONT)
 	var across := track_width if side in ["left", "right"] else track_length
 	var span := minf(6.0, across * 0.6)
 	var shift := 0.0
+	var right: float = across / 2.0 + m[RIGHT_OF[side]].gap
+	var left: float = across / 2.0 + m[HallMargins.OPPOSITE[RIGHT_OF[side]]].gap
 	if margins != null:
 		# There are steps at both ends. Where the walls leave no room for them
 		# the rostrum moves over, then gets shorter.
-		var right: float = across / 2.0 + m[RIGHT_OF[side]].gap
-		var left: float = across / 2.0 + m[HallMargins.OPPOSITE[RIGHT_OF[side]]].gap
 		var narrow := maxf(0.0, HallMargins.MIN_HALL - left - right) / 2.0
 		left += narrow
 		right += narrow
 		span = maxf(0.9, minf(span, left + right - 2.0 * STEPS_ROOM))
 		shift = maxf(0.0, span / 2.0 + STEPS_ROOM - right) - maxf(0.0, span / 2.0 + STEPS_ROOM - left)
+	var taken: Array = []
+	for t in PitTables.placed(tables, margins, side, track_length, track_width):
+		var h := PitTables.half(t)
+		# How far out from the track it is, and how far to the drivers' right.
+		var out: float = {"top": -t.y, "bottom": t.y - track_width, "left": -t.x, "right": t.x - track_length}[side]
+		var along: float = {"top": t.x - across / 2.0, "bottom": across / 2.0 - t.x, "left": across / 2.0 - t.y, "right": t.y - across / 2.0}[side]
+		var h_out := h.x if side in ["left", "right"] else h.y
+		var h_along := h.y if side in ["left", "right"] else h.x
+		if absf(out - offset) < h_out + PitTables.ROSTRUM_HALF - 1e-6:
+			taken.append([along - h_along, along + h_along])
+	if not taken.is_empty():
+		var moved := PitTables.make_room(shift, span, left, right, taken, STEPS_ROOM)
+		shift = moved.shift
+		span = moved.span
 	match side:
 		"top":
 			return {"x": track_length / 2.0 + shift, "y": -offset, "facing": PI / 2.0, "span": span}
