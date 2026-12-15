@@ -1477,7 +1477,7 @@ func _build_world(track: Dictionary) -> void:
 	track_length = track.trackLength
 	track_width = track.trackWidth
 	rostrum_side = track.rostrum
-	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side)
+	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"))
 	colliders = TrackColliders.new(built.segments, built.circles, built.bumps())
 
 	# Distance to the nearest barrier everywhere, for the marshal (on a thread).
@@ -2429,7 +2429,7 @@ func _update_hud() -> void:
 		_format_time(current), _format_time(last_lap), _format_time(best_lap), laps,
 		"" if lap_valid else "  (cut)"]
 	if not built.has_start_line:
-		timing = "No start line (add a direction arrow in the designer for lap timing)"
+		timing = "No start line (draw one, or add a direction arrow, in the designer for lap timing)"
 	var speed := absf(car.forwardSpeed) * 3.6
 	var line := _session_text()
 	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, CarPhysics.SPEED_CLASSES[speed_class].label,
@@ -2548,12 +2548,14 @@ func _update_session(dt: float) -> void:
 			session_state = "running"
 			go_time = sim_time
 			end_time = go_time + session.minutes * 60.0 if session_mode == "timed" else INF
-			if session_mode == "race" and ai_grid_ahead:
+			if session_mode == "race":
 				# From a grid past the line the race clock runs from GO, so
 				# the first crossing completes lap 1.
-				lap_start = sim_time
+				if ai_grid_ahead:
+					lap_start = sim_time
 				for d in ai_cars:
-					d.lap_start = sim_time
+					if d.grid_ahead:
+						d.lap_start = sim_time
 			_beep(1320.0, 0.5)
 			_toast("GO!")
 		elif ceili(countdown) != before:
@@ -2674,6 +2676,8 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"rostrum": t.rostrum,
 		"hallMargins": t.get("hallMargins"),
 		"directionArrow": {"x": float(arrow.x), "y": float(arrow.y), "rotation": float(arrow.rotation)} if arrow is Dictionary else null,
+		"startLine": TrackGeometry.clean_start_line(t.get("startLine")),
+		"gridPositions": TrackGeometry.clean_grid(t.get("gridPositions")),
 		"pieces": pieces,
 	}
 
@@ -2804,7 +2808,7 @@ func _on_race_start(slot: int, start_at_local: float, race_laps: int, race_minut
 	var release: float = start_at_local + (slot * StartSpots.RELEASE_SECONDS * 1000.0 if online.rolling else 0.0)
 	race = {"active": true, "start_at": start_at_local, "laps": race_laps, "minutes": race_minutes, "last_cross": -1.0,
 		"finished": false, "go": false, "count": 0, "watching": false, "time_up": false, "rolling": online.rolling,
-		"release_at": release, "own_start": -1.0, "ahead": spots.ahead, "released": slot == 0}
+		"release_at": release, "own_start": -1.0, "ahead": spots.ahead[slot], "released": slot == 0}
 	cam_initialised = false
 	_set_menu(false)
 
@@ -2896,18 +2900,37 @@ func _follow_leader() -> void:
 
 ## Start spots for count cars: the qualifying queue (rolling), or a finals
 ## grid past the line, or (a short straight) the old grid behind it.
-## {poses: [{x, y, heading}], ahead: the grid is past the line}.
+## {poses: [{x, y, heading}], ahead: which of them are past the line}.
 func _start_spots(count: int, rolling: bool) -> Dictionary:
 	_join_field_thread()
 	if rolling:
-		return {"poses": StartSpots.queue_poses(field, built, count), "ahead": false}
+		return {"poses": StartSpots.queue_poses(field, built, count), "ahead": _repeat(false, count)}
 	var grid := StartSpots.grid_poses(field, built, count)
 	if not grid.is_empty():
-		return {"poses": grid, "ahead": true}
+		return {"poses": grid, "ahead": grid.map(_is_past_line) if built.own_grid else _repeat(true, count)}
 	var poses: Array = []
 	for i in count:
 		poses.append(_grid_pose(i))
-	return {"poses": poses, "ahead": false}
+	return {"poses": poses, "ahead": _repeat(false, count)}
+
+
+static func _repeat(value: bool, count: int) -> Array:
+	var out: Array = []
+	out.resize(count)
+	out.fill(value)
+	return out
+
+
+## Whether a grid place is past the start line (its first crossing then
+## completes lap 1) or still has to reach it: near the line by which side
+## it's on, further off by which half of the lap it's in.
+func _is_past_line(pose: Dictionary) -> bool:
+	if not built.has_start_line:
+		return false
+	var side := _line_side(pose.x, pose.y)
+	if (_within_line(pose.x, pose.y) and absf(side) < 2.0) or ai_line == null or ai_line_built != built or not ai_line.ok:
+		return side >= 0.0
+	return ai_line.nearest(Vector2(pose.x, pose.y)) < ai_line.points.size() / 2
 
 
 ## Grid slots behind the start line: two staggered columns (as the web sim),
@@ -3004,7 +3027,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	var count := clampi(int(cfg.get("ai", 3)), 1, 5)
 	var start_index: int = ai_line.nearest(Vector2(built.start_x, built.start_y))
 	var spots := _start_spots(count + 1, false)
-	ai_grid_ahead = spots.ahead
+	ai_grid_ahead = spots.ahead[count]
 	# A spread of abilities, weakest to best, in a random grid order.
 	var abilities: Array = []
 	for i in count:
@@ -3018,6 +3041,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		d.livery = AI_LIVERIES[i]
 		d.start_index = start_index
 		var pose: Dictionary = spots.poses[i]
+		d.grid_ahead = spots.ahead[i]
 		d.car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
 		d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
 		d.previous_side = _line_side(d.car.x, d.car.y)

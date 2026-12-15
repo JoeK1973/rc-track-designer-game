@@ -5,6 +5,7 @@
 extends RefCounted
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
+const TrackGeometry = preload("res://scripts/track_geometry.gd")
 
 const PAGE_W := 297.0 # mm
 const PAGE_H := 210.0
@@ -277,6 +278,53 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 				prev = nxt
 	for m in model.measurements:
 		_measurement(pdf, to_pdf.call(m.start), to_pdf.call(m.end), m.distance)
+	# The finals grid: each position's marking, and its place behind it.
+	pdf.fill_colour("141414")
+	pdf.font(true, 7)
+	for i in model.grid.size():
+		var g: Dictionary = model.grid[i]
+		var gu := Vector2.from_angle(deg_to_rad(g.rotation))
+		var gn := Vector2(-gu.y, gu.x)
+		var bold := maxf(1.0, 0.7 / (0.026 * scale)) # never thinner than 0.7 mm
+		for r in TrackGeometry.GRID_MARK:
+			var front: bool = r[3] - r[2] > 0.1
+			var x1: float = r[1] if not front else r[0] + (r[1] - r[0]) * bold
+			var q: Array = []
+			for k in [[r[0], r[2]], [x1, r[2]], [x1, r[3]], [r[0], r[3]]]:
+				q.append(to_pdf.call(Vector2(g.x, g.y) + gu * k[0] + gn * k[1]))
+			pdf.triangle(q[0], q[1], q[2])
+			pdf.triangle(q[0], q[2], q[3])
+		var label: Vector2 = to_pdf.call(Vector2(g.x, g.y))
+		var label_w: float = pdf.text_width(str(i + 1)) + 0.8
+		pdf.fill_colour("ffffff")
+		pdf.rect(label.x - label_w / 2.0, label.y - 1.3, label_w, 2.6, "f")
+		pdf.fill_colour("141414")
+		pdf.text(str(i + 1), label.x, label.y + 0.9, "center")
+	if model.start_line != null:
+		# Chequered, with the race direction across it.
+		var a: Vector2 = to_pdf.call(model.start_line.a)
+		var b: Vector2 = to_pdf.call(model.start_line.b)
+		var u := (b - a).normalized()
+		var d: Vector2 = to_pdf.call(model.start_line.a + model.start_direction()) - a
+		d = d.normalized()
+		var squares := maxi(2, roundi(a.distance_to(b) / 5.0))
+		pdf.line_width(0.6)
+		pdf.stroke_colour("141414")
+		for i in squares:
+			for row in 2:
+				var p0: Vector2 = a + (b - a) * i / squares + d * (row - 1) * 1.25
+				var p1: Vector2 = p0 + (b - a) / squares
+				pdf.fill_colour("141414" if (i + row) % 2 == 1 else "ffffff")
+				pdf.triangle(p0, p1, p1 + d * 1.25)
+				pdf.triangle(p0, p1 + d * 1.25, p0 + d * 1.25)
+		pdf.line_width(0.2)
+		for side in [-1.25, 1.25]:
+			pdf.line(a.x + d.x * side, a.y + d.y * side, b.x + d.x * side, b.y + d.y * side)
+		for end in [a, b]:
+			pdf.line(end.x - d.x * 1.25, end.y - d.y * 1.25, end.x + d.x * 1.25, end.y + d.y * 1.25)
+		var c := (a + b) / 2.0 + d * 2.5
+		pdf.fill_colour("e54b38")
+		pdf.triangle(c + d * 7.0, c + u * 3.5, c - u * 3.5)
 	var arrow = model.direction_arrow
 	if arrow is Dictionary:
 		var at: Vector2 = to_pdf.call(Vector2(arrow.x / 100.0 * L, arrow.y / 100.0 * W))

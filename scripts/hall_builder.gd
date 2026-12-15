@@ -242,6 +242,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	_build_barriers(track)
 	_build_markers(track)
 	_build_start_line(track)
+	_build_grid(track)
 	_build_rostrum(placement, bay, steps, banner_text)
 	if props != null:
 		props.free()
@@ -542,6 +543,27 @@ func _build_start_line(track) -> void:
 	chevron_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var chevron := _mesh(hall, arrow, chevron_mat, Vector3(centre.x + dir.x * 0.6, 0.002, centre.y + dir.y * 0.6), false)
 	chevron.rotation.y = -atan2(dir.y, dir.x)
+
+
+# The finals grid placed in the designer: a painted bracket per position.
+func _build_grid(track) -> void:
+	if not track.own_grid:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for g in track.grid_marks:
+		var u := Vector2(cos(g[2]), sin(g[2]))
+		var n := Vector2(-u.y, u.x)
+		for r in TrackGeometry.GRID_MARK:
+			var q: Array = []
+			for k in [[r[0], r[2]], [r[1], r[2]], [r[1], r[3]], [r[0], r[3]]]:
+				var p: Vector2 = Vector2(g[0], g[1]) + u * k[0] + n * k[1]
+				q.append(Vector3(p.x, 0, p.y))
+			for i in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(q[i])
+	var paint := _plain(Color(0.94, 0.94, 0.94), 0.9)
+	_mesh(hall, st.commit(), paint, Vector3(0, 0.002, 0), false)
 
 
 # Driver rostrum: aluminium staging (Blender model) with a club banner.

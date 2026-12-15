@@ -11,6 +11,7 @@ extends RefCounted
 signal changed
 
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const TrackGeometry = preload("res://scripts/track_geometry.gd")
 
 const MARKER_DIAMETER := 0.3
 const MARKER_RADIUS := MARKER_DIAMETER / 2.0
@@ -29,6 +30,11 @@ var rostrum := "bottom"
 ## for a track that has never had any set.
 var hall_margins = null
 var direction_arrow = null # {x, y, rotation} or null
+## The start / timing line: {a: Vector2 m, b: Vector2 m} or null. Cars cross
+## it to the left of a -> b (TrackGeometry.clean_start_line).
+var start_line = null
+## The finals grid, pole first: {x, y (m, the middle of the car), rotation}.
+var grid: Array = []
 var pieces: Array = []
 var measurements: Array = [] # {start: Vector2 m, end: Vector2 m, distance}
 var track_set_id := ""
@@ -528,7 +534,7 @@ func snap_target(p: Dictionary, others: Array):
 # --- Editing (each records an undo step) -------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"pieces": pieces.duplicate(true), "measurements": measurements.duplicate(true)}
+	return {"pieces": pieces.duplicate(true), "measurements": measurements.duplicate(true), "start_line": start_line.duplicate() if start_line is Dictionary else null, "grid": grid.duplicate(true)}
 
 
 func record_history(state = null) -> void:
@@ -557,6 +563,8 @@ func redo() -> bool:
 func _restore(s: Dictionary) -> void:
 	pieces = s.pieces.duplicate(true)
 	measurements = s.measurements.duplicate(true)
+	start_line = s.start_line.duplicate() if s.get("start_line") is Dictionary else null
+	grid = s.get("grid", []).duplicate(true)
 	touch()
 
 
@@ -712,6 +720,157 @@ func delete_measurement(i: int) -> void:
 	touch()
 
 
+## Draws the start line from a to b (metres), the way round that agrees with
+## the race direction arrow if there is one.
+func set_start_line(a: Vector2, b: Vector2) -> void:
+	if a.distance_to(b) < 0.2:
+		return
+	record_history()
+	var u := (b - a).normalized()
+	if direction_arrow is Dictionary:
+		var h := deg_to_rad(float(direction_arrow.rotation))
+		if Vector2(-u.y, u.x).dot(Vector2(cos(h), sin(h))) < 0.0:
+			var t := a
+			a = b
+			b = t
+	start_line = {"a": a, "b": b}
+	touch()
+
+
+## Cars cross the start line the other way.
+func flip_start_line() -> void:
+	if start_line == null:
+		return
+	record_history()
+	start_line = {"a": start_line.b, "b": start_line.a}
+	touch()
+
+
+func delete_start_line() -> void:
+	if start_line == null:
+		return
+	record_history()
+	start_line = null
+	touch()
+
+
+# The finals grid. Positions are known by their index in it; place 1 is pole.
+
+## The way new grid positions face (degrees): as the cars cross the start
+## line, or along the race direction arrow.
+func grid_rotation() -> float:
+	if start_line != null:
+		# A line drawn by hand is rarely quite straight: the grid should be.
+		var r := rad_to_deg(start_direction().angle())
+		var straight := snappedf(r, 22.5)
+		return normalise_rotation(straight if absf(r - straight) <= 4.0 else r)
+	return float(direction_arrow.rotation) if direction_arrow is Dictionary else 0.0
+
+
+func _in_track(p: Vector2) -> bool:
+	return p.x >= 0.0 and p.y >= 0.0 and p.x <= safe_length() and p.y <= safe_width()
+
+
+## Where count positions would go: the first at a point, the rest behind it,
+## spacing metres apart. Only those on the track, and 12 in all at most.
+func grid_row(at: Vector2, count: int, spacing: float) -> Array:
+	var r := grid_rotation()
+	var back := -Vector2.from_angle(deg_to_rad(r))
+	var out: Array = []
+	for i in mini(count, TrackGeometry.MAX_GRID - grid.size()):
+		var p := at + back * spacing * i
+		if not _in_track(p):
+			break
+		out.append({"x": p.x, "y": p.y, "rotation": r})
+	return out
+
+
+## Puts the grid back in order (TrackGeometry.grid_order) after a change;
+## returns where the positions at these indices are now.
+func sort_grid(ids: Array) -> Array:
+	var order := TrackGeometry.grid_order(grid)
+	var now: Array = order.map(func(i) -> Dictionary: return grid[i])
+	grid = now
+	touch()
+	return ids.map(func(i) -> int: return order.find(i))
+
+
+## Adds them to the ones already there; returns the new ones' indices.
+func place_grid(at: Vector2, count: int, spacing: float) -> Array:
+	var row := grid_row(at, count, spacing)
+	if row.is_empty():
+		return []
+	record_history()
+	var first := grid.size()
+	grid.append_array(row)
+	return sort_grid(range(first, grid.size()))
+
+
+## Moves positions together, as far as the track's edges let all of them.
+## No history: the canvas records a drag as one step.
+func move_grid(ids: Array, delta: Vector2) -> void:
+	for i in ids:
+		delta.x = clampf(delta.x, -grid[i].x, safe_length() - grid[i].x)
+		delta.y = clampf(delta.y, -grid[i].y, safe_width() - grid[i].y)
+	for i in ids:
+		grid[i].x += delta.x
+		grid[i].y += delta.y
+	touch()
+
+
+## Turns positions as one block about their middle; returns their indices now.
+func rotate_grid(ids: Array, degrees: float) -> Array:
+	if ids.is_empty():
+		return []
+	record_history()
+	var mid := Vector2.ZERO
+	for i in ids:
+		mid += Vector2(grid[i].x, grid[i].y) / ids.size()
+	for i in ids:
+		var p := mid + (Vector2(grid[i].x, grid[i].y) - mid).rotated(deg_to_rad(degrees))
+		grid[i] = {"x": p.x, "y": p.y, "rotation": normalise_rotation(grid[i].rotation + degrees)}
+	move_grid(ids, Vector2.ZERO)
+	for i in ids: # a long row near an edge
+		grid[i].x = clampf(grid[i].x, 0.0, safe_length())
+		grid[i].y = clampf(grid[i].y, 0.0, safe_width())
+	return sort_grid(ids)
+
+
+## For racing the other way: every position turns round where it is, and
+## the order reverses, so pole is at the front again. Returns their indices now.
+func flip_grid(ids: Array) -> Array:
+	if ids.is_empty():
+		return []
+	record_history()
+	var order := ids.duplicate()
+	order.sort()
+	var turned := order.map(func(i) -> Dictionary: return {"x": grid[i].x, "y": grid[i].y, "rotation": normalise_rotation(grid[i].rotation + 180.0)})
+	turned.reverse()
+	for k in order.size():
+		grid[order[k]] = turned[k]
+	return sort_grid(ids)
+
+
+func delete_grid(ids: Array) -> void:
+	if ids.is_empty():
+		return
+	record_history()
+	var kept: Array = []
+	for i in grid.size():
+		if not ids.has(i):
+			kept.append(grid[i])
+	grid = kept
+	sort_grid([])
+
+
+## The way cars cross the start line (a unit vector), or zero without one.
+func start_direction() -> Vector2:
+	if start_line == null:
+		return Vector2.ZERO
+	var u: Vector2 = (start_line.b - start_line.a).normalized()
+	return Vector2(-u.y, u.x)
+
+
 ## Sets a side's gap (metres, 0 for none) and whether it has pit tables.
 func set_margin(side: String, gap: float, pit_tables: bool) -> void:
 	if hall_margins == null:
@@ -736,6 +895,8 @@ func to_dict() -> Dictionary:
 		"placedPieces": pieces.duplicate(true),
 		"measurements": ms,
 		"directionArrow": direction_arrow.duplicate() if direction_arrow is Dictionary else null,
+		"startLine": {"a": {"x": start_line.a.x, "y": start_line.a.y}, "b": {"x": start_line.b.x, "y": start_line.b.y}} if start_line is Dictionary else null,
+		"gridPositions": grid.map(func(g) -> Dictionary: return {"x": snappedf(g.x, 0.001), "y": snappedf(g.y, 0.001), "rotation": g.rotation}),
 	}
 	if hall_margins != null:
 		out["hallMargins"] = hall_margins.duplicate(true)
@@ -758,6 +919,11 @@ func load_dict(d: Dictionary) -> void:
 	direction_arrow = null
 	if arrow is Dictionary and is_finite(float(arrow.get("x", NAN))) and is_finite(float(arrow.get("y", NAN))):
 		direction_arrow = {"x": float(arrow.x), "y": float(arrow.y), "rotation": float(arrow.get("rotation", 0.0))}
+	grid = TrackGeometry.clean_grid(d.get("gridPositions"))
+	start_line = null
+	var line = TrackGeometry.clean_start_line(d.get("startLine"))
+	if line != null:
+		start_line = {"a": Vector2(line.a.x, line.a.y), "b": Vector2(line.b.x, line.b.y)}
 	pieces = []
 	var source = d.get("placedPieces", d.get("pieces", []))
 	for p in (source if source is Array else []):

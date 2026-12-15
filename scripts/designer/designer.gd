@@ -12,6 +12,7 @@ extends Control
 signal request(what: String, arg)
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
+const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const DesignCanvas = preload("res://scripts/designer/design_canvas.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
 const HallPlan = preload("res://scripts/designer/hall_plan.gd")
@@ -74,6 +75,8 @@ var _rostrum_buttons := {}
 var _margin_rows := {} # side: {on: CheckBox, gap: SpinBox, tables: CheckBox}
 var _margin_note: Label
 var _hall_plan: HallPlan
+var _grid_count: SpinBox
+var _grid_gap: SpinBox
 var _sets: OptionButton
 var _set_note: Label
 var _palette: VBoxContainer
@@ -498,6 +501,9 @@ func _build_area(work: HBoxContainer) -> void:
 	g = _group(tools, "Measure")
 	_tools.measure = _button("Measure", func() -> void:
 		canvas.measure_mode = not canvas.measure_mode
+		if canvas.measure_mode:
+			canvas.start_line_mode = false
+			canvas.grid_mode = false
 		_refresh_tools(), g, "Click two points to measure (on a piece, it measures to its centre line)")
 	_tools.measure_delete = _button("Delete measurement", func() -> void:
 		model.delete_measurement(canvas.selected_measurement)
@@ -515,6 +521,42 @@ func _build_area(work: HBoxContainer) -> void:
 		model.direction_arrow = null
 		model.touch()
 		_mark_dirty(), g, "Delete race direction arrow")
+	g = _group(tools, "Start / timing line")
+	_tools.start_line = _button("Draw start line", func() -> void:
+		canvas.start_line_mode = not canvas.start_line_mode
+		if canvas.start_line_mode:
+			canvas.measure_mode = false
+			canvas.grid_mode = false
+		_refresh_tools(), g, "Click the two ends of the start line, across the track (on a pipe, it snaps to its centre line). Cars line up behind it for heats, practice and timed sessions, and laps are timed across it")
+	_tools.start_flip = _button("⇅ Flip", func() -> void:
+		model.flip_start_line()
+		_mark_dirty(), g, "Race the other way across the start line")
+	_tools.start_delete = _button("Delete", func() -> void:
+		canvas.start_line_mode = false
+		model.delete_start_line()
+		_mark_dirty(), g, "Delete the start line")
+	g = _group(tools, "Finals grid")
+	_tools.grid = _button("Place grid", func() -> void:
+		canvas.grid_mode = not canvas.grid_mode
+		if canvas.grid_mode:
+			canvas.measure_mode = false
+			canvas.start_line_mode = false
+		_refresh_tools(), g, "Click where the front position goes: the rest line up behind it. Finals start from these, place 1 at the front (12 at most). Drag them to move; Ctrl/Shift-click or drag a box to select several")
+	_grid_count = _grid_spin(g, 1, TrackGeometry.MAX_GRID, 1, "How many to place at a time", func(v: float) -> void: if canvas != null: canvas.grid_count = int(v))
+	_grid_count.value = 1
+	g.add_child(_label("spaced", 15, DIM))
+	_grid_gap = _grid_spin(g, 0.5, 10.0, 0.1, "How far apart they are, front to front", func(v: float) -> void: if canvas != null: canvas.grid_spacing = v)
+	_grid_gap.suffix = "m"
+	_grid_gap.value = 1.1
+	_tools.grid_left = _button("↺", func() -> void: _rotate_grid(-1), g, "Turn the selected positions anti-clockwise, by the angle snapping step")
+	_tools.grid_right = _button("↻", func() -> void: _rotate_grid(1), g, "Turn the selected positions clockwise, by the angle snapping step")
+	_tools.grid_flip = _button("⇅ Flip", func() -> void:
+		if canvas.selected_grid.is_empty():
+			model.flip_grid(range(model.grid.size()))
+		else:
+			canvas.set_grid_selection(model.flip_grid(canvas.selected_grid))
+		_mark_dirty(), g, "For racing the other way: turns the selected positions (or all of them) round and reverses their order")
+	_tools.grid_delete = _button("Delete", _delete_grid, g, "Delete the selected positions")
 	g = _group(tools, "Lock")
 	_tools.lock = _button("Lock", _toggle_lock, g, "Lock or unlock selected piece(s) (L)")
 	# The track area.
@@ -642,6 +684,8 @@ func new_design() -> void:
 func _after_load() -> void:
 	canvas.read_only = read_only
 	canvas.measure_mode = false
+	canvas.start_line_mode = false
+	canvas.grid_mode = false
 	canvas.set_selection([], "")
 	_name.text = model.name
 	_length.set_value_no_signal(model.track_length)
@@ -1388,6 +1432,34 @@ func _redo() -> void:
 		_mark_dirty()
 
 
+func _grid_spin(parent: Control, lowest: float, highest: float, step: float, tip: String, on_change: Callable) -> SpinBox:
+	var s := SpinBox.new()
+	s.min_value = lowest
+	s.max_value = highest
+	s.step = step
+	s.tooltip_text = tip
+	s.custom_minimum_size = Vector2(84, 0)
+	s.get_line_edit().add_theme_font_size_override("font_size", 15)
+	s.value_changed.connect(on_change)
+	parent.add_child(s)
+	return s
+
+
+func _rotate_grid(direction: int) -> void:
+	if read_only or canvas.selected_grid.is_empty():
+		return
+	canvas.set_grid_selection(model.rotate_grid(canvas.selected_grid, direction * _rotation_step()))
+	_mark_dirty()
+
+
+func _delete_grid() -> void:
+	if read_only or canvas.selected_grid.is_empty():
+		return
+	model.delete_grid(canvas.selected_grid)
+	canvas.set_grid_selection([])
+	_mark_dirty()
+
+
 func _rotate_arrow(direction: int) -> void:
 	if read_only or model.direction_arrow == null:
 		return
@@ -1426,8 +1498,12 @@ func _input(event: InputEvent) -> void:
 			model.delete_measurement(canvas.selected_measurement)
 			canvas.selected_measurement = -1
 			_mark_dirty()
+		elif not canvas.selected_grid.is_empty():
+			_delete_grid()
 		else:
 			_delete()
+	elif key in [KEY_LEFT, KEY_RIGHT] and not canvas.selected_grid.is_empty():
+		_rotate_grid(-1 if key == KEY_LEFT else 1)
 	elif key == KEY_LEFT and not canvas.selected.is_empty():
 		_rotate(-1)
 	elif key == KEY_RIGHT and not canvas.selected.is_empty():
@@ -1544,6 +1620,20 @@ func _refresh_tools() -> void:
 	for k in ["arrow_left", "arrow_right", "arrow_delete"]:
 		_tools[k].visible = has_arrow
 		_tools[k].disabled = read_only
+	var has_line: bool = model.start_line != null
+	_tools.start_line.text = "Cancel" if canvas.start_line_mode else ("Redraw start line" if has_line else "Draw start line")
+	_tools.start_line.disabled = read_only
+	for k in ["start_flip", "start_delete"]:
+		_tools[k].visible = has_line and not canvas.start_line_mode
+		_tools[k].disabled = read_only
+	var placed: int = model.grid.size()
+	_tools.grid.text = "Cancel" if canvas.grid_mode else ("Place grid" if placed == 0 else "Place more (%d of %d)" % [placed, TrackGeometry.MAX_GRID])
+	_tools.grid.disabled = read_only or placed >= TrackGeometry.MAX_GRID
+	_grid_count.editable = not read_only
+	_grid_gap.editable = not read_only
+	for k in ["grid_left", "grid_right", "grid_flip", "grid_delete"]:
+		_tools[k].visible = placed > 0 and not canvas.grid_mode
+		_tools[k].disabled = read_only or (k != "grid_flip" and canvas.selected_grid.is_empty())
 	var all_locked := not sel.is_empty() and model.pieces.filter(func(q) -> bool: return sel.has(q.instanceId) and q.get("locked", false)).size() == sel.size()
 	_tools.lock.text = "Unlock" if all_locked else "Lock"
 	_tools.lock.disabled = read_only or sel.is_empty()

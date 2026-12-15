@@ -7,6 +7,8 @@ const DesignModel = preload("res://scripts/designer/design_model.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
+const LaneLine = preload("res://scripts/lane_line.gd")
+const StartSpots = preload("res://scripts/start_spots.gd")
 
 var failures := 0
 
@@ -136,6 +138,97 @@ func _run() -> void:
 			check("both sets of steps fit at the %s of %s" % [side, size], along - half >= -spare and along + half <= across + spare, [along, half])
 	var tight := TrackGeometry.build_track([], 12.0, 8.0, null, HallMargins.none(), "left")
 	check("the fence is the wall where there's no gap", TrackGeometry.clearance_at(6.0, 0.1, tight.segments, tight.circles) < 0.101)
+	# The start line: drawn across a 1.5 m lane between two 6 m straights.
+	var sl := DesignModel.new()
+	sl.track_length = 10.0
+	sl.track_width = 10.0
+	sl.add_piece({"type": "straight", "length": 6.0}, Vector2(50, 40))
+	sl.add_piece({"type": "straight", "length": 6.0}, Vector2(50, 55))
+	sl.direction_arrow = {"x": 50.0, "y": 47.5, "rotation": 0.0}
+	sl.set_start_line(Vector2(6, 4), Vector2(6, 5.5))
+	check("the start line agrees with the arrow", sl.start_direction().is_equal_approx(Vector2(1, 0)), sl.start_direction())
+	sl.flip_start_line()
+	check("flip", sl.start_direction().is_equal_approx(Vector2(-1, 0)), sl.start_direction())
+	sl.undo()
+	check("undo the flip", sl.start_direction().is_equal_approx(Vector2(1, 0)), sl.start_direction())
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(sl.to_dict()))
+	var back := DesignModel.new()
+	back.load_dict(saved)
+	check("start line round trip", back.start_line != null and back.start_line.a == sl.start_line.a and back.start_line.b == sl.start_line.b, saved.get("startLine"))
+	var t: Dictionary = TrackLoader.normalise(saved)
+	var lb := TrackGeometry.build_track(t.pieces, 10.0, 10.0, t.directionArrow, null, "bottom", t.startLine)
+	check("timing line from pipe to pipe", lb.has_start_line and absf(lb.line_ax - 6.0) < 0.01 and absf(minf(lb.line_ay, lb.line_by) - 4.0) < 0.15 and absf(maxf(lb.line_ay, lb.line_by) - 5.5) < 0.15 and lb.line_dx > 0.99,
+		[lb.line_ax, lb.line_ay, lb.line_bx, lb.line_by, lb.line_dx])
+	check("practice starts in the front row", absf(lb.start_x - (6.0 - 0.1 - StartSpots.CAR_LENGTH / 2.0)) < 0.01 and absf(lb.start_y - 4.75) < 0.05 and absf(lb.start_heading) < 0.01,
+		[lb.start_x, lb.start_y, lb.start_heading])
+	var lane := LaneLine.new()
+	lane.build(lb.segments, lb.circles, 10.0, 10.0)
+	var spots: Array = StartSpots.queue_poses(lane, lb, 6)
+	var noses: Array = []
+	var ok_rows := true
+	for i in 6:
+		var p: Dictionary = spots[i]
+		var nose: float = p.x + StartSpots.CAR_LENGTH / 2.0
+		noses.append(snappedf(nose, 0.01))
+		var want: float = 6.0 - 0.1 - (0.0 if i < 3 else StartSpots.CAR_LENGTH + 0.1)
+		ok_rows = ok_rows and absf(nose - want) < 0.03 and absf(p.heading) < 0.05 and p.y > 4.1 and p.y < 5.4
+	check("two rows of three: 10 cm behind the line, then 10 cm behind them", ok_rows, [noses, spots])
+	var ys := [spots[0].y, spots[1].y, spots[2].y]
+	ys.sort()
+	check("side by side, 20 cm cars clear of each other", ys[1] - ys[0] > 0.2 and ys[2] - ys[1] > 0.2, ys)
+	var no_line := TrackGeometry.build_track(t.pieces, 10.0, 10.0, null, null, "bottom", null)
+	check("no line, no timing", not no_line.has_start_line)
+	# The finals grid: in the same lane, racing towards +x.
+	check("a row of four", sl.place_grid(Vector2(5, 4.75), 4, 1.1) == [0, 1, 2, 3] and is_equal_approx(sl.grid[3].x, 1.7) and sl.grid[3].rotation == 0.0, sl.grid)
+	var placed_grid: Array = sl.grid.duplicate(true)
+	sl.flip_grid(range(4))
+	check("flipped: same places, turned round, pole at the other end", is_equal_approx(sl.grid[0].x, 1.7) and is_equal_approx(sl.grid[3].x, 5.0) and sl.grid[0].rotation == 180.0, sl.grid)
+	sl.undo()
+	check("undo the grid flip", sl.grid == placed_grid, sl.grid)
+	sl.rotate_grid([0, 1], 90.0)
+	check("two turn as one block", is_equal_approx(sl.grid[0].x, 4.45) and is_equal_approx(sl.grid[0].y, 5.3) and is_equal_approx(sl.grid[1].y, 4.2) and sl.grid[0].rotation == 90.0, sl.grid)
+	sl.undo()
+	sl.move_grid([0, 3], Vector2(-5, 0))
+	check("a move stops at the edge, together", is_equal_approx(sl.grid[3].x, 0.0) and is_equal_approx(sl.grid[0].x, 3.3), sl.grid)
+	sl.grid = placed_grid.duplicate(true)
+	sl.delete_grid([1])
+	check("delete renumbers", sl.grid.size() == 3 and is_equal_approx(sl.grid[1].x, 2.8), sl.grid)
+	sl.undo()
+	# A second row alongside, half a space back: the two take turns.
+	sl.grid = []
+	sl.place_grid(Vector2(7, 4.4), 3, 2.5)
+	var second := sl.place_grid(Vector2(5.75, 5.1), 3, 2.5)
+	check("two staggered rows number front to back", second == [1, 3, 5] and sl.grid.map(func(p): return snappedf(p.x, 0.01)) == [7.0, 5.75, 4.5, 3.25, 2.0, 0.75], [second, sl.grid])
+	check("flipping both rows keeps that", sl.flip_grid([1, 3, 5]).size() == 3 and sl.flip_grid(range(6)).size() == 6)
+	sl.undo()
+	sl.undo()
+	sl.flip_grid(range(6))
+	check("flipped, the back one is pole", is_equal_approx(sl.grid[0].x, 0.75) and is_equal_approx(sl.grid[5].x, 7.0), sl.grid)
+	check("level ones keep their order", TrackGeometry.grid_order([{"x": 5.0, "y": 1.0, "rotation": 0.0}, {"x": 3.0, "y": 1.0, "rotation": 0.0}, {"x": 5.02, "y": 2.0, "rotation": 0.0}, {"x": 2.97, "y": 2.0, "rotation": 0.0}]) == [0, 2, 1, 3])
+	sl.grid = placed_grid.duplicate(true)
+	sl.place_grid(Vector2(9.9, 9), 12, 0.5)
+	check("twelve at most", sl.grid.size() == 12, sl.grid.size())
+	sl.undo()
+	check("only on the track", sl.place_grid(Vector2(1, 9), 5, 0.8).size() == 2)
+	sl.undo()
+	var gsaved: Dictionary = JSON.parse_string(JSON.stringify(sl.to_dict()))
+	back.load_dict(gsaved)
+	check("grid round trip", back.grid.size() == 4 and is_equal_approx(back.grid[3].x, sl.grid[3].x) and is_equal_approx(back.grid[1].y, 4.75), back.grid)
+	var gt: Dictionary = TrackLoader.normalise(gsaved)
+	var gb := TrackGeometry.build_track(gt.pieces, 10.0, 10.0, gt.directionArrow, null, "bottom", gt.startLine, gt.gridPositions)
+	var glane := LaneLine.new()
+	glane.build(gb.segments, gb.circles, 10.0, 10.0)
+	var finals: Array = StartSpots.grid_poses(glane, gb, 3)
+	check("finals start from the grid, pole first", finals.size() == 3 and is_equal_approx(finals[0].x, 5.0) and is_equal_approx(finals[2].x, 2.8) and is_equal_approx(finals[0].y, 4.75), finals)
+	finals = StartSpots.grid_poses(glane, gb, 5)
+	check("one car too many lines up behind the last", finals.size() == 5 and absf(finals[4].x - 0.6) < 0.06, finals)
+	finals = StartSpots.grid_poses(glane, gb, 10)
+	var clear := finals.size() in [0, 10]
+	for i in finals.size():
+		for j in i:
+			clear = clear and Vector2(finals[i].x, finals[i].y).distance_to(Vector2(finals[j].x, finals[j].y)) > 0.4
+	check("never two cars in one place", clear, finals)
+	check("a bad grid is ignored", TrackGeometry.clean_grid([{"x": 1}, 5, {"x": 1, "y": 2}]).size() == 1 and TrackGeometry.clean_grid("no").is_empty())
 	check("format_length", DesignModel.format_length(0.3) == "30cm" and DesignModel.format_length(2.5) == "2.5m" and DesignModel.format_length(1.0) == "1m",
 		[DesignModel.format_length(0.3), DesignModel.format_length(2.5), DesignModel.format_length(1.0)])
 	print("%d failure%s" % [failures, "" if failures == 1 else "s"])

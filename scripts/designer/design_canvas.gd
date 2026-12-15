@@ -10,6 +10,8 @@ signal selection_changed
 signal edited
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
+const StartSpots = preload("res://scripts/start_spots.gd")
+const TrackGeometry = preload("res://scripts/track_geometry.gd")
 
 const DARK := Color("17212b")
 const ACCENT := Color("e54b38")
@@ -37,6 +39,26 @@ var measure_mode := false:
 		selected_measurement = -1
 		queue_redraw()
 
+## Drawing the start line: click its two ends (on a piece, its centre line).
+var start_line_mode := false:
+	set(v):
+		start_line_mode = v
+		_measure_start = null
+		_measure_current = null
+		_measure_snap = null
+		queue_redraw()
+
+## Placing grid positions: a click puts grid_count of them down, the first
+## where you click and the rest behind it, grid_spacing metres apart.
+var grid_mode := false:
+	set(v):
+		grid_mode = v
+		_grid_at = null
+		queue_redraw()
+var grid_count := 1
+var grid_spacing := 1.1
+var selected_grid: Array = [] # indices into the model's grid
+
 var selected: Array = [] # instanceIds
 var primary := "" # the piece the inspector shows
 var selected_measurement := -1
@@ -53,6 +75,8 @@ var _move_changed := false
 var _move_offset := Vector2.ZERO # percent, pointer minus anchor
 var _arrow_drag = null # percent offset
 var _marquee = null # {start, current (px), additive}
+var _grid_at = null # metres: where the mouse is while placing
+var _grid_drag = null # {at: metres, hit: index, start: snapshot, moved}
 var _measure_start = null # metres
 var _measure_current = null
 var _measure_snap = null
@@ -145,6 +169,25 @@ func _arrow_hit(px: Vector2) -> bool:
 	return absf(local.x) <= r.width / 2.0 and absf(local.y) <= maxf(r.height / 2.0, 12.0)
 
 
+## The grid position (its car's space and its marking) under the mouse, or -1.
+func grid_at(px: Vector2) -> int:
+	var m := px_to_m(px)
+	for i in range(model.grid.size() - 1, -1, -1):
+		var g: Dictionary = model.grid[i]
+		var local := (m - Vector2(g.x, g.y)).rotated(-deg_to_rad(g.rotation))
+		if absf(local.x) <= 0.25 and absf(local.y) <= 0.16:
+			return i
+	return -1
+
+
+func set_grid_selection(ids: Array) -> void:
+	set_selection([], "")
+	selected_measurement = -1
+	selected_grid = ids.duplicate()
+	queue_redraw()
+	selection_changed.emit()
+
+
 func _measurement_at(px: Vector2) -> int:
 	for i in range(model.measurements.size() - 1, -1, -1):
 		var m: Dictionary = model.measurements[i]
@@ -168,12 +211,13 @@ func begin_palette_drag(source: Dictionary) -> void:
 
 
 func is_busy() -> bool:
-	return _palette != null or _moving != "" or _marquee != null or _arrow_drag != null
+	return _palette != null or _moving != "" or _marquee != null or _arrow_drag != null or _grid_drag != null
 
 
 func set_selection(ids: Array, primary_id: String) -> void:
 	selected = ids.duplicate()
 	primary = primary_id
+	selected_grid = []
 	if not ids.is_empty():
 		selected_measurement = -1
 	queue_redraw()
@@ -230,7 +274,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _press(px: Vector2, multi: bool) -> void:
 	grab_focus()
-	if measure_mode:
+	if measure_mode or (start_line_mode and not read_only):
 		var hover = piece_at(px)
 		var point = _measure_point(px, hover)
 		if point == null:
@@ -239,6 +283,12 @@ func _press(px: Vector2, multi: bool) -> void:
 			_measure_start = point
 			_measure_current = point
 			_measure_snap = point if hover != null else null
+		elif start_line_mode:
+			if _measure_start.distance_to(point) < 0.2:
+				return
+			model.set_start_line(_measure_start, point)
+			start_line_mode = false
+			edited.emit()
 		else:
 			model.add_measurement(_measure_start, point)
 			_measure_start = null
@@ -249,6 +299,28 @@ func _press(px: Vector2, multi: bool) -> void:
 		queue_redraw()
 		return
 	if read_only:
+		return
+	if grid_mode:
+		if px_to_pct(px) != null:
+			var placed := model.place_grid(px_to_m(px), grid_count, grid_spacing)
+			if not placed.is_empty():
+				grid_mode = false
+				set_grid_selection(placed)
+				edited.emit()
+		return
+	var gi := grid_at(px)
+	if gi >= 0:
+		if multi: # Ctrl/Shift-click only selects
+			var ids := selected_grid.duplicate()
+			if ids.has(gi):
+				ids.erase(gi)
+			else:
+				ids.append(gi)
+			set_grid_selection(ids)
+			return
+		if not selected_grid.has(gi):
+			set_grid_selection([gi])
+		_grid_drag = {"at": px_to_m(px), "hit": gi, "start": model.snapshot(), "moved": false}
 		return
 	if _arrow_hit(px):
 		var at = px_to_pct(px, true)
@@ -299,12 +371,25 @@ func _motion(px: Vector2) -> void:
 		var area := Rect2(_origin, Vector2(model.safe_length(), model.safe_width()) * _ppm)
 		_marquee.current = px.clamp(area.position, area.end)
 		queue_redraw()
-	if measure_mode and _measure_start != null:
+	if (measure_mode or start_line_mode) and _measure_start != null:
 		var hover = piece_at(px)
 		var point = _measure_point(px, hover)
 		if point != null:
 			_measure_current = point
 			_measure_snap = point if hover != null else null
+			queue_redraw()
+	if grid_mode:
+		_grid_at = px_to_m(px) if px_to_pct(px) != null else null
+		queue_redraw()
+	if _grid_drag != null:
+		var m := px_to_m(px)
+		if _grid_drag.moved or m.distance_to(_grid_drag.at) * _ppm >= 4.0:
+			# From where the drag began, so the edges don't leave it behind.
+			_grid_drag.moved = true
+			for i in selected_grid:
+				model.grid[i].x = _grid_drag.start.grid[i].x
+				model.grid[i].y = _grid_drag.start.grid[i].y
+			model.move_grid(selected_grid, m - _grid_drag.at)
 			queue_redraw()
 	if _arrow_drag != null and model.direction_arrow != null:
 		var at = px_to_pct(px)
@@ -339,7 +424,15 @@ func _release(px: Vector2) -> void:
 					bounds = bounds.expand(c)
 				if bounds.intersects(rect, true) and not ids.has(p.instanceId):
 					ids.append(p.instanceId)
-			set_selection(ids, ids.back() if not ids.is_empty() else "")
+			# Grid positions, when the box has no pieces in it.
+			var spots: Array = []
+			for i in model.grid.size():
+				if rect.has_point(m_to_px(Vector2(model.grid[i].x, model.grid[i].y))):
+					spots.append(i)
+			if ids.is_empty() and not spots.is_empty():
+				set_grid_selection(spots)
+			else:
+				set_selection(ids, ids.back() if not ids.is_empty() else "")
 		elif not m.additive:
 			set_selection([], "")
 		queue_redraw()
@@ -350,6 +443,15 @@ func _release(px: Vector2) -> void:
 		_moving = ""
 		_moving_ids = []
 		_move_start = null
+	if _grid_drag != null:
+		var drag: Dictionary = _grid_drag
+		_grid_drag = null
+		if drag.moved:
+			model.record_history(drag.start)
+			set_grid_selection(model.sort_grid(selected_grid))
+			edited.emit()
+		elif selected_grid.size() > 1: # a plain click on one of several
+			set_grid_selection([drag.hit])
 	_arrow_drag = null
 
 
@@ -397,6 +499,8 @@ func _draw() -> void:
 		_centred(font, "Drag a track piece from the left onto the grid.", area.get_center() + Vector2(0, 26), 12, Color("71808a"))
 	if model.direction_arrow != null:
 		_draw_arrow()
+	if model.start_line != null:
+		_draw_start_line(model.start_line.a, model.start_line.b, 1.0)
 	var collisions: Array = model.collisions() if validation else []
 	var disconnected_ids := {}
 	var boundary_ids := {}
@@ -434,6 +538,20 @@ func _draw() -> void:
 	for i in model.measurements.size():
 		var m: Dictionary = model.measurements[i]
 		_draw_measurement(m.start, m.end, m.distance, i == selected_measurement, font)
+	# The finals grid, numbered as it will be with the ones about to be placed.
+	var row: Array = model.grid_row(_grid_at, grid_count, grid_spacing) if grid_mode and _grid_at != null else []
+	var places := TrackGeometry.grid_order(model.grid + row)
+	for i in model.grid.size():
+		_draw_grid_position(model.grid[i], places.find(i) + 1, selected_grid.has(i), 1.0, font)
+	for i in row.size():
+		_draw_grid_position(row[i], places.find(model.grid.size() + i) + 1, false, 0.6, font)
+	if start_line_mode and _measure_start != null:
+		if _measure_current != null and _measure_current.distance_to(_measure_start) >= 0.2:
+			_draw_start_line(_measure_start, _measure_current, 0.7)
+		draw_circle(m_to_px(_measure_start), 6.0, DARK)
+		draw_circle(m_to_px(_measure_start), 2.5, Color.WHITE)
+	if start_line_mode and _measure_snap != null:
+		draw_arc(m_to_px(_measure_snap), 7.0, 0, TAU, 20, Color("2563eb"), 2.0, true)
 	if measure_mode and _measure_start != null:
 		if _measure_current != null and _measure_current.distance_to(_measure_start) > 0.0:
 			_draw_measurement(_measure_start, _measure_current, _measure_start.distance_to(_measure_current), false, font, 0.75)
@@ -487,6 +605,65 @@ func _draw_frame_labels(area: Rect2, font: Font) -> void:
 	draw_set_transform(Vector2(side_x, area.get_center().y), -PI / 2.0)
 	_centred(font, W_text, Vector2.ZERO, 12, MUTED)
 	draw_set_transform(Vector2.ZERO)
+
+
+## A grid position: its painted bracket, the car's space and its place.
+func _draw_grid_position(g: Dictionary, place: int, sel: bool, alpha: float, font: Font) -> void:
+	var u := Vector2.from_angle(deg_to_rad(g.rotation))
+	var n := Vector2(-u.y, u.x)
+	var at := Vector2(g.x, g.y)
+	var quad := func(x0: float, x1: float, y0: float, y1: float) -> PackedVector2Array:
+		return PackedVector2Array([m_to_px(at + u * x0 + n * y0), m_to_px(at + u * x1 + n * y0), m_to_px(at + u * x1 + n * y1), m_to_px(at + u * x0 + n * y1)])
+	var space: PackedVector2Array = quad.call(-0.205, 0.186, -0.15, 0.15)
+	draw_colored_polygon(space, Color(ACCENT, 0.3 * alpha) if sel else Color(1, 1, 1, 0.85 * alpha))
+	space.append(space[0])
+	draw_polyline(space, Color(ACCENT if sel else MUTED, 0.45 * alpha), 1.0, true)
+	# To scale, but never too thin to see.
+	var thin := maxf(0.0, 2.5 / _ppm - 0.026)
+	var col := Color(ACCENT if sel else DARK, alpha)
+	for r in TrackGeometry.GRID_MARK:
+		var front: bool = r[3] - r[2] > 0.1
+		var wide := 0.0 if front else maxf(0.0, 2.5 / _ppm - 0.04)
+		var reach := 0.0 if front else thin
+		draw_colored_polygon(quad.call(r[0] - reach, r[1] + (thin if front else 0.0), r[2] - (wide if r[2] > 0.0 else 0.0), r[3] + (wide if r[2] < 0.0 else 0.0)), col)
+	_centred(font, str(place), m_to_px(at), clampi(roundi(0.26 * _ppm), 8, 16), col)
+
+
+## The start line as a chequered strip, the race direction across it, and
+## where a heat's six cars line up behind it (two rows of three, 10 cm apart).
+func _draw_start_line(a_m: Vector2, b_m: Vector2, alpha: float) -> void:
+	var u := (b_m - a_m).normalized()
+	var d := Vector2(-u.y, u.x)
+	var mid := (a_m + b_m) / 2.0
+	const CAR_W := 0.19
+	for row in 2:
+		var back := StartSpots.FRONT_ROW_GAP + StartSpots.CAR_LENGTH / 2.0 + row * (StartSpots.CAR_LENGTH + StartSpots.ROW_GAP)
+		for across in [-1.0, 0.0, 1.0]:
+			var spot: Vector2 = mid - d * back + u * float(across) * 0.26
+			var pts := PackedVector2Array()
+			for k in [[1, 1], [1, -1], [-1, -1], [-1, 1]]:
+				pts.append(m_to_px(spot + d * k[0] * StartSpots.CAR_LENGTH / 2.0 + u * k[1] * CAR_W / 2.0))
+			draw_colored_polygon(pts, Color(0.36, 0.42, 0.47, 0.18 * alpha))
+			pts.append(pts[0])
+			draw_polyline(pts, Color(0.36, 0.42, 0.47, 0.6 * alpha), 1.0, true)
+	var a := m_to_px(a_m)
+	var b := m_to_px(b_m)
+	var length := a.distance_to(b)
+	var pu := (b - a) / length
+	var pd := Vector2(-pu.y, pu.x)
+	var squares := maxi(2, roundi(length / 7.0))
+	var step := length / squares
+	for i in squares:
+		for row in 2:
+			var p0: Vector2 = a + pu * step * i + pd * (row - 1) * 4.0
+			var quad := PackedVector2Array([p0, p0 + pu * step, p0 + pu * step + pd * 4.0, p0 + pd * 4.0])
+			draw_colored_polygon(quad, Color(Color.WHITE if (i + row) % 2 == 0 else DARK, alpha))
+	draw_polyline(PackedVector2Array([a - pd * 4.0, b - pd * 4.0, b + pd * 4.0, a + pd * 4.0, a - pd * 4.0]), Color(DARK, alpha), 1.0, true)
+	# The race direction, ahead of the line.
+	var c := (a + b) / 2.0 + pd * 10.0
+	var tip := c + pd * 14.0
+	draw_line(c, tip - pd * 6.0, Color(ACCENT, alpha), 3.0, true)
+	draw_colored_polygon(PackedVector2Array([tip, tip - pd * 8.0 + pu * 6.0, tip - pd * 8.0 - pu * 6.0]), Color(ACCENT, alpha))
 
 
 func _draw_arrow() -> void:

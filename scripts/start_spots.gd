@@ -1,15 +1,17 @@
 ## Where cars start, as at a real club meeting (the same rules as the
 ## website's startSpots.ts):
-##   - Qualifying (and seeding): a heat (up to 6) lines up in rows of three
-##     behind a release line a little before the timing line, at the exit of
-##     the corner before it (or a track's own line, its release_back): the
-##     front row 10 cm behind it, the next 20 cm behind them. Cars are sent
+##   - Qualifying (and seeding), open practice and timed sessions: a heat
+##     (up to 6) lines up in rows of three behind the start line the track's
+##     designer drew (or, on older tracks with only an arrow, a release line
+##     at the exit of the corner before the timing line): the front row
+##     10 cm behind it, the next 10 cm behind them. Cars are sent
 ##     off one at a time; each car's own run starts when it first crosses
 ##     the timing line.
-##   - Finals (and every other race): a grid past the timing line, each car
-##     1.5 m behind the one ahead, alternating sides, the back of the grid
-##     just past the line and pole furthest forward (or a track's own
-##     painted grid, its grid_marks).
+##   - Finals (and every other race): the track's own grid, placed in the
+##     designer or painted on it (its grid_marks). Without one, a grid past
+##     the timing line, each car 1.5 m behind the one ahead, alternating
+##     sides, the back of the grid just past the line and pole furthest
+##     forward.
 ## Both follow the lane the timing line sits in, by walking along the middle
 ## of it in the barrier distance field, so they work on any track.
 extends RefCounted
@@ -18,7 +20,7 @@ const STEP := 0.05 # m, the lane walk's step
 const CAR_LENGTH := 0.41
 const ROW_SIZE := 3 # qualifying cars side by side
 const FRONT_ROW_GAP := 0.1 # m from the release line to the front row's noses
-const ROW_GAP := 0.2 # m between qualifying rows
+const ROW_GAP := 0.1 # m between qualifying rows
 const GRID_GAP := 1.5 # m between grid slots along the straight
 const GRID_MIN_GAP := 0.6
 const GRID_BACK := 0.9 # m past the timing line for the last grid slot
@@ -79,7 +81,7 @@ static func queue_poses(field, built, count: int) -> Array:
 	# The release line: the track's own (a painted line), or where the lane
 	# comes out of the corner before the timing line, 1 to 2.5 m back.
 	var release := clampf(_straight_length(back, deg_to_rad(25.0)) - 0.3, minf(1.0, length), 2.5)
-	if own > 0.0:
+	if own >= 0.0:
 		release = minf(own, length)
 	var out: Array = []
 	for i in count:
@@ -103,10 +105,62 @@ static func queue_poses(field, built, count: int) -> Array:
 	return out
 
 
+## Straight on from start along dir, turning only where a barrier is coming up
+## (lane_path heads for the middle of the lane, which a grid off to one side
+## shouldn't). As lane_path's: up to length metres, or until it's too tight.
+static func _path_back(field, start: Vector2, dir: Vector2, length: float) -> Array:
+	var p := start
+	var d := dir.normalized()
+	var out: Array = [[p, d]]
+	for i in floori(length / STEP):
+		var look := p + d * 0.5
+		if field.at(look.x, look.y) < 0.3:
+			var l := p + d.rotated(-0.4) * 0.5
+			var r := p + d.rotated(0.4) * 0.5
+			d = d.rotated(0.1 if field.at(r.x, r.y) > field.at(l.x, l.y) else -0.1)
+		p += d * STEP
+		if field.at(p.x, p.y) < 0.12:
+			break
+		out.append([p, d])
+	return out
+
+
+## The designer's grid positions, pole first. With more cars than positions
+## the rest line up behind the last one, as far apart as the last two are;
+## fewer poses than count if there's no room for that.
+static func _placed_poses(field, marks: Array, count: int) -> Array:
+	var out: Array = []
+	for i in mini(count, marks.size()):
+		var g: Array = marks[i]
+		var h := float(g[2])
+		if field.at(g[0], g[1]) > 0.09:
+			out.append({"x": float(g[0]), "y": float(g[1]), "heading": h})
+		else: # on top of a barrier
+			out.append(field.marshal_pose(float(g[0]), float(g[1]), h, [cos(h), sin(h)]))
+	if count <= marks.size():
+		return out
+	var last: Dictionary = out[-1]
+	var at := Vector2(last.x, last.y)
+	var gap := GRID_GAP
+	if out.size() > 1:
+		gap = clampf(at.distance_to(Vector2(out[-2].x, out[-2].y)), GRID_MIN_GAP, GRID_GAP)
+	var back := _path_back(field, at, -Vector2(cos(last.heading), sin(last.heading)), (count - out.size()) * gap + STEP)
+	for k in range(1, count - marks.size() + 1):
+		if k * gap > (back.size() - 1) * STEP:
+			break
+		var step: Array = _at(back, k * gap)
+		out.append({"x": step[0].x, "y": step[0].y, "heading": (-(step[1] as Vector2)).angle()})
+	return out
+
+
 ## A finals grid for count cars just past the timing line; empty if the
 ## straight is too short for one (the caller then grids behind the line).
 static func grid_poses(field, built, count: int) -> Array:
-	if built.grid_marks.size() >= count:
+	if built.own_grid:
+		var placed := _placed_poses(field, built.grid_marks, count)
+		if placed.size() == count:
+			return placed
+	if not built.own_grid and built.grid_marks.size() >= count:
 		# The track's own painted grid.
 		var marks: Array = []
 		for i in count:

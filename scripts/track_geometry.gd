@@ -10,6 +10,8 @@
 ##   segments: [ax, ay, bx, by, r, ...]   circles: [cx, cy, r, ...]
 extends RefCounted
 
+const StartSpots = preload("res://scripts/start_spots.gd")
+
 const HallMargins = preload("res://scripts/hall_margins.gd")
 
 const PIPE_RADIUS := 0.033
@@ -47,6 +49,8 @@ class Built:
 	var release_back := -1.0
 	## A track's own painted finals grid, pole first: [x, y, heading] each.
 	var grid_marks: Array = []
+	## The grid was placed in the designer (GRID positions), not part of the scenery.
+	var own_grid := false
 	var has_start_line := false
 	## Start line ends, race direction (unit) and centre.
 	var line_ax := 0.0
@@ -63,6 +67,78 @@ class Built:
 
 	func circle_count() -> int:
 		return circles.size() / 3
+
+
+## A track's own start / timing line, as saved ({a: {x, y}, b: {x, y}} in
+## metres), or null if it isn't a usable one. Cars cross it heading to the
+## left of a -> b (on the designer's plan, with y down).
+static func clean_start_line(v):
+	if not (v is Dictionary) or not (v.get("a") is Dictionary) or not (v.get("b") is Dictionary):
+		return null
+	var a := Vector2(float(v.a.get("x", NAN)), float(v.a.get("y", NAN)))
+	var b := Vector2(float(v.b.get("x", NAN)), float(v.b.get("y", NAN)))
+	if not a.is_finite() or not b.is_finite() or a.distance_to(b) < 0.2:
+		return null
+	return {"a": {"x": a.x, "y": a.y}, "b": {"x": b.x, "y": b.y}}
+
+
+## A track's own finals grid, as saved (gridPositions): {x, y, rotation} each,
+## pole first; x and y (metres) are the middle of the car, rotation (degrees)
+## the way it faces. Anything unusable is left out.
+const MAX_GRID := 12
+static func clean_grid(v) -> Array:
+	var out: Array = []
+	for g in (v if v is Array else []):
+		if not (g is Dictionary) or out.size() >= MAX_GRID:
+			continue
+		var p := {"x": float(g.get("x", NAN)), "y": float(g.get("y", NAN)), "rotation": float(g.get("rotation", 0.0))}
+		if is_finite(p.x) and is_finite(p.y) and is_finite(p.rotation):
+			out.append(p)
+	return grid_order(out).map(func(i) -> Dictionary: return out[i])
+
+
+## The order a grid's positions count in, as indices into it: whichever is
+## furthest forward is pole, then the next one back, however they were placed.
+## Ones level with each other (within 5 cm) keep the order they were in, and so
+## does a grid that doesn't all face roughly one way: it has no one "forward".
+static func grid_order(grid: Array) -> Array:
+	var order := range(grid.size())
+	var fx := 0.0
+	var fy := 0.0
+	for g in grid:
+		fx += cos(deg_to_rad(g.rotation))
+		fy += sin(deg_to_rad(g.rotation))
+	var size := sqrt(fx * fx + fy * fy)
+	if size < 0.001:
+		return order
+	for g in grid:
+		if (cos(deg_to_rad(g.rotation)) * fx + sin(deg_to_rad(g.rotation)) * fy) / size < 0.5:
+			return order
+	var ahead: Array = grid.map(func(g) -> int: return roundi((g.x * fx + g.y * fy) / size * 1000.0))
+	order.sort_custom(func(a, b) -> bool: return ahead[a] > ahead[b] if ahead[a] != ahead[b] else a < b)
+	var out: Array = []
+	var level: Array = []
+	for i in order:
+		if not level.is_empty() and ahead[level[0]] - ahead[i] > 50:
+			level.sort()
+			out.append_array(level)
+			level = []
+		level.append(i)
+	level.sort()
+	out.append_array(level)
+	return out
+
+
+## The marking painted for a grid position: a 30 cm bar just ahead of the
+## car's nose, with a short leg back down each side. Three rectangles of
+## [x0, x1, y0, y1], metres from the middle of the car, x the way it faces.
+const GRID_MARK := [[0.215, 0.241, -0.15, 0.15], [0.186, 0.215, -0.15, -0.11], [0.186, 0.215, 0.11, 0.15]]
+
+
+## The way cars cross a start line from clean_start_line (a unit vector).
+static func start_line_direction(line: Dictionary) -> Vector2:
+	var u := Vector2(line.b.x - line.a.x, line.b.y - line.a.y).normalized()
+	return Vector2(-u.y, u.x)
 
 
 static func deg(d: float) -> float:
@@ -122,7 +198,7 @@ static func raycast(ox: float, oy: float, dx: float, dy: float, max_distance: fl
 
 
 ## margins: the track's hallMargins (see hall_margins.gd), or null.
-static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom") -> Built:
+static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom", start_line = null, grid = null) -> Built:
 	var built := Built.new()
 	var segments := PackedFloat64Array()
 	var circles := PackedFloat64Array()
@@ -172,7 +248,42 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 		var q: Array = corners[(i + 1) % 4]
 		segments.append_array(PackedFloat64Array([p[0], p[1], q[0], q[1], FENCE_RADIUS]))
 
-	if direction_arrow != null and direction_arrow is Dictionary:
+	for g in clean_grid(grid):
+		built.grid_marks.append([g.x, g.y, deg(g.rotation)])
+		built.own_grid = true
+	start_line = clean_start_line(start_line)
+	if start_line != null:
+		# The track's own line, as drawn: across the lane its middle is in,
+		# up to the barriers (a short way past its ends at most).
+		var a := Vector2(start_line.a.x, start_line.a.y)
+		var b := Vector2(start_line.b.x, start_line.b.y)
+		var mid := (a + b) / 2.0
+		var u := (b - a).normalized()
+		var half := a.distance_to(b) / 2.0 + 0.15
+		var dir := start_line_direction(start_line)
+		var to_a := raycast(mid.x, mid.y, -u.x, -u.y, half, segments, circles)
+		var to_b := raycast(mid.x, mid.y, u.x, u.y, half, segments, circles)
+		var end_a := mid - u * to_a
+		var end_b := mid + u * to_b
+		var centre := (end_a + end_b) / 2.0
+		built.has_start_line = true
+		built.line_ax = end_a.x
+		built.line_ay = end_a.y
+		built.line_bx = end_b.x
+		built.line_by = end_b.y
+		built.line_dx = dir.x
+		built.line_dy = dir.y
+		built.line_cx = centre.x
+		built.line_cy = centre.y
+		# Practice starts in the middle of the front row, which is 10 cm
+		# behind the line, and qualifying lines up from the line itself.
+		var room := raycast(centre.x, centre.y, -dir.x, -dir.y, 1.0, segments, circles) - 0.25
+		var back := minf(StartSpots.FRONT_ROW_GAP + StartSpots.CAR_LENGTH / 2.0, maxf(0.0, room))
+		built.start_x = centre.x - dir.x * back
+		built.start_y = centre.y - dir.y * back
+		built.start_heading = dir.angle()
+		built.release_back = 0.0
+	elif direction_arrow != null and direction_arrow is Dictionary:
 		var centre_x := float(direction_arrow.get("x", 50.0)) / 100.0 * track_length
 		var centre_y := float(direction_arrow.get("y", 50.0)) / 100.0 * track_width
 		var heading := deg(float(direction_arrow.get("rotation", 0.0)))

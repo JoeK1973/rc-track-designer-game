@@ -9,6 +9,7 @@ extends RefCounted
 
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const TrackGeometry = preload("res://scripts/track_geometry.gd")
 ## Outdoor tracks that come with the sim (their track.json files).
 const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json"]
 
@@ -103,6 +104,8 @@ static func normalise(data: Dictionary):
 		"rostrum": rostrum,
 		"hallMargins": HallMargins.normalise(data.get("hallMargins")),
 		"directionArrow": arrow,
+		"startLine": TrackGeometry.clean_start_line(data.get("startLine")),
+		"gridPositions": TrackGeometry.clean_grid(data.get("gridPositions")),
 		"pieces": clean,
 		# Website metadata, when the track came from Firestore.
 		"id": str(data.get("id", "")),

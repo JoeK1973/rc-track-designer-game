@@ -430,6 +430,7 @@ class AiDriver:
 	# Lap counting (as the player's).
 	var laps := 0
 	var lap_start = null
+	var grid_ahead := false # it started the race past the line
 	var best_lap = null
 	var previous_side := 0.0
 	var finished := false
