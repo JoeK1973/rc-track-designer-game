@@ -6,7 +6,11 @@
 Writes to the output folder:
     tracks.pck          the tracks (export preset "Tracks")
     game.pck            everything else (export preset "Windows Desktop")
-    manifest.json       version, "exe" generation, sizes and SHA-256 of both packs
+    release.json        version, "exe" generation, sizes and SHA-256 of them all
+    manifest.json       what versions before 0.9.1 read. They can't replace the
+                        program itself, so once "exe" is past 1 it leads them to
+                        0.9.1's game data (bridge.pck), which can: --bridge is a
+                        folder with that release's manifest.json and game.pck
     RC-Track-Sim-windows.zip   exe + both packs + WebRTC DLL + licences
 
 version.json is written with the version and the tracks' id (the git hash of
@@ -60,10 +64,28 @@ def tracks_id():
         return ""
 
 
+def write_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+
+def bridge(folder, out):
+    """The manifest for versions before 0.9.1; copies its game data to bridge.pck."""
+    with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
+        old = json.load(f)
+    pack = os.path.join(folder, "game.pck")
+    if int(old["exe"]) != 1 or sha256(pack) != old["game"]["sha256"]:
+        sys.exit("--bridge: not a release for the first program")
+    shutil.copyfile(pack, os.path.join(out, "bridge.pck"))
+    # No tracks: theirs do until the new program brings its own.
+    return {"version": old["version"], "exe": 1, "game": {**old["game"], "file": "bridge.pck"}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--godot", required=True)
     ap.add_argument("--version", required=True)
+    ap.add_argument("--bridge", help="folder with 0.9.1's manifest.json and game.pck (needed once exe is past 1)")
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "release"))
     a = ap.parse_args()
     out = os.path.abspath(a.out)
@@ -75,6 +97,8 @@ def main():
     with open(version_path, "rb") as f:
         committed = f.read()
     exe_gen = int(json.loads(committed).get("exe", 1))
+    if exe_gen > 1 and not a.bridge:
+        sys.exit("--bridge is needed: without it, versions before 0.9.1 can't update")
     tid = tracks_id()
 
     try:
@@ -110,9 +134,6 @@ def main():
         "tracks": {"file": "tracks.pck", "sha256": sha256(tracks), "size": os.path.getsize(tracks), "id": tid},
         "full": "RC-Track-Sim-windows.zip",
     }
-    with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2)
-
     zip_path = os.path.join(out, manifest["full"])
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for base, _dirs, files in os.walk(stage):
@@ -120,6 +141,9 @@ def main():
                 full = os.path.join(base, name)
                 z.write(full, os.path.relpath(full, out))
     shutil.rmtree(stage)
+    manifest["program"] = {"file": manifest["full"], "sha256": sha256(zip_path), "size": os.path.getsize(zip_path)}
+    write_json(os.path.join(out, "release.json"), manifest)
+    write_json(os.path.join(out, "manifest.json"), bridge(a.bridge, out) if exe_gen > 1 else manifest)
     print(json.dumps(manifest, indent=2))
 
 

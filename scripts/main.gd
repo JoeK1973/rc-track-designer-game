@@ -205,6 +205,7 @@ const SETTINGS_PATH := "user://settings.json"
 ## (Godot has no Neutral); the others are there to compare.
 const COLOUR_MODES := ["linear", "aces", "filmic", "agx"]
 const COLOUR_LABELS := {"linear": "Vivid (like web)", "aces": "ACES", "filmic": "Filmic", "agx": "Natural (AgX)"}
+const ProgramUpdate = preload("res://scripts/program_update.gd")
 const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
 ## Multisample anti-aliasing (smooths the edges of small, distant things like
@@ -290,6 +291,12 @@ var _was_waiting := false
 
 
 func _ready() -> void:
+	if ProgramUpdate.should_look(): # a new engine? (before VR starts)
+		set_process(false)
+		set_process_input(false)
+		set_process_unhandled_input(false)
+		get_tree().change_scene_to_file.call_deferred("res://update.tscn")
+		return
 	_load_settings()
 	if _relaunch_for_runtime():
 		return

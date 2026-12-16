@@ -3,27 +3,28 @@
 ## newest data it has and then starts the game (main.tscn).
 ##
 ## A release (made by .github/workflows/release.yml) has these files:
-##   manifest.json  {"version", "exe", "game": {"file", "sha256", "size"},
-##                  "tracks": {"file", "sha256", "size", "id"}}
+##   release.json   {"version", "exe", "game": {"file", "sha256", "size"},
+##                  "tracks": {"file", "sha256", "size", "id"},
+##                  "program": {"file", "sha256", "size"}}
 ## (the tracks' id is the git hash of tracks/: they're only downloaded again
 ## when it changes)
 ##   game.pck       everything but the tracks
 ##   tracks.pck     the tracks
-##   the full zip   for a fresh install
+##   the full zip   for a fresh install, or a whole new program
+##   manifest.json  what versions before 0.9.1 read instead of release.json
 ## Downloads go to user://updates and are only used once their SHA-256
 ## matches. An update needs the same "exe" (see version.gd); otherwise the
-## player is told to download the new zip. Offline, or if anything goes
-## wrong, the game starts with what it already has.
+## whole program is replaced (program_update.gd, which this also finishes).
+## Offline, or if anything goes wrong, the game starts with what it has.
 ##
 ## Off in the editor and with --no-update, or Options → "Check for updates"
 ## off. --update-url=http://… checks somewhere else (for testing).
 extends Control
 
 const Version = preload("res://scripts/version.gd")
-const RELEASES := "https://github.com/JoeK1973/rc-track-sim-godot/releases/latest/download/"
+const ProgramUpdate = preload("res://scripts/program_update.gd")
 const DIR := "user://updates"
 const STATE_PATH := DIR + "/state.json"
-const SETTINGS_PATH := "user://settings.json"
 
 var _label: Label
 var _bar: ProgressBar
@@ -35,13 +36,32 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	var target := ProgramUpdate.finishing()
+	if target != "":
+		await _finish_program(target)
+		return
 	var base := Version.info() # this exe's own copy, before any update is loaded
 	var state := _read_state(base)
-	if _should_check():
+	if ProgramUpdate.should_check():
 		state = await _update(base, state)
 	_load_packs(state)
 	print("RC Track Sim version %s" % Version.current())
 	get_tree().change_scene_to_file("res://main.tscn")
+
+
+## This is the new copy of the program, started by the old one to take its place.
+func _finish_program(target: String) -> void:
+	var why: String = await ProgramUpdate.finish(self, target, func(text: String, share: float) -> void:
+		_say(text)
+		_bar.visible = share >= 0.0
+		_bar.value = share * 100.0)
+	if why != "":
+		print("Program update stopped: ", why)
+		_bar.visible = false
+		_say(why)
+		await get_tree().create_timer(6.0).timeout
+	ProgramUpdate.start(target, why != "")
+	get_tree().quit()
 
 
 # --- What we have ------------------------------------------------------------
@@ -69,30 +89,12 @@ func _clear() -> void:
 			DirAccess.remove_absolute(DIR + "/" + f)
 
 
-func _should_check() -> bool:
-	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
-	if args.has("--no-update"):
-		return false
-	if _update_url() == RELEASES and not OS.has_feature("template"):
-		return false # running from the editor or source: nothing to update
-	var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH)) if FileAccess.file_exists(SETTINGS_PATH) else null
-	return not (settings is Dictionary and settings.get("auto_update") == false)
-
-
-func _update_url() -> String:
-	for a: String in OS.get_cmdline_args() + OS.get_cmdline_user_args():
-		if a.begins_with("--update-url="):
-			var url := a.substr(13)
-			return url if url.ends_with("/") else url + "/"
-	return RELEASES
-
-
 # --- Updating ----------------------------------------------------------------
 
 func _update(base: Dictionary, state: Dictionary) -> Dictionary:
 	_say("Checking for updates…")
-	var url := _update_url()
-	var manifest = await _fetch_json(url + "manifest.json")
+	var url := ProgramUpdate.update_url()
+	var manifest = await ProgramUpdate.fetch_json(self, url + ProgramUpdate.MANIFEST)
 	if not manifest is Dictionary or not manifest.has("version") or not manifest.get("game") is Dictionary:
 		return state
 	var have: String = state.get("version", base.version) if state.get("game", false) else base.version
@@ -100,9 +102,7 @@ func _update(base: Dictionary, state: Dictionary) -> Dictionary:
 	if Version.compare(str(manifest.version), have) <= 0:
 		return state
 	if int(manifest.get("exe", -1)) != int(base.exe):
-		_say("Version %s is out: download the new zip from GitHub to get it." % manifest.version)
-		await get_tree().create_timer(3.0).timeout
-		return state
+		return state # a whole new program: main.gd sees to it (update.tscn)
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var tracks: Dictionary = manifest.get("tracks", {})
 	var new_tracks: bool = tracks.has("sha256") and str(tracks.get("id", tracks.sha256)) != have_tracks
@@ -135,20 +135,6 @@ func _update(base: Dictionary, state: Dictionary) -> Dictionary:
 		f.close()
 	_say("Updated to version %s" % manifest.version)
 	return new_state
-
-
-func _fetch_json(url: String):
-	var http := HTTPRequest.new()
-	http.timeout = 6.0
-	add_child(http)
-	if http.request(url) != OK:
-		http.queue_free()
-		return null
-	var result: Array = await http.request_completed
-	http.queue_free()
-	if result[0] != HTTPRequest.RESULT_SUCCESS or result[1] != 200:
-		return null
-	return JSON.parse_string((result[3] as PackedByteArray).get_string_from_utf8())
 
 
 func _download(url: String, path: String, size: int, text: String) -> bool:
