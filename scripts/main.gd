@@ -205,6 +205,7 @@ const SETTINGS_PATH := "user://settings.json"
 ## (Godot has no Neutral); the others are there to compare.
 const COLOUR_MODES := ["linear", "aces", "filmic", "agx"]
 const COLOUR_LABELS := {"linear": "Vivid (like web)", "aces": "ACES", "filmic": "Filmic", "agx": "Natural (AgX)"}
+const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
 ## Multisample anti-aliasing (smooths the edges of small, distant things like
 ## the car; 4× costs a little more GPU, 8× a lot more).
@@ -224,7 +225,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false,
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false,
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -417,7 +418,11 @@ func _read_json(path: String):
 
 func _load_settings() -> void:
 	var data = _read_json(SETTINGS_PATH) if FileAccess.file_exists(SETTINGS_PATH) else null
+	settings.merge(GraphicsQuality.defaults(), true)
 	if data is Dictionary:
+		for k in [["quality", GraphicsQuality.LEVELS], ["upscaling", GraphicsQuality.UPSCALING], ["foveation", GraphicsQuality.FOVEATION]]:
+			if data.get(k[0]) is String and data[k[0]] in k[1]:
+				settings[k[0]] = data[k[0]]
 		if COLOUR_MODES.has(data.get("colour")):
 			settings.colour = data.colour
 		if data.get("volume") is float:
@@ -712,6 +717,16 @@ func _apply_msaa() -> void:
 		triple.set_msaa(MSAA_MODES[int(settings.msaa)])
 
 
+## Quality, upscaling and foveated rendering, for the screen or the headset.
+func _apply_quality() -> void:
+	var views: Array = [get_viewport()]
+	if triple != null:
+		views.append_array(triple.views())
+	GraphicsQuality.apply_detail(settings.quality, in_vr, env, sun, views)
+	GraphicsQuality.apply_upscaling(settings.upscaling, in_vr, views)
+	GraphicsQuality.apply_foveation(settings.foveation, in_vr, get_viewport(), xr_interface)
+
+
 ## The VR runtime picked in Options, or "" for the system default (also when
 ## the picked one has since been uninstalled).
 func _wanted_runtime() -> String:
@@ -790,10 +805,8 @@ func _build_scene_graph() -> void:
 	env.ambient_light_energy = 0.8
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_apply_colour()
-	env.ssao_enabled = true
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.5
-	env.glow_enabled = true
 	env.glow_intensity = 0.25
 	env.glow_hdr_threshold = 1.5
 	var we := WorldEnvironment.new()
@@ -805,7 +818,6 @@ func _build_scene_graph() -> void:
 	sun.light_energy = 1.1
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.5
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	add_child(sun)
 
 	desk_cam = Camera3D.new()
@@ -816,6 +828,7 @@ func _build_scene_graph() -> void:
 	desk_cam.current = true
 	triple = TripleScreen.new()
 	add_child(triple)
+	_apply_quality()
 	get_viewport().size_changed.connect(_layout_hud)
 
 	origin = XROrigin3D.new()
@@ -948,6 +961,7 @@ func _xr_ready() -> bool:
 func _apply_vr(on: bool) -> void:
 	in_vr = on
 	get_viewport().use_xr = on
+	_apply_quality()
 	# The headset paces frames in VR; the window's vsync would only get in the way.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if on else DisplayServer.VSYNC_ENABLED)
 	if on:
@@ -1165,6 +1179,7 @@ func _menu_state() -> Dictionary:
 		"colour_key": settings.colour, "colour_modes": COLOUR_MODES, "colour_labels": COLOUR_LABELS,
 		"vr_scale_value": float(settings.vr_scale), "vr_scales": VR_SCALES,
 		"msaa_value": int(settings.msaa), "msaa_levels": MSAA_LEVELS,
+		"quality": settings.quality, "upscaling": settings.upscaling, "foveation": settings.foveation,
 		"volume_value": float(settings.volume),
 		"say_laps": settings.say_laps, "say_best": settings.say_best,
 		"voice": settings.voice, "voices": RaceVoice.voices(),
@@ -1300,6 +1315,11 @@ func _on_menu_action(what: String, arg) -> void:
 		"colour":
 			settings.colour = arg if COLOUR_MODES.has(arg) else COLOUR_MODES[(COLOUR_MODES.find(settings.colour) + 1) % COLOUR_MODES.size()]
 			_apply_colour()
+			_save_settings()
+			menu.refresh(_menu_state())
+		"quality", "upscaling", "foveation":
+			settings[what] = str(arg)
+			_apply_quality()
 			_save_settings()
 			menu.refresh(_menu_state())
 		"fullscreen":

@@ -16,6 +16,11 @@ signal bindings_edited
 
 const TABS := [["Graphics", "device-desktop"], ["Sound", "volume"], ["Controls", "keyboard"]]
 
+## The values behind the buttons on the Graphics tab (scripts/graphics_quality.gd).
+const QUALITY := ["low", "medium", "high", "ultra"]
+const UPSCALING := ["off", "quality", "balanced", "performance"]
+const FOVEATION := ["off", "low", "high"]
+
 var bindings: Dictionary = {}
 var on_back: Callable
 
@@ -28,6 +33,9 @@ var _fullscreen: TextureButton
 var _colour: OptionButton
 var _fps: TextureButton
 var _msaa: PanelContainer
+var _quality: PanelContainer
+var _upscaling: PanelContainer
+var _foveation: PanelContainer
 var _triple: TextureButton
 var _triple_row: HBoxContainer
 var _triple_angle: HSlider
@@ -113,6 +121,14 @@ func _build_graphics(p: VBoxContainer) -> void:
 	_fps = UiStyle.switch(func(on: bool) -> void: action.emit("show_fps", on))
 	UiStyle.setting_row(g, "FPS counter", "Also shown in the headset", _fps)
 
+	g = UiStyle.group(p, "Quality", "sparkles")
+	_quality = UiStyle.segmented(["Low", "Medium", "High", "Ultra"], func(i: int) -> void: action.emit("quality", QUALITY[i]))
+	UiStyle.setting_row(g, "Detail", "Shadows and shading; lower is faster", _quality)
+	_upscaling = UiStyle.segmented(["Off", "Quality", "Balanced", "Fastest"], func(i: int) -> void: action.emit("upscaling", UPSCALING[i]))
+	UiStyle.setting_row(g, "Upscaling", "Draws a smaller picture and sharpens it (AMD FSR). Faster on older PCs; not used in VR", _upscaling)
+	_msaa = UiStyle.segmented(["Off", "2×", "4×", "8×"], func(i: int) -> void: action.emit("msaa", [0, 2, 4, 8][i]))
+	UiStyle.setting_row(g, "Anti-aliasing", "Smoother edges on distant cars; 8× costs a lot of GPU", _msaa)
+
 	g = UiStyle.group(p, "Triple screens", "device-desktop")
 	_triple = UiStyle.switch(func(on: bool) -> void: action.emit("triple", on))
 	_triple_row = UiStyle.setting_row(g, "Triple monitors", "", _triple)
@@ -125,10 +141,6 @@ func _build_graphics(p: VBoxContainer) -> void:
 	_triple_rostrum = UiStyle.segmented(["Follow car", "Whole track"], func(i: int) -> void: action.emit("triple_rostrum", ["follow", "track"][i]))
 	UiStyle.setting_row(g, "Rostrum view", "Whole track: a still view wide enough for all of it", _triple_rostrum)
 
-	g = UiStyle.group(p, "Quality", "sparkles")
-	_msaa = UiStyle.segmented(["Off", "2×", "4×", "8×"], func(i: int) -> void: action.emit("msaa", [0, 2, 4, 8][i]))
-	UiStyle.setting_row(g, "Anti-aliasing", "Smoother edges on distant cars; 8× costs a lot of GPU", _msaa)
-
 	g = UiStyle.group(p, "VR", "cardboards")
 	_runtime = UiStyle.select(func(i: int) -> void:
 		var paths := _runtime_paths()
@@ -136,6 +148,8 @@ func _build_graphics(p: VBoxContainer) -> void:
 	_runtime_row = UiStyle.setting_row(g, "Runtime", "Restarts the sim if VR is running", _runtime)
 	_scale = UiStyle.segmented(["100%", "125%", "150%", "175%"], func(i: int) -> void: action.emit("vr_scale", [1.0, 1.25, 1.5, 1.75][i]))
 	_scale_row = UiStyle.setting_row(g, "Resolution", "", _scale)
+	_foveation = UiStyle.segmented(["Off", "Low", "High"], func(i: int) -> void: action.emit("foveation", FOVEATION[i]))
+	UiStyle.setting_row(g, "Foveated rendering", "Less detail towards the edges of your view. Faster, if your graphics card can do it", _foveation)
 	_vr_button = Button.new()
 	_vr_button.text = "Enter VR"
 	UiStyle.primary(_vr_button, "cardboards")
@@ -515,6 +529,9 @@ func refresh(s: Dictionary) -> void:
 	for k in s.get("colour_modes", []):
 		_colour.add_item(s.colour_labels[k])
 	_colour.select(maxi(0, s.get("colour_modes", []).find(s.get("colour_key", ""))))
+	UiStyle.segmented_select(_quality, QUALITY.find(s.get("quality", "high")))
+	UiStyle.segmented_select(_upscaling, UPSCALING.find(s.get("upscaling", "off")))
+	UiStyle.segmented_select(_foveation, FOVEATION.find(s.get("foveation", "off")))
 	UiStyle.segmented_select(_msaa, [0, 2, 4, 8].find(int(s.get("msaa_value", 2))))
 	# Triple screens
 	_triple.set_pressed_no_signal(s.get("triple", false))

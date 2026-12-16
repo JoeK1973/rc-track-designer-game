@@ -64,6 +64,10 @@ func cameras() -> Array[Camera3D]:
 	return _cams
 
 
+func views() -> Array[SubViewport]:
+	return _views
+
+
 func set_msaa(mode: Viewport.MSAA) -> void:
 	for vp in _views:
 		vp.msaa_3d = mode

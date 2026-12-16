@@ -86,6 +86,12 @@ controller needs a quick one-off setup. Plug it in, open
 The README in the template folder explains the layers. In online races, other
 players see a car with your own livery as Blue blaze.
 
+## If it isn't smooth
+
+In **Options → Graphics**, lower **Detail** first, then turn on **Upscaling**.
+Both work while you drive, so you can see the difference. On a computer with
+graphics built into the processor, the game starts on lower settings by itself.
+
 ## VR
 
 Connect your headset to the PC first (with Virtual Desktop, Meta Quest Link or
@@ -97,7 +103,8 @@ opens the menu while you drive. To drive with the VR controllers, turn it on in
 **Options → Controls**.
 
 If the picture isn't sharp enough, raise the VR resolution or anti-aliasing in
-**Options → Graphics**. If it isn't smooth, lower them.
+**Options → Graphics**. If it isn't smooth, lower them, lower **Detail** or try
+**Foveated rendering**.
 
 If the frame rate sticks at exactly half your headset's (30 instead of 60, say)
 in Virtual Desktop, set **Synchronous Spacewarp** to **Disabled** in its
