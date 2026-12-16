@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1j353d1mxaca"
-path="res://.godot/imported/tibshelf_leaves_birch.png-6b5fcaf7902403cdf24863fefb06b8d3.ctex"
+path.s3tc="res://.godot/imported/tibshelf_leaves_birch.png-6b5fcaf7902403cdf24863fefb06b8d3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0bc121d47a69683ee7c4b0a10e7a4f68"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/tibshelf/tibshelf_leaves_birch.png"
-dest_files=["res://.godot/imported/tibshelf_leaves_birch.png-6b5fcaf7902403cdf24863fefb06b8d3.ctex"]
+dest_files=["res://.godot/imported/tibshelf_leaves_birch.png-6b5fcaf7902403cdf24863fefb06b8d3.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

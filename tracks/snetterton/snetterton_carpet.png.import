@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3jy1o6b5xrk5"
-path="res://.godot/imported/snetterton_carpet.png-4f59a4bb516bd97cd505140897cb258e.ctex"
+path.s3tc="res://.godot/imported/snetterton_carpet.png-4f59a4bb516bd97cd505140897cb258e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7cc3acb539d9ac7f5dff056272032f69"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/snetterton/snetterton_carpet.png"
-dest_files=["res://.godot/imported/snetterton_carpet.png-4f59a4bb516bd97cd505140897cb258e.ctex"]
+dest_files=["res://.godot/imported/snetterton_carpet.png-4f59a4bb516bd97cd505140897cb258e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wy2g30qbdrgk"
-path="res://.godot/imported/cmcc_asphalt_albedo.png-f137b0d30f1aeeb2e11bf795d701a897.ctex"
+path.s3tc="res://.godot/imported/cmcc_asphalt_albedo.png-f137b0d30f1aeeb2e11bf795d701a897.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "45b4ca573dbd035daa9f8ed56c133a45"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/cmcc/cmcc_asphalt_albedo.png"
-dest_files=["res://.godot/imported/cmcc_asphalt_albedo.png-f137b0d30f1aeeb2e11bf795d701a897.ctex"]
+dest_files=["res://.godot/imported/cmcc_asphalt_albedo.png-f137b0d30f1aeeb2e11bf795d701a897.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyd4jywd4dod3"
-path="res://.godot/imported/cmcc_leaves_birch.png-72b5c9156e80095e64244eee16b7e522.ctex"
+path.s3tc="res://.godot/imported/cmcc_leaves_birch.png-72b5c9156e80095e64244eee16b7e522.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0bc121d47a69683ee7c4b0a10e7a4f68"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/cmcc/cmcc_leaves_birch.png"
-dest_files=["res://.godot/imported/cmcc_leaves_birch.png-72b5c9156e80095e64244eee16b7e522.ctex"]
+dest_files=["res://.godot/imported/cmcc_leaves_birch.png-72b5c9156e80095e64244eee16b7e522.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://g4c8h7yax8ay"
-path="res://.godot/imported/tibshelf_kerb_red_ribbed.png-e8625eb844770b0273d219f2cc641a18.ctex"
+path.s3tc="res://.godot/imported/tibshelf_kerb_red_ribbed.png-e8625eb844770b0273d219f2cc641a18.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "10af19e1f95f6a2add90a19d2eb67a6e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/tibshelf/tibshelf_kerb_red_ribbed.png"
-dest_files=["res://.godot/imported/tibshelf_kerb_red_ribbed.png-e8625eb844770b0273d219f2cc641a18.ctex"]
+dest_files=["res://.godot/imported/tibshelf_kerb_red_ribbed.png-e8625eb844770b0273d219f2cc641a18.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

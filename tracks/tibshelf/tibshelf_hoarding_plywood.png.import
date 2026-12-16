@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drq4yjc217kyi"
-path="res://.godot/imported/tibshelf_hoarding_plywood.png-ee8f6242508e96e52ff8812c3c971d16.ctex"
+path.s3tc="res://.godot/imported/tibshelf_hoarding_plywood.png-ee8f6242508e96e52ff8812c3c971d16.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2a458c22350ddb7d537060750c0cdef3"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/tibshelf/tibshelf_hoarding_plywood.png"
-dest_files=["res://.godot/imported/tibshelf_hoarding_plywood.png-ee8f6242508e96e52ff8812c3c971d16.ctex"]
+dest_files=["res://.godot/imported/tibshelf_hoarding_plywood.png-ee8f6242508e96e52ff8812c3c971d16.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d13t6vfst1uj5"
-path="res://.godot/imported/snetterton_gravel_stones.png-63b5cbc17f4d140fdee4a9234803435e.ctex"
+path.s3tc="res://.godot/imported/snetterton_gravel_stones.png-63b5cbc17f4d140fdee4a9234803435e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "912dc4528a23b4bc3bf68132a7cc7d2b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/snetterton/snetterton_gravel_stones.png"
-dest_files=["res://.godot/imported/snetterton_gravel_stones.png-63b5cbc17f4d140fdee4a9234803435e.ctex"]
+dest_files=["res://.godot/imported/snetterton_gravel_stones.png-63b5cbc17f4d140fdee4a9234803435e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

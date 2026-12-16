@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djhgk50dihbxy"
-path="res://.godot/imported/cmcc_NormalGL_121815f6-59eb-4a38-9bba-52bc2c363289.png-e58ad1667e801fb4297ed3ebe6a36320.ctex"
+path.s3tc="res://.godot/imported/cmcc_NormalGL_121815f6-59eb-4a38-9bba-52bc2c363289.png-e58ad1667e801fb4297ed3ebe6a36320.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3c30bd01938467b38a0a2fcec7d87cdc"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/cmcc/cmcc_NormalGL_121815f6-59eb-4a38-9bba-52bc2c363289.png"
-dest_files=["res://.godot/imported/cmcc_NormalGL_121815f6-59eb-4a38-9bba-52bc2c363289.png-e58ad1667e801fb4297ed3ebe6a36320.ctex"]
+dest_files=["res://.godot/imported/cmcc_NormalGL_121815f6-59eb-4a38-9bba-52bc2c363289.png-e58ad1667e801fb4297ed3ebe6a36320.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

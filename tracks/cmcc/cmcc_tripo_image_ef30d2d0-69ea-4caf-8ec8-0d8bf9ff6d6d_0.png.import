@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://byq3cvdsxvjm6"
-path="res://.godot/imported/cmcc_tripo_image_ef30d2d0-69ea-4caf-8ec8-0d8bf9ff6d6d_0.png-9e22ac3330b160085288328338f7fb72.ctex"
+path.s3tc="res://.godot/imported/cmcc_tripo_image_ef30d2d0-69ea-4caf-8ec8-0d8bf9ff6d6d_0.png-9e22ac3330b160085288328338f7fb72.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ef9a624d77ea5cb585b5ed393d899fdf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/cmcc/cmcc_tripo_image_ef30d2d0-69ea-4caf-8ec8-0d8bf9ff6d6d_0.png"
-dest_files=["res://.godot/imported/cmcc_tripo_image_ef30d2d0-69ea-4caf-8ec8-0d8bf9ff6d6d_0.png-9e22ac3330b160085288328338f7fb72.ctex"]
+dest_files=["res://.godot/imported/cmcc_tripo_image_ef30d2d0-69ea-4caf-8ec8-0d8bf9ff6d6d_0.png-9e22ac3330b160085288328338f7fb72.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

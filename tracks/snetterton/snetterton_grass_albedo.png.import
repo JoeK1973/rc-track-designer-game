@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bebaj7xkq02iu"
-path="res://.godot/imported/snetterton_grass_albedo.png-75b0aeef8b699709781d7559ea6aef3a.ctex"
+path.s3tc="res://.godot/imported/snetterton_grass_albedo.png-75b0aeef8b699709781d7559ea6aef3a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a14298796d4f3f05f25da43c82b63457"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/snetterton/snetterton_grass_albedo.png"
-dest_files=["res://.godot/imported/snetterton_grass_albedo.png-75b0aeef8b699709781d7559ea6aef3a.ctex"]
+dest_files=["res://.godot/imported/snetterton_grass_albedo.png-75b0aeef8b699709781d7559ea6aef3a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dk0pjg247liwa"
-path="res://.godot/imported/crystal_palace_cladding.png-edd8f4ac79e6e2760b66fe9ab4fa7dd2.ctex"
+path.s3tc="res://.godot/imported/crystal_palace_cladding.png-edd8f4ac79e6e2760b66fe9ab4fa7dd2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9e506b77e945db794487d0e2ac881110"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/crystal_palace/crystal_palace_cladding.png"
-dest_files=["res://.godot/imported/crystal_palace_cladding.png-edd8f4ac79e6e2760b66fe9ab4fa7dd2.ctex"]
+dest_files=["res://.godot/imported/crystal_palace_cladding.png-edd8f4ac79e6e2760b66fe9ab4fa7dd2.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

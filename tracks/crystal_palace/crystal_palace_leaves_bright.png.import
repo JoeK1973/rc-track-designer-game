@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dngwymbwgetr7"
-path="res://.godot/imported/crystal_palace_leaves_bright.png-5b0dfdb9650a8651eecd0d2a2bc3f62b.ctex"
+path.s3tc="res://.godot/imported/crystal_palace_leaves_bright.png-5b0dfdb9650a8651eecd0d2a2bc3f62b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "31b14beee484b560bbc3d2cffa932594"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/crystal_palace/crystal_palace_leaves_bright.png"
-dest_files=["res://.godot/imported/crystal_palace_leaves_bright.png-5b0dfdb9650a8651eecd0d2a2bc3f62b.ctex"]
+dest_files=["res://.godot/imported/crystal_palace_leaves_bright.png-5b0dfdb9650a8651eecd0d2a2bc3f62b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

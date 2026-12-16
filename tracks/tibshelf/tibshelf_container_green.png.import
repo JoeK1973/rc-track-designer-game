@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ixnf5he7iqj8"
-path="res://.godot/imported/tibshelf_container_green.png-11df0682b955d00c51facc2c3ba10d10.ctex"
+path.s3tc="res://.godot/imported/tibshelf_container_green.png-11df0682b955d00c51facc2c3ba10d10.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "37f83b0a7e957256fd319944f27a0f47"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/tibshelf/tibshelf_container_green.png"
-dest_files=["res://.godot/imported/tibshelf_container_green.png-11df0682b955d00c51facc2c3ba10d10.ctex"]
+dest_files=["res://.godot/imported/tibshelf_container_green.png-11df0682b955d00c51facc2c3ba10d10.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

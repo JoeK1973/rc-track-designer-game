@@ -262,4 +262,18 @@ func scene() -> Node3D:
 	var s := float(o.glb_scale)
 	node.scale = Vector3(s, s, s)
 	node.position = Vector3(float(o.glb_offset[0]), float(o.glb_offset[1]), float(o.glb_offset[2]))
+	_matt_leaves(node)
 	return node
+
+
+## Leaves are flat cards, so any shine mirrors the pale sky over a whole clump
+## and turns it grey. Keep them matt.
+static func _matt_leaves(node: Node) -> void:
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if mat != null and mat.resource_name.begins_with("Leaves"):
+				mat.roughness = 1.0
+				mat.metallic_specular = 0.1

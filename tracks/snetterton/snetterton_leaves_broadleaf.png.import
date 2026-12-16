@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://r4mrn6a22rcy"
-path="res://.godot/imported/snetterton_leaves_broadleaf.png-956f524da0c4617c6a446700e1200234.ctex"
+path.s3tc="res://.godot/imported/snetterton_leaves_broadleaf.png-956f524da0c4617c6a446700e1200234.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "296988f895337225b09b893e6ea53563"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/snetterton/snetterton_leaves_broadleaf.png"
-dest_files=["res://.godot/imported/snetterton_leaves_broadleaf.png-956f524da0c4617c6a446700e1200234.ctex"]
+dest_files=["res://.godot/imported/snetterton_leaves_broadleaf.png-956f524da0c4617c6a446700e1200234.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -8,8 +8,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D fibre_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
-uniform sampler2D fibre_nor : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D fibre_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D fibre_nor : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D macro_noise : hint_default_white, filter_linear_mipmap, repeat_enable;
 // Rubber on the racing line (red, 0–1) over groove_rect (x, z, width, depth).
 uniform sampler2D groove_tex : hint_default_black, filter_linear, repeat_disable;

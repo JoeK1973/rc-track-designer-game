@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du0wdr5x7l1jf"
-path="res://.godot/imported/tibshelf_bark.png-1d7a9e0092d1702aaef6168ceca1e474.ctex"
+path.s3tc="res://.godot/imported/tibshelf_bark.png-1d7a9e0092d1702aaef6168ceca1e474.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dd19f269337340b1b4fe8fcd117e7e47"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://tracks/tibshelf/tibshelf_bark.png"
-dest_files=["res://.godot/imported/tibshelf_bark.png-1d7a9e0092d1702aaef6168ceca1e474.ctex"]
+dest_files=["res://.godot/imported/tibshelf_bark.png-1d7a9e0092d1702aaef6168ceca1e474.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

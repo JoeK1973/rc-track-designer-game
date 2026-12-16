@@ -199,7 +199,7 @@ const SETTINGS_PATH := "user://settings.json"
 ## Linear matches the web sim's Neutral tone mapping below the highlights
 ## (Godot has no Neutral); the others are there to compare.
 const COLOUR_MODES := ["linear", "aces", "filmic", "agx"]
-const COLOUR_LABELS := {"linear": "Vivid (like web)", "aces": "ACES", "filmic": "Filmic", "agx": "AgX (soft)"}
+const COLOUR_LABELS := {"linear": "Vivid (like web)", "aces": "ACES", "filmic": "Filmic", "agx": "Natural (AgX)"}
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
 ## Multisample anti-aliasing (smooths the edges of small, distant things like
 ## the car; 4× costs a little more GPU, 8× a lot more).
@@ -218,7 +218,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "linear", "vr_scale": 1.0, "msaa": 2, "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false,
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false,
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -689,6 +689,12 @@ func _apply_colour() -> void:
 		env.set("tonemap_mode", ClassDB.class_get_integer_constant("Environment", mode_name))
 	else:
 		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# AgX on its own comes out a little dull: lift it towards Vivid's punch.
+	var natural: bool = settings.colour == "agx"
+	env.tonemap_exposure = 1.35 if natural else 1.15
+	env.tonemap_agx_contrast = 1.35
+	env.adjustment_enabled = natural
+	env.adjustment_saturation = 1.15 if natural else 1.0
 
 
 func _apply_msaa() -> void:
@@ -775,7 +781,6 @@ func _build_scene_graph() -> void:
 	env.ambient_light_energy = 0.8
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_apply_colour()
-	env.tonemap_exposure = 1.15
 	env.ssao_enabled = true
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.5
