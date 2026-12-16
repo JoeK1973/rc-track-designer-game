@@ -18,8 +18,10 @@ You need a 64-bit Windows PC.
 If Windows says it "protected your PC", that's because the game isn't signed:
 click **More info**, then **Run anyway**.
 
-The game checks for updates each time it starts and downloads them itself. You
-can turn that off in **Options**.
+The game checks for updates each time it starts and downloads them itself. Now
+and then one replaces the whole game: it closes and opens again by itself. Keep
+the game somewhere it can change its own files (not Program Files). You can turn
+updates off in **Options**.
 
 ## Your account
 
