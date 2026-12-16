@@ -158,6 +158,8 @@ static func _unpack(host: Node, zip: String, progress: Callable) -> String:
 		f.close()
 		if inside == _exe_name():
 			exe = to
+			if OS.get_name() != "Windows": # (testing)
+				FileAccess.set_unix_permissions(to, 0x1ED) # rwxr-xr-x
 	reader.close()
 	return exe
 

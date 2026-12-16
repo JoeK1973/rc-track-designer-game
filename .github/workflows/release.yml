@@ -98,6 +98,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v${{ steps.v.outputs.version }}"
-          gh release create "$tag" build/release/*.json build/release/*.pck \
+          # 0.10.0-rc1: a trial, which players aren't offered. To try updating to
+          # it: "RC Track Sim.exe" -- --update-url=<its download address>
+          case "$tag" in *-*) set -- --prerelease ;; esac
+          gh release create "$tag" "$@" build/release/*.json build/release/*.pck \
             build/release/RC-Track-Sim-windows.zip \
             --title "RC Track Sim $tag" --generate-notes --target "$GITHUB_SHA"
