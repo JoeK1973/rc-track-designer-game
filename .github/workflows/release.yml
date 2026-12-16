@@ -26,6 +26,9 @@ permissions:
 
 env:
   GODOT_VERSION: "4.8"
+  # The last release for the first program ("exe" 1), which can replace itself:
+  # it carries older versions over to newer ones (tools/release/build_release.py).
+  BRIDGE: "v0.9.1"
 
 jobs:
   build:
@@ -80,7 +83,14 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --path . --import || true
 
       - name: Build
-        run: python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ steps.v.outputs.version }}" --out build/release
+        run: |
+          if [ "$(python3 -c 'import json; print(json.load(open("version.json"))["exe"])')" != "1" ]; then
+            mkdir -p "$RUNNER_TEMP/bridge"
+            base="https://github.com/${{ github.repository }}/releases/download/$BRIDGE"
+            wget -q -P "$RUNNER_TEMP/bridge" "$base/manifest.json" "$base/game.pck"
+            set -- --bridge "$RUNNER_TEMP/bridge"
+          fi
+          python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ steps.v.outputs.version }}" --out build/release "$@"
 
       - name: Publish the release
         if: github.event_name == 'push' || inputs.publish
@@ -88,6 +98,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v${{ steps.v.outputs.version }}"
-          gh release create "$tag" build/release/manifest.json build/release/game.pck \
-            build/release/tracks.pck build/release/RC-Track-Sim-windows.zip \
+          gh release create "$tag" build/release/*.json build/release/*.pck \
+            build/release/RC-Track-Sim-windows.zip \
             --title "RC Track Sim $tag" --generate-notes --target "$GITHUB_SHA"
