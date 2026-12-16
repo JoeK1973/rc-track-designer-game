@@ -16,6 +16,7 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const DesignCanvas = preload("res://scripts/designer/design_canvas.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
+const ViewPoints = preload("res://scripts/view_points.gd")
 const HallPlan = preload("res://scripts/designer/hall_plan.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
@@ -82,6 +83,9 @@ var _table_add: Button
 var _table_turn: Button
 var _table_remove: Button
 var _table_note: Label
+var _point_adds: Array[Button] = []
+var _point_remove: Button
+var _point_note: Label
 var _grid_count: SpinBox
 var _grid_gap: SpinBox
 var _sets: OptionButton
@@ -342,10 +346,28 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 		cell.add_child(tables)
 		sides.add_child(cell)
 		_margin_rows[side] = {"on": on, "gap": gap, "tables": tables}
+	var points := HBoxContainer.new()
+	points.add_theme_constant_override("separation", 10)
+	box.add_child(points)
+	for kind: String in ViewPoints.KINDS:
+		var add := _button("Add a %s point" % kind, func() -> void:
+			_hall_plan.pick_point(model.add_view_point(kind))
+			_mark_dirty(), points, "Puts a %s point on the plan: then drag it to where they stand, on the track or round it" % kind)
+		add.add_theme_color_override("font_color", ViewPoints.COLOURS[kind].lightened(0.35))
+		_point_adds.append(add)
+	_point_remove = _button("Remove", func() -> void:
+		model.remove_view_point(_hall_plan.point)
+		_hall_plan.pick_point(-1)
+		_mark_dirty(), points, "Takes away the marshal or spectator point picked on the plan")
+	_point_note = _label("", 13, DIM)
+	_point_note.custom_minimum_size = Vector2(300, 0)
+	_point_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_point_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	points.add_child(_point_note)
 	_hall_plan = HallPlan.new()
 	_hall_plan.model = model
-	_hall_plan.custom_minimum_size = Vector2(280, 130)
-	_hall_plan.tooltip_text = "The hall: drag a pit table to move it"
+	_hall_plan.custom_minimum_size = Vector2(330, 165)
+	_hall_plan.tooltip_text = "The hall: drag a pit table, or a marshal or spectator point, to move it"
 	row.add_child(_hall_plan)
 	_hall_plan.picked.connect(_refresh_margins)
 	_hall_plan.moved.connect(_mark_dirty)
@@ -472,6 +494,13 @@ func _refresh_margins() -> void:
 	_table_note.add_theme_color_override("font_color", UiStyle.ACCENT if lost > 0 else DIM)
 	_table_note.text = "%d table%s left out: no room with the rostrum and track." % [lost, "" if lost == 1 else "s"] if lost > 0 \
 		else ("Drag tables on the plan. The rostrum makes room for them." if not model.pit_tables.is_empty() else "")
+	if _hall_plan.point >= model.view_points.size():
+		_hall_plan.point = -1
+	for b in _point_adds:
+		b.disabled = read_only or model.view_points.size() >= ViewPoints.MOST
+	_point_remove.disabled = read_only or _hall_plan.point < 0
+	_point_note.text = "%s is picked: drag it to where they stand." % ViewPoints.labels(model.view_points)[_hall_plan.point] if _hall_plan.point >= 0 \
+		else ("Drag the points on the plan. " if not model.view_points.is_empty() else "") + "They're places to watch races and replays from."
 	_hall_plan.queue_redraw()
 
 

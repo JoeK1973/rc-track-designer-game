@@ -1,12 +1,14 @@
 ## A little plan of the hall for the track settings: the walls, the track
-## inside them, the rostrum and any pit tables, to scale. The tables placed
-## one at a time can be picked and dragged.
+## inside them, the rostrum, any pit tables, and the marshal and spectator
+## points, to scale. The points and the tables placed one at a time can be
+## picked and dragged.
 extends Control
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
+const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 
 const WALL := Color("c9b48a")
@@ -18,20 +20,43 @@ const BOARDS := {"info": Color("ff3b24"), "tv": Color("39a9ff")}
 const PICKED := Color("ff8a1f")
 const CLASH := Color("ff3b24")
 
-## The table picked has changed, or been moved by the user.
+## The table or point picked has changed, or been moved by the user.
 signal picked
 signal moved
 
 var model: DesignModel
 var read_only := false
-var selected := -1
-var _grab = null # from the table's middle to the pointer, while it's dragged
+var selected := -1 # the pit table picked
+var point := -1 # the marshal or spectator point picked
+var _grab = null # from the thing's middle to the pointer, while it's dragged
 
 
 func pick(i: int) -> void:
 	selected = i if i < model.pit_tables.size() else -1
+	point = -1
 	queue_redraw()
 	picked.emit()
+
+
+func pick_point(i: int) -> void:
+	point = i if i < model.view_points.size() else -1
+	selected = -1
+	queue_redraw()
+	picked.emit()
+
+
+## How big the points are drawn, in pixels.
+func _dot() -> float:
+	return clampf(size.y * 0.045, 7.0, 11.0)
+
+
+func _point_at(p: Vector2) -> int:
+	var reach := (_dot() + 2.0) / _scale_for(_hall())
+	for i in range(model.view_points.size() - 1, -1, -1):
+		var q := model.fit_view_point(model.view_points[i])
+		if Vector2(q.x, q.y).distance_to(p) < reach:
+			return i
+	return -1
 
 
 ## The hall, and the plan's scale (pixels a metre).
@@ -75,7 +100,13 @@ func _gui_input(event: InputEvent) -> void:
 		_grab = null
 		if event.pressed:
 			var p := to_metres(event.position)
-			pick(_table_at(p))
+			var over := _point_at(p)
+			if over >= 0:
+				pick_point(over)
+				var q := model.fit_view_point(model.view_points[over])
+				_grab = p - Vector2(q.x, q.y)
+			else:
+				pick(_table_at(p))
 			if selected >= 0:
 				var t = _fitted(selected)
 				_grab = p - Vector2(t.x, t.y)
@@ -86,7 +117,11 @@ func _gui_input(event: InputEvent) -> void:
 			model.move_pit_table(selected, p - _grab, model.pit_tables[selected].turn)
 			queue_redraw()
 			moved.emit()
-		mouse_default_cursor_shape = Control.CURSOR_MOVE if _grab != null or _table_at(p) >= 0 else Control.CURSOR_ARROW
+		elif _grab != null and point >= 0 and point < model.view_points.size():
+			model.move_view_point(point, p - _grab)
+			queue_redraw()
+			moved.emit()
+		mouse_default_cursor_shape = Control.CURSOR_MOVE if _grab != null or _point_at(p) >= 0 or _table_at(p) >= 0 else Control.CURSOR_ARROW
 
 
 func _draw() -> void:
@@ -100,6 +135,10 @@ func _draw() -> void:
 	var px := 1.0 / k
 	draw_rect(hall, FLOOR)
 	draw_rect(track, CARPET)
+	for p in model.pieces: # to find your way round
+		if not DesignModel.is_marker(p.type):
+			var e := model.endpoints(p)
+			draw_line(e[0], e[1], Color(0.68, 0.71, 0.74), 2.0 * px)
 	var spot := TrackGeometry.rostrum_placement(model.rostrum, track.size.x, track.size.y, model.real_margins(), model.pit_tables)
 	var upright: bool = model.rostrum in ["left", "right"]
 	var stand := Vector2(1.33, spot.span) if upright else Vector2(spot.span, 1.33)
@@ -143,3 +182,15 @@ func _draw() -> void:
 		var flat: bool = board.side in ["top", "bottom"]
 		var plate := Vector2(wide, thick) if flat else Vector2(thick, wide)
 		draw_rect(Rect2(Vector2(board.x, board.y) - plate / 2.0, plate), BOARDS[key])
+	# The marshal and spectator points, numbered, a set size on the screen.
+	draw_set_transform(Vector2.ZERO)
+	var labels := ViewPoints.labels(model.view_points)
+	var font := get_theme_default_font()
+	for i in model.view_points.size():
+		var p := model.fit_view_point(model.view_points[i])
+		var at := to_pixels(Vector2(p.x, p.y))
+		draw_circle(at, _dot() + (2.5 if i == point else 1.0), Color.WHITE if i == point else Color("14161a"))
+		draw_circle(at, _dot(), ViewPoints.COLOURS[p.kind])
+		var text: String = labels[i].get_slice(" ", 1)
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string(font, at + Vector2(-wide / 2.0, font.get_ascent(12) - font.get_height(12) / 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("14161a"))

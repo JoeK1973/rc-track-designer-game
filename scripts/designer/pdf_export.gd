@@ -6,6 +6,7 @@ extends RefCounted
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const ViewPoints = preload("res://scripts/view_points.gd")
 
 const PAGE_W := 297.0 # mm
 const PAGE_H := 210.0
@@ -278,6 +279,18 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 				prev = nxt
 	for m in model.measurements:
 		_measurement(pdf, to_pdf.call(m.start), to_pdf.call(m.end), m.distance)
+	# Marshal (M) and spectator (S) points; those off the track at its edge.
+	var names := ViewPoints.labels(model.view_points)
+	pdf.stroke_colour("282828")
+	pdf.line_width(0.3)
+	pdf.font(true, 7)
+	for i in model.view_points.size():
+		var v: Dictionary = model.view_points[i]
+		var spot: Vector2 = to_pdf.call(Vector2(v.x, v.y)).clamp(Vector2(layout_x, layout_y) - Vector2(3.2, 3.2), Vector2(layout_x + box_w, layout_y + box_h) + Vector2(3.2, 3.2))
+		pdf.fill_colour(ViewPoints.COLOURS[v.kind].to_html(false))
+		pdf.circle(spot.x, spot.y, 2.6, "B")
+		pdf.fill_colour("141414")
+		pdf.text(names[i].left(1) + names[i].get_slice(" ", 1), spot.x, spot.y + 0.9, "center")
 	# The finals grid: each position's marking, and its place behind it.
 	pdf.fill_colour("141414")
 	pdf.font(true, 7)

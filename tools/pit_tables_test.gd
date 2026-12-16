@@ -9,6 +9,7 @@ const DesignModel = preload("res://scripts/designer/design_model.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
+const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const LapLog = preload("res://scripts/lap_log.gd")
 const Main = preload("res://scripts/main.gd")
@@ -71,7 +72,15 @@ func _init() -> void:
 			for line in CrashMats.outline(mats, m.hall_margins, m.rostrum, m.track_length, m.track_width, 0.0):
 				for p: Vector2 in line:
 					check("mats off the track", p.x < 1e-4 or p.x > m.track_length - 1e-5 or p.y < 1e-5 or p.y > m.track_width - 1e-5, [n, p])
-		cases.append({"arrow": arrow, "given": given, "mats": null if mats.is_empty() else mats, "walls": built.segments.slice(-15),
+		# Marshal and spectator points: in the hall, and not on the rostrum if there's room.
+		var points: Array = range(4).map(func(i) -> Dictionary:
+			return {"x": snappedf(rng.randf_range(-5, m.track_length + 5), 0.05), "y": snappedf(rng.randf_range(-5, m.track_width + 5), 0.05), "kind": ViewPoints.KINDS[i % 2]})
+		var hall := m.hall_bounds()
+		var stood := points.map(func(p) -> Dictionary: return ViewPoints.fit(p, hall, stand, TrackGeometry.STEPS_RUN))
+		for p in stood:
+			check("point in the hall", p.x > hall.minX and p.x < hall.maxX and p.y > hall.minZ and p.y < hall.maxZ, [n, p])
+			check("it stays there", ViewPoints.fit(p, hall, stand, TrackGeometry.STEPS_RUN) == p, [n, p])
+		cases.append({"points": points, "stood": stood, "arrow": arrow, "given": given, "mats": null if mats.is_empty() else mats, "walls": built.segments.slice(-15),
 			"length": m.track_length, "width": m.track_width, "rostrum": m.rostrum, "margins": m.hall_margins, "tables": tables,
 			"placed": placed, "stand": stand, "added": m.pit_tables[added] if added >= 0 else null})
 	print("no room for crash mats: %d" % matless)

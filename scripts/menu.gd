@@ -13,6 +13,8 @@ const EventPage = preload("res://scripts/event_page.gd")
 const ResultsPage = preload("res://scripts/results_page.gd")
 const LeaderboardPage = preload("res://scripts/leaderboard_page.gd")
 const OptionsPage = preload("res://scripts/options_page.gd")
+const ReplaysPage = preload("res://scripts/replays_page.gd")
+const ReplayBar = preload("res://scripts/replay_bar.gd")
 const LapTimesPage = preload("res://scripts/lap_times_page.gd")
 const Assets = preload("res://scripts/assets.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -31,7 +33,9 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 ## "vr", "vr_drive", "recentre", "setup" (setup dictionary, after every change
 ## on the setup sheet), "quit"; online rooms: "online_host" (session dict),
 ## "online_join" (code), "online_leave", "online_start_race", "online_laps" (n),
-## "online_lobby", "online_drive"; "liveries" (open the Livery Viewer).
+## "online_lobby", "online_drive"; "liveries" (open the Livery Viewer);
+## "replay" (watch the session so far, or the one just finished), "replay_file"
+## (a saved one's id), "replay_control" ([what, arg], see replay_bar.gd).
 signal action(name: String, arg)
 ## The controller bindings were changed and saved.
 signal bindings_changed(bindings: Dictionary)
@@ -61,6 +65,9 @@ var _results: ResultsPage
 var _leaderboard: LeaderboardPage
 var _options: OptionsPage
 var _lap_times: LapTimesPage
+var _replays: ReplaysPage
+var _replay_bar: ReplayBar # the controls in VR
+var _replay_buttons: Array = []
 var _pause_restart: Button
 var _pause_main: Button
 var _pause_room: Button
@@ -130,7 +137,7 @@ func _ready() -> void:
 	var stack := Control.new()
 	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(stack)
-	for page_name in ["home", "signin", "pause", "session_results", "wizard", "test"]:
+	for page_name in ["home", "signin", "pause", "session_results", "wizard", "test", "replay"]:
 		var page := VBoxContainer.new()
 		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		page.add_theme_constant_override("separation", 12)
@@ -143,6 +150,7 @@ func _ready() -> void:
 	_build_results(_pages.session_results)
 	_build_wizard(_pages.wizard)
 	_build_test(_pages.test)
+	_build_replay(_pages.replay)
 	_options = OptionsPage.new(back)
 	_options.action.connect(func(n: String, arg) -> void: action.emit(n, arg))
 	_options.setup_device.connect(_start_setup)
@@ -172,6 +180,13 @@ func _ready() -> void:
 	_lap_times = LapTimesPage.new()
 	_lap_times.request.connect(func(_what: String, _arg) -> void: back())
 	_add_page(stack, "lap_times", _lap_times)
+	_replays = ReplaysPage.new()
+	_replays.request.connect(func(what: String, arg) -> void:
+		if what == "back":
+			back()
+		else:
+			action.emit("replay_file", arg))
+	_add_page(stack, "replays", _replays)
 	_show_page("home")
 
 
@@ -316,11 +331,12 @@ func _build_home(p: VBoxContainer) -> void:
 	p.add_child(row)
 	for item in [["Liveries", "brush", func() -> void: action.emit("liveries", null)],
 			["Options", "adjustments-horizontal", func() -> void: go("options")],
+			["Replays", "player-play", go_replays],
 			["Results", "trophy", func() -> void: _on_multi_request("results", null)],
 			["Quit", "power", func() -> void: action.emit("quit", null)]]:
 		var b := _button(item[0].to_upper(), item[2], row)
 		b.icon = Assets.texture("res://assets/ui/icons/%s.svg" % item[1])
-		b.custom_minimum_size = Vector2(180, 54)
+		b.custom_minimum_size = Vector2(142, 54)
 		if item[0] == "Liveries":
 			_liveries_button = b # desktop only (hidden in VR)
 		b.add_theme_font_override("font", FONT_BOLD)
@@ -512,6 +528,28 @@ func _on_single_request(what: String, arg) -> void:
 			action.emit(what, arg)
 
 
+func go_replays() -> void:
+	go("replays")
+	_replays.refresh()
+
+
+## The controls for the replay that's playing (VR: there's a bar on the monitor).
+func _build_replay(p: VBoxContainer) -> void:
+	UiStyle.header(p, "Replay", "player-play")
+	_replay_bar = ReplayBar.new(true)
+	_replay_bar.request.connect(func(what: String, arg) -> void: action.emit("replay_control", [what, arg]))
+	p.add_child(_replay_bar)
+	_spacer(p)
+	var r := _row(p)
+	_button("Carry on watching", func() -> void: action.emit("resume", null), r)
+	_button("Recentre view", func() -> void: action.emit("recentre", null), r)
+	_button("Options…", func() -> void: go("options"), r)
+
+
+func show_replay(view: Dictionary) -> void:
+	_replay_bar.show_view(view)
+
+
 func _go_lap_times() -> void:
 	go("lap_times")
 	_lap_times.refresh()
@@ -610,6 +648,7 @@ func _build_pause(p: VBoxContainer) -> void:
 	_button("Setup sheet…", func() -> void: go("setup"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
+	_replay_buttons.append(_button("Watch the replay", func() -> void: action.emit("replay", null), r))
 	r = _row(p)
 	_pause_room = _button("Room…", func() -> void: go("multi"), r)
 	_pause_restart = _button("Restart session", func() -> void: action.emit("restart", null), r)
@@ -632,7 +671,8 @@ func _build_results(p: VBoxContainer) -> void:
 	p.add_child(_results_detail)
 	var r := _row(p)
 	_button("Drive again", func() -> void: action.emit("restart", null), r)
-	_button("Save lap times…", _go_lap_times, r)
+	_replay_buttons.append(_button("Watch the replay", func() -> void: action.emit("replay", null), r))
+	_button("Lap times…", _go_lap_times, r)
 	_button("Single player", func() -> void:
 		action.emit("main_menu", null)
 		go("single"), r)
@@ -704,6 +744,9 @@ func refresh(s: Dictionary) -> void:
 	var online: bool = s.get("online", false)
 	_pause_room.visible = online
 	_pause_restart.visible = not online
+	for b: Button in _replay_buttons:
+		b.visible = not online
+		b.disabled = not s.get("can_replay", false)
 	_pause_main.text = "Leave room" if online else "Main menu"
 	_pause_designer.visible = s.get("from_designer", false)
 	_designer_button.disabled = s.in_vr

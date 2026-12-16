@@ -41,6 +41,8 @@ Register at https://rc-track-sim.vercel.app.
 | Put the car back on track (marshal) | Space | |
 | Reset to the start | R | B |
 | Change camera | C | Y |
+| Ready to race (in a room) | Enter | A |
+| Watching: next marshal or spectator point | ↑ / ↓ | D-pad |
 | Racing line on/off | L | |
 | Sound on/off | M | |
 | Show/hide help | H | |
@@ -61,9 +63,15 @@ controller needs a quick one-off setup. Plug it in, open
   Palace and Snetterton are built in.
 - **Multiplayer**: host a room and share its code, or join a friend's. Players
   on the website can join in too. The host can also run a whole race meeting,
-  with qualifying heats and finals.
+  with qualifying heats and finals. Everyone sees who's ready; a race waits for
+  anyone who isn't, until the host goes without them or removes them.
+- **Replays**: every session is saved by itself. Watch it from the pause menu or
+  its results, or later from **Replays** on the main menu. The last 10 stay, and
+  any you keep. On the keyboard: Space plays and pauses, ← / → skip 5 seconds,
+  ↑ / ↓ change the camera, F follows the next car and Esc leaves.
 - **Track designer**: build a layout from track pieces, drive it straight away
-  and export it as a PDF. Desktop only, not in VR.
+  and export it as a PDF. Add marshal and spectator points round it to watch
+  races and replays from. Desktop only, not in VR.
 - **Setup sheet**: change the car's setup, as you would at the track. Point at
   a setting to see what it does, or open **Handling help** to fix a problem.
 - **Liveries**: see the car up close and choose its paint.

@@ -5,10 +5,11 @@
 extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
+const ReadyPanel = preload("res://scripts/ready_panel.gd")
 
 ## "back", "sign_in", "host" (pick a track to host on), "host_meeting" (the
 ## same, opening straight into race meeting setup), "join" (code),
-## "leave", "start_race", "laps" (n), "lobby", "drive", "event" (the race
+## "leave", "start_race" (when everyone's ready), "stop_waiting" (after all), "laps" (n), "lobby", "drive", "event" (the race
 ## event page), "results" (saved race events)
 signal request(what: String, arg)
 
@@ -43,6 +44,8 @@ var _invite: Label
 var _copy: Button
 var _phase: Label
 var _people: RichTextLabel
+var _ready_scroll: ScrollContainer
+var _ready_panel: ReadyPanel
 var _laps_row: HBoxContainer
 var _laps: Label
 var _start: Button
@@ -125,11 +128,19 @@ func _ready() -> void:
 		_copy.text = "Copied ✓", inv)
 	_phase = _label("", 22, Color.WHITE)
 	_in.add_child(_phase)
+	_ready_scroll = ScrollContainer.new()
+	_ready_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_ready_scroll.size_flags_stretch_ratio = 3.0
+	_ready_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_ready_scroll.custom_minimum_size = Vector2(0, 200)
+	_in.add_child(_ready_scroll)
+	_ready_panel = ReadyPanel.new()
+	_ready_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ready_scroll.add_child(_ready_panel)
 	_people = RichTextLabel.new()
 	_people.bbcode_enabled = true
 	_people.fit_content = false
 	_people.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_people.custom_minimum_size = Vector2(0, 180)
 	_people.add_theme_font_size_override("normal_font_size", 20)
 	_people.add_theme_font_size_override("bold_font_size", 20)
 	_in.add_child(_people)
@@ -155,7 +166,7 @@ func _ready() -> void:
 	_event = _button("Race event…", func() -> void: request.emit("event", null), bottom)
 	_lobby = _button("Back to lobby", func() -> void: request.emit("lobby", null), bottom)
 	_drive = _button("Drive", func() -> void: request.emit("drive", null), bottom)
-	_start = UiStyle.primary(_button("Start race", func() -> void: request.emit("start_race", null), bottom), "flag")
+	_start = UiStyle.primary(_button("Start race", func() -> void: request.emit("stop_waiting" if race.waiting else "start_race", null), bottom), "flag")
 	_start.custom_minimum_size = Vector2(180, 0)
 	refresh()
 
@@ -240,7 +251,7 @@ func refresh() -> void:
 	match race.phase:
 		"lobby":
 			if host:
-				_phase.text = "Lobby · %d driver%s. Start when everyone's in." % [race.players.size(), "" if race.players.size() == 1 else "s"]
+				_phase.text = "Lobby · %d driver%s. The race starts when everyone in it is ready." % [race.players.size(), "" if race.players.size() == 1 else "s"]
 			elif not race.connected:
 				_phase.text = "Connecting to the host…"
 			else:
@@ -252,8 +263,14 @@ func refresh() -> void:
 		"results":
 			_phase.text = "Results"
 	var t := ""
+	# (with an event on, who's ready is on its page)
+	var lobby: bool = race.phase == "lobby" and race.event == null
+	_ready_scroll.visible = lobby
+	if lobby:
+		_ready_panel.race = race
+		_ready_panel.refresh()
 	if race.phase == "lobby":
-		for p in race.sorted_players():
+		for p in race.sorted_players() if not lobby else []:
 			var tags := ""
 			if p.id == race.connection.host_id:
 				tags += "  [color=#a0a4aa](host)[/color]"
@@ -274,6 +291,8 @@ func refresh() -> void:
 			t += "P%d   %s   [color=#a0a4aa]%s[/color]\n" % [pos, name_text, detail]
 			pos += 1
 	_people.text = t
+	_people.visible = t != ""
+	_people.custom_minimum_size = Vector2(0, 60 if lobby else 180)
 	var in_event: bool = race.event != null
 	_event.text = ("Race event: " + {"setup": "setting up", "seeding": "seeding", "qualifying": "qualifying", "break": "break",
 		"finals": "finals", "done": "results"}.get(race.event.stage, "") + "…") if in_event else "Race event…"
@@ -281,6 +300,9 @@ func refresh() -> void:
 	_laps_row.visible = host and race.phase == "lobby" and not in_event
 	_laps.text = str(race.laps)
 	_start.visible = host and race.phase == "lobby" and not in_event
+	_start.text = "Don't start yet" if race.waiting else "Start race"
 	_lobby.visible = host and race.phase == "results"
 	_drive.text = "Back to the car" if race.phase in ["countdown", "racing"] else "Drive"
 	_message.text = race.message
+	if race.phase == "results" and race.message == "":
+		_message.text = "The replay is saved: once you've left the room, it's under Replays on the main menu"

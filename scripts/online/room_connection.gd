@@ -384,6 +384,11 @@ func send_control(message: Dictionary, to := "") -> void:
 			link.send_control(message)
 
 
+## Host: closes the link to a guest.
+func drop(peer_id: String) -> void:
+	_drop(peer_id)
+
+
 func connected_peers() -> Array:
 	return links.values().filter(func(l) -> bool: return l.is_open).map(func(l) -> String: return l.peer_id)
 
