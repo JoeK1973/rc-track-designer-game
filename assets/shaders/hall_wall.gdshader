@@ -5,8 +5,12 @@
 // instead of shimmering.
 //
 // Vertex colour: r = a soldier-brick lintel instead of blocks, g = blocks
-// drilled for climbing holds, b = light from the lamp above. UV2.x tells the
-// walls apart.
+// drilled for climbing holds. UV2.x tells the walls apart; UV2.y is which wall's
+// row of lamp_tex to use.
+//
+// The light is the hall's even glow times what the lamps give each spot (see
+// hall_light.gd). The overhead light that casts the cars' shadows leaves the
+// walls alone: it isn't where the lamps are.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
@@ -14,14 +18,21 @@ uniform sampler2D macro_noise : hint_default_white, filter_linear_mipmap_anisotr
 uniform vec2 block = vec2(0.45, 0.225);
 uniform float band_bottom = 2.025;
 uniform float band_height = 0.075;
-uniform float eaves = 6.4;
+uniform sampler2D lamp_tex : hint_default_white, filter_linear, repeat_disable;
+uniform vec4 lengths = vec4(1.0); // of walls a, b, c, d
+uniform float ridge = 8.0;
+uniform float lamp_rows = 24.0; // for each wall
+uniform float bounced = 0.05;
+uniform float lamps = 1.8;
 
 varying flat float wall_id;
+varying flat float wall_row;
 varying vec4 tint;
 varying vec3 right_dir;
 
 void vertex() {
 	wall_id = UV2.x;
+	wall_row = UV2.y;
 	tint = COLOR;
 	// Along the wall, for tilting the normal at the block edges.
 	right_dir = cross(vec3(0.0, 1.0, 0.0), (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -76,9 +87,9 @@ void fragment() {
 	float big = texture(macro_noise, p / 11.0 + wall_id * 0.37).r;
 	float mid = texture(macro_noise, p / 1.3 + vec2(0.37, 0.71) + h1).r;
 	float grain = texture(macro_noise, p * 2.9 + h2).r;
-	vec3 tan_block = vec3(0.425, 0.312, 0.178);
-	vec3 brown_block = vec3(0.232, 0.160, 0.095);
-	vec3 olive_block = vec3(0.275, 0.212, 0.112);
+	vec3 tan_block = vec3(0.400, 0.305, 0.195);
+	vec3 brown_block = vec3(0.225, 0.165, 0.108);
+	vec3 olive_block = vec3(0.265, 0.212, 0.130);
 	vec3 base = mix(brown_block, tan_block, clamp(h1 * 0.75 + (big - 0.5) * 0.9 + 0.08, 0.0, 1.0));
 	base = mix(base, olive_block, h2 * 0.5);
 	base = mix(base, vec3(0.330, 0.195, 0.120), step(0.965, h3) * 0.5); // the odd reddish one
@@ -96,13 +107,15 @@ void fragment() {
 	vec3 mortar_colour = vec3(0.62, 0.55, 0.43) * (0.85 + 0.3 * grain);
 	vec3 albedo = mix(base, mortar_colour, mortar);
 
-	// Grime and scuffs along the bottom; brighter where the lamps catch the
-	// top of the wall beside each column.
+	// Grime and scuffs along the bottom.
 	float scuff = texture(macro_noise, vec2(p.x / 0.9, p.y / 0.25) + vec2(0.13, 0.4)).r;
 	albedo *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.8, p.y)) * smoothstep(0.35, 0.75, scuff);
-	float lamp = tint.b * tint.b * smoothstep(2.0, eaves - 0.6, p.y);
-	albedo *= mix(0.94, 1.0, smoothstep(0.0, 4.0, p.y)) + 0.7 * lamp;
-	ALBEDO = albedo;
+	// Bright pools high up beside the columns, where the lamps are nearest.
+	// A lintel's UV starts at its own edge; its wall_id says where that is.
+	float along = lintel > 0.5 ? p.x + wall_id - 5.0 : p.x;
+	float row_v = (wall_row * lamp_rows + 0.5 + clamp(p.y / ridge, 0.0, 1.0) * (lamp_rows - 1.0)) / (lamp_rows * 4.0);
+	float lamp = texture(lamp_tex, vec2(along / lengths[int(wall_row + 0.5)], row_v)).r;
+	ALBEDO = albedo * (bounced + lamps * lamp);
 
 	// Joints are raked back a little: tilt the normal at the block edges.
 	float near = 1.0 - smoothstep(0.05, 0.3, w.y);
@@ -118,4 +131,7 @@ void fragment() {
 	NORMAL = normalize(NORMAL + right_vs * tilt.x + up_vs * tilt.y);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.3;
+}
+
+void light() {
 }

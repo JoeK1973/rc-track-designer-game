@@ -1639,9 +1639,10 @@ func _build_world(track: Dictionary) -> void:
 	watch_places.append_array(ViewPoints.labels(points))
 	watch_spots = points.map(func(p) -> Dictionary: return ViewPoints.fit(p, hb, placement, TrackGeometry.STEPS_RUN))
 
-	# Overhead key light for shadows, as in the web sim.
+	# One overhead light stands in for all the lamps on the cars and for soft
+	# shadows under them; the light on the hall itself is baked (hall_light.gd).
 	var span := maxf(track_length, track_width)
-	var light_pos := Vector3(track_length / 2 + span * 0.12, 12, track_width / 2 + span * 0.18)
+	var light_pos := Vector3(track_length / 2 + 1.6, 12, track_width / 2 + 2.4)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = light_pos
 	sun.look_at(Vector3(track_length / 2, 0, track_width / 2), Vector3(0, 0, -1))
@@ -1717,27 +1718,16 @@ func _build_world(track: Dictionary) -> void:
 
 
 ## The baked occlusion texture covers the hall bounds (u along x, v along z);
-## it is mapped onto the floor and carpet in world space through UV2.
+## it is mapped onto the floor and carpet in world space.
 func _apply_ground_occlusion(ground: Array[MeshInstance3D], tex: Texture2D, b: Dictionary) -> void:
 	var size_x: float = b.maxX - b.minX
 	var size_z: float = b.maxZ - b.minZ
 	for mi in ground:
 		if not is_instance_valid(mi):
 			return
-		if mi.material_override is ShaderMaterial: # the race carpet
-			var sm := mi.material_override as ShaderMaterial
-			sm.set_shader_parameter("ao_tex", tex)
-			sm.set_shader_parameter("ao_rect", Vector4(b.minX, b.minZ, size_x, size_z))
-			continue
-		var mat := mi.material_override as StandardMaterial3D
-		mat.ao_enabled = true
-		mat.ao_texture = tex
-		mat.ao_on_uv2 = true
-		mat.ao_light_affect = 0.0 # like three.js: only ambient and reflected light
-		mat.uv2_triplanar = true
-		mat.uv2_world_triplanar = true
-		mat.uv2_scale = Vector3(1.0 / size_x, 1.0, 1.0 / size_z)
-		mat.uv2_offset = Vector3(-b.minX / size_x, 0.0, -b.minZ / size_z)
+		var sm := mi.material_override as ShaderMaterial
+		sm.set_shader_parameter("ao_tex", tex)
+		sm.set_shader_parameter("ao_rect", Vector4(b.minX, b.minZ, size_x, size_z))
 
 
 ## Ground height under x, y: an outdoor track's terrain, else the hall floor.
@@ -1876,15 +1866,18 @@ func _set_outdoor_look(on: bool) -> void:
 		sun.light_energy = 1.45
 		sun.light_color = Color8(0xff, 0xf3, 0xe0)
 		sun.shadow_opacity = 0.7   # haze scatters light into the shade
-
+		sun.shadow_blur = 1.5
+		sun.light_specular = 1.0
 	else:
 		env.sky = _hall_sky
 		env.background_mode = Environment.BG_COLOR
-		env.ambient_light_energy = 0.8
+		env.ambient_light_energy = 1.0
 		env.ssao_radius = 0.6
-		sun.light_energy = 1.1
-		sun.light_color = Color8(0xff, 0xf6, 0xea)
-		sun.shadow_opacity = 1.0
+		sun.light_energy = 0.75
+		sun.light_color = Color8(0xff, 0xf9, 0xf2)
+		sun.shadow_opacity = 0.75 # light still gets in from the other lamps
+		sun.shadow_blur = 4.0
+		sun.light_specular = 0.3 # the lamps' real reflections are in the probe
 
 
 ## On the field thread: the marshal's distance field, then (with a start

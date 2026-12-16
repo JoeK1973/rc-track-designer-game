@@ -17,6 +17,8 @@
 ## about a dozen draw calls.
 extends RefCounted
 
+const HallLight = preload("res://scripts/hall_light.gd")
+
 ## Too short or narrow for the real hall's features below this (metres): tiny
 ## tracks stand in a hall this big.
 const MIN_LENGTH := 16.0
@@ -73,6 +75,9 @@ var hoop_folded := false
 var keep_clear := {}
 ## Where wall_d's whiteboard is (nothing: no whiteboard).
 var whiteboard := Vector2.ZERO
+## The roof lamps (y out of the top of each), and their light on the floor.
+var lamps: Array[Transform3D] = []
+var floor_light: Texture2D
 
 var _parent: Node3D
 var _roof_layer := 1
@@ -126,6 +131,7 @@ func build(parent: Node3D, bounds: Dictionary, facing: float, noise: Texture2D, 
 	_make_shapes()
 	_build_walls()
 	_build_roof()
+	_light_up(bounds)
 	_build_wall_a()
 	_build_wall_b()
 	_build_wall_c()
@@ -133,10 +139,22 @@ func build(parent: Node3D, bounds: Dictionary, facing: float, noise: Texture2D, 
 	_commit()
 
 
+## What the lamps give the floor and the walls.
+func _light_up(bounds: Dictionary) -> void:
+	var sizes := [width, length, width, length]
+	var light := HallLight.bake(lamps, bounds, [wall_a, wall_b, wall_c, wall_d], sizes, ridge)
+	floor_light = light.floor
+	var wall: ShaderMaterial = _materials.wall
+	wall.set_shader_parameter("lamp_tex", light.walls)
+	wall.set_shader_parameter("lamp_rows", float(HallLight.WALL_ROWS))
+	wall.set_shader_parameter("lengths", Vector4(width, length, width, length))
+	wall.set_shader_parameter("ridge", ridge)
+
+
 # --- The shell ---------------------------------------------------------------
 
 func _build_walls() -> void:
-	# Long sides, in strips so the lamps by the columns light the wall.
+	# Long sides, a strip for each bay.
 	for side in [wall_b, wall_d]:
 		var on_d: bool = side == wall_d
 		var id := 3.0 if on_d else 1.0
@@ -145,9 +163,7 @@ func _build_walls() -> void:
 			var to := bays[i + 1] if on_d else length - bays[i]
 			# Wall D's first bay is drilled for climbing holds.
 			var drilled := 1.0 if on_d and i == 0 else 0.0
-			var mid := (from + to) / 2.0
-			_wall_strip(side, from, mid, EAVES, EAVES, id, drilled, 0.0 if from < 0.01 else 1.0, 0.0)
-			_wall_strip(side, mid, to, EAVES, EAVES, id, drilled, 0.0, 0.0 if to > length - 0.01 else 1.0)
+			_wall_strip(side, from, to, EAVES, EAVES, id, drilled)
 			if from > 0.01:
 				_column(side, from, EAVES - 0.4)
 		_box("matte", side, SAGE, Vector3(length / 2.0, EAVES - 0.5, 0.03), Vector3(length, 0.16, 0.06))
@@ -162,7 +178,7 @@ func _build_walls() -> void:
 			edges.append(width * i / gable_bays)
 		edges.insert(gable_bays / 2 + 1, width / 2.0)
 		for i in edges.size() - 1:
-			_wall_strip(side, edges[i], edges[i + 1], _roof_at(edges[i]), _roof_at(edges[i + 1]), id, 1.0 if side == wall_c else 0.0, 0.0, 0.0)
+			_wall_strip(side, edges[i], edges[i + 1], _roof_at(edges[i]), _roof_at(edges[i + 1]), id, 1.0 if side == wall_c else 0.0)
 		for i in range(1, gable_bays):
 			_column(side, width * i / gable_bays, _roof_at(width * i / gable_bays) - 0.2)
 		_box("matte", side, SAGE, Vector3(width / 2.0, EAVES - 0.7, 0.035), Vector3(width, 0.2, 0.07))
@@ -179,15 +195,15 @@ func _roof_at(across: float) -> float:
 
 
 ## Blockwork from u0 to u1 along a wall, with its top at h0 and h1.
-func _wall_strip(side: Transform3D, u0: float, u1: float, h0: float, h1: float, id: float, drilled: float, lamp0: float, lamp1: float) -> void:
+func _wall_strip(side: Transform3D, u0: float, u1: float, h0: float, h1: float, id: float, drilled: float) -> void:
 	var b := _batch("wall", false)
 	var first: int = b.verts.size()
-	for p in [[u0, 0.0, lamp0], [u0, h0, lamp0], [u1, h1, lamp1], [u1, 0.0, lamp1]]:
-		b.verts.append(side * Vector3(p[0], p[1], 0))
+	for p in [Vector2(u0, 0.0), Vector2(u0, h0), Vector2(u1, h1), Vector2(u1, 0.0)]:
+		b.verts.append(side * Vector3(p.x, p.y, 0))
 		b.normals.append(side.basis.z)
-		b.colours.append(Color(0, drilled, p[2], 1))
-		b.uvs.append(Vector2(p[0], p[1]))
-		b.uv2s.append(Vector2(id, 0))
+		b.colours.append(Color(0, drilled, 0, 1))
+		b.uvs.append(p)
+		b.uv2s.append(Vector2(id, id))
 	for i in [0, 1, 2, 0, 2, 3]:
 		b.indices.append(first + i)
 
@@ -201,7 +217,7 @@ func _lintel(side: Transform3D, u0: float, u1: float) -> void:
 		b.normals.append(side.basis.z)
 		b.colours.append(Color(1, 0, 0, 1))
 		b.uvs.append(Vector2(p.x - u0, p.y))
-		b.uv2s.append(Vector2(5.0 + u0, 0))
+		b.uv2s.append(Vector2(5.0 + u0, [wall_a, wall_b, wall_c, wall_d].find(side)))
 	for i in [0, 1, 2, 0, 2, 3]:
 		b.indices.append(first + i)
 
@@ -227,7 +243,7 @@ func _build_roof() -> void:
 	const PURLIN := 0.15
 	const RAFTER := 0.36
 	var purlins := maxi(4, roundi(slope / 1.15))
-	var lamps := maxi(1, roundi(slope / 5.5))
+	var per_slope := maxi(1, roundi(slope / 5.5))
 	for s in 2:
 		var t: Transform3D = [left, right][s]
 		_sheet(t, 0.0, 0.0, length, slope, 0.0, LINER, 1.0)
@@ -263,8 +279,8 @@ func _build_roof() -> void:
 			# between the slopes) and more down each slope.
 			if s == 0:
 				_lamp(wall_d * Transform3D(Basis(), Vector3(v, ridge - 0.72, width / 2.0)))
-			for n in lamps:
-				_lamp(t * Transform3D(Basis(), Vector3(x, -PURLIN - RAFTER - 0.12, slope * (n + 0.42) / (lamps + 0.25))))
+			for n in per_slope:
+				_lamp(t * Transform3D(Basis(), Vector3(x, -PURLIN - RAFTER - 0.12, slope * (n + 0.42) / (per_slope + 0.25))))
 		# Cross bracing in the two end bays: two crosses up each slope.
 		for end in [[bays[0], bays[1]], [bays[bays.size() - 2], bays[bays.size() - 1]]]:
 			var x0: float = end[0] if s == 0 else length - end[1]
@@ -303,6 +319,7 @@ func _roof_box(t: Transform3D, colour: Color, pos: Vector3, size: Vector3) -> vo
 
 
 func _lamp(t: Transform3D) -> void:
+	lamps.append(t)
 	_roof_box(t, PALE_STEEL, Vector3(0, 0.08, 0), Vector3(0.12, 0.16, 0.12))
 	for x in [-0.17, 0.17]:
 		_roof_box(t, Color8(0xb8, 0xbc, 0xbe), Vector3(x, 0, 0), Vector3(0.27, 0.06, 0.7))
@@ -755,7 +772,6 @@ func _make_materials(noise: Texture2D) -> void:
 		if shader_name in ["wall", "oak"]:
 			m.set_shader_parameter("macro_noise", noise)
 		_materials[shader_name] = m
-	(_materials.wall as ShaderMaterial).set_shader_parameter("eaves", EAVES)
 	for spec in [["matte", 0.85, 0.0], ["satin", 0.42, 0.0], ["metal", 0.36, 0.6], ["clear", 0.08, 0.0], ["mesh", 0.7, 0.0]]:
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true

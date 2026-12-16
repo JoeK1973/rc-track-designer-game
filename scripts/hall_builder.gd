@@ -24,7 +24,7 @@ const CARPET_TILE := 2.0
 ## Metres covered by one tile of the carpet's fibre detail.
 const FIBRE_TILE := 0.25
 ## Scales the carpet photo's colour: race carpet is a very dark grey.
-const CARPET_BRIGHTNESS := 0.42
+const CARPET_BRIGHTNESS := 1.0
 ## Barrier beam cross-section (m): square foam wrapped in tape.
 const BEAM_W := 0.064
 const BEAM_H := 0.05
@@ -100,18 +100,12 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	var cz: float = (bounds.minZ + bounds.maxZ) / 2.0
 
 	# Wooden sports floor (Poly Haven "Wood Floor", CC0).
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_texture = Assets.texture(TEX + "wood_floor/wood_floor_diff_2k.jpg")
-	floor_mat.albedo_color = Color8(0xff, 0xf4, 0xe6)
-	floor_mat.normal_enabled = true
-	floor_mat.normal_texture = Assets.texture(TEX + "wood_floor/wood_floor_nor_gl_2k.jpg")
-	floor_mat.normal_scale = 0.6
-	# Varnished: the texture's roughness (green channel), scaled down.
-	floor_mat.roughness_texture = Assets.texture(TEX + "wood_floor/wood_floor_arm_2k.jpg")
-	floor_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-	floor_mat.roughness = 0.55
-	floor_mat.uv1_scale = Vector3(hall_w / FLOOR_TILE, hall_d / FLOOR_TILE, 1)
-	floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var floor_mat := ShaderMaterial.new()
+	floor_mat.shader = load("res://assets/shaders/hall_floor.gdshader")
+	floor_mat.set_shader_parameter("albedo_tex", Assets.texture(TEX + "wood_floor/wood_floor_diff_2k.jpg"))
+	floor_mat.set_shader_parameter("normal_tex", Assets.texture(TEX + "wood_floor/wood_floor_nor_gl_2k.jpg"))
+	floor_mat.set_shader_parameter("arm_tex", Assets.texture(TEX + "wood_floor/wood_floor_arm_2k.jpg"))
+	floor_mat.set_shader_parameter("tile", FLOOR_TILE)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(hall_w, hall_d)
 	ground.append(_mesh(hall, floor_mesh, floor_mat, Vector3(cx, -0.003, cz)))
@@ -138,6 +132,9 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	var behind: float = margins[rostrum_side].gap + deep - 0.665 - minf(1.3, margins[rostrum_side].gap - 0.685)
 	club.hoop_folded = behind < 1.3
 	club.build(hall, bounds, placement.facing, _macro_noise(), ROOF_LAYER, track, track_length, track_width)
+	var hall_rect := Vector4(bounds.minX, bounds.minZ, hall_w, hall_d)
+	floor_mat.set_shader_parameter("ao_rect", hall_rect)
+	floor_mat.set_shader_parameter("lamp_tex", club.floor_light)
 
 	var sides := {} # each wall's side of the track
 	sides[club.wall_c] = rostrum_side
@@ -236,6 +233,8 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	carpet_mat.set_shader_parameter("fibre_nor", Assets.texture(TEX + "carpet/carpet_fibre_nor.png"))
 	carpet_mat.set_shader_parameter("macro_noise", _macro_noise())
 	carpet_mat.set_shader_parameter("brightness", CARPET_BRIGHTNESS)
+	carpet_mat.set_shader_parameter("ao_rect", hall_rect)
+	carpet_mat.set_shader_parameter("lamp_tex", club.floor_light)
 	carpet_mat.set_shader_parameter("photo_tile", CARPET_TILE)
 	carpet_mat.set_shader_parameter("fibre_tile", FIBRE_TILE)
 	carpet_mat.set_shader_parameter("roll_origin", 0.0)

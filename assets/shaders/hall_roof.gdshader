@@ -7,7 +7,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 
-uniform float bounce = 0.34;
+// Warm, off the wooden floor.
+uniform vec3 bounce = vec3(0.37, 0.34, 0.295);
 uniform float bay = 4.0;
 
 varying vec4 paint;

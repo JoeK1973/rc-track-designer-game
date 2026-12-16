@@ -19,7 +19,12 @@ uniform float groove_strength = 0.0;
 uniform sampler2D ao_tex : hint_default_white, filter_linear, repeat_disable;
 uniform vec4 ao_rect = vec4(0.0, 0.0, 1.0, 1.0);
 
-uniform float brightness = 0.42;
+// Light from the hall's lamps (hall_light.gd), over the same area as ao_tex.
+uniform sampler2D lamp_tex : hint_default_white, filter_linear, repeat_disable;
+uniform float direct = 0.6; // how much of the light comes straight from them
+
+uniform float brightness = 1.0;
+uniform vec3 tint = vec3(0.98, 1.0, 1.03); // a bluish slate
 uniform float photo_tile = 2.0;
 uniform float fibre_tile = 0.25;
 uniform float fibre_contrast = 1.1;
@@ -41,7 +46,7 @@ void vertex() {
 
 void fragment() {
 	vec2 w = world.xz;
-	vec3 base = texture(albedo_tex, w / photo_tile).rgb * brightness;
+	vec3 base = texture(albedo_tex, w / photo_tile).rgb * brightness * tint;
 
 	// Fibres: two samples at different scales and angles so the tile
 	// doesn't repeat visibly; far away the mipmaps average them to 1.
@@ -66,7 +71,8 @@ void fragment() {
 	float detail = 1.0 + fib * fibre_contrast * mix(1.0, 0.45, groove);
 	vec3 albedo = base * detail * roll * macro * seam;
 	albedo = mix(albedo, albedo * vec3(0.42, 0.41, 0.4), groove);
-	ALBEDO = albedo;
+	vec2 hall = (w - ao_rect.xy) / ao_rect.zw;
+	ALBEDO = albedo * mix(1.0, texture(lamp_tex, hall).r, direct);
 
 	vec3 n1 = texture(normal_tex, w / photo_tile).rgb * 2.0 - 1.0;
 	vec3 n2 = texture(fibre_nor, w / fibre_tile).rgb * 2.0 - 1.0;
@@ -83,6 +89,6 @@ void fragment() {
 	RIM = 0.3 * (1.0 - groove * 0.7);
 	RIM_TINT = 0.6;
 
-	AO = texture(ao_tex, (w - ao_rect.xy) / ao_rect.zw).r;
+	AO = texture(ao_tex, hall).r;
 	AO_LIGHT_AFFECT = 0.0;
 }
