@@ -293,4 +293,6 @@ static func start(target: String, failed: bool) -> void:
 		passed.append("--no-update")
 	if not passed.is_empty():
 		passed.insert(0, "--")
+	if OS.get_name() != "Windows": # (testing)
+		FileAccess.set_unix_permissions(target.path_join(_exe_name()), 0x1ED) # rwxr-xr-x
 	OS.create_process(target.path_join(_exe_name()), passed)
