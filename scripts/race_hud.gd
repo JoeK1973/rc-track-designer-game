@@ -26,7 +26,13 @@ var _clock_panel: PanelContainer
 var _what: Label
 var _time: Label
 var _note: Label
+var _prompt_panel: PanelContainer
+var _prompt: Label
+var _camera_panel: PanelContainer
+var _camera: Label
 var _places_panel: PanelContainer
+var _places_head: Label
+var _laps_head: Label
 var _rows: Array = []
 var _numbers := FontVariation.new()
 
@@ -110,6 +116,18 @@ func _build_clock() -> void:
 	_note = _label(col, "", 19, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
 	for l: Label in [_what, _time, _note]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Under it: something to do or wait for, and the camera in use.
+	made = _panel()
+	_prompt_panel = made[0]
+	_prompt = _label(made[1], "", 20, Color(1.0, 0.82, 0.68), UiStyle.FONT_SEMIBOLD)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	made = _panel()
+	_camera_panel = made[0]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	made[1].add_child(row)
+	_label(row, "CAMERA", 16, UiStyle.ACCENT_TEXT, UiStyle.FONT_BOLD).size_flags_vertical = SIZE_SHRINK_CENTER
+	_camera = _label(row, "", 21, Color.WHITE, UiStyle.FONT_SEMIBOLD)
 
 
 func _build_places() -> void:
@@ -120,8 +138,9 @@ func _build_places() -> void:
 	col.add_theme_constant_override("separation", 2)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	_label(head, "POSITIONS", 17, UiStyle.ACCENT_TEXT, UiStyle.FONT_BOLD).size_flags_horizontal = SIZE_EXPAND_FILL
-	_label(head, "LAPS", 15, UiStyle.DIM, UiStyle.FONT_BOLD)
+	_places_head = _label(head, "POSITIONS", 17, UiStyle.ACCENT_TEXT, UiStyle.FONT_BOLD)
+	_places_head.size_flags_horizontal = SIZE_EXPAND_FILL
+	_laps_head = _label(head, "LAPS", 15, UiStyle.DIM, UiStyle.FONT_BOLD)
 	col.add_child(UiStyle.rule())
 	for i in MAX_ROWS:
 		var p := PanelContainer.new()
@@ -158,7 +177,10 @@ func _build_places() -> void:
 ## s: {what, time (text, "" for none), note, driving (false: just watching),
 ##  laps, total (null: not over laps), lap, last, best (texts), valid, timing
 ##  (false: the track has no start line), speed, speed_class,
-##  places: [{car, name, laps, finished, you}] in race order}
+##  places: [{car, name, laps, finished, you}] in race order;
+##  and if there are any: ready: [{name, ready (null: can't say), you}], the
+##  next race's drivers, shown instead; prompt, under the clock; camera, the
+##  one in use while watching}
 func show_state(s: Dictionary) -> void:
 	_laps_panel.visible = s.driving
 	_laps.text = str(s.laps) if s.timing else "–"
@@ -174,7 +196,15 @@ func show_state(s: Dictionary) -> void:
 	_time.visible = s.time != ""
 	_note.text = s.note
 	_note.visible = s.note != ""
-	var places: Array = s.places
+	_prompt.text = s.get("prompt", "")
+	_prompt_panel.visible = _prompt.text != ""
+	_camera.text = s.get("camera", "")
+	_camera_panel.visible = _camera.text != ""
+	var ready: Array = s.get("ready", [])
+	var places: Array = s.places if ready.is_empty() else ready.map(func(d) -> Dictionary:
+		return {"car": "", "name": d.name, "laps": "✓ ready" if d.ready == true else ("–" if d.ready == null else "not yet"), "finished": false, "you": d.you})
+	_places_head.text = "POSITIONS" if ready.is_empty() else "READY TO RACE"
+	_laps_head.visible = ready.is_empty()
 	_places_panel.visible = not places.is_empty()
 	# Too many to fit: the leaders, and you at the bottom if you're further back.
 	var you := -1
@@ -189,7 +219,10 @@ func show_state(s: Dictionary) -> void:
 		var i: int = you if k == MAX_ROWS - 1 and you > k else k
 		var p: Dictionary = places[i]
 		r.pos.text = str(i + 1)
+		r.pos.visible = ready.is_empty()
 		r.car.text = str(p.car)
+		r.car.visible = ready.is_empty()
+		r.laps.add_theme_color_override("font_color", UiStyle.TEXT if ready.is_empty() else (Color(1.0, 0.7, 0.48) if ready[i].ready == false else Color(0.5, 0.86, 0.6)))
 		r.name.text = p.name
 		r.flag.visible = p.finished
 		r.laps.text = str(p.laps)
@@ -205,7 +238,11 @@ func show_state(s: Dictionary) -> void:
 
 ## Window px from the top to just below the clock.
 func below_clock() -> float:
-	return (_clock_panel.position.y + _clock_panel.size.y) * scale.y
+	var lowest := _clock_panel
+	for p: PanelContainer in [_prompt_panel, _camera_panel]:
+		if p.visible:
+			lowest = p
+	return (lowest.position.y + lowest.size.y) * scale.y
 
 
 func _place() -> void:
@@ -215,8 +252,13 @@ func _place() -> void:
 	scale = Vector2(k, k)
 	position = Vector2(side, 0)
 	size = Vector2(each, window.y) / k
-	for p: PanelContainer in [_laps_panel, _clock_panel, _places_panel]:
+	for p: PanelContainer in [_laps_panel, _clock_panel, _prompt_panel, _camera_panel, _places_panel]:
 		p.size = p.get_combined_minimum_size()
 	_laps_panel.position = Vector2(14, 14)
 	_clock_panel.position = Vector2((size.x - _clock_panel.size.x) / 2.0, 14)
+	var y := _clock_panel.position.y + _clock_panel.size.y + 8.0
+	for p: PanelContainer in [_prompt_panel, _camera_panel]:
+		if p.visible:
+			p.position = Vector2((size.x - p.size.x) / 2.0, y)
+			y += p.size.y + 8.0
 	_places_panel.position = Vector2(size.x - _places_panel.size.x - 14, 14 + right_drop / k)

@@ -11,6 +11,7 @@ const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
+const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 ## Outdoor tracks that come with the sim (their track.json files).
 const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json", "res://tracks/snetterton/track.json"]
@@ -107,6 +108,7 @@ static func normalise(data: Dictionary):
 		"hallMargins": HallMargins.normalise(data.get("hallMargins")),
 		"hallBoards": HallBoards.normalise(data.get("hallBoards")),
 		"pitTables": PitTables.normalise(data.get("pitTables")),
+		"viewPoints": ViewPoints.normalise(data.get("viewPoints")),
 		"directionArrow": arrow,
 		"startLine": TrackGeometry.clean_start_line(data.get("startLine")),
 		"gridPositions": TrackGeometry.clean_grid(data.get("gridPositions")),

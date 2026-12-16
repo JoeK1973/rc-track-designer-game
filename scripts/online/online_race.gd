@@ -8,6 +8,11 @@
 ## can be for some of the room only ("drivers"); the others watch. On top of
 ## that the host can run a race event (heats, qualifying, finals: see
 ## race_event.gd), sent to everyone as {"t": "event"}.
+##
+## A race waits for its drivers: each says when they're ready ({"t": "ready"}),
+## everyone sees who is (in the roster), and the host can leave out whoever
+## isn't, or take them out of the room ({"t": "removed"}). Drivers on versions
+## from before that (no "ready" in their hello) aren't waited for.
 extends Node
 
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
@@ -56,7 +61,11 @@ var self_name := ""
 var livery := "blaze"
 var track: Dictionary = {}
 
-var players := {} # id -> {id, name, livery, index}
+## id -> {id, name, livery, index, ready (null: their version can't say), out
+## (left out of the next race, not an event's, for not being ready)}
+var players := {}
+## The next race is wanted, but is waiting for drivers who aren't ready.
+var waiting := false
 var phase := "lobby" # lobby, countdown, racing, results
 var laps := 5
 var standings: Array = [] # [{id, name, laps, finished, time, self}]
@@ -95,6 +104,7 @@ var _first_finish_at := 0.0
 var _self_race := {"laps": 0, "lastCross": -1.0}
 var _lap_log := {} # id -> {laps, cross, best}: each car's best lap this race
 var _standings_key := ""
+var _removed := false
 
 
 func setup(conn: RoomConnection, my_id: String, my_name: String, room_track: Dictionary) -> void:
@@ -112,7 +122,7 @@ func setup(conn: RoomConnection, my_id: String, my_name: String, room_track: Dic
 		changed.emit())
 	conn.status.connect(_on_status)
 	if conn.role == "host":
-		players[self_id] = {"id": self_id, "name": self_name, "livery": livery, "index": conn.assign_index(self_id)}
+		players[self_id] = {"id": self_id, "name": self_name, "livery": livery, "index": conn.assign_index(self_id), "ready": false, "out": false}
 		_publish_roster()
 
 
@@ -138,7 +148,7 @@ func _on_open(_peer_id: String) -> void:
 	if not is_host():
 		connected = true
 		message = ""
-		connection.send_control({"t": "hello", "name": self_name, "livery": livery})
+		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false})
 		_ping()
 		changed.emit()
 
@@ -146,7 +156,7 @@ func _on_open(_peer_id: String) -> void:
 func _on_close(peer_id: String) -> void:
 	if not is_host():
 		connected = false
-		message = "The host has left the room."
+		message = "The host took you out of the room." if _removed else "The host has left the room."
 		changed.emit()
 		return
 	players.erase(peer_id)
@@ -161,6 +171,7 @@ func _on_close(peer_id: String) -> void:
 	if phase == "racing" and (not _finish_times.is_empty() or minutes > 0):
 		if _racers().all(func(pid) -> bool: return _finish_times.has(pid)):
 			_publish_results()
+	_check_ready()
 
 
 func _on_status(peer_id: String, status: String, peer_name: String) -> void:
@@ -178,7 +189,8 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				return
 			var lv := str(msg.get("livery", "blaze"))
 			players[from_id] = {"id": from_id, "name": str(msg.get("name", "Driver")).substr(0, 24),
-				"livery": lv if lv in LIVERY_IDS else "blaze", "index": connection.assign_index(from_id)}
+				"livery": lv if lv in LIVERY_IDS else "blaze", "index": connection.assign_index(from_id),
+				"ready": false if msg.get("ready") is bool else null, "out": false}
 			_publish_roster()
 			if event != null:
 				_sync_entries()
@@ -191,14 +203,22 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			for p in msg.get("players", []):
 				if p is Dictionary:
 					var entry := {"id": str(p.get("id", "")), "name": str(p.get("name", "Driver")),
-						"livery": str(p.get("livery", "blaze")), "index": int(p.get("index", 0))}
+						"livery": str(p.get("livery", "blaze")), "index": int(p.get("index", 0)),
+						"ready": p.get("ready") if p.get("ready") is bool else null, "out": p.get("out") == true}
 					players[entry.id] = entry
 					entries.append(entry)
 			connection.set_indices(entries)
 			var n := int(msg.get("laps", 0))
 			if n > 0:
 				laps = n
+			waiting = msg.get("waiting") == true
 			changed.emit()
+		"ready":
+			if host:
+				_mark_ready(from_id, msg.get("on") == true)
+		"removed":
+			if not host:
+				_removed = true
 		"ping":
 			if host:
 				connection.send_control({"t": "pong", "t0": msg.get("t0"), "host": RoomConnection.now_ms()}, from_id)
@@ -282,18 +302,153 @@ func _on_state(from_id: String, packet: PackedByteArray) -> void:
 # --- host actions ---------------------------------------------------------------------
 
 func _publish_roster() -> void:
-	connection.send_control({"t": "roster", "players": players.values(), "laps": laps})
+	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "waiting": waiting})
 	changed.emit()
 
 
 func start_race() -> void:
 	if not is_host():
 		return
-	var grid := sorted_players().map(func(p) -> String: return p.id)
+	var grid := sorted_players().filter(func(p) -> bool: return not p.out).map(func(p) -> String: return p.id)
+	if grid.is_empty():
+		return
+	var who: Array = grid if grid.size() < players.size() else [] # (empty: everyone)
 	var start_at := RoomConnection.now_ms() + COUNTDOWN_MS
 	event_race = false
-	connection.send_control({"t": "start", "startAt": start_at, "laps": laps, "grid": grid})
-	_begin_race(start_at, laps, grid)
+	connection.send_control({"t": "start", "startAt": start_at, "laps": laps, "grid": grid, "drivers": who})
+	_begin_race(start_at, laps, grid, 0, who)
+
+
+# --- who's ready ------------------------------------------------------------------------
+
+func _busy() -> bool:
+	return phase in ["countdown", "racing"]
+
+
+## The drivers in the next race, as far as it's known who they are (empty: no
+## race to get ready for).
+func due_drivers() -> Array:
+	if _busy():
+		return []
+	if event != null:
+		var next = _next_due()
+		return next.drivers.filter(func(id) -> bool: return players.has(id)) if next != null else []
+	return sorted_players().filter(func(p) -> bool: return not p.out).map(func(p) -> String: return p.id)
+
+
+## Those of them who haven't said they're ready.
+func not_ready() -> Array:
+	return due_drivers().map(func(id) -> Dictionary: return players[id]).filter(func(p) -> bool: return p.ready is bool and not p.ready)
+
+
+## "Sam and Alex aren't ready" while the race waits for them ("" when it isn't).
+func wait_text() -> String:
+	var missing: Array = not_ready() if waiting else []
+	if missing.is_empty():
+		return ""
+	if missing.size() > 2:
+		return "%d drivers aren't ready" % missing.size()
+	return "%s %s ready" % [" and ".join(missing.map(func(p) -> String: return str(p.name))), "isn't" if missing.size() == 1 else "aren't"]
+
+
+## Are we asked whether we're ready? (Left out of a race, saying so gets us back in.)
+func asks_ready() -> bool:
+	var me = players.get(self_id)
+	if _busy() or me == null or not me.ready is bool:
+		return false
+	return due_drivers().has(self_id) if event != null else players.size() > 1
+
+
+func self_ready() -> bool:
+	var me = players.get(self_id)
+	return me != null and me.ready is bool and me.ready
+
+
+func set_ready(on: bool) -> void:
+	if not asks_ready():
+		return
+	if is_host():
+		_mark_ready(self_id, on)
+	else:
+		players[self_id].ready = on
+		connection.send_control({"t": "ready", "on": on})
+		changed.emit()
+
+
+func _mark_ready(id: String, on: bool) -> void:
+	var player = players.get(id)
+	if player == null or _busy():
+		return
+	player.ready = on
+	if on:
+		player.out = false
+	_publish_roster()
+	_check_ready()
+
+
+## Host: starts the race, once everyone in it is ready.
+func ask_to_start() -> void:
+	if not is_host() or _busy() or event != null:
+		return
+	waiting = true
+	if not players[self_id].out:
+		players[self_id].ready = true
+	_publish_roster()
+	_check_ready()
+
+
+## Host: no longer wants the race it was waiting to start.
+func stop_waiting() -> void:
+	if is_host() and waiting and event == null:
+		waiting = false
+		_publish_roster()
+
+
+## Host: a race that was waiting starts when there's nobody left to wait for.
+func _check_ready() -> void:
+	if not is_host() or not waiting or _busy() or not not_ready().is_empty():
+		return
+	waiting = false
+	if event != null:
+		next_at = RoomConnection.now_ms() + LOCK_MS
+		next_held = -1.0
+		start_event_race()
+	else:
+		start_race()
+	_publish_roster()
+
+
+## Host: the next race goes on without this driver (they stay in the room, and
+## the event).
+func leave_out(id: String) -> void:
+	if not is_host() or _busy():
+		return
+	var next = _next_due()
+	if event != null and next != null:
+		next.drivers = next.drivers.filter(func(d) -> bool: return d != id)
+		_publish_event()
+	elif event == null:
+		var player = players.get(id)
+		if player != null:
+			player.out = true
+			if player.ready is bool:
+				player.ready = false
+		_publish_roster()
+	_check_ready()
+
+
+func leave_out_not_ready() -> void:
+	for p in not_ready():
+		leave_out(p.id)
+
+
+## Host: takes a driver out of the room.
+func remove_player(id: String) -> void:
+	if not is_host() or id == self_id:
+		return
+	connection.send_control({"t": "removed"}, id)
+	await get_tree().create_timer(0.3).timeout # (time for that to arrive)
+	connection.drop(id)
 
 
 ## Host: gets the event's next race ready (its drivers race, the rest watch):
@@ -326,6 +481,7 @@ func start_event_race() -> void:
 func back_to_lobby() -> void:
 	if not is_host():
 		return
+	waiting = false
 	connection.send_control({"t": "lobby"})
 	var stopped := event_race and phase in ["countdown", "racing"]
 	_to_lobby()
@@ -351,6 +507,12 @@ func _to_lobby() -> void:
 
 
 func _begin_race(start_at_host: float, race_laps: int, grid: Array, race_minutes := 0, who: Array = [], title := "", roll := false, zero := 0.0) -> void:
+	waiting = false
+	for p in players.values():
+		# Everyone says again for the next one.
+		if p.ready is bool:
+			p.ready = false
+		p.out = false
 	_start_at_host = start_at_host
 	count_to = (zero if zero > 0.0 else start_at_host) - _clock_offset
 	next_at = 0.0
@@ -706,7 +868,7 @@ func _schedule_next(seconds := 0.0, after_ms := 0.0) -> void:
 
 ## Host: stops the countdown to the next race, or carries on with it.
 func event_hold(on: bool) -> void:
-	if not is_host() or event == null or phase in ["countdown", "racing"]:
+	if not is_host() or event == null or waiting or _busy():
 		return
 	if on and next_at > 0.0:
 		next_held = maxf(LOCK_MS, next_at - RoomConnection.now_ms())
@@ -721,9 +883,25 @@ func event_hold(on: bool) -> void:
 func event_skip() -> void:
 	if not is_host() or event == null or phase in ["countdown", "racing"]:
 		return
+	if due_drivers().has(self_id):
+		players[self_id].ready = true
 	next_at = RoomConnection.now_ms() + LOCK_MS
 	next_held = -1.0
-	start_event_race()
+	_ready_or_hold()
+
+
+## Host: gets the event's next race going, or holds its countdown for drivers
+## who aren't ready.
+func _ready_or_hold() -> void:
+	if not_ready().is_empty():
+		waiting = false
+		start_event_race()
+	else:
+		waiting = true
+		next_held = LOCK_MS
+		next_at = 0.0
+		_publish_event()
+	_publish_roster()
 
 
 ## Seconds to the event's next race, or null. (Never more than the gap, which
@@ -811,6 +989,9 @@ func board_state() -> Dictionary:
 		elif shown != null:
 			out.rows = RaceBoard.line_up(event, shown)
 			out.caption = "Next: " + RaceEvent.race_title(shown)
+		var wait := wait_text()
+		if wait != "":
+			out.caption = wait
 		if event != null and event.stage == "break":
 			out.timer = ceilf(maxf(0.0, break_ends_at - now) / 1000.0) if break_ends_at > 0.0 else null
 			out.title = "Comfort break"
@@ -862,8 +1043,9 @@ func end_event() -> void:
 	next_held = -1.0
 	race_index = -1
 	event_race = false
+	waiting = false
 	connection.send_control({"t": "event", "event": null})
-	changed.emit()
+	_publish_roster()
 
 
 ## cars: how many the announcer will call (below 0: the race wasn't run).
@@ -921,8 +1103,8 @@ func update_event() -> void:
 		var left := (break_ends_at - now) / 1000.0
 		if left <= float(event.config.gapSeconds):
 			event_start_finals(maxf(LOCK_MS / 1000.0, left))
-	if next_at > 0.0 and now >= next_at - LOCK_MS and not phase in ["countdown", "racing"]:
-		start_event_race()
+	if next_at > 0.0 and now >= next_at - LOCK_MS and not _busy():
+		_ready_or_hold()
 
 
 ## JSON numbers arrive as floats: make the event's whole numbers ints again.

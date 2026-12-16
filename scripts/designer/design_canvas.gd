@@ -12,6 +12,7 @@ signal edited
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const ViewPoints = preload("res://scripts/view_points.gd")
 
 const DARK := Color("17212b")
 const ACCENT := Color("e54b38")
@@ -538,6 +539,15 @@ func _draw() -> void:
 	for i in model.measurements.size():
 		var m: Dictionary = model.measurements[i]
 		_draw_measurement(m.start, m.end, m.distance, i == selected_measurement, font)
+	# Marshal (M) and spectator (S) points; those off the track at its edge.
+	# They're moved on the plan of the hall, in the settings.
+	var names := ViewPoints.labels(model.view_points)
+	for i in model.view_points.size():
+		var v: Dictionary = model.view_points[i]
+		var at := m_to_px(Vector2(v.x, v.y)).clamp(area.position - Vector2(14, 14), area.end + Vector2(14, 14))
+		draw_circle(at, 12.0, DARK)
+		draw_circle(at, 11.0, ViewPoints.COLOURS[v.kind])
+		_centred(font, names[i].left(1) + names[i].get_slice(" ", 1), at, 11, DARK)
 	# The finals grid, numbered as it will be with the ones about to be placed.
 	var row: Array = model.grid_row(_grid_at, grid_count, grid_spacing) if grid_mode and _grid_at != null else []
 	var places := TrackGeometry.grid_order(model.grid + row)

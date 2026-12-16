@@ -14,6 +14,7 @@ const HallMargins = preload("res://scripts/hall_margins.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
+const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 
 const MARKER_DIAMETER := 0.3
@@ -37,6 +38,8 @@ var hall_margins = null
 var hall_boards = null
 ## Pit tables placed one at a time (see pit_tables.gd).
 var pit_tables: Array = []
+## Where marshals and spectators stand: places to watch from.
+var view_points: Array = []
 var direction_arrow = null # {x, y, rotation} or null
 ## The start / timing line: {a: Vector2 m, b: Vector2 m} or null. Cars cross
 ## it to the left of a -> b (TrackGeometry.clean_start_line).
@@ -973,6 +976,39 @@ func remove_pit_table(i: int) -> void:
 	touch()
 
 
+## Where a marshal or spectator point really goes.
+func fit_view_point(p: Dictionary) -> Dictionary:
+	var stand := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables)
+	return ViewPoints.fit(p, hall_bounds(), stand, TrackGeometry.STEPS_RUN)
+
+
+## Adds one ("marshal" or "spectator"): beside the last of its kind, or by a
+## corner of the track away from the rostrum (spectators off it). Its number, or -1: too many.
+func add_view_point(kind: String) -> int:
+	if view_points.size() >= ViewPoints.MOST:
+		return -1
+	var first := kind == "marshal"
+	var at := Vector2(0.6 if rostrum == "right" or (rostrum != "left" and first) else safe_length() - 0.6,
+		(0.6 if first else -0.8) if rostrum == "bottom" or (rostrum != "top" and first) else safe_width() + (-0.6 if first else 0.8))
+	for p in view_points:
+		if p.kind == kind:
+			at = Vector2(p.x + (-1.5 if p.x + 1.5 > safe_length() else 1.5), p.y)
+	view_points.append({"x": 0.0, "y": 0.0, "kind": kind})
+	move_view_point(view_points.size() - 1, at)
+	return view_points.size() - 1
+
+
+func move_view_point(i: int, to: Vector2) -> void:
+	var p := fit_view_point({"x": to.x, "y": to.y, "kind": view_points[i].kind})
+	view_points[i] = {"x": snappedf(p.x, 0.01), "y": snappedf(p.y, 0.01), "kind": p.kind}
+	touch()
+
+
+func remove_view_point(i: int) -> void:
+	view_points.remove_at(i)
+	touch()
+
+
 # --- Saving ------------------------------------------------------------------------------
 
 ## The website's trackDesigns shape (also what the drive and track files read).
@@ -997,6 +1033,7 @@ func to_dict() -> Dictionary:
 	if hall_boards != null:
 		out["hallBoards"] = hall_boards.duplicate(true)
 	out["pitTables"] = pit_tables.duplicate(true)
+	out["viewPoints"] = view_points.duplicate(true)
 	if website_id != "":
 		out["copiedFrom"] = website_id
 	return out
@@ -1013,6 +1050,7 @@ func load_dict(d: Dictionary) -> void:
 	hall_margins = HallMargins.normalise(d.get("hallMargins"))
 	hall_boards = HallBoards.normalise(d.get("hallBoards"))
 	pit_tables = PitTables.normalise(d.get("pitTables"))
+	view_points = ViewPoints.normalise(d.get("viewPoints"))
 	track_set_id = str(d.get("trackSetId", "")) if d.get("trackSetId") != null else ""
 	var arrow = d.get("directionArrow")
 	direction_arrow = null

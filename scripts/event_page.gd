@@ -10,6 +10,7 @@ signal request(what: String, arg)
 const RaceEvent = preload("res://scripts/online/race_event.gd")
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const ReadyPanel = preload("res://scripts/ready_panel.gd")
 const DIM := Color(0.62, 0.64, 0.68)
 const ACCENT := Color(1.0, 0.69, 0.4)
 const STAGES := {"setup": "Setting up", "seeding": "Seeding run", "qualifying": "Qualifying",
@@ -178,7 +179,8 @@ func refresh() -> void:
 	_room.visible = race != null
 	if race != null:
 		_room.text = "Room %s   ·   give your drivers this code" % race.connection.code if _host() else "Room %s" % race.connection.code
-	var key := JSON.stringify([ev, race.phase if race != null else "", race.next_held >= 0.0 if race != null else false, _host(), race.players.keys() if race != null else []])
+	var key := JSON.stringify([ev, race.phase if race != null else "", race.next_held >= 0.0 if race != null else false, _host(),
+		race.players.values().map(func(p) -> Array: return [p.id, p.ready]) if race != null else [], race.waiting if race != null else false])
 	if key == _key:
 		return
 	_key = key
@@ -310,10 +312,16 @@ func _running(ev: Dictionary) -> void:
 			_content.add_child(_next_label)
 			var r := _row(_content)
 			UiStyle.primary(_button("Practise" if race.can_drive(me) else "Watch", func() -> void: request.emit("drive", null), r), "flag").custom_minimum_size = Vector2(180, 56)
-			if _host():
-				var holding: bool = race.next_held >= 0.0
+			var holding: bool = race.next_held >= 0.0
+			if _host() and not race.waiting:
 				_button("Carry on" if holding else "Hold the countdown", func() -> void: race.event_hold(not holding), r)
 				_button("Start in 30 seconds", func() -> void: race.event_skip(), r)
+			if ev.config.has("gapSeconds"):
+				_section("Drivers in this race")
+				var who := ReadyPanel.new()
+				who.race = race
+				_content.add_child(who)
+				who.refresh()
 		if ev.stage == "qualifying" and RaceEvent.can_edit_heats(ev):
 			_section("Qualifying heats (from the seeding run)")
 			_heats(ev)
