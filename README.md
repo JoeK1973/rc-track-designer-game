@@ -99,6 +99,10 @@ opens the menu while you drive. To drive with the VR controllers, turn it on in
 If the picture isn't sharp enough, raise the VR resolution or anti-aliasing in
 **Options → Graphics**. If it isn't smooth, lower them.
 
+If the frame rate sticks at exactly half your headset's (30 instead of 60, say)
+in Virtual Desktop, set **Synchronous Spacewarp** to **Disabled** in its
+Streaming settings.
+
 ## Licence
 
 The project's own code is under the MIT licence: see [`LICENSE`](LICENSE).
