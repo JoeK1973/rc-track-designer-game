@@ -149,7 +149,7 @@ func _build_graphics(p: VBoxContainer) -> void:
 	_scale = UiStyle.segmented(["100%", "125%", "150%", "175%"], func(i: int) -> void: action.emit("vr_scale", [1.0, 1.25, 1.5, 1.75][i]))
 	_scale_row = UiStyle.setting_row(g, "Resolution", "", _scale)
 	_foveation = UiStyle.segmented(["Off", "Low", "High"], func(i: int) -> void: action.emit("foveation", FOVEATION[i]))
-	UiStyle.setting_row(g, "Foveated rendering", "Less detail towards the edges of your view. Faster, if your graphics card can do it", _foveation)
+	UiStyle.setting_row(g, "Foveated rendering", "Less detail towards the edges of your view, while you drive. Faster, if your graphics card can do it", _foveation)
 	_vr_button = Button.new()
 	_vr_button.text = "Enter VR"
 	UiStyle.primary(_vr_button, "cardboards")

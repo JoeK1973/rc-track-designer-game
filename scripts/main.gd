@@ -724,7 +724,12 @@ func _apply_quality() -> void:
 		views.append_array(triple.views())
 	GraphicsQuality.apply_detail(settings.quality, in_vr, env, sun, views)
 	GraphicsQuality.apply_upscaling(settings.upscaling, in_vr, views)
-	GraphicsQuality.apply_foveation(settings.foveation, in_vr, get_viewport(), xr_interface)
+	_apply_foveation()
+
+
+## Off while the menu is open: it would pixellate the panel's buttons.
+func _apply_foveation() -> void:
+	GraphicsQuality.apply_foveation("off" if menu_open else settings.foveation, in_vr, get_viewport(), xr_interface)
 
 
 ## The VR runtime picked in Options, or "" for the system default (also when
@@ -1208,6 +1213,7 @@ func _set_menu(open: bool, page := "") -> void:
 			menu.open(page)
 		menu.refresh(_menu_state())
 	vr_panel.visible = open and in_vr
+	_apply_foveation()
 	laser.visible = false
 	if in_vr:
 		place_panel = 3 if open else 0 # the headset pose catches up with a rig change a frame late
