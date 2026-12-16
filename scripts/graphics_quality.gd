@@ -9,16 +9,17 @@ const LEVELS := ["low", "medium", "high", "ultra"]
 ## shadow: shadow map size in pixels; splits: how many maps share it (near to
 ## far); soft: shadow edge filter (RenderingServer.ShadowQuality); ssao: its
 ## quality (RenderingServer.EnvironmentSSAOQuality), -1 off; lod: pixels a
-## simplified mesh may be out by.
+## simplified mesh may be out by; contact: small shadows right where things
+## touch (on the monitor only: hard to see from the rostrum, so ultra only).
 const DETAIL := {
 	"low": {"shadow": 2048, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": -1, "lod": 3.0, "glow": false},
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": -1, "lod": 3.0, "glow": false, "contact": false},
 	"medium": {"shadow": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "lod": 2.0, "glow": true},
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": RenderingServer.ENV_SSAO_QUALITY_LOW, "lod": 2.0, "glow": true, "contact": false},
 	"high": {"shadow": 8192, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "ssao": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "lod": 1.0, "glow": true},
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "ssao": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "lod": 1.0, "glow": true, "contact": false},
 	"ultra": {"shadow": 8192, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"soft": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lod": 0.5, "glow": true},
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA, "ssao": RenderingServer.ENV_SSAO_QUALITY_HIGH, "lod": 0.5, "glow": true, "contact": true},
 }
 
 ## Upscaling: the share of the window's width and height that's drawn, before
@@ -42,6 +43,7 @@ static func apply_detail(level: String, in_vr: bool, env: Environment, sun: Dire
 	RenderingServer.directional_shadow_atlas_set_size(d.shadow, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(d.soft)
 	sun.directional_shadow_mode = d.splits
+	sun.shadow_contact_shadows_allow = d.contact and not in_vr
 	env.glow_enabled = d.glow
 	# The headset draws everything twice, at a higher resolution: one step
 	# lighter there, with less smoothing.

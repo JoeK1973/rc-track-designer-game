@@ -965,12 +965,13 @@ func _xr_ready() -> bool:
 ## _restart_in_vr() relaunches the app.
 func _apply_vr(on: bool) -> void:
 	in_vr = on
+	if on:
+		xr_cam.current = true # before the headset's first frame
 	get_viewport().use_xr = on
 	_apply_quality()
 	# The headset paces frames in VR; the window's vsync would only get in the way.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if on else DisplayServer.VSYNC_ENABLED)
 	if on:
-		xr_cam.current = true
 		if not VR_CAMERAS.has(camera_mode):
 			camera_mode = "rostrum"
 	else:

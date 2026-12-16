@@ -7,7 +7,7 @@ the game (source or exported build).
 
 | Part | Where | Licence | Licence text |
 |---|---|---|---|
-| Godot Engine 4.7 | built into the exported `.exe` | MIT, © Juan Linietsky, Ariel Manzur and Godot Engine contributors | https://godotengine.org/license |
+| Godot Engine 4.8 | built into the exported `.exe` | MIT, © Juan Linietsky, Ariel Manzur and Godot Engine contributors | https://godotengine.org/license |
 | webrtc-native (Godot WebRTC add-on) | `addons/webrtc_native` | MIT, © 2018 Godot Engine | `addons/webrtc_native/LICENSE.webrtc-native` |
 | libdatachannel | inside the add-on's DLL | MPL-2.0 | `addons/webrtc_native/LICENSE.libdatachannel` |
 | libjuice | inside the add-on's DLL | MPL-2.0 | `addons/webrtc_native/LICENSE.libjuice` |
