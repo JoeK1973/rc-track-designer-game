@@ -557,7 +557,7 @@ func refresh(s: Dictionary) -> void:
 	UiStyle.set_note(_scale_row, size_text if size_text != "" else "Relative to what the runtime asks for; applies when VR starts")
 	if s.get("in_vr", false):
 		_vr_button.text = "Exit VR"
-		UiStyle.set_note(_vr_row, "Back to the desktop window")
+		UiStyle.set_note(_vr_row, "Online, this only moves the game to the monitor" if s.get("online", false) else "Restarts the sim on the desktop")
 	elif s.get("xr_ready", false) and not s.get("runtime_mismatch", false):
 		_vr_button.text = "Enter VR"
 		UiStyle.set_note(_vr_row, "Headset ready")

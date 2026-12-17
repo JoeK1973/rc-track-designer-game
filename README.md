@@ -98,7 +98,8 @@ graphics built into the processor, the game starts on lower settings by itself.
 
 Connect your headset to the PC first (with Virtual Desktop, Meta Quest Link or
 SteamVR), then start the game: it opens in the headset. You can also switch
-with **Enter VR** and **Exit VR** in **Options**.
+with **Enter VR** and **Exit VR** in **Options**, which restart the game on the
+same track.
 
 Point a controller at the menu and pull the trigger to click. The left Y button
 opens the menu while you drive. To drive with the VR controllers, turn it on in

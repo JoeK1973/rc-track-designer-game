@@ -1000,7 +1000,7 @@ func _apply_vr(on: bool) -> void:
 ## Relaunch the app with the same track, class and camera, letting OpenXR
 ## start this time (if no headset is found it comes back on the desktop).
 func _restart_in_vr() -> void:
-	var engine_args := _restart_args()
+	var engine_args := _restart_args("on")
 	var want := _wanted_runtime()
 	if want == "":
 		OS.unset_environment(XrRuntimes.ENV) # the system default
@@ -1014,7 +1014,23 @@ func _restart_in_vr() -> void:
 	_quit()
 
 
-func _restart_args() -> PackedStringArray:
+## Leave VR. Once OpenXR is running Godot can't let go of the headset, which
+## would stay black, so start again on the desktop, on the same track: the
+## headset goes back to showing the PC. An online room can't survive that, so
+## there the game only moves to the monitor.
+func _exit_vr() -> void:
+	if online == null and not online_busy:
+		var engine_args := _restart_args("off")
+		var pid := OS.create_instance(engine_args)
+		print("Restarting on the desktop: ", engine_args, " pid ", pid)
+		if pid > 0:
+			_quit()
+			return
+	_apply_vr(false)
+	_toast("On the monitor now. Quit the game to see the PC in the headset")
+
+
+func _restart_args(xr_mode: String) -> PackedStringArray:
 	var engine_args: PackedStringArray = []
 	var skip := false
 	for a in OS.get_cmdline_args():
@@ -1049,7 +1065,7 @@ func _restart_args() -> PackedStringArray:
 	if not OS.has_feature("template") and not engine_args.has("--path"):
 		# Running from the editor binary: tell the new instance where the project is.
 		engine_args = PackedStringArray(["--path", ProjectSettings.globalize_path("res://")]) + engine_args
-	engine_args.append_array(["--xr-mode", "on", "--"])
+	engine_args.append_array(["--xr-mode", xr_mode, "--"])
 	engine_args.append_array(user_args)
 	return engine_args
 
@@ -1319,8 +1335,7 @@ func _on_menu_action(what: String, arg) -> void:
 				_set_menu(true) # the rig moved: bring the panel along
 		"vr":
 			if in_vr:
-				_apply_vr(false)
-				_toast("Desktop")
+				_exit_vr()
 			elif _xr_ready() and not _runtime_mismatch():
 				_apply_vr(true)
 				_toast("VR")

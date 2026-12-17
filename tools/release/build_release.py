@@ -18,6 +18,12 @@ tracks/) for the build, then put back as it was. The "exe" generation comes
 from the committed version.json: bump it there when a release needs a fresh
 download (new Godot version, a changed GDExtension, project settings).
 
+The game's shaders are built here and shipped (the "shader_baker" option of the
+Windows preset). Otherwise each player's first start builds them, which is slow
+and can crash Godot's Windows builds (godotengine/godot issue 125036). Baking
+needs a running renderer, so the game is exported with a window: on a machine
+without a screen, run this under xvfb-run with a software Vulkan driver.
+
 GitHub Actions runs this (.github/workflows/release.yml); it also runs locally.
 """
 
@@ -25,6 +31,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -49,12 +56,23 @@ def sha256(path):
     return h.hexdigest()
 
 
-def godot(exe, *args):
-    cmd = [exe, "--headless", "--path", ROOT, *args]
+def godot(exe, *args, window=False):
+    how = ["--audio-driver", "Dummy", "--xr-mode", "off"] if window else ["--headless"]
+    cmd = [exe, *how, "--path", ROOT, *args]
     print("+", " ".join(cmd), flush=True)
     result = subprocess.run(cmd)
     if result.returncode != 0:
         sys.exit("Godot failed: %d" % result.returncode)
+
+
+def check_shaders(pack):
+    """Godot only warns when it couldn't bake the shaders: make that an error."""
+    with open(pack, "rb") as f:
+        data = f.read()
+    count = len(set(re.findall(rb"shader_cache/(\w+/\w+/\w+)\.vulkan\.cache", data)))
+    print("Shaders baked:", count)
+    if count < 80 or b"shader_cache/SceneForwardClusteredShaderRD/" not in data:
+        sys.exit("The shaders weren't baked (is there a Vulkan driver and a screen?)")
 
 
 def tracks_id():
@@ -109,13 +127,14 @@ def main():
             f.write("\n")
         stage = os.path.join(out, "RC-Track-Sim")
         os.makedirs(stage)
-        godot(a.godot, "--export-release", "Windows Desktop", os.path.join(stage, EXE_NAME))
+        godot(a.godot, "--export-release", "Windows Desktop", os.path.join(stage, EXE_NAME), window=True)
     finally:
         with open(version_path, "wb") as f:
             f.write(committed)
 
     game = os.path.join(out, "game.pck")
     shutil.copyfile(os.path.join(stage, EXE_NAME[:-4] + ".pck"), game)
+    check_shaders(game)
     shutil.copyfile(tracks, os.path.join(stage, "tracks.pck"))
     dll = os.path.join(stage, os.path.basename(DLL))
     if not os.path.exists(dll):

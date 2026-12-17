@@ -61,6 +61,12 @@ jobs:
           mv "$RUNNER_TEMP"/tpz/templates/* "$dest/"
           rm -f ./*.zip ./*.tpz
 
+      # A screen and a software graphics card, to build the game's shaders with.
+      - name: Install what baking the shaders needs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6
+
       - name: Google sign-in settings
         env:
           GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
@@ -90,7 +96,7 @@ jobs:
             wget -q -P "$RUNNER_TEMP/bridge" "$base/manifest.json" "$base/game.pck"
             set -- --bridge "$RUNNER_TEMP/bridge"
           fi
-          python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ steps.v.outputs.version }}" --out build/release "$@"
+          xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ steps.v.outputs.version }}" --out build/release "$@"
 
       - name: Publish the release
         if: github.event_name == 'push' || inputs.publish
