@@ -38,12 +38,12 @@ def join(ids):
     P=np.concatenate([raw[i][0] for i in ids]); off=0; I=[]
     for i in ids: I.append(raw[i][1]+off); off+=len(raw[i][0])
     return weld(P,np.concatenate(I))
-def outer(P,I,mask_only=False): # the outside layer only: from just off each face, is most of the sky in view?
+def outer(P,I,mask_only=False,rays=7): # the outside layer only: from just off each face, is most of the sky in view?
     b=BVHTree.FromPolygons(P.tolist(),I.tolist()); n=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12); C=P[I].mean(1)
     ok=np.zeros(len(I),bool); rng=np.random.default_rng(1)
     for i in range(len(I)):
         o_=C[i]+n[i]*.0008
-        for k in range(7):
+        for k in range(rays):
             d=n[i]*1.1+rng.normal(size=3)*.55
             if b.ray_cast(o_.tolist(),d.tolist(),.5)[0] is None: ok[i]=True; break
     if mask_only: return ok
@@ -58,7 +58,7 @@ def unwrap(LOW,TX,R,pad=6):
     for k in LOW: A.add_mesh((LOW[k][0]*TX.get(k,1)).astype(np.float32),LOW[k][1].astype(np.uint32))
     po=xatlas.PackOptions(); po.padding=pad; ar=sum((TX.get(k,1)**2)*np.linalg.norm(np.cross(LOW[k][0][LOW[k][1][:,1]]-LOW[k][0][LOW[k][1][:,0]],LOW[k][0][LOW[k][1][:,2]]-LOW[k][0][LOW[k][1][:,0]]),axis=1).sum()/2 for k in LOW); po.texels_per_unit=float(np.sqrt(R*R*.74/ar)); co=xatlas.ChartOptions(); co.max_cost=8.; co.normal_deviation_weight=1.; A.generate(co,po); sc=min(1,R/max(A.width,A.height)); print('atlas',A.width,A.height)
     return {k:(A[i][0],A[i][1].astype(int),A[i][2]*np.array([A.width,A.height])*sc) for i,k in enumerate(LOW)}
-def bake(LOW,TX,R,paint,normal,layers,pad=6,soft=()):
+def bake(LOW,TX,R,paint,normal,layers,pad=6,soft=(),flat=None):
     """paint(part,points,normals) -> {layer: values}; normal(part,points) -> the finer shape's normals, or None."""
     M={l:np.zeros((R,R,3),np.float32) for l in layers}; nrm=np.zeros((R,R,3),np.float32); nrm[:]=(.5,.5,1); done=np.zeros((R,R),bool); OUT={}
     for k,(vm,I,u) in unwrap(LOW,TX,R,pad).items():
@@ -79,6 +79,8 @@ def bake(LOW,TX,R,paint,normal,layers,pad=6,soft=()):
         done[y,x]=True; h=normal(k,pp)
         if h is not None:
             h=np.where(np.isnan(h),nn,h)
+            if flat is not None: # (no detail where it would come out wrong)
+                f=flat(k,pp)[:,None]; h=h*(1-f)+nn*f; h/=np.maximum(np.linalg.norm(h,axis=1,keepdims=True),1e-9)
             if k in soft: # (no deep creases: they come out as smudges)
                 f=np.clip(((h*nn).sum(1)-.55)/.3,0,1)[:,None]; h=h*f+nn*(1-f); h/=np.maximum(np.linalg.norm(h,axis=1,keepdims=True),1e-9)
             tt=(TT[I[t]]*w[...,None]).sum(1); tt-=nn*(tt*nn).sum(1,keepdims=True); tt/=np.maximum(np.linalg.norm(tt,axis=1,keepdims=True),1e-9); bb=np.cross(nn,tt)*sg[I[t,0]][:,None]

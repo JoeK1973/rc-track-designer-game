@@ -1,6 +1,7 @@
 shader_type spatial;
 // The shared body: its jumper, trousers and skin in each person's own colours.
 // marks: red how much of the jumper's colour (1) or the trousers' (0.5), green how rough, blue how much of the skin's.
+render_mode cull_disabled; // (the inside of a collar shows)
 uniform sampler2D albedo : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D marks : filter_linear_mipmap;

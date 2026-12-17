@@ -15,10 +15,12 @@ const WHO := {
 	"Bob": ["bob", "c98b71", "ffffff", 0.95],
 	"Specs": ["specs", "d09f88", "c8c8c8", 1.0],
 	"Beard": ["beard", "ad7357", "e8d8b8", 1.0],
+	"Crop": ["crop", "a7765e", "d0d0d0", 1.01],
+	"Fringe": ["fringe", "bf9686", "ffffff", 1.0],
 	"Joe": ["joe", "a37e6a", "b0b0b0", 1.0],
 }
-const DRIVERS := ["Cap", "Bob", "Specs", "Beard", "Joe"]
-const MARSHALS := ["Joe", "Beard", "Cap", "Bob"]
+const DRIVERS := ["Crop", "Bob", "Fringe", "Beard", "Joe", "Specs", "Cap"]
+const MARSHALS := ["Specs", "Fringe", "Cap", "Bob"]
 ## (a car in a design of the player's own: one of these, always the same one)
 const SHIRTS := ["7a3fa0", "e07a1f", "1f8a8a", "8c2f4a", "4b5563"]
 

@@ -1,7 +1,7 @@
 from forge import *
 import pickle
 src={'top':join([2,1]),'jeans':join([3]),'shoes':join([0])}
-src['top']=outer(*src['top']); src['jeans']=outer(*src['jeans']); print({k:len(v[1]) for k,v in src.items()})
+src['top']=outer(*src['top']); src['jeans']=outer(*src['jeans'],rays=60); print({k:len(v[1]) for k,v in src.items()})
 WANT=dict(top=4200,jeans=2200,shoes=700)
 LOW={k:low(*src[k],WANT[k]) for k in src}
 # the hands and the transmitter: the game's own (tools/make_people.py)
@@ -77,7 +77,7 @@ def paint(k,p,n):
         alb=g((.17,.18,.20)); off=np.abs(np.abs(p[:,2])-np.interp(p[:,0],*ZC)); tongue=(n[:,1]>.35)&(p[:,1]>.05)&(p[:,0]<.105)&(off<.026); alb[tongue]=(.11,.115,.13); alb[tongue&(off<.019)&(np.sin(p[:,0]*2*np.pi/.017)>.45)]=.82; alb[p[:,1]<.024]=.86; alb[(p[:,1]>=.024)&(p[:,1]<.0265)]=.35; orm[:,1]=.7
     else: orm[:,1]=.5
     return dict(albedo=alb,xmas=alb,vest=alb,orm=orm)
-OUT,M=bake(LOW,TX,2048,paint,lambda k,p: ns[k].normal(p) if k in ns else None,('albedo','xmas','vest','orm'),soft=('top',))
+OUT,M=bake(LOW,TX,2048,paint,lambda k,p: ns[k].normal(p) if k in ns else None,('albedo','xmas','vest','orm'),soft=('top',),flat=lambda k,p: (1-sm(.05,.10,np.abs(np.abs(p[:,2])-hole_line(p[:,1]))))*sm(1.00,1.12,p[:,1]) if k=='top' else np.zeros(len(p)))
 for l in M: save(f'out/body_{l}.jpg',M[l],94)
 pickle.dump((OUT,W,NECKLINE.data),open('out/body.pkl','wb'))
 t=np.linspace(0,1120,2240,endpoint=False); yy=np.arange(115,660,.5); g=np.stack([pattern(t,np.full(len(t),v),1120.) for v in yy]); save('/tmp/s/flat.jpg',g)

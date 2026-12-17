@@ -4,7 +4,9 @@ from pose import V,sm,MID,SHIFT,NECK
 BODY,W,NL=pickle.load(open('/tmp/ch/out/body.pkl','rb'))
 # how much broader at the shoulders, waist and hips (metres each side), the belly, the collar
 WHO={'Cap':dict(head='73',sh=.004,wa=.004,hi=.004),'Bob':dict(head='66',sh=-.020,wa=-.012,hi=.002,bust=.020,collar=1.0),
- 'JoeM':dict(head='joe',pose='hips'),'BeardM':dict(head='52',sh=.014,wa=.024,hi=.016,belly=.045,collar=1.06,pose='stand'),'CapM':dict(head='73',sh=.004,wa=.004,hi=.004,pose='hips'),'BobM':dict(head='66',sh=-.020,wa=-.012,hi=.002,bust=.020,pose='stand'),
+ 'Crop':dict(head='79',sh=.008,wa=.002,hi=.002),'Fringe':dict(head='83',sh=.014,wa=.028,hi=.018,belly=.035,collar=1.09),
+ 'SpecsM':dict(head='59',sh=.008,wa=.020,hi=.014,belly=.028,collar=1.08,pose='hips'),'FringeM':dict(head='83',sh=.014,wa=.028,hi=.018,belly=.035,collar=1.09,pose='stand'),
+ 'CapM':dict(head='73',sh=.004,wa=.004,hi=.004,pose='hips'),'BobM':dict(head='66',sh=-.020,wa=-.012,hi=.002,bust=.020,pose='stand'),
  'Joe':dict(head='joe'),'Beard':dict(head='52',sh=.014,wa=.024,hi=.016,belly=.045,collar=1.06),'Specs':dict(head='59',sh=.008,wa=.020,hi=.014,belly=.028,collar=1.08)}
 def widen(P,q):
     y=P[:,1]; sh,wa,hi=q.get('sh',0),q.get('wa',0),q.get('hi',0); w=np.interp(y,[.70,.90,1.05,1.36],[hi*.7,hi,wa,sh]); r=P.copy(); z=np.abs(P[:,2]); r[:,2]+=np.sign(P[:,2])*w*np.clip(z/.15,0,1)
@@ -35,7 +37,15 @@ def top(P,q):
     for side in (-1,1):
         m=P[:,2]*side>.05; tg=dict(W); 
         ps.DS=d; mv,k=ps.arms(P[m],side,TG); r[m]=body[m]*(1-k)+mv*k
-    return r
+    return ease(P,r)
+def ease(P,r):
+    '''Smooths the creases where the sleeves meet the body.'''
+    I=BODY['top'][1]; _,w=np.unique(np.round(P*5e4).astype(int),axis=0,return_inverse=True); w=w.ravel(); n=w.max()+1; Q=np.zeros((n,3)); Q[w]=r; R=np.zeros((n,3)); R[w]=P
+    from scipy.sparse import coo_matrix
+    J=w[I]; e=np.concatenate([J[:,[0,1]],J[:,[1,2]],J[:,[2,0]]]); A=coo_matrix((np.ones(2*len(e)),(np.r_[e[:,0],e[:,1]],np.r_[e[:,1],e[:,0]])),(n,n)).tocsr(); A.data[:]=1; D=np.maximum(np.asarray(A.sum(1)).ravel(),1)
+    g=np.abs(R[:,2])-ps.hole_line(R[:,1]); k=(np.exp(-(g/.045)**2)*sm(1.16,1.24,R[:,1])*sm(1.50,1.45,R[:,1]))[:,None]
+    for _ in range(14): Q=Q+k*.6*((A@Q)/D[:,None]-Q)
+    return Q[w]
 import inspect
 src=inspect.getsource(ps.arms).replace("s2=sh+SHIFT;","s2=sh+SHIFT+V(0,0,side*DS);"); assert 'DS)' in src; ps.DS=0; TG=W; exec(src,ps.__dict__)
 def frame(P,q,I,u):
