@@ -1,27 +1,24 @@
-## The other drivers on the rostrum and the marshals round the track. Nobody
-## real: tools/make_people.py made the figures (assets/models/people.glb), and
-## who wears what is worked out here. Each is two meshes, the body and a head
-## that turns to follow a car, so a full rostrum costs very little.
+## The other drivers on the rostrum and the marshals round the track. One body
+## (assets/people/people.glb, let out or taken in) and a head each, made by
+## tools/people; the clothes are coloured here. Each is two meshes, the body and a
+## head that turns to follow a car.
 extends Node3D
 
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 
-const DRIVERS := ["Driver1", "Driver2", "Driver3", "Driver4"]
-const MARSHALS := ["Marshal1", "Marshal2", "Marshal3"]
-
-# What a figure can be made of: skin, lips and hair that go together...
-const LOOKS := [["c98f70", "a8604f", "3a2a1e"], ["d9ab90", "b86a5e", "6b4a2c"], ["8a5a3e", "7a4638", "1c1612"],
-	["d2a184", "b06a58", "7d5330"], ["b07a55", "94543f", "2a1d14"], ["5f3d2a", "54302a", "14100d"]]
-## (which of them each figure can have)
-const SUITS := {"Driver1": [0, 2, 4], "Driver2": [3, 1, 4], "Driver3": [1, 4, 5], "Driver4": [0, 4, 3],
-	"Marshal1": [2, 0, 5], "Marshal2": [3, 1, 0], "Marshal3": [4, 0, 1]}
-# ...and clothes.
-const TROUSERS := ["2b3546", "3d4148", "22262e", "5a5244"]
-const SHOES := ["d8d8d8", "3a3a3a", "2a2420"]
-const EYES := ["3b2a1c", "3c5a70", "4a5a3a"]
-const CAPS := ["15181d", "6e1a1a", "1c3350", "3a3d42"]
+# Who there is: the body, the head's pictures, the colour of their hands, their
+# trousers (over the denim's own blue) and how tall they are.
+const WHO := {
+	"Cap": ["cap", "b67b64", "ffffff", 1.0],
+	"Bob": ["bob", "c98b71", "ffffff", 0.95],
+	"Specs": ["specs", "d09f88", "c8c8c8", 1.0],
+	"Beard": ["beard", "ad7357", "e8d8b8", 1.0],
+	"Joe": ["joe", "a37e6a", "b0b0b0", 1.0],
+}
+const DRIVERS := ["Cap", "Bob", "Specs", "Beard", "Joe"]
+const MARSHALS := ["Joe", "Beard", "Cap", "Bob"]
 ## (a car in a design of the player's own: one of these, always the same one)
 const SHIRTS := ["7a3fa0", "e07a1f", "1f8a8a", "8c2f4a", "4b5563"]
 
@@ -89,7 +86,7 @@ func setup(placement: Dictionary, deck: float, outside: bool, spots: Array) -> v
 	outdoors = outside
 	for i in spots.size():
 		var s: Dictionary = spots[i]
-		var p := _person(MARSHALS[i % MARSHALS.size()], i + 1, Color(CAPS[(i + 2) % CAPS.size()]).lightened(0.12), outside)
+		var p := _person(MARSHALS[i % MARSHALS.size()], i + 7, Color.WHITE, outside, true)
 		if p == null:
 			return
 		p.node.position = Vector3(s.x, s.height, s.y)
@@ -115,7 +112,7 @@ func update(dt: float, cars: Array, mine, limit: float, targets: Array, spot: Di
 			p.node.queue_free()
 			p = null
 		if p == null:
-			p = _person(DRIVERS[i % DRIVERS.size()], i, shirt(c.livery), false)
+			p = _person(DRIVERS[i % DRIVERS.size()], i, shirt(c.livery), false, false)
 			if p == null:
 				return
 			p.livery = c.livery
@@ -196,38 +193,51 @@ static func shirt(livery: String) -> Color:
 	return Color(SHIRTS[posmod(hash(livery), SHIRTS.size())])
 
 
-func _person(figure: String, seed_at: int, colour: Color, shadows: bool) -> Person:
+func _person(who: String, seed_at: int, colour: Color, shadows: bool, marshal: bool) -> Person:
 	if _scene == null:
-		_scene = load("res://assets/models/people.glb") as PackedScene
+		_scene = load("res://assets/people/people.glb") as PackedScene
 	if _scene == null:
 		return null
 	var all := _scene.instantiate()
-	var source := all.find_child(figure, true, false) as MeshInstance3D
+	var body := all.find_child(who + ("M" if marshal else ""), true, false).duplicate() as MeshInstance3D
+	all.free()
+	var about: Array = WHO[who]
 	var p := Person.new()
 	p.node = Node3D.new()
-	var body := source.duplicate() as MeshInstance3D
-	all.free()
+	p.node.scale = Vector3.ONE * float(about[3])
 	body.transform = Transform3D.IDENTITY
 	p.node.add_child(body)
 	p.head = body.get_child(0)
 	p.phase = seed_at * 1.7
-	var marshal := MARSHALS.has(figure)
-	var look: Array = LOOKS[SUITS[figure][(seed_at / 4) % 3]]
-	var hair: String = look[2] if figure != "Driver4" else "8d8a86"
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://assets/shaders/person.gdshader")
-	var top := Color(["30343a", "50555c", "d8d8d2"][seed_at % 3]) if marshal else colour
-	mat.set_shader_parameter("colours", [Color(look[0]), Color(hair), top, Color(TROUSERS[seed_at % TROUSERS.size()]), Color(SHOES[seed_at % SHOES.size()]),
-		Color("c9f20a") if seed_at % 4 != 2 else Color("ff6a12"), Color("d8dcdc"), Color("1b1c1e"), Color("111111"),
-		colour if marshal else Color(CAPS[seed_at % CAPS.size()]), Color(EYES[seed_at % EYES.size()]), Color(look[1])])
-	mat.set_shader_parameter("lift", 0.0 if outdoors else 0.07)
+	# The Christmas jumper comes out in December.
+	var festive := who == "Joe" and not marshal and int(Time.get_date_dict_from_system().month) == 12
+	var lift := 0.0 if outdoors else 0.07
+	var clothes := ShaderMaterial.new()
+	clothes.shader = load("res://assets/shaders/person_body.gdshader")
+	clothes.set_shader_parameter("albedo", _picture("body_vest" if marshal else ("body_xmas" if festive else "body_albedo")))
+	clothes.set_shader_parameter("bumps", _picture("body_normal"))
+	clothes.set_shader_parameter("marks", _picture("body_orm"))
+	clothes.set_shader_parameter("jumper", Color.WHITE if marshal or festive else colour)
+	clothes.set_shader_parameter("trousers", Color(about[2]))
+	clothes.set_shader_parameter("skin", Color(about[1]))
+	clothes.set_shader_parameter("lift", lift)
+	var face := ShaderMaterial.new()
+	face.shader = load("res://assets/shaders/person_head.gdshader")
+	face.set_shader_parameter("albedo", _picture("head_%s_albedo" % about[0]))
+	face.set_shader_parameter("bumps", _picture("head_%s_normal" % about[0]))
+	face.set_shader_parameter("lift", lift)
+	body.material_override = clothes
+	(p.head as MeshInstance3D).material_override = face
 	for mi: MeshInstance3D in [body, p.head]:
-		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not shadows:
 		p.node.add_child(_soft_shadow())
 	add_child(p.node)
 	return p
+
+
+static func _picture(called: String) -> Texture2D:
+	return load("res://assets/people/%s.jpg" % called)
 
 
 ## The dark patch under someone's feet (the hall's lamps are all round, so
