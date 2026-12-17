@@ -90,6 +90,10 @@ players see a car with your own livery as Blue blaze.
 
 ## If it isn't smooth
 
+The other cars' drivers stand beside you on the rostrum, in their cars' colours,
+and marshals watch from round the track (at its marshal points, if it has any).
+**Options → Graphics → People** turns them off.
+
 On **High** and **Ultra** detail your own car has a finer model on the monitor
 (never in VR).
 

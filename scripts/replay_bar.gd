@@ -6,7 +6,8 @@ const UiStyle = preload("res://scripts/ui_style.gd")
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0]
 
 ## "play", "seek" (seconds), "speed" (times), "follow" (a car, or -1: the
-## leader), "place" (where to watch from), "keep" (bool), "close"
+## leader), "place" (where to watch from), "keep" (bool), "close" (back to where
+## it was opened from), "main_menu"
 signal request(what: String, arg)
 
 var _play: Button
@@ -66,6 +67,7 @@ func _init(menu := false) -> void:
 		row = _row(self)
 		_button("From the beginning", func() -> void: request.emit("seek", 0.0), row)
 	_close = _button("Leave", func() -> void: request.emit("close", null), row)
+	_button("Main menu", func() -> void: request.emit("main_menu", null), row)
 	_keys = _text("", self)
 	_keys.add_theme_font_size_override("font_size", 15)
 	_keys.add_theme_color_override("font_color", UiStyle.DIM)

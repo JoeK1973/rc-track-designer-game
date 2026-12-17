@@ -49,6 +49,10 @@ var rostrum := {}
 ## The gap on each side of the track and whether it has pit tables, as built
 ## (see HallMargins).
 var margins := {}
+## The tables placed one at a time, as they stand (PitTables.placed).
+var placed_tables: Array = []
+## The club's own tables along the walls: x along each, z out from the wall.
+var pit_spots: Array[Transform3D] = []
 ## Stretches of each side's wall with doors and so on: {side: [[from, to]]}
 ## along the track's x or y (see HallBoards.place).
 var wall_clear := {}
@@ -71,7 +75,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	track_margins = HallMargins.with_mats(track_margins, track.mats_side)
 	var placement := TrackGeometry.rostrum_placement(rostrum_side, track_length, track_width, track_margins, pit_tables)
 	rostrum = placement
-	var own_tables := PitTables.placed(pit_tables, track_margins, rostrum_side, track_length, track_width).filter(func(t) -> bool:
+	placed_tables = PitTables.placed(pit_tables, track_margins, rostrum_side, track_length, track_width).filter(func(t) -> bool:
 		return not PitTables.under_rostrum(t, placement, TrackGeometry.STEPS_RUN))
 
 	# Hall size: the track plus the gap on each side. A track with no gaps of
@@ -162,7 +166,6 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	# Pit tables along the walls that have them (Blender models), clear of the
 	# doors, the rostrum and each other.
 	var back: float = placement.span / 2.0
-	var pit_spots: Array[Transform3D] = []
 	var with_tables := HallMargins.SIDES.filter(func(side: String) -> bool: return margins[side].pitTables).size()
 	for wall: Transform3D in sides:
 		if not margins[sides[wall]].pitTables:
@@ -182,7 +185,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 			if club.width < 8.0 or off < 1.0 + PitTables.LANDING:
 				var deep_end: float = margins[rostrum_side].gap + 0.3
 				clear.append(Vector2(long - deep_end, long) if wall == club.wall_b else Vector2(0.0, deep_end))
-		clear.append_array(_on_wall(own_tables, wall, 1.2))
+		clear.append_array(_on_wall(placed_tables, wall, 1.2))
 		if mats_zone.has(wall):
 			clear.append(mats_zone[wall])
 		clear.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
@@ -215,7 +218,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		for spot in pit_spots:
 			_box(hall, top_mat, Vector3(1.8, 0.04, 0.75), Vector3.ZERO, true).transform = spot * Transform3D(Basis(), Vector3(0, 0.74, 0))
 
-	_build_tables(own_tables)
+	_build_tables(placed_tables)
 
 	# Race carpet ------------------------------------------------------------
 	# The carpet ends at the track's edge, under the downpipe: the gaps to the

@@ -29,7 +29,7 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 
 ## Asks the main scene to do something: "resume", "reset", "marshal",
 ## "restart", "main_menu", "start" (session dict), "prefs" (single player
-## choices), "open_file", "camera" (mode), "colour", "vr_scale", "msaa", "quality", "upscaling", "foveation", "vr_runtime", "fullscreen", "show_fps", "volume", "line_toggle", "line_style" (each with the new value, or null to step to the next), "bind_key" ([action, slot, keycode or 0]), "keys_default",
+## choices), "open_file", "camera" (mode), "colour", "vr_scale", "msaa", "quality", "upscaling", "foveation", "vr_runtime", "fullscreen", "show_fps", "people", "volume", "line_toggle", "line_style" (each with the new value, or null to step to the next), "bind_key" ([action, slot, keycode or 0]), "keys_default",
 ## "vr", "vr_drive", "recentre", "setup" (setup dictionary, after every change
 ## on the setup sheet), "quit"; online rooms: "online_host" (session dict),
 ## "online_join" (code), "online_leave", "online_start_race", "online_laps" (n),

@@ -46,6 +46,7 @@ const ViewPoints = preload("res://scripts/view_points.gd")
 const Replay = preload("res://scripts/replay.gd")
 const ReplayStore = preload("res://scripts/replay_store.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
+const People = preload("res://scripts/people.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const PHYSICS_DT := 1.0 / 500.0
@@ -236,7 +237,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false,
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true,
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -476,6 +477,8 @@ func _load_settings() -> void:
 			settings.fullscreen = data.fullscreen
 		if data.get("show_fps") is bool:
 			settings.show_fps = data.show_fps
+		if data.get("people") is bool:
+			settings.people = data.people
 		if data.get("vr_scale") is float:
 			settings.vr_scale = clampf(data.vr_scale, 0.5, 2.0)
 		if data.get("msaa") is float and MSAA_LEVELS.has(int(data.msaa)):
@@ -1231,6 +1234,7 @@ func _menu_state() -> Dictionary:
 		"runtime_mismatch": _xr_ready() and _runtime_mismatch(),
 		"fullscreen": settings.fullscreen,
 		"show_fps": settings.show_fps,
+		"people": settings.people,
 		"triple": settings.triple, "triple_bezel": float(settings.triple_bezel),
 		"triple_angle": float(settings.triple_angle), "triple_fov": float(settings.triple_fov),
 		"triple_rostrum": settings.triple_rostrum,
@@ -1389,6 +1393,8 @@ func _on_menu_action(what: String, arg) -> void:
 				_toggle_fullscreen()
 		"show_fps":
 			settings.show_fps = bool(arg) if arg != null else not settings.show_fps
+		"people":
+			settings.people = bool(arg) if arg != null else not settings.people
 			_save_settings()
 			menu.refresh(_menu_state())
 		"triple":
@@ -1758,6 +1764,9 @@ func _build_world(track: Dictionary) -> void:
 	var f: float = placement.facing
 	rostrum_middle = Vector3(placement.x + cos(f) * 0.45, rostrum_deck + 1.7, placement.y + sin(f) * 0.45)
 	_take_place(true)
+	people = People.new()
+	world.add_child(people)
+	people.setup(placement, rostrum_deck, false, People.hall_spots(watch_spots, hb, placement, builder, track_length, track_width))
 
 	laps = 0
 	last_lap = null
@@ -1821,6 +1830,9 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	# placement): further back, the hut's end wall and roof fill the edges.
 	rostrum_middle = Vector3(placement.x + cos(f) * 0.75, rostrum_deck + rostrum_eye_raise + 1.7, placement.y + sin(f) * 0.75)
 	_take_place(true)
+	people = People.new()
+	world.add_child(people)
+	people.setup(placement, rostrum_deck + rostrum_eye_raise, true, People.outdoor_spots(outdoor.dir, field, outdoor.terrain))
 
 	# The club's own scoreboard (on race control) instead of the hall's boards,
 	# and the race lights box across the track from the rostrum.
@@ -2138,6 +2150,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 	_update_camera(dt)
 	_update_triple()
 	_boost_far_cars()
+	_update_people(dt)
 	if audio != null and _replaying():
 		_replay_sound(dt)
 	elif audio != null:
@@ -2603,10 +2616,7 @@ func _update_camera(dt: float) -> void:
 			# rail) whatever their real height, or if they're sitting down.
 			var real_eye := xr_cam.position.y
 			var eye_lift := clampf(real_eye, EYE_MIN, EYE_MAX) - real_eye if real_eye > 0.2 else 0.0
-			vr_hud.visible = _replaying() # the readout, in front of you
-			vr_hud.position = Vector3(0, 0.95, -0.75)
-			vr_hud.rotation = Vector3(-0.45, 0, 0)
-			vr_hud.scale = Vector3.ONE
+			vr_hud.visible = false # (a replay's readout is on its page of the menu)
 			if not point.is_empty():
 				# On the floor there, facing the middle of the track.
 				origin.position = Vector3(point.x, eye_lift, point.y)
@@ -2662,6 +2672,46 @@ func _update_camera(dt: float) -> void:
 func _look(cam: Camera3D, target: Vector3, up: Vector3) -> void:
 	if cam.position.distance_squared_to(target) > 1e-8:
 		cam.look_at(target, up)
+
+
+# --- People -------------------------------------------------------------------------
+
+var people: People
+
+## The other cars' drivers on the rostrum beside you, and the marshals.
+func _update_people(dt: float) -> void:
+	if people == null or not is_instance_valid(people):
+		return
+	people.visible = settings.people
+	if not people.visible:
+		return
+	var mode := _camera()
+	var up_there := mode == "rostrum" and _watch_point().is_empty()
+	var cars: Array = [] # whose drivers are there
+	var targets: Array = [] # every car there is to look at
+	if _replaying():
+		for i in replay_visuals.size():
+			if replay_visuals[i].visible:
+				targets.append(replay_visuals[i].position)
+				cars.append({"key": "replay%d" % i, "livery": str(replay.cars[i].livery), "at": replay_visuals[i].position})
+	else:
+		for i in ai_cars.size():
+			targets.append(ai_cars[i].visual.position)
+			cars.append({"key": "ai%d" % i, "livery": ai_cars[i].livery, "at": ai_cars[i].visual.position})
+		if online != null:
+			# (in car order, as _take_place has them)
+			var racing: bool = online.phase in ["countdown", "racing"]
+			for id in (online.drivers if racing else online.sorted_players().map(func(p) -> String: return p.id)):
+				var r = remotes.get(id)
+				if id == online.self_id or r == null or not r.visual.visible:
+					continue
+				targets.append(r.visual.position)
+				cars.append({"key": "room" + str(id), "livery": str(r.livery), "at": r.visual.position})
+		if car_visual != null and car_visual.visible:
+			targets.append(car_visual.position)
+			if not up_there: # seen from elsewhere, you're there too
+				cars.append({"key": "you", "livery": str(settings.livery), "at": car_visual.position})
+	people.update(dt, cars, stand if up_there else null, _stand_limit(), targets, _watch_point())
 
 
 # --- Laps ---------------------------------------------------------------------------
@@ -4240,6 +4290,9 @@ func _on_replay_request(what: String, arg) -> void:
 			ReplayStore.keep(replay.id, replay_kept)
 		"close":
 			_stop_replay()
+		"main_menu":
+			_clear_replay()
+			_on_menu_action("main_menu", null) # (ends a session it was opened from)
 	hud_timer = 1.0
 
 
