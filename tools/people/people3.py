@@ -5,7 +5,8 @@ BODY,W,NL=pickle.load(open('/tmp/ch/out/body.pkl','rb'))
 # how much broader at the shoulders, waist and hips (metres each side), the belly, the collar
 WHO={'Cap':dict(head='73',sh=.004,wa=.004,hi=.004),'Bob':dict(head='66',sh=-.020,wa=-.012,hi=.002,bust=.020,collar=1.0),
  'Crop':dict(head='79',sh=.008,wa=.002,hi=.002),'Fringe':dict(head='83',sh=.014,wa=.028,hi=.018,belly=.035,collar=1.09),
- 'SpecsM':dict(head='59',sh=.008,wa=.020,hi=.014,belly=.028,collar=1.08,pose='hips'),'FringeM':dict(head='83',sh=.014,wa=.028,hi=.018,belly=.035,collar=1.09,pose='stand'),
+ 'Grey':dict(head='87',sh=.006,wa=.006,hi=.004,belly=.010,collar=1.02),
+ 'SpecsM':dict(head='59',sh=.008,wa=.020,hi=.014,belly=.028,collar=1.08,pose='hips'),'GreyM':dict(head='87',sh=.006,wa=.006,hi=.004,belly=.010,collar=1.02,pose='stand'),
  'CapM':dict(head='73',sh=.004,wa=.004,hi=.004,pose='hips'),'BobM':dict(head='66',sh=-.020,wa=-.012,hi=.002,bust=.020,pose='stand'),
  'Joe':dict(head='joe'),'Beard':dict(head='52',sh=.014,wa=.024,hi=.016,belly=.045,collar=1.06),'Specs':dict(head='59',sh=.008,wa=.020,hi=.014,belly=.028,collar=1.08)}
 def widen(P,q):
