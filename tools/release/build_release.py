@@ -19,8 +19,8 @@ from the committed version.json: bump it there when a release needs a fresh
 download (new Godot version, a changed GDExtension, project settings).
 
 The game's shaders are built here and shipped (the "shader_baker" option of the
-Windows preset). Otherwise each player's first start builds them, which is slow
-and can crash Godot's Windows builds (godotengine/godot issue 125036). Baking
+Windows preset), so a player's first start has fewer to build. Building them can crash
+Godot's Windows builds: addons/shader_crash_fix deals with the rest. Baking
 needs a running renderer, so the game is exported with a window: on a machine
 without a screen, run this under xvfb-run with a software Vulkan driver.
 
@@ -40,6 +40,7 @@ import zipfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXE_NAME = "RC Track Sim.exe"
 DLL = "addons/webrtc_native/lib/libwebrtc_native.windows.template_release.x86_64.dll"
+CRASH_FIX = "shader_crash_fix.windows.x86_64.dll"  # addons/shader_crash_fix
 LICENCES = [
     ("LICENSE", "LICENSE"),
     ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
@@ -139,6 +140,8 @@ def main():
     dll = os.path.join(stage, os.path.basename(DLL))
     if not os.path.exists(dll):
         shutil.copyfile(os.path.join(ROOT, DLL), dll)
+    if not os.path.exists(os.path.join(stage, CRASH_FIX)):
+        sys.exit(CRASH_FIX + " is missing from the build")
     for src, dst in LICENCES:
         os.makedirs(os.path.dirname(os.path.join(stage, dst)) or stage, exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, src), os.path.join(stage, dst))

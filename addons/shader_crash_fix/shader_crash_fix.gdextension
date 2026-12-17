@@ -1,0 +1,11 @@
+; Stops the official Windows builds crashing while they build shaders: see
+; shader_crash_fix.c, which also says how to build it.
+[configuration]
+
+entry_symbol = "shader_crash_fix_init"
+compatibility_minimum = 4.3
+
+[libraries]
+
+windows.debug.x86_64 = "shader_crash_fix.windows.x86_64.dll"
+windows.release.x86_64 = "shader_crash_fix.windows.x86_64.dll"

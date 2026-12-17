@@ -46,6 +46,8 @@ func _run() -> void:
 		state = await _update(base, state)
 	_load_packs(state)
 	print("RC Track Sim version %s" % Version.current())
+	if OS.get_name() == "Windows": # see addons/shader_crash_fix
+		print("Shader crash fix: %s" % ("on" if OS.get_environment("RC_SIM_C_LOCALE") == "C" else "NOT RUNNING"))
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
