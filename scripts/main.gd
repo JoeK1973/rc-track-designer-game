@@ -121,6 +121,7 @@ var built: TrackGeometry.Built
 var colliders: TrackColliders
 var field: LaneLine
 var field_thread: Thread
+var _quitting := false
 var placement := {}
 ## An outdoor track (OutdoorTrack) while one is being driven, else null.
 var outdoor = null
@@ -351,6 +352,8 @@ func _ready() -> void:
 			menu.go(args["menu"])
 		elif args["menu"] == "wizard" and not Input.get_connected_joypads().is_empty():
 			menu._start_setup(Input.get_connected_joypads()[0])
+	if args.has("quit-in"): # development aid: --quit-in=seconds closes it as the Quit button does
+		get_tree().create_timer(float(args["quit-in"])).timeout.connect(_quit)
 	if args.has("screenshot"):
 		_take_screenshot(args["screenshot"], float(args.get("drive", "0")))
 
@@ -367,7 +370,7 @@ func _take_screenshot(file: String, drive_seconds: float) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(file)
 	print("Saved ", file)
-	get_tree().quit()
+	_quit()
 
 
 func _exit_tree() -> void:
@@ -384,6 +387,9 @@ func _notification(what: int) -> void:
 ## Leaves any room first: an open WebRTC link keeps the process from exiting,
 ## and the room (or our place in it) is removed from Firestore.
 func _quit() -> void:
+	if _quitting:
+		return
+	_quitting = true
 	if online != null:
 		var leaving := online
 		online = null
@@ -398,6 +404,16 @@ func _quit() -> void:
 		var t := Time.get_ticks_msec()
 		while not done[0] and Time.get_ticks_msec() - t < 2500:
 			await get_tree().process_frame
+	# The sound card works on its own thread. Anything still playing while the
+	# engine shuts down can crash it, so stop every sound and give it time to
+	# let go of them (it fades each one out first).
+	if audio != null:
+		audio.shut_down()
+	for type in ["AudioStreamPlayer", "AudioStreamPlayer3D", "AudioStreamPlayer2D"]:
+		for player in get_tree().root.find_children("*", type, true, false):
+			player.stop()
+	await get_tree().create_timer(0.2, true, false, true).timeout
+	print("Closing")
 	get_tree().quit()
 
 

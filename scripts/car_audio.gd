@@ -206,9 +206,17 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	shut_down()
+
+
+## Stops the synth and lets go of its sound.
+func shut_down() -> void:
 	_running = false
 	if _thread != null and _thread.is_started():
 		_thread.wait_to_finish()
+	_thread = null
+	_playback = null
+	stop()
 
 
 ## A bus with a little hall reverb (sports halls are echoey), shared by car sounds.

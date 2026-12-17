@@ -384,6 +384,8 @@ static func tile(parent: Control, title: String, sub: String, icon_name: String,
 	border.add_theme_stylebox_override("panel", edge)
 
 	var update := func() -> void:
+		if not is_instance_valid(b):
+			return
 		var lit := not b.disabled and (b.is_hovered() or b.has_focus())
 		edge.border_color = Color(ACCENT, 0.95) if lit else LINE
 		edge.set_border_width_all(2 if lit else 1)
@@ -394,7 +396,16 @@ static func tile(parent: Control, title: String, sub: String, icon_name: String,
 		b.modulate.a = 0.5 if b.disabled else 1.0
 	b.set_meta("update", update)
 	for sig in [b.mouse_entered, b.mouse_exited, b.focus_entered, b.focus_exited]:
-		sig.connect(func() -> void: update.call_deferred())
+		# Leaving the screen takes the focus away. If that's because the game is
+		# closing, the tile is gone by the time a deferred call runs, and that
+		# crashes an exported game. (Moving the menu into VR brings it back.)
+		sig.connect(func() -> void:
+			if not b.get_meta("leaving", false):
+				update.call_deferred())
+	b.tree_exiting.connect(func() -> void: b.set_meta("leaving", true))
+	b.tree_entered.connect(func() -> void:
+		b.set_meta("leaving", false)
+		update.call_deferred())
 	update.call()
 	return b
 
