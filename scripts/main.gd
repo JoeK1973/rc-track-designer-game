@@ -206,6 +206,15 @@ const SETTINGS_PATH := "user://settings.json"
 ## (Godot has no Neutral); the others are there to compare.
 const COLOUR_MODES := ["linear", "aces", "filmic", "agx"]
 const COLOUR_LABELS := {"linear": "Vivid (like web)", "aces": "ACES", "filmic": "Filmic", "agx": "Natural (AgX)"}
+## All about as bright as each other. AgX on its own comes out a little dull: it's
+## lifted towards Vivid's punch. ACES and Filmic are brighter and (ACES) harsher
+## than the rest, so they're held back.
+const COLOUR_LOOKS := {
+	"linear": {"exposure": 1.15, "contrast": 1.0, "saturation": 1.0},
+	"aces": {"exposure": 0.85, "contrast": 0.92, "saturation": 1.0},
+	"filmic": {"exposure": 0.72, "contrast": 1.0, "saturation": 1.0},
+	"agx": {"exposure": 1.35, "contrast": 1.0, "saturation": 1.15},
+}
 const ProgramUpdate = preload("res://scripts/program_update.gd")
 const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
@@ -726,12 +735,12 @@ func _apply_colour() -> void:
 		env.set("tonemap_mode", ClassDB.class_get_integer_constant("Environment", mode_name))
 	else:
 		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	# AgX on its own comes out a little dull: lift it towards Vivid's punch.
-	var natural: bool = settings.colour == "agx"
-	env.tonemap_exposure = 1.35 if natural else 1.15
+	var look: Dictionary = COLOUR_LOOKS[settings.colour]
+	env.tonemap_exposure = look.exposure
 	env.tonemap_agx_contrast = 1.35
-	env.adjustment_enabled = natural
-	env.adjustment_saturation = 1.15 if natural else 1.0
+	env.adjustment_enabled = look.contrast != 1.0 or look.saturation != 1.0
+	env.adjustment_contrast = look.contrast
+	env.adjustment_saturation = look.saturation
 
 
 func _apply_msaa() -> void:
@@ -748,6 +757,14 @@ func _apply_quality() -> void:
 	GraphicsQuality.apply_detail(settings.quality, in_vr, env, sun, views)
 	GraphicsQuality.apply_upscaling(settings.upscaling, in_vr, views)
 	_apply_foveation()
+	if car_visual != null:
+		car_visual.set_detail(_own_car_detailed())
+
+
+## Your own car gets the detailed body on the monitor, where the cameras come
+## close, at High and Ultra. Never in VR, where every triangle is drawn twice.
+func _own_car_detailed() -> bool:
+	return not in_vr and settings.quality in ["high", "ultra"]
 
 
 ## Off while the menu is open: it would pixellate the panel's buttons.
@@ -1693,6 +1710,7 @@ func _build_world(track: Dictionary) -> void:
 	world.add_child(probe)
 
 	car_visual = CarVisual.new()
+	car_visual.hi_detail = _own_car_detailed()
 	car_visual.livery = settings.livery
 	world.add_child(car_visual)
 
@@ -1791,6 +1809,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	sun.directional_shadow_max_distance = 90.0
 
 	car_visual = CarVisual.new()
+	car_visual.hi_detail = _own_car_detailed()
 	car_visual.livery = settings.livery
 	world.add_child(car_visual)
 

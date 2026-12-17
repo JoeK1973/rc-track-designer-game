@@ -90,6 +90,9 @@ players see a car with your own livery as Blue blaze.
 
 ## If it isn't smooth
 
+On **High** and **Ultra** detail your own car has a finer model on the monitor
+(never in VR).
+
 In **Options → Graphics**, lower **Detail** first, then turn on **Upscaling**.
 Both work while you drive, so you can see the difference. On a computer with
 graphics built into the processor, the game starts on lower settings by itself.

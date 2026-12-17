@@ -20,9 +20,11 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
 var livery := "blaze"
-## Set before adding to the scene: the detailed body (touring_car_hi.glb, the
-## Livery Viewer's) in place of the game's.
+## Set before adding to the scene, or later with set_detail(): the detailed body
+## (touring_car_hi.glb, as in the Livery Viewer) in place of the game's. Godot
+## simplifies it with distance, so it costs most close up.
 var hi_detail := false
+var _body: Node3D
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
 var _touring := false # the touring car model (touring_car.glb)
@@ -103,12 +105,7 @@ func _ready() -> void:
 			_touring_blaze = m.albedo_texture
 			_body_material = m
 			_touring = true
-			for mesh in Assets.meshes(body):
-				var mesh_instance := mesh as MeshInstance3D
-				for s in mesh_instance.mesh.get_surface_count():
-					var sm := Assets.surface_material(mesh_instance, s)
-					if sm == null or not UNPAINTED.has(sm.resource_name):
-						mesh_instance.set_surface_override_material(s, m)
+			_paint(body, m)
 	if body == null and converted != null:
 		body = converted.find_child("Body", true, false) as Node3D
 		if body != null:
@@ -124,6 +121,7 @@ func _ready() -> void:
 		_set_all(body, m)
 	set_livery(livery)
 	_adopt(body)
+	_body = body
 
 	for part_name in ([] if _touring else ["Chassis", "Wing"]):
 		var part := car.find_child(part_name, true, false) as Node3D
@@ -181,6 +179,39 @@ func _ready() -> void:
 		touring.free()
 
 	_add_contact_shadow()
+
+
+## The livery on every surface of the touring body but the UNPAINTED ones.
+func _paint(body: Node3D, m: Material) -> void:
+	for mesh in Assets.meshes(body):
+		var mesh_instance := mesh as MeshInstance3D
+		for s in mesh_instance.mesh.get_surface_count():
+			var sm := Assets.surface_material(mesh_instance, s)
+			if sm == null or not UNPAINTED.has(sm.resource_name):
+				mesh_instance.set_surface_override_material(s, m)
+
+
+## Swaps between the game's body and the detailed one.
+func set_detail(hi: bool) -> void:
+	if hi == hi_detail:
+		return
+	if _body == null: # not built yet
+		hi_detail = hi
+		return
+	if not _touring:
+		return
+	var model := Assets.scene("res://assets/models/touring_car%s.glb" % ("_hi" if hi else ""))
+	if model == null:
+		return
+	var body := model.find_child("Body", true, false) as Node3D
+	if body != null:
+		hi_detail = hi
+		_paint(body, _body_material)
+		_body.queue_free()
+		_adopt(body)
+		_body = body
+		set_livery(livery) # a custom design is sharper on the detailed body
+	model.free()
 
 
 ## The real wheels: 53 mm rims in 64 mm tyres. car.glb's tyre is right
