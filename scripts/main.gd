@@ -47,6 +47,7 @@ const Replay = preload("res://scripts/replay.gd")
 const ReplayStore = preload("res://scripts/replay_store.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
 const People = preload("res://scripts/people.gd")
+const GrassTufts = preload("res://scripts/grass_tufts.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const PHYSICS_DT := 1.0 / 500.0
@@ -126,6 +127,8 @@ var _quitting := false
 var placement := {}
 ## An outdoor track (OutdoorTrack) while one is being driven, else null.
 var outdoor = null
+## Its grass tufts (GrassTufts), else null.
+var grass = null
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
 var rostrum_deck := ROSTRUM_HEIGHT
@@ -762,6 +765,8 @@ func _apply_quality() -> void:
 	_apply_foveation()
 	if car_visual != null:
 		car_visual.set_detail(_own_car_detailed())
+	if grass != null and is_instance_valid(grass):
+		grass.set_level(settings.quality, in_vr)
 
 
 ## Your own car gets the detailed body on the monitor, where the cameras come
@@ -1655,6 +1660,7 @@ func _build_world(track: Dictionary) -> void:
 	_join_field_thread()
 	if world != null:
 		world.queue_free()
+	grass = null
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
@@ -1810,6 +1816,10 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	field_thread.start(_build_outdoor_line.bind(built))
 
 	world.add_child(outdoor.scene())
+	grass = GrassTufts.new()
+	world.add_child(grass)
+	grass.set_level(settings.quality, in_vr)
+	grass.build(outdoor.dir, field)
 	_set_outdoor_look(true)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = Vector3(track_length / 2, 30, track_width / 2)
