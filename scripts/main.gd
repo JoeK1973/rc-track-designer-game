@@ -48,6 +48,7 @@ const ReplayStore = preload("res://scripts/replay_store.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
 const People = preload("res://scripts/people.gd")
 const GrassTufts = preload("res://scripts/grass_tufts.gd")
+const CarDust = preload("res://scripts/car_dust.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const PHYSICS_DT := 1.0 / 500.0
@@ -129,6 +130,7 @@ var placement := {}
 var outdoor = null
 ## Its grass tufts (GrassTufts), else null.
 var grass = null
+var dust = null # CarDust: what the cars throw up (outdoor tracks)
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
 var rostrum_deck := ROSTRUM_HEIGHT
@@ -767,6 +769,8 @@ func _apply_quality() -> void:
 		car_visual.set_detail(_own_car_detailed())
 	if grass != null and is_instance_valid(grass):
 		grass.set_level(settings.quality, in_vr)
+	if dust != null and is_instance_valid(dust):
+		dust.set_level(settings.quality, in_vr)
 
 
 ## Your own car gets the detailed body on the monitor, where the cameras come
@@ -1661,6 +1665,7 @@ func _build_world(track: Dictionary) -> void:
 	if world != null:
 		world.queue_free()
 	grass = null
+	dust = null
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
@@ -1820,6 +1825,10 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	world.add_child(grass)
 	grass.set_level(settings.quality, in_vr)
 	grass.build(outdoor.dir, field)
+	dust = CarDust.new()
+	world.add_child(dust)
+	dust.setup(outdoor.dir, outdoor.terrain, field)
+	dust.set_level(settings.quality, in_vr)
 	_set_outdoor_look(true)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = Vector3(track_length / 2, 30, track_width / 2)
@@ -2160,6 +2169,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 	_update_camera(dt)
 	_update_triple()
 	_boost_far_cars()
+	_update_dust(dt)
 	_update_people(dt)
 	if audio != null and _replaying():
 		_replay_sound(dt)
@@ -3883,6 +3893,27 @@ func _draw_ghost_and_ai(alpha: float) -> void:
 		d.visual.pose_wheels(c.steer, c.wheelSpin, c.travel)
 
 
+## The dust and clippings: from the replay's cars as they play (held still
+## while it's paused), or the session's.
+func _update_dust(dt: float) -> void:
+	if dust == null or not is_instance_valid(dust):
+		return
+	if _replaying():
+		dust.update(replay_visuals, dt * replay_speed if replay_playing and not menu_open else 0.0)
+		return
+	var cars: Array = [car_visual]
+	for d in ai_cars:
+		cars.append(d.visual)
+	for r in remotes.values():
+		cars.append(r.visual)
+	dust.update(cars, dt)
+
+
+func _clear_dust() -> void:
+	if dust != null and is_instance_valid(dust):
+		dust.clear()
+
+
 ## Far cars are hard to see from the rostrum (the far side of an outdoor
 ## track is ~45 m away, where a car is under half a degree long), and a VR
 ## headset can't zoom. So, seen from the rostrum, each car is drawn a little
@@ -4220,6 +4251,7 @@ func _start_replay(r: Dictionary, back: String) -> void:
 	replay = r
 	replay_back = back
 	replay_t = 0.0
+	_clear_dust()
 	replay_playing = true
 	replay_speed = 1.0
 	replay_kept = ReplayStore.is_kept(r.id)
@@ -4252,6 +4284,7 @@ func _clear_replay() -> void:
 	if not _replaying():
 		return
 	replay = {}
+	_clear_dust()
 	for v in replay_visuals:
 		if is_instance_valid(v):
 			v.queue_free()
@@ -4282,11 +4315,13 @@ func _on_replay_request(what: String, arg) -> void:
 			if replay_t >= replay.seconds:
 				replay_t = 0.0
 				replay_playing = true
+				_clear_dust()
 			else:
 				replay_playing = not replay_playing
 		"seek":
 			replay_t = clampf(float(arg), 0.0, replay.seconds)
 			cam_initialised = false
+			_clear_dust()
 		"speed":
 			replay_speed = float(arg)
 		"follow":
