@@ -14,6 +14,7 @@
 extends Node3D
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const GroundKind = preload("res://scripts/ground_kind.gd")
 
 ## Most particles at once, by detail level (clippings, dust).
 const LEVELS := {
@@ -40,8 +41,8 @@ const SLIDE_PUFF := 5.0
 ## Above the ground by more than this (m), the car is in the air: nothing.
 const AIRBORNE := 0.035
 
-const GRASS := 1
-const HARD := 2
+const GRASS := GroundKind.GRASS
+const HARD := GroundKind.HARD
 
 const CLIP_STRIDE := 12 # position 3, velocity 3, age, life, tilt, turn, turning speed (0: landed), shade
 const PUFF_STRIDE := 10 # position 3, velocity 3, age, life, size, shade
@@ -59,8 +60,7 @@ var _grass_colour := Color(0.24, 0.37, 0.09)
 var _soil := Color(0.6, 0.52, 0.4)
 var _pale := Color(0.58, 0.56, 0.52)
 
-var _map: Image # the grass map (assets/grass/<track>.png), or null
-var _field = null # LaneLine: > 0 on the racing surface
+var _kind: GroundKind
 var _terrain = null # OutdoorTrack.Terrain: the ground's height
 var _cars := {} # instance id: {at, emit: [clips, puffs, slide] carried over}
 var _rng := RandomNumberGenerator.new()
@@ -75,17 +75,8 @@ var _puff_buf := PackedFloat32Array()
 ## field (LaneLine).
 func setup(dir: String, terrain, field) -> void:
 	_terrain = terrain
-	_field = field
+	_kind = GroundKind.new(dir, field)
 	var name := dir.get_file()
-	var map_path := "res://assets/grass/%s.png" % name
-	if ResourceLoader.exists(map_path):
-		var tex := load(map_path) as Texture2D
-		if tex != null:
-			_map = tex.get_image()
-			if _map != null:
-				if _map.is_compressed():
-					_map.decompress()
-				_map.convert(Image.FORMAT_RGB8)
 	var colours = JSON.parse_string(FileAccess.get_file_as_string("res://assets/grass/colours.json"))
 	if colours is Dictionary and colours.get(name) is Array:
 		var c: Array = colours[name]
@@ -204,15 +195,7 @@ func _ground(x: float, z: float) -> float:
 
 ## What the ground is at x, z (track frame x, y): GRASS, or HARD.
 func _surface(x: float, z: float) -> int:
-	if _field != null and _field.is_built and _field.at(x, z) > 0.0:
-		return HARD
-	if _map == null:
-		return HARD
-	var i := int(x / 0.1)
-	var j := int(z / 0.1)
-	if i < 0 or j < 0 or i >= _map.get_width() or j >= _map.get_height():
-		return HARD
-	return GRASS if _map.get_pixel(i, j).r8 > 0 else HARD
+	return _kind.at(x, z)
 
 
 ## A clipping thrown up from p by a car going at vel (nose: its heading).

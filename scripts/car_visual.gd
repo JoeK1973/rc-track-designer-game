@@ -12,6 +12,9 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 
 const WHEEL_TRACK := 0.082
+## The cars draw on a layer of their own (as well as being seen by every
+## camera), so the tyre marks on the ground aren't drawn on them too.
+const LAYER := 1 << 19
 ## Base colours of the website's liveries (carModel.ts LIVERIES), used when a
 ## livery's baked texture is missing.
 const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "silver": Color("#c3c8ce"),
@@ -179,6 +182,15 @@ func _ready() -> void:
 		touring.free()
 
 	_add_contact_shadow()
+	_own_layer(self)
+
+
+## Everything of the car's on the car layer only.
+static func _own_layer(node: Node) -> void:
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).layers = LAYER
+	for c in node.get_children():
+		_own_layer(c)
 
 
 ## The livery on every surface of the touring body but the UNPAINTED ones.
@@ -209,6 +221,7 @@ func set_detail(hi: bool) -> void:
 		_paint(body, _body_material)
 		_body.queue_free()
 		_adopt(body)
+		_own_layer(body)
 		_body = body
 		set_livery(livery) # a custom design is sharper on the detailed body
 	model.free()

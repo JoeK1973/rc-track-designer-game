@@ -49,6 +49,8 @@ const ReplayBar = preload("res://scripts/replay_bar.gd")
 const People = preload("res://scripts/people.gd")
 const GrassTufts = preload("res://scripts/grass_tufts.gd")
 const CarDust = preload("res://scripts/car_dust.gd")
+const TyreMarks = preload("res://scripts/tyre_marks.gd")
+const GroundKind = preload("res://scripts/ground_kind.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const PHYSICS_DT := 1.0 / 500.0
@@ -131,6 +133,7 @@ var outdoor = null
 ## Its grass tufts (GrassTufts), else null.
 var grass = null
 var dust = null # CarDust: what the cars throw up (outdoor tracks)
+var marks = null # TyreMarks: the marks they leave
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
 var rostrum_deck := ROSTRUM_HEIGHT
@@ -771,6 +774,8 @@ func _apply_quality() -> void:
 		grass.set_level(settings.quality, in_vr)
 	if dust != null and is_instance_valid(dust):
 		dust.set_level(settings.quality, in_vr)
+	if marks != null and is_instance_valid(marks):
+		marks.set_level(settings.quality, in_vr)
 
 
 ## Your own car gets the detailed body on the monitor, where the cameras come
@@ -1666,6 +1671,7 @@ func _build_world(track: Dictionary) -> void:
 		world.queue_free()
 	grass = null
 	dust = null
+	marks = null
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
@@ -1699,6 +1705,10 @@ func _build_world(track: Dictionary) -> void:
 	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []))
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
+	marks = TyreMarks.new()
+	world.add_child(marks)
+	marks.setup(null, null)
+	marks.set_level(settings.quality, in_vr)
 	var hb: Dictionary = builder.bounds
 	var points := ViewPoints.normalise(track.get("viewPoints"))
 	watch_places.append_array(ViewPoints.labels(points))
@@ -1829,6 +1839,10 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	world.add_child(dust)
 	dust.setup(outdoor.dir, outdoor.terrain, field)
 	dust.set_level(settings.quality, in_vr)
+	marks = TyreMarks.new()
+	world.add_child(marks)
+	marks.setup(GroundKind.new(outdoor.dir, field), outdoor.terrain)
+	marks.set_level(settings.quality, in_vr)
 	_set_outdoor_look(true)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = Vector3(track_length / 2, 30, track_width / 2)
@@ -3893,20 +3907,30 @@ func _draw_ghost_and_ai(alpha: float) -> void:
 		d.visual.pose_wheels(c.steer, c.wheelSpin, c.travel)
 
 
-## The dust and clippings: from the replay's cars as they play (held still
-## while it's paused), or the session's.
+## The tyre marks, and the dust and clippings: from the replay's cars as
+## they play (held still while it's paused), or the session's.
 func _update_dust(dt: float) -> void:
+	if marks != null and is_instance_valid(marks):
+		if _replaying():
+			marks.update_replay(replay_t, dt)
+		else:
+			marks.update_live(_session_cars(), dt)
 	if dust == null or not is_instance_valid(dust):
 		return
 	if _replaying():
 		dust.update(replay_visuals, dt * replay_speed if replay_playing and not menu_open else 0.0)
 		return
+	dust.update(_session_cars(), dt)
+
+
+## The session's cars as drawn: yours, the computer's and other people's.
+func _session_cars() -> Array:
 	var cars: Array = [car_visual]
 	for d in ai_cars:
 		cars.append(d.visual)
 	for r in remotes.values():
 		cars.append(r.visual)
-	dust.update(cars, dt)
+	return cars
 
 
 func _clear_dust() -> void:
@@ -4252,6 +4276,8 @@ func _start_replay(r: Dictionary, back: String) -> void:
 	replay_back = back
 	replay_t = 0.0
 	_clear_dust()
+	if marks != null and is_instance_valid(marks):
+		marks.begin_replay(r)
 	replay_playing = true
 	replay_speed = 1.0
 	replay_kept = ReplayStore.is_kept(r.id)
@@ -4285,6 +4311,8 @@ func _clear_replay() -> void:
 		return
 	replay = {}
 	_clear_dust()
+	if marks != null and is_instance_valid(marks):
+		marks.end_replay()
 	for v in replay_visuals:
 		if is_instance_valid(v):
 			v.queue_free()
