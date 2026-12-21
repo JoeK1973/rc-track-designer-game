@@ -14,6 +14,7 @@ const ClubHall = preload("res://scripts/club_hall.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
+const PitClutter = preload("res://scripts/pit_clutter.gd")
 
 ## Height of the rostrum deck above the floor (metres).
 const ROSTRUM_HEIGHT := 1.0
@@ -53,6 +54,8 @@ var margins := {}
 var placed_tables: Array = []
 ## The club's own tables along the walls: x along each, z out from the wall.
 var pit_spots: Array[Transform3D] = []
+## The kit on and around them (PitClutter).
+var clutter: Node3D
 ## Stretches of each side's wall with doors and so on: {side: [[from, to]]}
 ## along the track's x or y (see HallBoards.place).
 var wall_clear := {}
@@ -208,17 +211,23 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 				pit_models.append(n)
 		bay = props.find_child("RostrumBay", true, false) as Node3D
 		steps = props.find_child("RostrumSteps", true, false) as Node3D
+	clutter = PitClutter.new()
+	clutter.name = "PitClutter"
 	if not pit_models.is_empty():
+		var faces := pit_models.map(func(n: Node3D) -> PackedVector3Array: return model_faces(n))
 		for i in pit_spots.size():
 			var pit := (pit_models[i % pit_models.size()] as Node3D).duplicate() as Node3D
 			pit.transform = pit_spots[i]
 			hall.add_child(pit)
+			clutter.add_table(pit_spots[i], faces[i % pit_models.size()], false)
 	else:
 		var top_mat := _plain(Color8(0xe7, 0xe7, 0xe2), 0.6)
 		for spot in pit_spots:
 			_box(hall, top_mat, Vector3(1.8, 0.04, 0.75), Vector3.ZERO, true).transform = spot * Transform3D(Basis(), Vector3(0, 0.74, 0))
 
 	_build_tables(placed_tables)
+	clutter.finish()
+	hall.add_child(clutter)
 
 	# Race carpet ------------------------------------------------------------
 	# The carpet ends at the track's edge, under the downpipe: the gaps to the
@@ -308,12 +317,31 @@ func _build_tables(tables: Array) -> void:
 		return
 	for mi in Assets.meshes(model):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var faces := model_faces(model)
 	for t in tables:
 		var table := model.duplicate() as Node3D
 		table.position = Vector3(t.x, 0, t.y)
 		table.rotation.y = PI / 2.0 if t.turn == 90 else 0.0
 		hall.add_child(table)
+		clutter.add_table(table.transform, faces, true)
 	model.free()
+
+
+## Every face of a model's meshes, in its own frame.
+static func model_faces(root: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for mi in Assets.meshes(root):
+		var m: MeshInstance3D = mi
+		if m.mesh == null:
+			continue
+		var to := Transform3D()
+		var n: Node = m
+		while n != null and n != root:
+			to = (n as Node3D).transform * to
+			n = n.get_parent()
+		for f in m.mesh.get_faces():
+			out.append(to * f)
+	return out
 
 
 func _tune_prop_materials(root: Node) -> void:

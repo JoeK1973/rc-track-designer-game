@@ -50,6 +50,8 @@ const People = preload("res://scripts/people.gd")
 const GrassTufts = preload("res://scripts/grass_tufts.gd")
 const CarDust = preload("res://scripts/car_dust.gd")
 const TyreMarks = preload("res://scripts/tyre_marks.gd")
+const BarrierScuffs = preload("res://scripts/barrier_scuffs.gd")
+const PitClutter = preload("res://scripts/pit_clutter.gd")
 const GroundKind = preload("res://scripts/ground_kind.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
@@ -134,6 +136,7 @@ var outdoor = null
 var grass = null
 var dust = null # CarDust: what the cars throw up (outdoor tracks)
 var marks = null # TyreMarks: the marks they leave
+var scuffs = null # BarrierScuffs: and on the barriers
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
 var rostrum_deck := ROSTRUM_HEIGHT
@@ -776,6 +779,8 @@ func _apply_quality() -> void:
 		dust.set_level(settings.quality, in_vr)
 	if marks != null and is_instance_valid(marks):
 		marks.set_level(settings.quality, in_vr)
+	if scuffs != null and is_instance_valid(scuffs):
+		scuffs.set_level(settings.quality, in_vr)
 
 
 ## Your own car gets the detailed body on the monitor, where the cameras come
@@ -1672,6 +1677,7 @@ func _build_world(track: Dictionary) -> void:
 	grass = null
 	dust = null
 	marks = null
+	scuffs = null
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
@@ -1709,6 +1715,7 @@ func _build_world(track: Dictionary) -> void:
 	world.add_child(marks)
 	marks.setup(null, null)
 	marks.set_level(settings.quality, in_vr)
+	_add_scuffs()
 	var hb: Dictionary = builder.bounds
 	var points := ViewPoints.normalise(track.get("viewPoints"))
 	watch_places.append_array(ViewPoints.labels(points))
@@ -1809,6 +1816,14 @@ func _apply_ground_occlusion(ground: Array[MeshInstance3D], tex: Texture2D, b: D
 		sm.set_shader_parameter("ao_rect", Vector4(b.minX, b.minZ, size_x, size_z))
 
 
+## The barrier scuffs, for the track's colliders.
+func _add_scuffs() -> void:
+	scuffs = BarrierScuffs.new()
+	world.add_child(scuffs)
+	scuffs.setup(colliders, _ground_height)
+	scuffs.set_level(settings.quality, in_vr)
+
+
 ## Ground height under x, y: an outdoor track's terrain, else the hall floor.
 func _ground_height(x: float, y: float) -> float:
 	return outdoor.terrain.height_at(x, y) if outdoor != null else 0.0
@@ -1830,7 +1845,13 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	field_thread = Thread.new()
 	field_thread.start(_build_outdoor_line.bind(built))
 
-	world.add_child(outdoor.scene())
+	var scenery: Node3D = outdoor.scene()
+	world.add_child(scenery)
+	# Kit on the pit tables.
+	var clutter = PitClutter.new()
+	clutter.add_scenery_tables(scenery)
+	clutter.finish()
+	world.add_child(clutter)
 	grass = GrassTufts.new()
 	world.add_child(grass)
 	grass.set_level(settings.quality, in_vr)
@@ -1843,6 +1864,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	world.add_child(marks)
 	marks.setup(GroundKind.new(outdoor.dir, field), outdoor.terrain)
 	marks.set_level(settings.quality, in_vr)
+	_add_scuffs()
 	_set_outdoor_look(true)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = Vector3(track_length / 2, 30, track_width / 2)
@@ -3907,7 +3929,7 @@ func _draw_ghost_and_ai(alpha: float) -> void:
 		d.visual.pose_wheels(c.steer, c.wheelSpin, c.travel)
 
 
-## The tyre marks, and the dust and clippings: from the replay's cars as
+## The tyre marks and scuffs, and the dust and clippings: from the replay's cars as
 ## they play (held still while it's paused), or the session's.
 func _update_dust(dt: float) -> void:
 	if marks != null and is_instance_valid(marks):
@@ -3915,6 +3937,11 @@ func _update_dust(dt: float) -> void:
 			marks.update_replay(replay_t, dt)
 		else:
 			marks.update_live(_session_cars(), dt)
+	if scuffs != null and is_instance_valid(scuffs):
+		if _replaying():
+			scuffs.update_replay(replay_t)
+		else:
+			scuffs.update_live(_session_cars(), dt)
 	if dust == null or not is_instance_valid(dust):
 		return
 	if _replaying():
@@ -4278,6 +4305,8 @@ func _start_replay(r: Dictionary, back: String) -> void:
 	_clear_dust()
 	if marks != null and is_instance_valid(marks):
 		marks.begin_replay(r)
+	if scuffs != null and is_instance_valid(scuffs):
+		scuffs.begin_replay(r)
 	replay_playing = true
 	replay_speed = 1.0
 	replay_kept = ReplayStore.is_kept(r.id)
@@ -4313,6 +4342,8 @@ func _clear_replay() -> void:
 	_clear_dust()
 	if marks != null and is_instance_valid(marks):
 		marks.end_replay()
+	if scuffs != null and is_instance_valid(scuffs):
+		scuffs.end_replay()
 	for v in replay_visuals:
 		if is_instance_valid(v):
 			v.queue_free()
