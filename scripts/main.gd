@@ -34,6 +34,7 @@ const OnlineRace = preload("res://scripts/online/online_race.gd")
 const RaceEvent = preload("res://scripts/online/race_event.gd")
 const Designer = preload("res://scripts/designer/designer.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
+const LayoutEditor = preload("res://scripts/layout_editor.gd")
 const Ghost = preload("res://scripts/ghost.gd")
 const Ai = preload("res://scripts/ai_driver.gd")
 const RacingLineView = preload("res://scripts/racing_line_view.gd")
@@ -288,6 +289,8 @@ var online_busy := false
 var designer = null # the track designer, once opened
 var designer_open := false
 var from_designer := false # driving a layout straight from the designer
+var layout_editor = null # the outdoor tracks' layout editor, once opened
+var from_layouts := false # ... from_designer, but it was that one
 ## The race in progress: grid start, countdown, laps to go (as the web sim).
 ## rolling: a qualifying-style start (see StartSpots): we leave the queue at
 ## release_at and our clock runs from own_start, our first crossing.
@@ -342,7 +345,9 @@ func _ready() -> void:
 	client.account_changed.connect(menu.refresh_account)
 	client.account_changed.connect(func() -> void:
 		if designer != null:
-			designer.refresh_account())
+			designer.refresh_account()
+		if layout_editor != null:
+			layout_editor.refresh_account())
 	menu.refresh_account()
 	audio = CarAudio.new()
 	add_child(audio)
@@ -1289,7 +1294,7 @@ func _menu_state() -> Dictionary:
 		"online": online != null,
 		"lap_log": lap_log,
 		"can_replay": online == null and (recorder.worth_it() or not last_replay.is_empty()),
-		"from_designer": from_designer,
+		"from_designer": from_designer, "from_layouts": from_layouts,
 	}
 
 
@@ -1549,7 +1554,12 @@ func _on_menu_action(what: String, arg) -> void:
 		"online_drive":
 			_set_menu(false)
 		"designer":
-			_open_designer()
+			if from_designer and from_layouts:
+				_open_layout_editor(null)
+			else:
+				_open_designer()
+		"layout":
+			_open_layout_editor(arg)
 
 
 # --- Track designer ------------------------------------------------------------------------
@@ -1589,8 +1599,59 @@ func _on_designer_request(what: String, arg) -> void:
 			designer.visible = false
 			_start_session({"track": arg, "mode": "open", "minutes": 5, "speed_class": speed_class})
 			from_designer = true
+			from_layouts = false
 		"tracks_changed":
 			menu._single.clear_online()
+
+
+# --- Outdoor layouts --------------------------------------------------------------------------
+
+## arg: {track, mine} to open, or null to go back to the one being worked on.
+func _open_layout_editor(arg) -> void:
+	if in_vr:
+		_toast("Layouts are made on the desktop: turn VR off in Options to use it.")
+		return
+	if layout_editor == null:
+		if arg == null:
+			return
+		layout_editor = LayoutEditor.new()
+		layout_editor.visible = false
+		var t: Theme = menu.theme.duplicate()
+		t.default_font_size = 17
+		layout_editor.theme = t
+		layout_editor.client = client
+		layout_editor.request.connect(_on_layout_request)
+		var layer := CanvasLayer.new()
+		layer.layer = 6
+		add_child(layer)
+		layer.add_child(layout_editor)
+	if session_mode != "none": # back from driving it
+		session_mode = "none"
+		_reset_car()
+	if arg != null:
+		layout_editor.open(arg.track, bool(arg.get("mine", false)))
+	from_designer = false
+	designer_open = true
+	layout_editor.visible = true
+	_set_menu(true)
+
+
+func _on_layout_request(what: String, arg) -> void:
+	match what:
+		"close":
+			designer_open = false
+			layout_editor.visible = false
+			if str(arg) != "":
+				menu._single.show_layout(str(arg))
+			_set_menu(true, "single")
+		"drive":
+			designer_open = false
+			layout_editor.visible = false
+			_start_session({"track": arg, "mode": "open", "minutes": 5, "speed_class": speed_class})
+			from_designer = true
+			from_layouts = true
+		"changed":
+			menu._single.layouts_changed()
 
 
 ## Designs saved by the designer, as tracks (listed under "My designs").
@@ -1696,6 +1757,8 @@ func _build_world(track: Dictionary) -> void:
 	if str(track.get("outdoor", "")) != "":
 		outdoor = OutdoorTrack.open(str(track.outdoor))
 		if outdoor != null:
+			if track.get("layout") is Dictionary:
+				outdoor = outdoor.with_layout(track.layout)
 			_build_outdoor_world(track)
 			return
 		_toast("Couldn't load %s" % track.name)
@@ -1860,6 +1923,9 @@ func _build_outdoor_world(track: Dictionary) -> void:
 
 	var scenery: Node3D = outdoor.scene()
 	world.add_child(scenery)
+	var laid = outdoor.layout_barriers(scenery)
+	if laid != null:
+		world.add_child(laid)
 	# Kit on the pit tables.
 	var clutter = PitClutter.new()
 	clutter.add_scenery_tables(scenery)

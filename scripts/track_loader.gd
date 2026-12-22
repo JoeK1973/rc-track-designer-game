@@ -8,6 +8,7 @@
 extends RefCounted
 
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
+const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
@@ -40,6 +41,11 @@ static func load_file(path: String) -> Array:
 	# An outdoor track (built in Blender, see OutdoorTrack): its track.json.
 	if data is Dictionary and data.get("outdoor") is Dictionary:
 		return [OutdoorTrack.entry(path, data)]
+	# One saved as it was being driven (restarting into VR), with its layout.
+	if data is Dictionary and data.get("outdoor") is String and BUILT_IN_OUTDOOR.has(data.outdoor):
+		var list := load_file(data.outdoor)
+		var layout = OutdoorLayout.clean(data.get("layout"))
+		return [OutdoorLayout.entry(list[0], layout)] if layout != null and not list.is_empty() else list
 	return from_data(data)
 
 

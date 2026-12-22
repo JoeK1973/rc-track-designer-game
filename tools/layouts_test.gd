@@ -1,0 +1,325 @@
+## Checks the outdoor track layouts: the maps they're made from, their
+## barriers for the cars and the racing line, the editor, and saving them
+## (with a pretend account: nothing goes online).
+##   godot --path . --headless --script res://tools/layouts_test.gd
+extends SceneTree
+
+const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
+const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
+const TrackLoader = preload("res://scripts/track_loader.gd")
+const LayoutStore = preload("res://scripts/layout_store.gd")
+const LayoutEditor = preload("res://scripts/layout_editor.gd")
+const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
+const FirebaseClient = preload("res://scripts/firebase_client.gd")
+const Ghost = preload("res://scripts/ghost.gd")
+const Ai = preload("res://scripts/ai_driver.gd")
+
+var failures := 0
+var made: Array = [] # ids to clear away
+
+
+## A signed-in account whose writes are only counted.
+class Account:
+	extends Node
+	var uid := "me"
+	var username := "Sam"
+	var writes: Array = []
+	var answer := 200
+	var mine: Array = []
+	func is_signed_in() -> bool: return uid != ""
+	func save_layout(l: Dictionary, first: bool) -> int:
+		await Engine.get_main_loop().process_frame
+		writes.append([l.duplicate(true), first])
+		return answer
+	func firestore_delete(path: String) -> int:
+		writes.append(path)
+		return answer
+	func fetch_layouts(which: String) -> Dictionary:
+		await Engine.get_main_loop().process_frame
+		return {"layouts": mine if which == "mine" else [], "error": ""}
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func check(what: String, ok: bool, detail = "") -> void:
+	print(("ok    " if ok else "FAIL  ") + what + ("" if ok else "   " + str(detail)))
+	if not ok:
+		failures += 1
+
+
+func _run() -> void:
+	for name in OutdoorLayout.TRACKS:
+		_track(name)
+	_cleaning()
+	await _editor()
+	await _saving()
+	await _browser()
+	for id in made:
+		LayoutStore.remove(id)
+	print("%d failures" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func _track(name: String) -> void:
+	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
+	var own := OutdoorLayout.standard(name)
+	check(name + ": its own barriers", own.size() == (10 if name == "cmcc" else 17), own.size())
+	# Laid as a layout, they give the track as it came.
+	var t0 := Time.get_ticks_msec()
+	var same = t.with_layout({"track": name, "barriers": own})
+	var ms := Time.get_ticks_msec() - t0
+	check(name + ": laid quickly (%d ms)" % ms, ms < 1500)
+	var a: PackedFloat32Array = t._field_grid
+	var b: PackedFloat32Array = same._field_grid
+	var worst := 0.0
+	var bad := 0
+	for k in a.size():
+		if a[k] > 0.05 or b[k] > 0.05:
+			var d := absf(a[k] - b[k])
+			worst = maxf(worst, d)
+			bad += 1 if d > 0.08 else 0
+	check(name + ": the driving surface matches the track's (worst %.3f m, %d cells over 8 cm)" % [worst, bad], worst < 0.13, [worst, bad])
+	check(name + ": terrain is shared", same.terrain == t.terrain)
+	check(name + ": the track itself is untouched", t.built().segments.size() / 5 == t.meta.colliders.size() and t._layout == null)
+	var fixed: int = t.meta.colliders.filter(func(c) -> bool: return not OutdoorLayout.is_loose(c)).size()
+	check(name + ": fences stay", same.meta.colliders.size() == fixed and same.built().segments.size() / 5 > fixed)
+	var std := Ai.RacingLine.new()
+	std.build(t.lane_field(), t.built(), true)
+	var lap := LayoutEditor.find_lap(t, name, own)
+	check(name + ": the same lap (%.1f m, %.1f m)" % [std.length, lap.length], absf(std.length - lap.length) < 2.0)
+	# With none, the way round is short; one across the line closes it.
+	var open := LayoutEditor.find_lap(t, name, [])
+	check(name + ": no barriers, a shorter lap (%.1f m)" % open.length, open.length > 20.0 and open.length < lap.length - 20.0, open.length)
+	var sl: Dictionary = t.meta.start_line
+	var mid := (Vector2(sl.a[0], sl.a[1]) + Vector2(sl.b[0], sl.b[1])) / 2.0
+	var along := Vector2.from_angle(sl.dir)
+	var on_line := {"pts": OutdoorLayout.flat(PackedVector2Array([mid - along, mid + along]))}
+	check(name + ": one across the start line is noticed", LayoutEditor.find_lap(t, name, [on_line]).blocked)
+	var side := along.orthogonal()
+	var wall := {"pts": OutdoorLayout.flat(PackedVector2Array([mid + along * 3.0 - side * 4.0, mid + along * 3.0 + side * 4.0]))}
+	check(name + ": blocked off, no way round", LayoutEditor.find_lap(t, name, [wall]).points.is_empty())
+	# What the cars hit is where it's drawn.
+	var f: Object = OutdoorLayout.field(name, [wall])
+	check(name + ": the surface stops at it", f.at((mid + along * 3.0).x, (mid + along * 3.0).y) < 0.0 and absf(f.at((mid + along * 2.0).x, (mid + along * 2.0).y) - 0.94) < 0.08, f.at((mid + along * 2.0).x, (mid + along * 2.0).y))
+	check(name + ": the bare track is kept bare", OutdoorLayout.base_field(name).at((mid + along * 3.0).x, (mid + along * 3.0).y) > 0.5)
+	# Drawn.
+	var scenery: Node3D = same.scene()
+	for n in OutdoorLayout.TRACKS[name].nodes:
+		var node := scenery.find_child(n, true, false) as Node3D
+		check(name + ": its own %s hidden" % n, node != null and not node.visible)
+	var mi: MeshInstance3D = same.layout_barriers(scenery)
+	var box: AABB = mi.mesh.get_aabb()
+	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (1 if name == "cmcc" else 2) and box.position.y > -0.05 and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
+	check(name + ": and only on this copy", t.layout_barriers(scenery) == null)
+	mi.free()
+	scenery.free()
+	# Ends jump to a kerb, or stay.
+	var base := OutdoorLayout.base_field(name)
+	var tried := 0
+	var on := 0
+	for l in own:
+		var p := OutdoorLayout.points(l.pts)
+		var q := p[0].lerp(p[-1], minf(0.45, 0.45 / p[0].distance_to(p[-1])))
+		if base.at(q.x, q.y) < 0.1 or base.at(q.x, q.y) > 0.6:
+			continue
+		tried += 1
+		if base.at(OutdoorLayout.snap_end(q, base, [], t).x, OutdoorLayout.snap_end(q, base, [], t).y) < 0.0:
+			on += 1
+	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > 3 and on == tried)
+	var far := OutdoorLayout.snap_end(mid, base, [], t)
+	check(name + ": far from one, they stay", far == mid, [far, mid])
+
+
+func _cleaning() -> void:
+	check("not a layout", OutdoorLayout.clean({"track": "ashby", "barriers": []}) == null and OutdoorLayout.clean("x") == null and OutdoorLayout.clean({"track": "cmcc"}) == null)
+	var many: Array = []
+	for i in 60:
+		many.append({"pts": [i * 0.1, 1.0, i * 0.1, 5.0]})
+	var l = OutdoorLayout.clean({"track": "cmcc", "name": "x".repeat(99), "barriers": [{"pts": [1, 1]}, {"pts": ["a", 1, 2, 2]}, {"pts": [NAN, 1.0, 2.0, 2.0]}, {"pts": [1, 1, 1.01, 1]}, 7, {"pts": [-50, 3, 900, 3], "low": true, "junk": 1}] + many})
+	check("bad barriers dropped, the rest kept in bounds", l.barriers.size() == 40 and l.barriers[0].pts[0] == 0.0 and l.barriers[0].pts[2] == OutdoorLayout.size_of("cmcc").x and l.barriers[0].keys() == ["pts", "low"], l.barriers[0])
+	check("name kept short", l.name.length() == 60)
+	# There and back through the database's form, and a restart's file.
+	var fields: Dictionary = FirebaseClient.to_firestore({"track": "cmcc", "name": "Club", "barriers": OutdoorLayout.standard("cmcc"), "ownerUsername": "Sam", "visibility": "public"}).mapValue.fields
+	var back := FirebaseClient.layouts_from([{"readTime": "x"}, {"document": {"name": "a/b/c123", "fields": JSON.parse_string(JSON.stringify(fields))}}])
+	check("through the database", back.size() == 1 and back[0].id == "c123" and back[0].owner == "Sam" and back[0].public and back[0].barriers.size() == 10, back)
+	var base: Dictionary = TrackLoader.load_file(OutdoorLayout.path_of("cmcc"))[0]
+	var e := OutdoorLayout.entry(base, back[0])
+	check("its name and map", e.name == "Colchester: Club" and e.outline.size() > 3 and e.owner == "Sam", e.name)
+	var f := FileAccess.open("user://layouts_test.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(e))
+	f.close()
+	var again := TrackLoader.load_file("user://layouts_test.json")
+	check("a restart comes back to it", again.size() == 1 and again[0].outdoor == base.outdoor and again[0].layout == e.layout and again[0].name == e.name, again)
+	f = FileAccess.open("user://layouts_test.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(base))
+	f.close()
+	again = TrackLoader.load_file("user://layouts_test.json")
+	check("and to a track without one", again.size() == 1 and again[0].get("outdoor") == base.outdoor and not again[0].has("layout"))
+	DirAccess.remove_absolute("user://layouts_test.json")
+	var moved := e.duplicate(true)
+	moved.layout.barriers[0].pts[0] += 1.0
+	check("a ghost of its own", Ghost.key_for(e, "club") != Ghost.key_for(base, "club") and Ghost.key_for(e, "club") != Ghost.key_for(moved, "club"))
+
+
+func _editor() -> void:
+	var ed := LayoutEditor.new()
+	root.add_child(ed)
+	ed.size = Vector2(1500, 900)
+	var base: Dictionary = TrackLoader.load_file(OutdoorLayout.path_of("snetterton"))[0]
+	ed.open(base)
+	await process_frame
+	await process_frame
+	var c := ed.canvas
+	check("opens on the standard lap", c.barriers.size() == 17 and not ed.dirty)
+	await _settled(ed)
+	check("the way round is found", c.lap.size() > 100 and ed._lap.text.begins_with("One lap"), ed._lap.text)
+	# Lay one, by hand, from open ground.
+	c.replace([])
+	check("cleared", c.barriers.is_empty() and ed.dirty)
+	var mid := Vector2(22.0, 15.0)
+	c.zoom(2.0, c.to_px(mid))
+	c.press(c.to_px(mid))
+	c.motion(c.to_px(mid + Vector2(1, 1)))
+	c.motion(c.to_px(mid + Vector2(3, 0)))
+	c.release(c.to_px(mid + Vector2(3, 0)))
+	check("a new one, picked", c.barriers.size() == 1 and c.selected == 0, c.barriers)
+	var p := OutdoorLayout.points(c.barriers[0].pts)
+	# Bend it at its small handle.
+	var half := c._between(0)
+	c.press(c.to_px(half))
+	c.motion(c.to_px(half + Vector2(0, 1.0)))
+	c.release(c.to_px(half + Vector2(0, 1.0)))
+	check("bent", c.barriers[0].pts.size() == 6 and absf(c.barriers[0].pts[3] - half.y - 1.0) < 0.05, c.barriers[0])
+	c.straighten()
+	check("straightened", c.barriers[0].pts.size() == 4)
+	# Move it.
+	var from := (p[0] + p[1]) / 2.0 + (p[1] - p[0]) * 0.28
+	c.press(c.to_px(from))
+	c.motion(c.to_px(from + Vector2(0, 2)))
+	c.release(c.to_px(from + Vector2(0, 2)))
+	check("moved", absf(c.barriers[0].pts[1] - p[0].y) > 1.0, [c.barriers[0].pts, p])
+	c.press(c.to_px(Vector2(1, 1)))
+	c.release(c.to_px(Vector2(1, 1)))
+	check("a click on the ground lays nothing", c.barriers.size() == 1 and c.selected == -1)
+	for i in 5:
+		c.undo()
+	check("undone to the start", c.barriers.size() == 17 and not c.can_undo(), c.barriers.size())
+	for i in 5:
+		c.redo()
+	check("and redone", c.barriers.size() == 1 and not c.can_redo())
+	c._pick(0)
+	c.delete_selected()
+	check("deleted", c.barriers.is_empty())
+	c.zoom(1.5)
+	check("zoomed, the mouse still finds its place", c.to_m(c.to_px(mid)).distance_to(mid) < 0.001)
+	# An end at the outer kerb reaches the tyres, so nothing gets round it.
+	c.zoom(0.1)
+	var out := OutdoorLayout.snap_end(Vector2(4.95, 12.0), OutdoorLayout.base_field("snetterton"), [], ed._outdoor)
+	check("an end runs on to the tyre wall", out.x < 4.6 and out.x > 3.5, out)
+	var laid := ed.as_track()
+	check("drives what's on the screen", laid.layout.barriers.is_empty() and laid.layout.track == "snetterton")
+	# Someone else's opens as a copy.
+	ed.open(OutdoorLayout.entry(base, {"id": "x", "name": "Theirs", "track": "snetterton", "barriers": [], "owner": "Jo", "public": true}))
+	check("a copy of someone else's", ed.layout.id == "" and ed.layout.name == "Theirs (copy)" and not ed.layout.public)
+	# Saving from the screen.
+	var acc := Account.new()
+	root.add_child(acc)
+	ed.client = acc
+	ed.layout.name = " "
+	await ed.save()
+	check("a name is needed", acc.writes.is_empty() and ed._message.text.contains("name"))
+	ed.layout.name = "Mine"
+	ed.layout.public = true
+	ed.dirty = true
+	await ed.save()
+	made.append(ed.layout.id)
+	check("saved and shared", acc.writes.size() == 1 and acc.writes[0][0].public and not ed.dirty and ed._message.text.contains("Public Layouts"), ed._message.text)
+	await _settled(ed)
+	ed.queue_free()
+	acc.queue_free()
+
+
+func _settled(ed) -> void:
+	for i in 2000:
+		await process_frame
+		if not ed.checking():
+			return
+	check("the check finished", false)
+
+
+func _saving() -> void:
+	var acc := Account.new()
+	root.add_child(acc)
+	acc.uid = ""
+	var l = OutdoorLayout.clean({"track": "cmcc", "name": "One", "barriers": OutdoorLayout.standard("cmcc")})
+	var r: Dictionary = await LayoutStore.save(l, acc)
+	made.append(l.id)
+	check("signed out: kept here only", r.ok and not r.online and acc.writes.is_empty() and l.id != "")
+	acc.uid = "me"
+	r = await LayoutStore.save(l, acc)
+	check("signed in: created online", r.online and acc.writes.size() == 1 and acc.writes[0][1] == true)
+	r = await LayoutStore.save(l, acc)
+	check("nothing changed, nothing written", r.online and acc.writes.size() == 1)
+	l.barriers.remove_at(0)
+	acc.answer = 0
+	r = await LayoutStore.save(l, acc)
+	check("no connection: kept here", r.ok and not r.online and r.error == "no connection" and acc.writes[-1][1] == false)
+	# The old copy from the profile mustn't undo that.
+	var old: Dictionary = l.duplicate(true)
+	old.barriers = OutdoorLayout.standard("cmcc")
+	var both := LayoutStore.merge([old], "me").filter(func(x) -> bool: return x.id == l.id)
+	check("changes here outlast the old copy online", both.size() == 1 and both[0].barriers.size() == 9)
+	acc.answer = 200
+	r = await LayoutStore.save(l, acc)
+	check("and go up next time", r.online)
+	var newer: Dictionary = l.duplicate(true)
+	newer.name = "From my other computer"
+	both = LayoutStore.merge([newer], "me").filter(func(x) -> bool: return x.id == l.id)
+	check("changed elsewhere: brought here", both[0].name == "From my other computer")
+	var before: String = l.id
+	acc.uid = "someone"
+	r = await LayoutStore.save(l, acc)
+	made.append(l.id)
+	check("another account gets its own copy", l.id != before and acc.writes[-1][1] == true)
+	check("and can't delete the first", not await LayoutStore.delete({"id": before}, acc))
+	acc.uid = "me"
+	check("its owner can", await LayoutStore.delete({"id": before}, acc) and acc.writes[-1] == "outdoorLayouts/" + before and not LayoutStore.list().any(func(x) -> bool: return x.id == before))
+	acc.queue_free()
+
+
+func _browser() -> void:
+	var acc := Account.new()
+	root.add_child(acc)
+	acc.mine = [{"id": "test-online", "name": "Club final", "track": "cmcc", "barriers": OutdoorLayout.standard("cmcc"), "owner": "Sam", "public": true}]
+	made.append("test-online")
+	var page := SinglePlayerPage.new()
+	page.client = acc
+	page.local_tracks = TrackLoader.outdoor_tracks()
+	root.add_child(page)
+	await process_frame
+	var asked := []
+	page.request.connect(func(what: String, arg) -> void: asked.append([what, arg]))
+	var seen := {}
+	for i in page._shown.size():
+		page._list.select(i)
+		page._show_track()
+		seen[page._shown[i].name] = page._edit_layout.visible
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true}, seen)
+	page.show_layout("test-online")
+	for i in 6:
+		await process_frame
+	check("listed under Layouts, and picked", page._selected_track() != null and page._selected_track().name == "Colchester: Club final", page._shown.map(func(t) -> String: return t.name))
+	check("ready to drive or change", page._edit_layout.text == "Change it" and not page._start.disabled)
+	page._edit_layout_pressed()
+	check("changes yours", asked[-1][0] == "layout" and asked[-1][1].mine)
+	page._start_pressed()
+	check("starts on it", asked[-1][0] == "start" and asked[-1][1].track.layout.id == "test-online" and not asked[-1][1].leaderboard)
+	page._layouts_public = true
+	page.refresh()
+	for i in 6:
+		await process_frame
+	check("nobody's shared", page._shown.is_empty() and page._status.text.begins_with("Nobody"), page._status.text)
+	page.queue_free()
+	acc.queue_free()

@@ -5,12 +5,14 @@ extends Control
 
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 
 var _built = null
 var _length := 1.0
 var _width := 1.0
 var _outline: Array = [] # outdoor tracks: the asphalt's edges (PackedVector2Array loops)
 var _start_line = null # outdoor tracks: {a, b, dir}
+var _barriers: Array = [] # a layout's hoses or pipes (PackedVector2Array)
 
 
 func _init() -> void:
@@ -23,6 +25,10 @@ func set_track(track) -> void:
 	_built = null
 	_outline = []
 	_start_line = null
+	_barriers = []
+	if track != null and track.get("layout") is Dictionary:
+		for b in track.layout.barriers:
+			_barriers.append(OutdoorLayout.run_of(b, track.layout.track))
 	if track != null and track.get("outline") is Array and not track.outline.is_empty():
 		_length = maxf(1.0, float(track.get("trackLength", 1.0)))
 		_width = maxf(1.0, float(track.get("trackWidth", 1.0)))
@@ -88,6 +94,11 @@ func _draw_outdoor(to: Callable, k: float) -> void:
 			pts.append(pts[0])
 			draw_polyline(pts, Color(UiStyle.ACCENT, 0.18), w + 5.0, true)
 			draw_polyline(pts, Color(0.93, 0.94, 0.96), w, true)
+	for run in _barriers:
+		var pts := PackedVector2Array()
+		for p in run:
+			pts.append(to.call(p))
+		draw_polyline(pts, Color(1.0, 0.8, 0.15), w + 1.0, true)
 	if _start_line is Dictionary:
 		var a: Vector2 = to.call(Vector2(float(_start_line.a[0]), float(_start_line.a[1])))
 		var b: Vector2 = to.call(Vector2(float(_start_line.b[0]), float(_start_line.b[1])))

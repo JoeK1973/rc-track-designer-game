@@ -781,6 +781,7 @@ func refresh(s: Dictionary) -> void:
 	_pause_tester.visible = tester.tester != null and tester.tester.unlocked()
 	_pause_main.text = "Leave room" if online else "Main menu"
 	_pause_designer.visible = s.get("from_designer", false)
+	_pause_designer.text = "Back to the layout" if s.get("from_layouts", false) else "Back to designer"
 	_designer_button.disabled = s.in_vr
 	_liveries_button.visible = not s.in_vr
 	_designer_sub.text = "Desktop only" if s.in_vr else "Build your club's layout"

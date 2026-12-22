@@ -20,7 +20,9 @@ var visual: CarVisual
 ## The ghost file for a track and speed class (the track's id, or its layout).
 static func key_for(track: Dictionary, speed_class: String) -> String:
 	var id := str(track.get("id", ""))
-	if id == "":
+	if track.get("layout") is Dictionary: # (its own as soon as a barrier moves)
+		id = "outdoor-%s-%x" % [track.layout.track, hash(JSON.stringify(track.layout.barriers))]
+	elif id == "":
 		id = "layout-%x" % hash(JSON.stringify([track.get("pieces", []), track.get("trackLength"), track.get("trackWidth")]))
 	return (id + "_" + speed_class).validate_filename()
 

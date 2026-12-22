@@ -134,7 +134,8 @@ class RacingLine:
 	## too close to a barrier for the car are closed, and the cost rises near
 	## barriers, so the route keeps to the middle of narrow lanes. False if
 	## there is no way round.
-	func build(field, b) -> bool:
+	## quick: the way round only, not the fastest line (the layout editor).
+	func build(field, b, quick := false) -> bool:
 		ok = false
 		if not b.has_start_line:
 			return false
@@ -215,7 +216,8 @@ class RacingLine:
 		points = _resample(path, 0.1)
 		points.remove_at(points.size() - 1)
 		_tighten(field)
-		_optimise(field)
+		if not quick:
+			_optimise(field)
 		_measure()
 		ok = points.size() > 20
 		return ok

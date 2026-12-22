@@ -9,14 +9,17 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const AiDriver = preload("res://scripts/ai_driver.gd")
 const TrackMap = preload("res://scripts/track_map.gd")
+const TrackLoader = preload("res://scripts/track_loader.gd")
+const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
+const LayoutStore = preload("res://scripts/layout_store.gd")
 
 ## "start" ({track, mode, minutes, speed_class, ghost, ai, skill, race_laps,
 ## leaderboard (a website track: laps count for its lap records)}), "leaderboard" (track), "host" (the same, to host an
 ## online room), "prefs" (the choices, to remember), "open_file", "sign_in",
-## "setup", "back".
+## "setup", "back", "layout" ({track, mine}: make or change an outdoor layout).
 signal request(what: String, arg)
 
-const SOURCES := {"local": "Outdoor tracks", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
+const SOURCES := {"local": "Outdoor tracks", "layouts": "Layouts", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
 const DIM := Color(0.62, 0.64, 0.68)
 const FAINT := Color(0.5, 0.53, 0.58)
 const MOST_MINUTES := 60 # of timed practice
@@ -35,6 +38,13 @@ var host_mode := false
 var meeting := false
 
 var _online := {"mine": null, "public": null} # fetched lists (null = not yet)
+## Outdoor layouts, as tracks: your own (here and in your profile) and
+## everyone's Public Layouts (null = not fetched yet).
+var _layouts := {"mine": null, "public": null}
+var _layouts_public := false # which of the two is listed
+var _layouts_loading := ""
+var _layouts_error := ""
+var _pick_layout := "" # its id, as soon as it's listed
 var _shown: Array = [] # tracks in the list, in order
 var _loading := ""
 var _status_text := ""
@@ -47,6 +57,7 @@ var _name: Label
 var _details: Label
 var _map: Control
 var _change: Button
+var _edit_layout: Button
 # Browser
 var _browser: VBoxContainer
 var _sources: PanelContainer
@@ -56,6 +67,8 @@ var _status: Label
 var _sign_in: Button
 var _open_file: Button
 var _refresh: Button
+var _which_layouts: PanelContainer
+var _delete_layout: Button
 var _done: Button
 # Steps
 var _steps: HBoxContainer
@@ -116,11 +129,15 @@ func _build_hero() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	left.add_child(gap)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row := HFlowContainer.new() # (on to a second line rather than widen the page)
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	left.add_child(row)
 	_change = _button("Change track", _toggle_browser, row)
 	_change.icon = UiStyle.icon("list")
+	_edit_layout = _button("", _edit_layout_pressed, row)
+	_edit_layout.name = "edit_layout"
+	_edit_layout.icon = UiStyle.icon("route")
 	# The map, in a dark well.
 	var well := PanelContainer.new()
 	var s := StyleBoxFlat.new()
@@ -163,6 +180,10 @@ func _build_browser() -> void:
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	_browser.add_child(tools)
+	_which_layouts = UiStyle.segmented(["My layouts", "Public Layouts"], func(i: int) -> void:
+		_layouts_public = i == 1
+		refresh())
+	tools.add_child(_which_layouts)
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search by track or creator"
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -170,8 +191,13 @@ func _build_browser() -> void:
 	_search.text_changed.connect(func(_t: String) -> void: _fill_list())
 	tools.add_child(_search)
 	_open_file = _button("Open track file…", func() -> void: request.emit("open_file", null), tools)
-	_refresh = _button("Refresh", func() -> void: _fetch(prefs.source), tools)
+	_refresh = _button("Refresh", func() -> void:
+		if prefs.source == "layouts":
+			_fetch_layouts()
+		else:
+			_fetch(prefs.source), tools)
 	_refresh.icon = UiStyle.icon("refresh")
+	_delete_layout = _button("Delete", _delete_layout_pressed, tools)
 	_sign_in = _button("Sign in…", func() -> void: request.emit("sign_in", null), tools)
 	_sign_in.icon = UiStyle.icon("login")
 	_list = ItemList.new()
@@ -247,7 +273,7 @@ func _build_steps() -> void:
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
 		var label: String = str(info.label).get_slice(" (", 0)
 		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		_two_lines(b, label, "%s · top %d km/h" % ["Front-wheel drive, 17.5T" if info.get("fwd", false) else "%dkV" % int(info.kv), roundi(float(info.maxSpeed) * 3.6)])
+		_two_lines(b, label, "%s · top %d km/h" % ["17.5T front-wheel" if info.get("fwd", false) else "%dkV" % int(info.kv), roundi(float(info.maxSpeed) * 3.6)])
 		col.add_child(b)
 		_class_buttons[c] = b
 
@@ -481,10 +507,17 @@ func refresh() -> void:
 	_start.icon = UiStyle.icon("flag" if host_mode and meeting else ("users" if host_mode else "player-play"))
 	var online: bool = prefs.source in ["mine", "public"]
 	var signed_in: bool = client != null and client.is_signed_in()
-	_search.visible = online
+	var laid: bool = prefs.source == "layouts"
+	_which_layouts.visible = laid
+	UiStyle.segmented_select(_which_layouts, 1 if _layouts_public else 0)
+	_delete_layout.visible = laid and not _layouts_public
+	_delete_layout.text = "Delete"
+	_search.visible = online or laid
 	_open_file.visible = prefs.source == "files"
-	_refresh.visible = online and signed_in
-	_sign_in.visible = online and not signed_in
+	_refresh.visible = (online or laid) and signed_in
+	_sign_in.visible = (online or laid) and not signed_in
+	if laid and _layouts[_layouts_key()] == null and _layouts_loading == "":
+		_fetch_layouts()
 	if online and signed_in and _online[prefs.source] == null and _loading != prefs.source:
 		_fetch(prefs.source)
 	_fill_list()
@@ -494,6 +527,83 @@ func refresh() -> void:
 func clear_online() -> void:
 	_online = {"mine": null, "public": null}
 	_status_text = ""
+	layouts_changed()
+
+
+# --- Layouts for the outdoor tracks -----------------------------------------------------
+
+func _layouts_key() -> String:
+	return "public" if _layouts_public else "mine"
+
+
+## One was saved: list yours again. (Everyone's too: it may be shared.)
+func layouts_changed() -> void:
+	_layouts = {"mine": null, "public": null}
+	_layouts_error = ""
+
+
+## Yours are read from this computer at once, then from your profile; either
+## is only asked for once, until Refresh.
+func _fetch_layouts() -> void:
+	var key := _layouts_key()
+	if key == "mine":
+		_layouts.mine = _as_tracks(LayoutStore.list())
+	_layouts_error = ""
+	if client == null or not client.is_signed_in():
+		_fill_list()
+		return
+	_layouts_loading = key
+	_fill_list()
+	var r: Dictionary = await client.fetch_layouts(key)
+	_layouts_loading = ""
+	_layouts_error = r.error
+	if key == "mine":
+		_layouts.mine = _as_tracks(LayoutStore.merge(r.layouts, client.uid))
+	else:
+		_layouts.public = _as_tracks(r.layouts)
+	if prefs.source == "layouts":
+		refresh()
+
+
+## Your saved layout, picked and ready to race (back from the editor).
+func show_layout(id: String) -> void:
+	_layouts_public = false
+	_browsing = false
+	_search.text = ""
+	_pick_layout = id
+	_set_pref("source", "layouts")
+
+
+## Layouts as tracks to list and drive.
+static func _as_tracks(layouts: Array) -> Array:
+	var bases := {}
+	for t in TrackLoader.outdoor_tracks():
+		bases[OutdoorLayout.track_of(t)] = t
+	return layouts.filter(func(l) -> bool: return bases.has(l.track)).map(func(l) -> Dictionary: return OutdoorLayout.entry(bases[l.track], l))
+
+
+func _edit_layout_pressed() -> void:
+	var t = _selected_track()
+	if t != null:
+		request.emit("layout", {"track": t, "mine": prefs.source == "layouts" and not _layouts_public})
+
+
+func _delete_layout_pressed() -> void:
+	var t = _selected_track()
+	if t == null:
+		return
+	if _delete_layout.text == "Delete":
+		_delete_layout.text = "Really delete it?"
+		return
+	_delete_layout.text = "Delete"
+	_delete_layout.disabled = true
+	var gone: bool = await LayoutStore.delete(t.layout, client)
+	if gone:
+		_layouts.mine = _as_tracks(LayoutStore.list())
+		_layouts.public = null
+	refresh()
+	if not gone:
+		_status.text = "It's in your profile and couldn't be deleted there: sign in and check your connection."
 
 
 func _set_pref(key: String, value) -> void:
@@ -525,6 +635,24 @@ func _fill_list() -> void:
 	if prefs.source == "local":
 		_shown = local_tracks
 		text = "Real outdoor circuits that come with the game. They can't be raced online yet." if host_mode else "Real outdoor circuits that come with the game."
+	elif prefs.source == "layouts":
+		var all = _layouts[_layouts_key()]
+		var q := _search.text.strip_edges().to_lower()
+		for t in (all if all != null else []):
+			if q == "" or str(t.name).to_lower().contains(q) or str(t.owner).to_lower().contains(q):
+				_shown.append(t)
+		if _layouts_loading == _layouts_key():
+			text = "Loading…"
+		elif _layouts_public and not signed_in:
+			text = "Sign in with your rc-track-sim account to drive the layouts other players have shared."
+		elif _layouts_error != "":
+			text = _layouts_error
+		elif all != null and not all.is_empty():
+			text = "%d layout%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
+		else:
+			text = "Nobody has shared a layout yet." if _layouts_public else "None yet: pick Snetterton or Colchester under Outdoor tracks, then press Make a layout."
+		if host_mode:
+			text += "   They can't be raced online yet."
 	elif prefs.source == "files":
 		_shown = designs
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
@@ -546,10 +674,12 @@ func _fill_list() -> void:
 			text += "   " + _status_text
 	for t in _shown:
 		var line := "%s   %s m" % [_track_name(t), _size_text(t)]
-		if prefs.source == "public" and str(t.get("owner", "")) != "":
+		if (prefs.source == "public" or prefs.source == "layouts" and _layouts_public) and str(t.get("owner", "")) != "":
 			line += "   by " + str(t.owner)
 		if t.get("official", false):
 			line += "   ★ official"
+		if prefs.source == "layouts" and not _layouts_public and t.layout.public:
+			line += "   shared"
 		_list.add_item(line)
 	_status.text = text
 	# Keep the selection (same track) or pick the first.
@@ -557,6 +687,12 @@ func _fill_list() -> void:
 	for i in _shown.size():
 		if previous != null and _shown[i] == previous:
 			pick = i
+	if _pick_layout != "" and prefs.source == "layouts":
+		for i in _shown.size():
+			if str(_shown[i].layout.id) == _pick_layout:
+				pick = i
+		if _layouts_loading == "" and not _shown.is_empty():
+			_pick_layout = ""
 	if not _shown.is_empty():
 		_list.select(pick)
 		_list.ensure_current_is_visible()
@@ -588,12 +724,19 @@ func _show_track() -> void:
 		if t.get("official", false):
 			bits.append("★ official" + (" (%s)" % t.club if str(t.get("club", "")) != "" else ""))
 		bits.append(_size_text(t) + " m")
-		if str(t.get("outdoor", "")) != "":
+		if t.get("layout") is Dictionary:
+			var n: int = t.layout.barriers.size()
+			bits.append("%d %s" % [n, OutdoorLayout.piece(t.layout.track, n)])
+		elif str(t.get("outdoor", "")) != "":
 			bits.append("outdoor circuit")
 		else:
 			bits.append("%d pieces" % (t.pieces.size() if t.get("pieces") is Array else 0))
 		_details.text = " · ".join(bits)
 		_map.set_track(t)
+	_edit_layout.visible = OutdoorLayout.track_of(t) != "" and not host_mode
+	_edit_layout.text = "Make a layout" if t == null or not (t.get("layout") is Dictionary) else ("Copy it" if _layouts_public or prefs.source != "layouts" else "Change it")
+	_delete_layout.disabled = t == null
+	_delete_layout.text = "Delete"
 	var browse := _browsing or t == null
 	_browser.visible = browse
 	_steps.visible = not browse

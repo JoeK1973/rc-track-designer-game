@@ -17,6 +17,7 @@
 extends Node
 
 const TrackLoader = preload("res://scripts/track_loader.gd")
+const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 
 signal account_changed
 
@@ -452,6 +453,55 @@ func save_lap_record(track_id: String, track_name: String, speed_class: String, 
 		"trackId": track_id, "trackName": track_name.left(80), "speedClass": speed_class, "uid": uid,
 		"name": driver.left(40), "time": time, "setupName": setup_name.left(60), "from": "game",
 	}, null, ["updatedAt"])
+
+
+## Outdoor track layouts (OutdoorLayout): your own or everyone's public ones,
+## {layouts: Array, error: String}.
+func fetch_layouts(which: String) -> Dictionary:
+	var token := await _token()
+	if token == "":
+		return {"layouts": [], "error": "Sign in to see these layouts."}
+	var body := {"structuredQuery": {
+		"from": [{"collectionId": "outdoorLayouts"}],
+		"where": {"fieldFilter": {"field": {"fieldPath": "ownerId" if which == "mine" else "visibility"}, "op": "EQUAL",
+			"value": {"stringValue": uid if which == "mine" else "public"}}},
+		"limit": 500,
+	}}
+	var r := await _request("https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:runQuery" % project_id,
+		HTTPClient.METHOD_POST, body, "application/json", token)
+	if r.code != 200 or not (r.data is Array):
+		return {"layouts": [], "error": "Couldn't load the layouts (%s)." % ("no connection" if r.code == 0 else str(r.code))}
+	return {"layouts": layouts_from(r.data), "error": ""}
+
+
+## A query's documents as layouts, the newest first.
+static func layouts_from(docs: Array) -> Array:
+	var out: Array = []
+	for d in docs:
+		if not (d is Dictionary) or not (d.get("document") is Dictionary):
+			continue
+		var plain = TrackLoader._from_firestore({"mapValue": {"fields": d.document.get("fields", {})}})
+		var l = OutdoorLayout.clean(plain)
+		if l != null:
+			l["id"] = str(d.document.get("name", "")).get_file()
+			out.append([str(plain.get("updatedAt", "")), l])
+	out.sort_custom(func(a, b) -> bool: return a[0] > b[0])
+	return out.map(func(e) -> Dictionary: return e[1])
+
+
+## Saves one of your layouts to your profile (first: it isn't there yet).
+func save_layout(l: Dictionary, first: bool) -> int:
+	if username == "":
+		await fetch_profile()
+	var fields := {
+		"track": l.track, "name": str(l.name).left(60), "barriers": l.barriers, "ownerId": uid,
+		"ownerUsername": username, "visibility": "public" if l.public else "private",
+	}
+	if not first:
+		var code := await firestore_commit("outdoorLayouts/" + l.id, fields, fields.keys(), ["updatedAt"], true)
+		if code not in [400, 404]: # (deleted from another computer: put it back)
+			return code
+	return await firestore_commit("outdoorLayouts/" + l.id, fields, null, ["createdAt", "updatedAt"], false)
 
 
 ## A stored event back in race_event.gd's shape.

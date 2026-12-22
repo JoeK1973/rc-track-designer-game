@@ -13,6 +13,7 @@ extends RefCounted
 
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
+const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 
 ## Asphalt against the carpet the cars are set up for: 80% grip, enough to
 ## lift into turn 1 and hold full throttle through it. ASPHALT_FRONT shifts the
@@ -39,6 +40,7 @@ var meta: Dictionary = {}
 var dir := ""
 var terrain: Terrain
 var _field_grid := PackedFloat32Array()
+var _layout = null # OutdoorLayout: a player's own barriers instead of the track's
 
 static var _cache := {}
 
@@ -179,6 +181,27 @@ func _load(path: String) -> bool:
 	return true
 
 
+## The same track with a layout's barriers in place of its own (see
+## OutdoorLayout); itself if the layout isn't for this track.
+func with_layout(layout):
+	var l = OutdoorLayout.clean(layout)
+	if l == null or l.track != dir.get_file():
+		return self
+	var t = get_script().new()
+	t.meta = meta.duplicate()
+	t.meta["colliders"] = meta.get("colliders", []).filter(func(c) -> bool: return not OutdoorLayout.is_loose(c))
+	t.dir = dir
+	t.terrain = terrain
+	t._field_grid = OutdoorLayout.field(l.track, l.barriers).grid
+	t._layout = l
+	return t
+
+
+## The layout's barriers, for the world (null without one). scenery: scene()'s.
+func layout_barriers(scenery: Node):
+	return OutdoorLayout.build(_layout.track, _layout.barriers, terrain, scenery) if _layout != null and not _layout.barriers.is_empty() else null
+
+
 ## The track's entry for menus and _build_world (TrackLoader's shape, plus
 ## "outdoor": the path of its track.json and "outline" for maps).
 static func entry(path: String, data: Dictionary) -> Dictionary:
@@ -213,6 +236,8 @@ func built() -> TrackGeometry.Built:
 	var segs := PackedFloat64Array()
 	for c in meta.get("colliders", []):
 		segs.append_array(PackedFloat64Array([float(c[0]), float(c[1]), float(c[2]), float(c[3]), float(c[4])]))
+	if _layout != null:
+		segs.append_array(OutdoorLayout.colliders(_layout.track, _layout.barriers))
 	b.segments = segs
 	var sl: Dictionary = meta.start_line
 	b.has_start_line = true
@@ -263,6 +288,11 @@ func scene() -> Node3D:
 	node.scale = Vector3(s, s, s)
 	node.position = Vector3(float(o.glb_offset[0]), float(o.glb_offset[1]), float(o.glb_offset[2]))
 	_matt_leaves(node)
+	if _layout != null:
+		for n in OutdoorLayout.TRACKS[_layout.track].nodes:
+			var own := node.find_child(n, true, false) as Node3D
+			if own != null:
+				own.visible = false
 	return node
 
 
