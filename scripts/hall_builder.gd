@@ -37,6 +37,14 @@ const PIPE_CORNER := 0.011
 const PIPE_WOOD := 0.092
 ## The tape texture covers once round the beam and 0.3 m along it.
 const TAPE_TILE := 0.3
+## A curve: two flat strips of flexible PVC on edge, one each side of a wooden
+## dowel at each end, which slides into the next piece and is taped there.
+const STRIP_OUT := 0.03 # from the middle to a strip's outside
+const STRIP_THICK := 0.003
+const STRIP_H := 0.047
+const DOWEL_H := 0.044
+const DOWEL_LONG := 0.07
+const CURVE_TAPE := 0.045 # how far the tape reaches, each way from the join
 
 const TEX := "res://assets/textures/"
 ## Render layer for the roof, lamps and basketball hoops, which the top-down
@@ -547,28 +555,7 @@ func _build_barriers(pipes: Array) -> void:
 			woggle.scale = Vector3(TrackGeometry.OVAL_LOOP_RADIUS * 1.15, 1, TrackGeometry.OVAL_LOOP_RADIUS)
 			hall.add_child(woggle)
 
-	# Curves: one beam each, bent along its line, its ends like a straight's.
-	for pts: PackedVector2Array in curves:
-		var first := (pts[0] - pts[1]).normalized()
-		var last := (pts[-1] - pts[-2]).normalized()
-		for along in [0.09, -0.09]:
-			var p: Vector2 = pts[0] - first * along if along > 0.0 else pts[-1] + last * along
-			fixings.append(Transform3D(Basis.IDENTITY, Vector3(p.x, BEAM_H + 0.0008, p.y)))
-		var start := pts[0] + first * _extension(ends, pts[0], first)
-		var finish := pts[-1] + last * _extension(ends, pts[-1], last)
-		var mid := (start + finish) / 2.0
-		var local := PackedVector2Array()
-		for p in pts:
-			local.append(p - mid)
-		local[0] = start - mid
-		local[-1] = finish - mid
-		var beam := MeshInstance3D.new()
-		var grow := 1.0 if beam_index % 2 == 0 else 1.012
-		beam.mesh = _curved_beam_mesh(local, grow)
-		beam.material_override = barrier_mat
-		beam.position = Vector3(mid.x, 0, mid.y)
-		beam_index += 1
-		hall.add_child(beam)
+	_build_curves(curves, ends, barrier_mat)
 
 	if not fixings.is_empty():
 		var washer := CylinderMesh.new()
@@ -603,53 +590,162 @@ static func _curves(pipes: Array) -> Array:
 	return out
 
 
-## A beam like _beam_mesh's, bent along a line of points on the floor.
-func _curved_beam_mesh(pts: PackedVector2Array, grow: float) -> ArrayMesh:
-	var section := _beam_section(BEAM_W * grow, BEAM_H * grow, BEAM_CORNER)
+## Every curve's strips, dowels and tape: one mesh of each for all of them.
+func _build_curves(curves: Array, ends: Dictionary, barrier_mat: StandardMaterial3D) -> void:
+	if curves.is_empty():
+		return
+	var strips := SurfaceTool.new()
+	var dowels := SurfaceTool.new()
+	var tape := SurfaceTool.new()
+	for st in [strips, dowels, tape]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var counts := [0, 0, 0] # vertices so far in each
+	var joins := 0
+	for pts: PackedVector2Array in curves:
+		var line := pts.duplicate()
+		var total := 0.0
+		for i in range(1, pts.size()):
+			total += pts[i].distance_to(pts[i - 1])
+		for end in 2:
+			var from := pts.duplicate()
+			if end == 1:
+				from.reverse()
+			var out := (from[0] - from[1]).normalized()
+			var more := _extension(ends, from[0], out)
+			line[0 if end == 0 else -1] = from[0] + out * more
+			counts[1] = _sweep(dowels, counts[1], _end_of(from, out, more, minf(DOWEL_LONG, total * 0.4)),
+				(STRIP_OUT - STRIP_THICK) * 2.0, DOWEL_H, 0.002)
+			# Taped where it joins another piece: over both when that carries
+			# straight on, else just round this one's end.
+			var joined := false
+			for dir: Vector2 in ends.get(_end_key(from[0]), []):
+				if dir.distance_to(-out) < 1e-4:
+					continue
+				joined = true
+				if dir.dot(out) > 0.985:
+					out = dir
+					more = CURVE_TAPE
+			if joined:
+				# (two curves' tapes can overlap: never quite the same size)
+				var grow := 1.04 if joins % 2 == 0 else 1.055
+				joins += 1
+				counts[2] = _sweep(tape, counts[2], _end_of(from, out, more, minf(CURVE_TAPE, total * 0.3)),
+					BEAM_W * grow, BEAM_H * grow, BEAM_CORNER)
+		counts[0] = _add_strips(strips, counts[0], line)
+	_mesh(hall, strips.commit(), _plain(Color8(0xf2, 0xec, 0xd8), 0.35), Vector3.ZERO)
+	dowels.generate_normals()
+	var wood := StandardMaterial3D.new()
+	wood.albedo_texture = Assets.texture(TEX + "downpipe/pine_diff.jpg")
+	wood.albedo_color = Color8(0xcc, 0xc0, 0xb0)
+	wood.roughness = 0.8
+	_mesh(hall, dowels.commit(), wood, Vector3.ZERO, false)
+	if joins > 0:
+		tape.generate_normals()
+		tape.generate_tangents()
+		var silver := barrier_mat.duplicate() as StandardMaterial3D
+		silver.albedo_color = Color8(0xd6, 0xd8, 0xda)
+		silver.roughness = 0.5
+		_mesh(hall, tape.commit(), silver, Vector3.ZERO, false)
+
+
+## The first `inside` metres of a line, begun `outside` metres before it.
+static func _end_of(pts: PackedVector2Array, out: Vector2, outside: float, inside: float) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	if outside > 0.0:
+		line.append(pts[0] + out * outside)
+	line.append(pts[0])
+	var left := inside
+	for i in range(1, pts.size()):
+		var step := pts[i].distance_to(pts[i - 1])
+		if step >= left:
+			line.append(pts[i - 1].lerp(pts[i], left / step))
+			break
+		line.append(pts[i])
+		left -= step
+	return line
+
+
+## Which way is across a line at each of its points: mitred, so what's drawn
+## along it is as wide between the points as at its ends.
+static func _across(pts: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in pts.size():
+		var before := (pts[k] - pts[k - 1]).normalized() if k > 0 else (pts[1] - pts[0]).normalized()
+		var after := (pts[k + 1] - pts[k]).normalized() if k < pts.size() - 1 else before
+		var u := (before + after).normalized()
+		out.append(Vector2(-u.y, u.x) / maxf(u.dot(before), 0.5))
+	return out
+
+
+## Adds the two strips of a curve. Returns how many vertices there are now.
+static func _add_strips(st: SurfaceTool, base: int, pts: PackedVector2Array) -> int:
+	var across := _across(pts)
+	var last := pts.size() - 1
+	for side in [1.0, -1.0]:
+		var hi: float = STRIP_OUT if side > 0.0 else STRIP_THICK - STRIP_OUT
+		var lo := hi - STRIP_THICK
+		# Its faces, each from one edge to another: [across, up] and which way it looks.
+		for face in [[hi, 0.0, hi, STRIP_H, 1.0], [hi, STRIP_H, lo, STRIP_H, 0.0], [lo, STRIP_H, lo, 0.0, -1.0]]:
+			for k in pts.size():
+				var a := across[k].normalized() * float(face[4])
+				st.set_normal(Vector3(a.x, 0, a.y) if face[4] != 0.0 else Vector3.UP)
+				for e in [0, 2]:
+					var at := pts[k] + across[k] * float(face[e])
+					st.add_vertex(Vector3(at.x, face[e + 1], at.y))
+				if k < last:
+					var p := base + k * 2
+					for v in [p, p + 1, p + 2, p + 1, p + 3, p + 2]:
+						st.add_index(v)
+			base += pts.size() * 2
+		for k in [0, last]:
+			var u := Vector2(across[k].y, -across[k].x) * (-1.0 if k == 0 else 1.0)
+			st.set_normal(Vector3(u.x, 0, u.y))
+			for corner in [[hi, 0.0], [hi, STRIP_H], [lo, STRIP_H], [lo, 0.0]]:
+				var at := pts[k] + across[k] * float(corner[0])
+				st.add_vertex(Vector3(at.x, corner[1], at.y))
+			for v in ([0, 2, 1, 0, 3, 2] if k == 0 else [0, 1, 2, 0, 2, 3]):
+				st.add_index(base + v)
+			base += 4
+	return base
+
+
+## Adds a beam like _beam_mesh's, bent along a line of points on the floor.
+## Returns how many vertices there are now.
+static func _sweep(st: SurfaceTool, base: int, pts: PackedVector2Array, wide: float, high: float, corner: float) -> int:
+	var section := _beam_section(wide, high, corner)
 	var n := section.size()
 	var along := [0.0]
 	for i in range(1, n):
 		along.append(along[i - 1] + (section[i] as Vector2).distance_to(section[i - 1]))
 	var perimeter: float = along[n - 1]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var across := _across(pts)
 	var far := 0.0
-	var rings: Array = [] # [point, across]
 	for k in pts.size():
-		var before := (pts[k] - pts[k - 1]).normalized() if k > 0 else (pts[1] - pts[0]).normalized()
-		var after := (pts[k + 1] - pts[k]).normalized() if k < pts.size() - 1 else before
-		var u := (before + after).normalized()
-		# Mitred, so it's as wide between the points as at its ends.
-		var across := Vector2(-u.y, u.x) / maxf(u.dot(before), 0.5)
-		rings.append([pts[k], across])
 		if k > 0:
 			far += pts[k].distance_to(pts[k - 1])
 		for i in n:
 			var s: Vector2 = section[i]
-			var at := pts[k] + across * s.x
+			var at := pts[k] + across[k] * s.x
 			st.set_uv(Vector2(along[i] / perimeter, far / TAPE_TILE))
 			st.add_vertex(Vector3(at.x, s.y, at.y))
 	for k in pts.size() - 1:
 		for i in n - 1:
-			var p := k * n + i
+			var p := base + k * n + i
 			for v in [p, p + 1, p + n, p + 1, p + n + 1, p + n]:
 				st.add_index(v)
 	for cap in 2:
-		var start := pts.size() * n + cap * (n + 1)
-		var at: Vector2 = rings[-cap][0]
-		var across: Vector2 = rings[-cap][1]
+		var start := base + pts.size() * n + cap * (n + 1)
+		var at := pts[-cap]
 		st.set_uv(Vector2(0.5, 0.0))
-		st.add_vertex(Vector3(at.x, BEAM_H * grow / 2.0, at.y))
+		st.add_vertex(Vector3(at.x, high / 2.0, at.y))
 		for i in n:
 			var s: Vector2 = section[i]
 			st.set_uv(Vector2(0.5 + s.x / BEAM_W, s.y / TAPE_TILE))
-			st.add_vertex(Vector3(at.x + across.x * s.x, s.y, at.y + across.y * s.x))
+			st.add_vertex(Vector3(at.x + across[-cap].x * s.x, s.y, at.y + across[-cap].y * s.x))
 		for i in n - 1:
 			for v in ([start, start + 2 + i, start + 1 + i] if cap == 0 else [start, start + 1 + i, start + 2 + i]):
 				st.add_index(v)
-	st.generate_normals()
-	st.generate_tangents()
-	return st.commit()
+	return base + pts.size() * n + 2 * (n + 1)
 
 
 func _end_key(p: Vector2) -> String:
