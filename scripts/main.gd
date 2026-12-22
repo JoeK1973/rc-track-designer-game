@@ -774,9 +774,10 @@ func _apply_colour() -> void:
 
 
 func _apply_msaa() -> void:
-	get_viewport().msaa_3d = MSAA_MODES[int(settings.msaa)]
+	var mode: Viewport.MSAA = MSAA_MODES[GraphicsQuality.smoothing(int(settings.msaa), settings.quality, in_vr)]
+	get_viewport().msaa_3d = mode
 	if triple != null:
-		triple.set_msaa(MSAA_MODES[int(settings.msaa)])
+		triple.set_msaa(mode)
 
 
 ## Quality, upscaling and foveated rendering, for the screen or the headset.
@@ -786,6 +787,7 @@ func _apply_quality() -> void:
 		views.append_array(triple.views())
 	GraphicsQuality.apply_detail(settings.quality, in_vr, env, sun, views)
 	GraphicsQuality.apply_upscaling(settings.upscaling, in_vr, views)
+	_apply_msaa() # (which can depend on the quality)
 	_apply_foveation()
 	if car_visual != null:
 		car_visual.set_detail(_own_car_detailed())

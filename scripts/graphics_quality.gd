@@ -10,8 +10,7 @@ const LEVELS := ["low", "medium", "high", "ultra"]
 ## far); soft: shadow edge filter (RenderingServer.ShadowQuality); ssao: its
 ## quality (RenderingServer.EnvironmentSSAOQuality), -1 off; lod: pixels a
 ## simplified mesh may be out by.
-## (Godot 4.8's contact shadows stay off: they can draw dark stripes over the
-## floor once the picture's buffers have been rebuilt.)
+## (Godot's contact shadows stay off: they add very little here.)
 const DETAIL := {
 	"low": {"shadow": 2048, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": -1, "lod": 3.0, "glow": false},
@@ -56,6 +55,17 @@ static func apply_detail(level: String, in_vr: bool, env: Environment, sun: Dire
 		RenderingServer.environment_set_ssao_quality(ssao, in_vr or level != "ultra", 0.5, 1 if in_vr else 2, 50.0, 300.0)
 	for v: Viewport in views:
 		v.mesh_lod_threshold = d.lod
+
+
+## The edge smoothing (MSAA) to use for the one chosen. On AMD cards under
+## Vulkan, 2x can leave the depth picture corrupt in 8 x 4 pixel blocks, and
+## the contact shading (SSAO) then draws stripes over floors and walls. 4x never
+## does, and costs 0.1 to 0.2 ms on a monitor. Medium's shading hardly shows it,
+## and the headset, where it would cost more, keeps what was chosen.
+static func smoothing(chosen: int, level: String, in_vr: bool, driver := RenderingServer.get_current_rendering_driver_name(), vendor := RenderingServer.get_video_adapter_vendor()) -> int:
+	if chosen == 2 and not in_vr and level in ["high", "ultra"] and driver == "vulkan" and (vendor.contains("AMD") or vendor.contains("ATI")):
+		return 4
+	return chosen
 
 
 ## Never in VR: the headset has its own resolution setting.
