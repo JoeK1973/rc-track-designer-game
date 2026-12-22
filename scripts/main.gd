@@ -263,6 +263,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"triple": false, "triple_bezel": 0.0, "triple_angle": 45.0, "triple_fov": 0.0, "triple_rostrum": "follow",
 	"auto_update": true, # check GitHub for a new version at start-up (scripts/boot.gd)
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
+	"frontie_livery": "blaze", # and the same for the front-wheel drive car, which has a different layout
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -538,6 +539,10 @@ func _load_settings() -> void:
 			settings.auto_update = data.auto_update
 		if data.get("livery") is String and (data.livery in Liveries.STOCK or Liveries.is_custom(data.livery)):
 			settings.livery = data.livery
+			if data.livery in Liveries.STOCK: # (it used to be both cars')
+				settings.frontie_livery = data.livery
+		if data.get("frontie_livery") is String and Liveries.fits(data.frontie_livery, true):
+			settings.frontie_livery = data.frontie_livery
 		if data.get("triple_rostrum") in ["follow", "track"]:
 			settings.triple_rostrum = data.triple_rostrum
 		for k in TRIPLE_LIMITS:
@@ -1341,6 +1346,11 @@ func _place_vr_panel() -> void:
 
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
+## The livery of the car you're driving: each of the two has its own.
+func _my_livery() -> String:
+	return settings.frontie_livery if CarPhysics.is_fwd(speed_class) else settings.livery
+
+
 func _open_livery_viewer() -> void:
 	if livery_viewer != null or in_vr:
 		return
@@ -1348,8 +1358,9 @@ func _open_livery_viewer() -> void:
 	layer.layer = 60
 	add_child(layer)
 	livery_viewer = LiveryViewer.new()
-	livery_viewer.current = settings.livery
-	livery_viewer.chosen.connect(func(id: String) -> void: _on_menu_action("livery", id))
+	livery_viewer.fwd = CarPhysics.is_fwd(speed_class)
+	livery_viewer.currents = {false: settings.livery, true: settings.frontie_livery}
+	livery_viewer.chosen.connect(func(id: String, frontie: bool) -> void: _on_menu_action("frontie_livery" if frontie else "livery", id))
 	livery_viewer.closed.connect(func() -> void:
 		layer.queue_free()
 		livery_viewer = null
@@ -1446,10 +1457,10 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery":
-			settings.livery = str(arg)
+		"livery", "frontie_livery":
+			settings[what] = str(arg)
 			if car_visual != null:
-				car_visual.set_livery(settings.livery)
+				car_visual.set_livery(_my_livery())
 			_save_settings()
 		"triple_rostrum":
 			settings.triple_rostrum = "track" if arg == "track" else "follow"
@@ -1549,6 +1560,8 @@ func _on_menu_action(what: String, arg) -> void:
 			_quit()
 		"online_host":
 			_host_room(arg)
+		"online_change_track":
+			_change_room_track(arg)
 		"online_join":
 			_join_room(str(arg))
 		"online_leave":
@@ -1825,7 +1838,7 @@ func _build_world(track: Dictionary) -> void:
 
 	car_visual = CarVisual.new()
 	car_visual.hi_detail = _own_car_detailed()
-	car_visual.livery = settings.livery
+	car_visual.livery = _my_livery()
 	car_visual.fwd = CarPhysics.is_fwd(speed_class)
 	world.add_child(car_visual)
 
@@ -1958,7 +1971,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 
 	car_visual = CarVisual.new()
 	car_visual.hi_detail = _own_car_detailed()
-	car_visual.livery = settings.livery
+	car_visual.livery = _my_livery()
 	car_visual.fwd = CarPhysics.is_fwd(speed_class)
 	world.add_child(car_visual)
 
@@ -2287,6 +2300,8 @@ func _process(delta: float) -> void:
 	view_heading = car.heading if jumped else prev_heading + (car.heading - prev_heading) * alpha
 	if car_visual != null:
 		car_visual.set_fwd(CarPhysics.is_fwd(speed_class))
+		if car_visual.asked_livery() != _my_livery():
+			car_visual.set_livery(_my_livery())
 		car_visual.visible = not watching
 		# The body as the physics has it: pitch, roll, airborne, upside down.
 		var origin := CarPhysics.view_origin(car)
@@ -2871,7 +2886,7 @@ func _update_people(dt: float) -> void:
 		if car_visual != null and car_visual.visible:
 			targets.append(car_visual.position)
 			if not up_there: # seen from elsewhere, you're there too
-				cars.append({"key": "you", "livery": str(settings.livery), "at": car_visual.position})
+				cars.append({"key": "you", "livery": _my_livery(), "at": car_visual.position})
 	people.update(dt, cars, stand if up_there else null, _stand_limit(), targets, _watch_point())
 
 
@@ -3582,7 +3597,7 @@ func _join_room(raw: String) -> void:
 func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> void:
 	online = OnlineRace.new()
 	# Other players see a custom livery as the stock blue one (for now).
-	online.livery = settings.livery if settings.livery in Liveries.STOCK else "blaze"
+	online.livery = _my_livery() if _my_livery() in Liveries.STOCK else "blaze"
 	add_child(online)
 	online.setup(conn, client.uid, my_name, _room_track(track))
 	online.race_start.connect(_on_race_start)
@@ -3595,6 +3610,12 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	online.practice_start.connect(_on_practice_start)
 	online.changed.connect(_on_online_changed)
 	online.event_save.connect(_save_event)
+	online.track_changed.connect(func(raw: Dictionary) -> void:
+		var moved = TrackLoader.normalise(raw)
+		if moved == null:
+			online.message = "The new track couldn't be read. Leave the room and join it again."
+			return
+		_move_room(moved))
 	_last_phase = online.phase
 	menu.set_online_busy(false)
 	menu.set_online(online)
@@ -3611,6 +3632,48 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	last_lap = null
 	best_lap = null
 	_begin_laps("Online practice")
+
+
+## Host: everyone in the room to another track (cfg: as _host_room's).
+func _change_room_track(cfg: Dictionary) -> void:
+	if online == null or not online.is_host():
+		return
+	if str(cfg.track.get("outdoor", "")) != "":
+		_toast("Outdoor tracks can't be raced online yet")
+		return
+	menu.back() # from the track list to the room
+	var room := online
+	var err: String = await room.change_track(_room_track(cfg.track))
+	if online != room: # (left it meanwhile)
+		return
+	if err != "":
+		_toast(err)
+		return
+	speed_class = cfg.speed_class
+	session.speed_class = speed_class
+	_move_room(cfg.track)
+
+
+## The room we're in is on this track now.
+func _move_room(track: Dictionary) -> void:
+	online.track = _room_track(track)
+	online.livery = _my_livery() if _my_livery() in Liveries.STOCK else "blaze"
+	_end_recording()
+	last_replay = {}
+	race.active = false
+	_was_practice = false
+	session.track = track
+	for id in remotes.keys():
+		_free_remote(id)
+	if track != current_track:
+		_build_world(track)
+	_reset_car()
+	laps = 0
+	last_lap = null
+	best_lap = null
+	_begin_laps("Online practice")
+	_toast("The room has moved to %s" % online.track.name)
+	menu.set_online(online)
 
 
 func _leave_room() -> void:
@@ -4480,9 +4543,9 @@ func _begin_recording() -> void:
 		for id in ids:
 			if online.players.has(id):
 				var p: Dictionary = online.players[id]
-				_rec_cars.append({"id": id, "car": online._car_number(id), "name": str(p.name), "livery": settings.livery if id == online.self_id else str(p.livery), "you": id == online.self_id})
+				_rec_cars.append({"id": id, "car": online._car_number(id), "name": str(p.name), "livery": _my_livery() if id == online.self_id else str(p.livery), "you": id == online.self_id})
 	else:
-		_rec_cars.append({"id": "1", "car": 1, "name": _driver_name() if client.is_signed_in() else "You", "livery": settings.livery, "you": true})
+		_rec_cars.append({"id": "1", "car": 1, "name": _driver_name() if client.is_signed_in() else "You", "livery": _my_livery(), "you": true})
 		for i in ai_cars.size():
 			_rec_cars.append({"id": str(i + 2), "car": i + 2, "name": ai_cars[i].name, "livery": ai_cars[i].livery, "you": false})
 		if session_mode == "timed":

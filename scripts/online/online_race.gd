@@ -37,6 +37,8 @@ signal practice_start(slot: int, count: int)
 signal changed
 ## Host: the event reached a point worth saving (after qualifying, at the end).
 signal event_save
+## Guest: the host has moved the room to another track (as the room holds it).
+signal track_changed(room_track: Dictionary)
 
 const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
@@ -73,7 +75,8 @@ var fwd := false
 var track: Dictionary = {}
 
 ## id -> {id, name, livery, index, ready (null: their version can't say), out
-## (left out of the next race, not an event's, for not being ready)}
+## (left out of the next race, not an event's, for not being ready), at (how
+## many track changes they've followed; null: their version can't)}
 var players := {}
 ## The next race is wanted, but is waiting for drivers who aren't ready.
 var waiting := false
@@ -127,6 +130,11 @@ var _removed := false
 var _practice_order: Array = [] # host: the last practice's drivers, fastest first
 var _result_order: Array = [] # host: the last race's, in finishing order
 var _last_grid: Array = [] # host: the race being run
+## How many times the host has changed the track: the room's count, and ours.
+var room_track_no := 0
+var track_no := 0
+var changing_track := false # host: saving the change
+var _fetching := 0 # guest: the change being fetched
 
 
 func setup(conn: RoomConnection, my_id: String, my_name: String, room_track: Dictionary) -> void:
@@ -144,7 +152,7 @@ func setup(conn: RoomConnection, my_id: String, my_name: String, room_track: Dic
 		changed.emit())
 	conn.status.connect(_on_status)
 	if conn.role == "host":
-		players[self_id] = {"id": self_id, "name": self_name, "livery": livery, "index": conn.assign_index(self_id), "ready": false, "out": false}
+		players[self_id] = {"id": self_id, "name": self_name, "livery": livery, "index": conn.assign_index(self_id), "ready": false, "out": false, "at": 0}
 		_publish_roster()
 
 
@@ -189,7 +197,7 @@ func _on_open(_peer_id: String) -> void:
 	if not is_host():
 		connected = true
 		message = ""
-		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false})
+		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true})
 		_ping()
 		changed.emit()
 
@@ -231,8 +239,12 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			var lv := str(msg.get("livery", "blaze"))
 			players[from_id] = {"id": from_id, "name": str(msg.get("name", "Driver")).substr(0, 24),
 				"livery": lv if lv in LIVERY_IDS else "blaze", "index": connection.assign_index(from_id),
-				"ready": false if msg.get("ready") is bool else null, "out": false}
+				"ready": false if msg.get("ready") is bool else null, "out": false,
+				"at": (-1 if room_track_no > 0 else 0) if msg.get("tracks") == true else null}
 			_publish_roster()
+			if room_track_no > 0:
+				# (they may have read the room just before it changed)
+				connection.send_control({"t": "track", "n": room_track_no}, from_id)
 			if event != null:
 				_sync_entries()
 				_publish_event()
@@ -247,7 +259,8 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				if p is Dictionary:
 					var entry := {"id": str(p.get("id", "")), "name": str(p.get("name", "Driver")),
 						"livery": str(p.get("livery", "blaze")), "index": int(p.get("index", 0)),
-						"ready": p.get("ready") if p.get("ready") is bool else null, "out": p.get("out") == true}
+						"ready": p.get("ready") if p.get("ready") is bool else null, "out": p.get("out") == true,
+						"at": int(p.at) if p.get("at") is float or p.get("at") is int else null}
 					players[entry.id] = entry
 					entries.append(entry)
 			connection.set_indices(entries)
@@ -255,11 +268,19 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			if n > 0:
 				laps = n
 			waiting = msg.get("waiting") == true
+			room_track_no = int(msg.trackNo) if msg.get("trackNo") is float else 0
 			race_minutes = int(msg.minutes) if msg.get("minutes") is float else 0
 			changed.emit()
 		"ready":
 			if host:
 				_mark_ready(from_id, msg.get("on") == true)
+		"track":
+			if not host and msg.get("n") is float:
+				_follow_track(int(msg.n))
+		"on_track":
+			if host and players.has(from_id) and msg.get("n") is float:
+				players[from_id].at = int(msg.n)
+				_publish_roster()
 		"practice":
 			if not host:
 				_on_practice(msg)
@@ -360,7 +381,92 @@ func _on_state(from_id: String, packet: PackedByteArray) -> void:
 # --- host actions ---------------------------------------------------------------------
 
 func _publish_roster() -> void:
-	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "minutes": race_minutes, "waiting": waiting})
+	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "minutes": race_minutes, "waiting": waiting, "trackNo": room_track_no})
+	changed.emit()
+
+
+# --- another track ----------------------------------------------------------------------
+
+## Is this player still loading the track the room has moved to?
+func is_loading(p: Dictionary) -> bool:
+	return p.get("at") is int and int(p.at) != room_track_no
+
+
+## Why the host can't change the track just now ("" when they can).
+func cant_change_track() -> String:
+	if not is_host() or event != null:
+		return "The track can't be changed during a race meeting."
+	if _busy():
+		return "Stop the race first."
+	if changing_track:
+		return "Changing the track…"
+	var old: Array = sorted_players().filter(func(p) -> bool: return p.at == null).map(func(p) -> String: return str(p.name))
+	if not old.is_empty():
+		return "%s would be left behind on this track: an older version of the game can't follow." % " and ".join(old)
+	return ""
+
+
+## Host: moves everyone to another track. Returns "" or what went wrong; our own
+## car is for the caller to move.
+func change_track(to: Dictionary) -> String:
+	var why := cant_change_track()
+	if why != "":
+		return why
+	changing_track = true
+	waiting = false
+	_publish_roster()
+	var saved: bool = await connection.change_track(to)
+	changing_track = false
+	if not saved:
+		changed.emit()
+		return "Couldn't change the track: check your connection and try again."
+	if phase == "results":
+		back_to_lobby()
+	track = to
+	room_track_no += 1
+	track_no = room_track_no
+	practice = null
+	_practice_order = []
+	_samples.clear()
+	for p in players.values():
+		if p.ready is bool:
+			p.ready = false
+		p.out = false
+	players[self_id].at = track_no
+	connection.send_control({"t": "track", "n": room_track_no})
+	_publish_roster()
+	return ""
+
+
+## Guest: the room's track has changed: fetches it, and says when we're on it.
+func _follow_track(n: int) -> void:
+	if n <= track_no or n == _fetching:
+		return
+	_fetching = n
+	practice = null
+	waiting = false
+	_samples.clear()
+	message = "The host has changed the track: loading it…"
+	changed.emit()
+	for attempt in 4:
+		var room = await connection.load_room(connection.code)
+		if _fetching != n or connection.closed: # (changed again meanwhile, or we've left)
+			return
+		if room != null and room.track is Dictionary and not room.track.is_empty():
+			_fetching = 0
+			track_no = n
+			message = ""
+			# (someone who joined just after a change has it already)
+			var had: bool = JSON.stringify(room.track) == JSON.stringify(connection.room_info.get("track"))
+			connection.room_info = room
+			if not had:
+				track_changed.emit(room.track)
+			connection.send_control({"t": "on_track", "n": n})
+			changed.emit()
+			return
+		await get_tree().create_timer(1.5).timeout
+	_fetching = 0
+	message = "Couldn't load the new track. Leave the room and join it again."
 	changed.emit()
 
 
@@ -439,7 +545,7 @@ func practice_left() -> float:
 
 ## Host: everyone to the start, and the clock runs from now.
 func start_practice() -> void:
-	if not is_host() or event != null or _busy():
+	if not is_host() or event != null or _busy() or changing_track:
 		return
 	if phase != "lobby":
 		back_to_lobby()
@@ -552,7 +658,7 @@ func wait_text() -> String:
 ## Are we asked whether we're ready? (Left out of a race, saying so gets us back in.)
 func asks_ready() -> bool:
 	var me = players.get(self_id)
-	if _busy() or me == null or not me.ready is bool:
+	if _busy() or me == null or not me.ready is bool or is_loading(me):
 		return false
 	return due_drivers().has(self_id) if event != null else players.size() > 1
 
@@ -577,7 +683,7 @@ func _mark_ready(id: String, on: bool) -> void:
 	var player = players.get(id)
 	if player == null or _busy():
 		return
-	player.ready = on
+	player.ready = on and not is_loading(player)
 	if on:
 		player.out = false
 	_publish_roster()
@@ -586,7 +692,7 @@ func _mark_ready(id: String, on: bool) -> void:
 
 ## Host: starts the race, once everyone in it is ready.
 func ask_to_start() -> void:
-	if not is_host() or _busy() or event != null:
+	if not is_host() or _busy() or event != null or changing_track:
 		return
 	waiting = true
 	if not players[self_id].out:
@@ -1028,7 +1134,7 @@ func _name_of(id: String) -> String:
 
 ## Starts setting up an event with everyone in the room.
 func create_event(config: Dictionary = {}) -> void:
-	if not is_host() or event != null:
+	if not is_host() or event != null or changing_track:
 		return
 	end_practice()
 	practice = null

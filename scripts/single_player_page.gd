@@ -15,7 +15,7 @@ const LayoutStore = preload("res://scripts/layout_store.gd")
 
 ## "start" ({track, mode, minutes, speed_class, ghost, ai, skill, race_laps,
 ## leaderboard (a website track: laps count for its lap records)}), "leaderboard" (track), "host" (the same, to host an
-## online room), "prefs" (the choices, to remember), "open_file", "sign_in",
+## online room), "change_track" (the same, for the room we're hosting), "prefs" (the choices, to remember), "open_file", "sign_in",
 ## "setup", "back", "layout" ({track, mine}: make or change an outdoor layout).
 signal request(what: String, arg)
 
@@ -36,6 +36,8 @@ var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "c
 var host_mode := false
 ## ... for a race meeting: hosting opens straight into the meeting setup.
 var meeting := false
+## ... for the room we're already hosting, which moves to it.
+var changing := false
 
 var _online := {"mine": null, "public": null} # fetched lists (null = not yet)
 ## Outdoor layouts, as tracks: your own (here and in your profile) and
@@ -483,7 +485,7 @@ func _step_list(key: String, values: Array, dir: int) -> void:
 func refresh() -> void:
 	if not is_node_ready():
 		return
-	UiStyle.set_title(_top, ("Race meeting: pick the track" if meeting else "Host a room: pick the track") if host_mode else "Single player")
+	UiStyle.set_title(_top, ("Race meeting: pick the track" if meeting else ("Move the room: pick the track" if changing else "Host a room: pick the track")) if host_mode else "Single player")
 	UiStyle.segmented_select(_sources, SOURCES.keys().find(prefs.source))
 	for key in _mode_buttons:
 		_mode_buttons[key].set_pressed_no_signal(key == prefs.mode)
@@ -503,7 +505,7 @@ func refresh() -> void:
 	_minutes.set_value_no_signal(int(prefs.minutes))
 	_ghost.set_pressed_no_signal(bool(prefs.ghost))
 	UiStyle.segmented_select(_skill, AiDriver.SKILLS.keys().find(prefs.skill))
-	_start.text = ("Open the meeting" if meeting else "Host room") if host_mode else ("Race" if racing else "Drive")
+	_start.text = ("Open the meeting" if meeting else ("Move the room here" if changing else "Host room")) if host_mode else ("Race" if racing else "Drive")
 	_start.icon = UiStyle.icon("flag" if host_mode and meeting else ("users" if host_mode else "player-play"))
 	var online: bool = prefs.source in ["mine", "public"]
 	var signed_in: bool = client != null and client.is_signed_in()
@@ -759,6 +761,6 @@ func _start_pressed() -> void:
 	if t == null:
 		return
 	_minutes.apply() # a number typed but not entered yet
-	request.emit("host" if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": prefs.speed_class, "meeting": host_mode and meeting,
+	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": prefs.speed_class, "meeting": host_mode and meeting,
 		"leaderboard": prefs.source in ["mine", "public"] and str(t.get("id", "")) != "",
 		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps)})

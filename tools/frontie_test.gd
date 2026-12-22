@@ -2,6 +2,7 @@
 ##   godot --headless --path . --script res://tools/frontie_test.gd
 extends SceneTree
 
+const Liveries = preload("res://scripts/liveries.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
@@ -79,6 +80,29 @@ func _run() -> void:
 		car.set_detail(false)
 		await process_frame
 		_check(car.get_child_count() == count + 1 and is_instance_valid(tag) and car.livery == "scarlet", "back to the touring car, with nothing left over")
+	car.set_fwd(true)
+	car.set_detail(true)
+	await process_frame
+	_check(car._chassis.size() == 7 and car._steer_link != null, "it has its own chassis under the detailed body (%d parts)" % car._chassis.size())
+	car.pose_wheels(0.3, 0.0)
+	_check(absf(car._steer_link.position.z) > 0.003, "whose steering follows the wheels")
+
+	# Painted designs: each car's own.
+	_check(Liveries.folder().ends_with("frontie_test_liveries"), "(run with -- --liveries-dir=<somewhere>/frontie_test_liveries)")
+	if Liveries.folder().ends_with("frontie_test_liveries"):
+		var to := Liveries.install_template(true)
+		_check(to.ends_with("Frontie/Template"), "the template goes in its folder")
+		var psd := FileAccess.get_file_as_bytes(to.path_join("Frontie template.psd"))
+		_check(psd.size() > 1000000 and psd.slice(0, 4).get_string_from_ascii() == "8BPS", "unpacked, a Photoshop file (%d MB)" % (psd.size() / 1000000))
+		var id := "custom:Frontie/Template/Painted frontie.png"
+		_check(Liveries.list_custom().any(func(c) -> bool: return c.id == id), "the painted example is listed")
+		_check(Liveries.fits(id, true) and not Liveries.fits(id, false) and Liveries.fits("custom:mine.png", false) and not Liveries.fits("custom:mine.png", true), "and fits only the frontie")
+		car.set_livery(id)
+		_check(car.livery == id and car._body_material.albedo_texture == Liveries.texture(id), "the frontie wears it")
+		car.set_fwd(false)
+		await process_frame
+		_check(car.livery == "blaze", "the touring car doesn't")
+		_check(Liveries.guide_texture(true) != null and Liveries.guide_texture(true).get_width() == 4096, "the guide's there")
 	car.queue_free()
 	await process_frame
 	print("FAILED %d" % failed if failed else "all passed")

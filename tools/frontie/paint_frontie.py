@@ -58,6 +58,12 @@ def text(img, s, centre, height, view, colour, tilt=0):
 def over(img, colour, m): return img*(1-m[..., None]) + np.array(colour, np.float32)*m[..., None]
 
 DARK, WHITE = (.03, .032, .038), (.93, .94, .95)
+# windows, lights and trim, from the bottom up
+FITTINGS = ((black, DARK), (trim, (.012, .012, .014)), (glass, (.045, .052, .062)), (grille, (.02, .02, .022)), (vents, DARK), (lamp, (.62, .66, .70)), (tail, (.55, .02, .025)), (pins, (.75, .76, .78)))
+def shading():
+    """panel lines and creases, from the shape's own shading: 1 where it's plain"""
+    a = cv2.GaussianBlur(AO, (0, 0), .8); k = np.clip(a/np.maximum(cv2.GaussianBlur(AO, (0, 0), 24), .05), 0, 1)
+    return (.35+.65*np.clip(k*1.15, 0, 1))*(.72+.28*np.clip(AO*1.2, 0, 1))
 def paint(base, second):
     c = np.ones((N, N, 3), np.float32)*np.array(base, np.float32)
     # a white flash sweeping up from behind the front wheels to the roof's tail, with a dark pinstripe
@@ -72,11 +78,10 @@ def paint(base, second):
         u = .205+.491 if v == "left" else .491-.205; c = text(c, "APEX RC", (u, .160), .014, v, DARK, .25)
     c = text(c, "KERB & CO", (.246, .164), .017, "back", DARK)
     c = over(c, DARK, IN["wing"].astype(np.float32))
-    for m, k in ((black, DARK), (trim, (.012, .012, .014)), (glass, (.045, .052, .062)), (grille, (.02, .02, .022)), (vents, DARK), (lamp, (.62, .66, .70)), (tail, (.55, .02, .025)), (pins, (.75, .76, .78))): c = over(c, k, m)
-    # panel lines and creases, from the shape's own shading
-    a = cv2.GaussianBlur(AO, (0, 0), .8); k = np.clip(a/np.maximum(cv2.GaussianBlur(AO, (0, 0), 24), .05), 0, 1)
-    return np.clip(c*(.35+.65*np.clip(k*1.15, 0, 1))[..., None]*(.72+.28*np.clip(AO*1.2, 0, 1))[..., None], 0, 1)
+    for m, k in FITTINGS: c = over(c, k, m)
+    return np.clip(c*shading()[..., None], 0, 1)
 
 RGB = lambda h: tuple(int(h[i:i+2], 16)/255 for i in (1, 3, 5))
-for name, base, second in (("blaze", "#1f56d1", "#eef0f2"), ("venom", "#2bbd3e", "#eef0f2"), ("silver", "#aeb4bb", "#2b2f36"), ("scarlet", "#d91f26", "#eef0f2"), ("sunburst", "#ffc412", "#eef0f2")):
+STOCK = (("blaze", "#1f56d1", "#eef0f2"), ("venom", "#2bbd3e", "#eef0f2"), ("silver", "#aeb4bb", "#2b2f36"), ("scarlet", "#d91f26", "#eef0f2"), ("sunburst", "#ffc412", "#eef0f2"))
+for name, base, second in STOCK if __name__ == "__main__" else ():     # (make_template.py borrows the shapes)
     Image.fromarray((paint(RGB(base), RGB(second))*255+.5).astype(np.uint8)).save(f"{OUT}/frontie_{name}.jpg", quality=90)

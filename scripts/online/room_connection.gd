@@ -148,6 +148,12 @@ func host(firebase, host_name: String, track: Dictionary) -> String:
 	return ""
 
 
+## Host: the room is on another track from now on (one write; whoever joins
+## later reads it as they do). False: it couldn't be saved.
+func change_track(track: Dictionary) -> bool:
+	return await client.firestore_write("rooms/" + code, {"track": track}, ["track"]) == 200
+
+
 ## Joins a room as a guest. "" or an error.
 func join(firebase, room_code: String, my_name: String) -> String:
 	client = firebase

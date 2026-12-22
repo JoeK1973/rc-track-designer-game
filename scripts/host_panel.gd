@@ -10,6 +10,9 @@ const DIM := Color(0.62, 0.64, 0.68)
 const GRIDS := [["room", "Room order"], ["practice", "Practice times"], ["result", "Last result"],
 	["reversed", "Last result, reversed"], ["random", "Random"]]
 
+## The host wants to pick another track.
+signal change_track
+
 var race # OnlineRace
 var racing := true # the next thing is a race (or a practice)
 var _key := ""
@@ -74,7 +77,7 @@ func refresh() -> void:
 	visible = race != null and race.is_host() and race.event == null
 	if not visible:
 		return
-	var key := JSON.stringify([race.phase, race.waiting, race.laps, race.race_minutes, race.grid_by, race.practice_minutes, race.practice_on(), racing])
+	var key := JSON.stringify([race.phase, race.waiting, race.laps, race.race_minutes, race.grid_by, race.practice_minutes, race.practice_on(), racing, race.track.get("name", ""), race.cant_change_track()])
 	if key == _key:
 		return
 	_key = key
@@ -118,6 +121,7 @@ func _before() -> void:
 		second.add_child(pick)
 		_gap(second)
 		_start(second)
+		_track_row()
 		return
 	_stepper("practice", race.PRACTICE_OPTIONS, race.practice_minutes, "min", race.set_practice_minutes, top)
 	var under := _row()
@@ -125,6 +129,24 @@ func _before() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start(under)
+	_track_row()
+
+
+## Where the room is, and the way to somewhere else.
+func _track_row() -> void:
+	var r := _row()
+	var why: String = race.cant_change_track()
+	_label("Track", r)
+	var called := str(race.track.get("name", "")).strip_edges()
+	var l := _label(why if why != "" else (called if called != "" else "an unnamed track"), r, 17 if why != "" else 20, DIM if why != "" else Color(0.92, 0.92, 0.92))
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if why != "":
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		l.clip_text = true
+	var b := _button("change_track", "Change track…", func() -> void: change_track.emit(), r)
+	b.disabled = why != ""
+	b.tooltip_text = "Everyone in the room moves with you"
 
 
 func _start(row: HBoxContainer) -> void:
@@ -147,6 +169,7 @@ func _during() -> void:
 
 
 func _after() -> void:
+	_track_row()
 	var r := _row()
 	_button("lobby", "Back to the lobby", func() -> void: race.back_to_lobby(), r)
 	_gap(r)

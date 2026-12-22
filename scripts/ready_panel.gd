@@ -42,7 +42,9 @@ func _row() -> HBoxContainer:
 	return r
 
 
-static func _state(p: Dictionary) -> String:
+func _state(p: Dictionary) -> String:
+	if race.is_loading(p):
+		return "loading the track…"
 	if p.out:
 		return "sitting this one out"
 	if p.ready is bool:
@@ -66,7 +68,7 @@ func refresh() -> void:
 			times[row.id] = row
 		shown = race.practice.rows.map(func(x) -> String: return x.id).filter(func(id) -> bool: return race.players.has(id)).map(func(id) -> Dictionary: return race.players[id]) \
 			+ shown.filter(func(p) -> bool: return not times.has(p.id))
-	var key := JSON.stringify([shown.map(func(p) -> Array: return [p.id, p.name, p.ready, p.out]), race.waiting, host, race.asks_ready(), race.practice != null, times])
+	var key := JSON.stringify([shown.map(func(p) -> Array: return [p.id, p.name, p.ready, p.out, race.is_loading(p)]), race.waiting, host, race.asks_ready(), race.practice != null, times])
 	if key == _key:
 		return
 	_key = key

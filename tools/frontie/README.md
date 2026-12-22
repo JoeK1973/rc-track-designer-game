@@ -8,6 +8,10 @@ A 17.5T hatchback body for the "Frontie" class, made from a shape-only model
    (about 30,000 triangles) and detailed (about 200,000) bodies, and lays both
    out flat for painting.
 2. `paint_frontie.py` (numpy, Pillow, scipy) paints the five stock liveries.
+3. `make_template.py` (the same, with opencv and psd-tools) makes the painting
+   template and the painted example in `assets/livery_template/frontie/`. Run
+   it again if the shell's layout changes. The `.psd` files are gzipped: the
+   game unpacks them ("Get the template" in the Livery Viewer).
 
 What they make:
 
@@ -19,4 +23,5 @@ What they make:
 
 The nodes `WheelFR/FL/RR/RL` mark the axles, which must match
 `CarSetup.derive().fwd` (`tools/frontie_test.gd` checks it). Painted designs
-made for the touring car don't fit this shell, so it shows Blue blaze instead.
+for this shell go in the `Frontie` folder inside Liveries; the touring car's
+don't fit it, nor its own the touring car (`Liveries.fits`).

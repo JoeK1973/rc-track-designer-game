@@ -336,6 +336,7 @@ func _build_home(p: VBoxContainer) -> void:
 	p.add_child(tiles)
 	_tile(tiles, "Single player", "Open or timed practice", "steering-wheel", "tile_single", func() -> void:
 		_single.host_mode = false
+		_single.changing = false
 		_single.meeting = false
 		_single.refresh()
 		go("single"))
@@ -551,6 +552,8 @@ func _on_single_request(what: String, arg) -> void:
 			_leaderboard.open_for(arg, str(_single.prefs.speed_class))
 		"host":
 			action.emit("online_host", arg)
+		"change_track":
+			action.emit("online_change_track", arg)
 		_:
 			action.emit(what, arg)
 
@@ -609,9 +612,10 @@ func _on_multi_request(what: String, arg) -> void:
 			back()
 		"sign_in":
 			go("signin")
-		"host", "host_meeting":
+		"host", "host_meeting", "change_track":
 			_single.host_mode = true
 			_single.meeting = what == "host_meeting"
+			_single.changing = what == "change_track"
 			_single.refresh()
 			go("single")
 		"event":

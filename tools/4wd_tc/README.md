@@ -19,4 +19,9 @@ lighter ones, with the faces nobody can see left out:
 - `level=table glb`: `assets/models/4wd_tc_table.glb` (about 7,000), on a
   stand on up to three pit tables a track (`scripts/pit_clutter.gd`).
 
+- `frontie level=car glb`: `assets/models/frontie_chassis.glb` (about 19,000),
+  the front-wheel drive car's, under your own Frontie in the same places. It
+  shares most of the parts, with the motor and battery moved forward, one belt
+  to a front differential and nothing driving the back wheels.
+
 The flat parts' outlines are in `PARTS`, near the top of the script.

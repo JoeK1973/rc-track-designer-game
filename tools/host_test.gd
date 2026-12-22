@@ -11,6 +11,8 @@ const MultiplayerPage = preload("res://scripts/multiplayer_page.gd")
 
 
 class FakeConn extends RoomConnection:
+	static var saved := {} # the room's track, as its document has it
+	static var online := true # can it be reached?
 	var peers := {} # id -> OnlineRace
 
 	func send_control(message: Dictionary, to := "") -> void:
@@ -18,6 +20,16 @@ class FakeConn extends RoomConnection:
 		for id in peers.keys():
 			if to == "" or to == id:
 				peers[id].connection.control.emit(self_id, JSON.parse_string(wire))
+
+	func change_track(track: Dictionary) -> bool:
+		await Engine.get_main_loop().process_frame
+		if online:
+			saved = {"track": track}
+		return online
+
+	func load_room(_code: String):
+		await Engine.get_main_loop().process_frame
+		return JSON.parse_string(JSON.stringify(saved)) if online else null
 
 	func send_state(_packet: PackedByteArray) -> void:
 		pass
@@ -222,6 +234,63 @@ func _run() -> void:
 	check("the page changes during the race", words(pages.h).contains("Restart the race") and not words(pages.h).contains("Start race"), words(pages.h))
 	b.call("stop").pressed.emit()
 	check("stopped", everyone(func(r) -> bool: return r.phase == "lobby"))
+
+	# Another track.
+	var moved := {}
+	for id in ["g1", "g2"]:
+		rooms[id].track_changed.connect(func(t: Dictionary) -> void:
+			moved[id] = moved.get(id, []) + [t.name]
+			rooms[id].track = t)
+	h.start_practice()
+	FakeConn.online = false
+	check("no connection: it says so, and stays", (await h.change_track({"name": "Nowhere"})) != "" and h.track.name == "Test" and h.track_no == 0 and not h.changing_track)
+	FakeConn.online = true
+	h.ask_to_start()
+	var asked := []
+	b.call("change_track").pressed.connect(func() -> void: asked.append(1))
+	b.call("change_track").pressed.emit()
+	check("the button's on the page", asked == [1] and not b.call("change_track").disabled)
+	var going := func() -> String: return await h.change_track({"name": "Second"})
+	going.call()
+	h.ask_to_start()
+	h.start_practice()
+	check("nothing starts while it's changing", h.changing_track and not h.waiting and h.phase == "lobby")
+	await process_frame
+	check("the host's moved; the others are loading", h.track.name == "Second" and h.is_loading(h.players.g1) and words(pages.h).contains("loading the track") and h.practice == null, words(pages.h))
+	h.ask_to_start()
+	g1.set_ready(true)
+	check("a race waits for them", h.phase == "lobby" and h.not_ready().size() == 2, h.players)
+	for i in 5:
+		await process_frame
+	check("they follow", moved == {"g1": ["Second"], "g2": ["Second"]} and not h.is_loading(h.players.g1) and not h.is_loading(h.players.g2) and g1.message == "", [moved, h.players])
+	check("and see where they are", words(pages.g1).contains("on Second"), words(pages.g1))
+	g1.set_ready(true)
+	rooms.g2.set_ready(true)
+	check("then it starts", everyone(func(r) -> bool: return r.phase == "countdown"))
+	check("not during a race", h.cant_change_track() != "" and (await h.change_track({"name": "Third"})) != "")
+	h.back_to_lobby()
+	# (one after another: straight to the last)
+	FakeConn.saved = {"track": {"name": "Fourth"}}
+	h.room_track_no = 3
+	h.connection.send_control({"t": "track", "n": 2})
+	h.connection.send_control({"t": "track", "n": 3})
+	for i in 6:
+		await process_frame
+	check("two changes at once load the last", moved.g1 == ["Second", "Fourth"] and h.players.g1.at == 3, [moved, h.players])
+	h.track_no = 3
+	h.players.h.at = 3
+	# Someone who joins afterwards has read the new track already.
+	var late = join("g3")
+	late.connection.room_info = {"track": {"name": "Fourth"}}
+	late.track_changed.connect(func(_t) -> void: moved["g3"] = true)
+	for i in 6:
+		await process_frame
+	check("a late one isn't moved twice", not moved.has("g3") and h.players.g3.at == 3, h.players)
+	h.connection.control.emit("g3", {"t": "hello", "name": "Olga", "livery": "blaze", "ready": false})
+	check("an older version can't follow", h.cant_change_track().contains("Olga") and b.call("change_track").disabled and words(pages.h).contains("Olga would be left behind"), words(pages.h))
+	h.remove_player("g3")
+	await create_timer(0.5).timeout
+	check("so not with them here", h.cant_change_track() == "", h.cant_change_track())
 
 	h.start_practice()
 	h.create_event()

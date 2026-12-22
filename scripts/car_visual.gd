@@ -30,11 +30,12 @@ var hi_detail := false
 ## Set before adding to the scene, or later with set_fwd(): the front-wheel drive
 ## "frontie" hatchback (frontie_car.glb, made by tools/frontie/).
 var fwd := false
-var _asked := "blaze" # the livery asked for (the frontie has only the stock ones)
+var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
-## Under the detailed body: the 4WD TC chassis (4wd_tc_car.glb, made by
-## tools/4wd_tc/), in place of the body's flat floor. Its hubs ride on the
+## Under the detailed body: the 4WD TC chassis (4wd_tc_car.glb), or the
+## frontie's own (frontie_chassis.glb; tools/4wd_tc/ makes both), in place of
+## the body's flat floor. Its hubs ride on the
 ## wheels' pivots, and its steering link slides as they turn.
 var _chassis: Array[Node3D] = []
 var _steer_link: Node3D
@@ -262,8 +263,7 @@ func _fit_chassis(model: Node3D) -> void:
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
-	# (the frontie has a plain floor: the chassis is a 4WD one)
-	var chassis_model := Assets.scene("res://assets/models/4wd_tc_car.glb") if not fwd else null
+	var chassis_model := Assets.scene("res://assets/models/%s.glb" % ("frontie_chassis" if fwd else "4wd_tc_car"))
 	if chassis_model == null:
 		var under := model.find_child("Floor", true, false) as Node3D
 		if under != null:
@@ -467,6 +467,11 @@ func _add_contact_shadow() -> void:
 	add_child(mi)
 
 
+## The livery last asked for with set_livery().
+func asked_livery() -> String:
+	return _asked
+
+
 ## Positive Ackermann: the inside wheel turns more than the outside one (25°
 ## and 18° at full lock). front_pivots[0] is the right wheel, [1] the left.
 ## One of the website's liveries: blaze, venom, silver, scarlet, sunburst.
@@ -476,8 +481,8 @@ func set_livery(id: String) -> void:
 	if _body_material == null:
 		return
 	if Liveries.is_custom(livery):
-		# The player's own design: only the touring car has its layout.
-		var custom := Liveries.texture(livery, Liveries.MAX_SIZE if hi_detail else Liveries.TRACK_SIZE) if _touring and not fwd else null
+		# The player's own design, if it's painted for this car's layout.
+		var custom := Liveries.texture(livery, Liveries.MAX_SIZE if hi_detail else Liveries.TRACK_SIZE) if _touring and Liveries.fits(livery, fwd) else null
 		if custom != null:
 			_body_material.albedo_texture = custom
 			_body_material.metallic = 0.05

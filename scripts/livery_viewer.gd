@@ -11,13 +11,16 @@ const CarVisual = preload("res://scripts/car_visual.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
-## The player chose a livery for their car (stock id or "custom:<file>").
-signal chosen(id: String)
+## The player chose a livery (stock id or "custom:<file>") for one of the cars.
+signal chosen(id: String, fwd: bool)
 signal closed
 
 const TEMPLATE_ID := "template"
 
-var current := "blaze" # the car's livery in the game
+var currents := {false: "blaze", true: "blaze"} # each car's livery in the game (frontie: true)
+var current: String: # the shown car's
+	get: return currents[fwd]
+	set(id): currents[fwd] = id
 var _shown := "" # the livery on the turntable
 var fwd := false # showing the front-wheel drive car
 var _car: CarVisual
@@ -34,7 +37,7 @@ var _status: Label
 var _folder_label: Label
 var _poll := 0.0
 var _seen := "" # the folder's files and times, to notice changes
-var _guide: Texture2D
+var _guides := {} # frontie? -> Texture2D
 
 
 func _ready() -> void:
@@ -161,9 +164,14 @@ func _build_panel() -> void:
 		b.button_pressed = f == fwd
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func() -> void:
+			if fwd == f:
+				return
 			fwd = f
 			_car.set_fwd(f)
-			_show(_shown))
+			_shown = ""
+			_refresh_list()
+			_folder_label.text = Liveries.folder_for(fwd)
+			_select(current))
 		cars.add_child(b)
 
 	_list = ItemList.new()
@@ -177,7 +185,7 @@ func _build_panel() -> void:
 	_use.text = "Use this livery"
 	_use.pressed.connect(func() -> void:
 		current = _shown
-		chosen.emit(_shown)
+		chosen.emit(_shown, fwd)
 		_update_use())
 	col.add_child(_use)
 
@@ -190,7 +198,7 @@ func _build_panel() -> void:
 	col.add_child(UiStyle.rule())
 	col.add_child(UiStyle.section("Your own designs"))
 	var help := Label.new()
-	help.text = "Paint over the template in any paint program (Photoshop, GIMP, Krita, Paint.NET), then save a PNG or JPG in your Liveries folder. It appears in this list, and updates here every time you save."
+	help.text = "Paint over the template in any paint program (Photoshop, GIMP, Krita), then save a PNG or JPG in the folder below: each car has its own. It appears in this list, and updates here every time you save."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_font_size_override("font_size", 18)
 	help.add_theme_color_override("font_color", UiStyle.TEXT)
@@ -202,7 +210,7 @@ func _build_panel() -> void:
 	tmpl.text = "Get the template"
 	tmpl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tmpl.pressed.connect(func() -> void:
-		var dir := Liveries.install_template()
+		var dir := Liveries.install_template(fwd)
 		OS.shell_open(dir)
 		_status.text = "Template copied to " + dir)
 	row.add_child(tmpl)
@@ -210,10 +218,10 @@ func _build_panel() -> void:
 	open.text = "Open folder"
 	open.icon = UiStyle.icon("list")
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	open.pressed.connect(func() -> void: OS.shell_open(Liveries.folder()))
+	open.pressed.connect(func() -> void: OS.shell_open(Liveries.folder_for(fwd)))
 	row.add_child(open)
 	_folder_label = Label.new()
-	_folder_label.text = Liveries.folder()
+	_folder_label.text = Liveries.folder_for(fwd)
 	_folder_label.add_theme_font_size_override("font_size", 15)
 	_folder_label.add_theme_color_override("font_color", UiStyle.DIM)
 	_folder_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -239,14 +247,19 @@ func _refresh_list() -> void:
 	for id in Liveries.STOCK:
 		_add_item(id, Liveries.STOCK_NAMES[id])
 	_add_item(TEMPLATE_ID, "Template guide (what goes where)")
-	var custom := Liveries.list_custom()
+	var custom := _customs()
 	for c in custom:
-		_add_item(c.id, "★ " + c.name)
+		_add_item(c.id, "★ " + (c.name.substr(Liveries.FRONTIE_FOLDER.length() + 3) if fwd else c.name))
 	_seen = _folder_state(custom)
 	if keep != "":
 		var i := _ids.find(keep)
 		if i >= 0:
 			_list.select(i)
+
+
+## The player's designs for the car on show.
+func _customs() -> Array:
+	return Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, fwd))
 
 
 func _add_item(id: String, text: String) -> void:
@@ -269,15 +282,13 @@ func _select(id: String) -> void:
 
 func _show(id: String) -> void:
 	_shown = id
-	if fwd and not Liveries.STOCK.has(id):
+	if id == TEMPLATE_ID:
+		if not _guides.has(fwd):
+			_guides[fwd] = Liveries.guide_texture(fwd)
+		var guide: Texture2D = _guides[fwd]
 		_car.set_livery("blaze")
-		_status.text = "The template and your own designs are for the touring car's body. On the frontie they show as Blue blaze."
-	elif id == TEMPLATE_ID:
-		if _guide == null:
-			_guide = Liveries.guide_texture()
-		_car.set_livery("blaze")
-		if _guide != null and _car._body_material != null:
-			_car._body_material.albedo_texture = _guide
+		if guide != null and _car._body_material != null:
+			_car._body_material.albedo_texture = guide
 		_status.text = "The template guide on the car: each labelled panel on the template is that part of the body."
 	else:
 		_car.set_livery(id)
@@ -291,7 +302,7 @@ func _show(id: String) -> void:
 
 
 func _update_use() -> void:
-	_use.disabled = _shown == TEMPLATE_ID or _shown == current or (not fwd and _car.livery != _shown)
+	_use.disabled = _shown == TEMPLATE_ID or _shown == current or _car.livery != _shown
 	_use.text = "Your car's livery" if _shown == current else "Use this livery"
 	# Mark the car's livery in the list.
 	for i in _ids.size():
@@ -308,7 +319,7 @@ func _process(delta: float) -> void:
 	_poll += delta
 	if _poll >= 1.0:
 		_poll = 0.0
-		var custom := Liveries.list_custom()
+		var custom := _customs()
 		var state := _folder_state(custom)
 		if state != _seen:
 			_refresh_list()

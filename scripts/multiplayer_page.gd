@@ -10,6 +10,7 @@ const HostPanel = preload("res://scripts/host_panel.gd")
 
 ## "back", "sign_in", "host" (pick a track to host on), "host_meeting" (the
 ## same, opening straight into race meeting setup), "join" (code),
+## "change_track" (pick another for the room we're hosting),
 ## "leave", "lobby", "drive", "event" (the race event page), "results" (saved race events)
 signal request(what: String, arg)
 
@@ -146,6 +147,7 @@ func _ready() -> void:
 	_host_card = UiStyle.card(_in, 12)
 	_host_panel = HostPanel.new()
 	_host_card.add_child(_host_panel)
+	_host_panel.change_track.connect(func() -> void: request.emit("change_track", null))
 	_message = _label("", 18, Color(1.0, 0.72, 0.45))
 	_in.add_child(_message)
 	var bottom := _row(_in)
