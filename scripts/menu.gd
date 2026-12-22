@@ -736,11 +736,11 @@ func show_race_results(r: Dictionary) -> void:
 		if r.rows[i].you:
 			pos = i + 1
 	_results_title.text = "Race vs AI · %d laps · %s · %s" % [r.laps, str(r.skill).capitalize(), r.track]
-	_results_main.text = ("You won!" if pos == 1 else "You finished P%d of %d" % [pos, r.rows.size()])
+	_results_main.text = "You won!" if pos == 1 else ("You finished P%d of %d" if r.rows[pos - 1].finished else "Out of time: P%d of %d") % [pos, r.rows.size()]
 	var t := "[table=4][cell][b]Pos   [/b][/cell][cell][b]Driver   [/b][/cell][cell][b]Result   [/b][/cell][cell][b]Best lap[/b][/cell]"
 	for i in r.rows.size():
 		var row: Dictionary = r.rows[i]
-		var result: String = ("%d laps  %.2f" % [row.laps, row.time]) if row.finished else ("%d lap%s (racing)" % [row.laps, "" if row.laps == 1 else "s"])
+		var result: String = ("%d lap%s  %.2f" % [row.laps, "" if row.laps == 1 else "s", row.time]) if row.finished else ("%d lap%s, not finished" % [row.laps, "" if row.laps == 1 else "s"])
 		var best: String = "--" if row.best == null else "%.3f" % row.best
 		var c := "[color=#ffb066]" if row.you else "[color=#e8e8ea]"
 		t += "[cell]%s%d[/color][/cell][cell]%s%s   [/color][/cell][cell]%s%s   [/color][/cell][cell]%s%s[/color][/cell]" % [c, i + 1, c, row.name, c, result, c, best]

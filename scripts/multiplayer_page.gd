@@ -285,7 +285,11 @@ func refresh() -> void:
 				t += "P%d   %s   [color=#a0a4aa]%s[/color]\n" % [pos, name_text, "%d laps  %s" % [row.laps, format_time(row.time)] if row.laps > 0 else "no laps"]
 				pos += 1
 				continue
-			var detail := ("finished  " + format_time(row.time)) if row.finished else ("%d lap%s" % [row.laps, "" if row.laps == 1 else "s"])
+			var detail := "%d lap%s" % [row.laps, "" if row.laps == 1 else "s"]
+			if row.finished:
+				detail += "  " + format_time(row.time)
+			elif race.phase == "results":
+				detail += ", not finished"
 			t += "P%d   %s   [color=#a0a4aa]%s[/color]\n" % [pos, name_text, detail]
 			pos += 1
 	_people.text = t

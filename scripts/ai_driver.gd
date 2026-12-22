@@ -436,7 +436,6 @@ class AiDriver:
 	var best_lap = null
 	var previous_side := 0.0
 	var finished := false
-	var finish_time := 0.0
 	var last_cross := -1.0 # race time at its last line crossing
 	var prev := Vector3.ZERO # x, y, heading before the last step
 	var prev_o := Vector3.ZERO # the model's origin and orientation before the last step

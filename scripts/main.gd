@@ -236,6 +236,7 @@ const COLOUR_LOOKS := {
 }
 const ProgramUpdate = preload("res://scripts/program_update.gd")
 const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
+const RaceEnd = preload("res://scripts/race_end.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
 ## Multisample anti-aliasing (smooths the edges of small, distant things like
 ## the car; 4× costs a little more GPU, 8× a lot more).
@@ -272,6 +273,8 @@ var session := {} # what Start was pressed with: {track, mode, minutes, speed_cl
 var session_state := "running"
 var countdown := 0.0
 var start_pause := 0.0 # a race against the computer: the lights wait this long after 0
+var race_done := false # ... you've finished it (it goes on until the last car has)
+var flag_at := -1.0 # ... its winner's time (below 0: nobody's finished)
 var solo_order: Array = [] # ... and its finishing order (car numbers), for the announcer
 var go_time := 0.0
 var end_time := INF
@@ -2248,6 +2251,7 @@ func _process(delta: float) -> void:
 			ghost.record(sim_time - lap_start, car.x, car.y, car.heading, car.steer)
 		if not ai_cars.is_empty():
 			_step_ai(PHYSICS_DT)
+			_check_race_over()
 		_collide_cars()
 		accumulator -= PHYSICS_DT
 	if trail.is_empty() or sim_time - trail[trail.size() - 1][0] >= 0.05:
@@ -2915,6 +2919,9 @@ func _update_laps() -> void:
 				if ghost_on:
 					ghost.begin_lap()
 				_line_crossed()
+			elif session_mode == "race" and race_done:
+				lap_start = sim_time # (slowing down: the race's laps stand)
+				lap_valid = true
 			elif sim_time - lap_start > 2.0:
 				var time: float = sim_time - lap_start
 				if ghost_on:
@@ -2945,11 +2952,14 @@ func _update_laps() -> void:
 						race.last_cross = _race_clock()
 						if laps >= race.laps:
 							race.finished = true
-							online.finish(race.last_cross)
+							online.finish(race.last_cross, laps)
 							_beep(1320.0, 0.8)
 					elif session_mode == "race":
-						if laps >= race_laps and session_state != "done":
-							_finish_ai_race()
+						if RaceEnd.finishes(laps, last_cross, race_laps, flag_at):
+							race_done = true
+							if flag_at < 0.0:
+								flag_at = last_cross
+							_beep(1320.0, 0.8)
 					if not race.active and session_mode != "race":
 						_speak_lap(time, is_best)
 						if online != null:
@@ -3023,6 +3033,8 @@ func _hud_state(current) -> Dictionary:
 				out.note = _left_text(end_time - sim_time)
 		"race":
 			out.what = "Race · %d laps" % race_laps
+			if flag_at >= 0.0 and session_state == "running":
+				out.note = RaceEnd.note(race_done, _still_racing(), _race_left())
 			out.total = race_laps
 			out.places = _solo_cars().map(func(c) -> Dictionary:
 				return {"car": c.car, "name": c.name, "laps": c.laps, "finished": c.finished, "you": c.car == 1})
@@ -3042,7 +3054,12 @@ func _online_hud(out: Dictionary) -> void:
 		else:
 			var clock: float = (now - race.start_at) / 1000.0 if race.watching else maxf(0.0, _race_clock())
 			out.time = _elapsed_text(clock)
-			if race.finished and not race.watching:
+			var left := online.end_left()
+			if left >= 0.0 and not race.watching:
+				out.note = RaceEnd.note(race.finished, online.still_racing(), left)
+			elif left >= 0.0:
+				out.note = "%d to come · %s" % [online.still_racing(), _clock_text(left)]
+			elif race.finished and not race.watching:
 				out.note = "Finished"
 			elif race.rolling and not race.watching and now < race.release_at:
 				out.note = "Wait to be called"
@@ -3257,6 +3274,8 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	countdown = 3.0 if session_mode == "open" else 30.0
 	start_pause = 0.0
 	solo_order = []
+	race_done = false
+	flag_at = -1.0
 	if session_mode == "race":
 		start_pause = randf_range(OnlineRace.FINAL_PAUSE_MS[0], OnlineRace.FINAL_PAUSE_MS[1]) / 1000.0 - OnlineRace.FINAL_BEEPS_END_MS / 1000.0
 	if not with_countdown:
@@ -3341,6 +3360,8 @@ func _session_text() -> String:
 					var left: float = race.minutes * 60.0 - _race_clock()
 					return "P%d of %d · %d lap%s · %s" % [position, count, laps, "" if laps == 1 else "s",
 						(_clock_text(left) + " left") if left > 0.0 else "finish this lap"]
+				if online.flag_at >= 0.0:
+					return "P%d of %d · finish this lap" % [position, count]
 				return "P%d of %d · Lap %d/%d" % [position, count, mini(laps + 1, race.laps), race.laps]
 			var until = online.next_left()
 			var due = online._next_due()
@@ -3360,6 +3381,10 @@ func _session_text() -> String:
 				return "Race · starts in %s" % _clock_text(countdown) if countdown > 0.0 else "Race · stand by"
 			if session_state == "done":
 				return "Race · finished"
+			if race_done:
+				return "Finished P%d of %d" % [_race_position(), ai_cars.size() + 1]
+			if flag_at >= 0.0:
+				return "P%d of %d · finish this lap" % [_race_position(), ai_cars.size() + 1]
 			return "P%d of %d · Lap %d/%d" % [_race_position(), ai_cars.size() + 1, mini(laps + 1, race_laps), race_laps]
 		"timed":
 			match session_state:
@@ -3394,7 +3419,7 @@ func _announce() -> void:
 	elif session_mode == "race" and (not menu_open or session_state == "done"):
 		var going := session_state != "countdown"
 		var id := "solo%d" % heat_no
-		var finished := []
+		var finished := [1] if race_done else []
 		for i in ai_cars.size():
 			if ai_cars[i].finished:
 				finished.append(i + 2)
@@ -3440,14 +3465,14 @@ func _solo_board() -> Dictionary:
 ## You and the computer's cars, in race order.
 func _solo_cars() -> Array:
 	var cars := [{"id": "1", "car": 1, "name": _driver_name() if client.is_signed_in() else "You", "laps": laps, "cross": last_cross if laps > 0 else -1.0,
-		"best": best_lap if best_lap != null else -1.0, "at": 0.0, "finished": session_state == "done"}]
+		"best": best_lap if best_lap != null else -1.0, "at": 0.0, "finished": race_done}]
 	if not ai_cars.is_empty() and ai_line != null:
-		cars[0].at = 1.0e6 - last_cross if session_state == "done" else _progress(car, laps, lap_start != null)
+		cars[0].at = RaceEnd.place(laps, last_cross, race_done, _progress(car, laps, lap_start != null))
 		for i in ai_cars.size():
 			var d = ai_cars[i]
 			cars.append({"id": str(i + 2), "car": i + 2, "name": d.name, "laps": d.laps, "cross": d.last_cross,
 				"best": d.best_lap if d.best_lap != null else -1.0, "finished": d.finished,
-				"at": 1.0e6 - d.finish_time if d.finished else _progress(d.car, d.laps, d.lap_start != null, d.index)})
+				"at": RaceEnd.place(d.laps, d.last_cross, d.finished, _progress(d.car, d.laps, d.lap_start != null, d.index))})
 		cars.sort_custom(func(a, b) -> bool: return a.at > b.at)
 	return cars
 
@@ -3736,6 +3761,14 @@ func _update_race() -> bool:
 		race.time_up = true
 		if not race.watching:
 			_beep(990.0, 0.6)
+	if race.minutes <= 0 and not race.finished and online.flag_at >= 0.0:
+		if not race.get("flag", false):
+			race["flag"] = true
+			_beep(990.0, 0.6)
+		if race.last_cross > online.flag_at: # (or we were across before word of it came)
+			race.finished = true
+			online.finish(race.last_cross, laps)
+			_beep(1320.0, 0.8)
 	if race.watching:
 		_follow_leader()
 		return true
@@ -3986,15 +4019,18 @@ func _ai_laps(d) -> void:
 	if _within_line(d.car.x, d.car.y) and d.previous_side < 0.0 and side >= 0.0:
 		if d.lap_start == null:
 			d.lap_start = sim_time
-		elif sim_time - d.lap_start > 2.0:
+		elif sim_time - d.lap_start > 2.0 and not d.finished:
 			var time: float = sim_time - d.lap_start
 			d.laps += 1
 			d.last_cross = sim_time - go_time
 			d.best_lap = time if d.best_lap == null else minf(d.best_lap, time)
 			d.lap_start = sim_time
-			if d.laps >= race_laps and not d.finished:
+			if RaceEnd.finishes(d.laps, d.last_cross, race_laps, flag_at):
 				d.finished = true
-				d.finish_time = sim_time - go_time
+				if flag_at < 0.0:
+					flag_at = d.last_cross
+					if not race_done:
+						_beep(990.0, 0.6)
 			recorder.lap(_record_clock(), ai_cars.find(d) + 1, d.laps, d.last_cross, time, d.best_lap)
 	d.previous_side = side
 
@@ -4024,20 +4060,17 @@ func _update_club_board() -> void:
 		gantry_lights.set_green(racing and not menu_open)
 	if club_board == null or session_state == "done":
 		return # (after a race the board holds its last state)
-	var cars := [{"num": 1, "laps": laps, "progress": float(laps), "fin": INF}]
+	var cars := [{"num": 1, "laps": laps, "progress": float(laps)}]
 	if not ai_cars.is_empty() and ai_line != null:
-		cars[0].progress = _progress(car, laps, lap_start != null)
+		cars[0].progress = RaceEnd.place(laps, last_cross, race_done, _progress(car, laps, lap_start != null))
 		for i in ai_cars.size():
 			var d = ai_cars[i]
-			var prog: float = _progress(d.car, d.laps, d.lap_start != null, d.index)
-			cars.append({"num": i + 2, "laps": d.laps, "progress": prog, "fin": d.finish_time if d.finished else INF})
+			var prog := RaceEnd.place(d.laps, d.last_cross, d.finished, _progress(d.car, d.laps, d.lap_start != null, d.index))
+			cars.append({"num": i + 2, "laps": d.laps, "progress": prog})
 	if session_state == "countdown":
 		for c in cars:
 			c.progress = 0.0
-	cars.sort_custom(func(a, b) -> bool:
-		if a.fin != b.fin:
-			return a.fin < b.fin
-		return a.progress > b.progress)
+	cars.sort_custom(func(a, b) -> bool: return a.progress > b.progress)
 	# Gaps: how long ago the car ahead was where this one is now.
 	for c in cars:
 		var log_: Array = progress_log.get(c.num, [])
@@ -4076,32 +4109,30 @@ func _update_club_board() -> void:
 
 
 func _race_position() -> int:
-	if ai_cars.is_empty():
-		return 1
-	var mine := _progress(car, laps, lap_start != null)
-	var pos := 1
-	for d in ai_cars:
-		var theirs: float = INF if d.finished else _progress(d.car, d.laps, d.lap_start != null, d.index)
-		if theirs > mine:
-			pos += 1
-	return pos
+	return _solo_cars().find_custom(func(c) -> bool: return c.car == 1) + 1
+
+
+## A race against the computer: cars still to finish, and the seconds they have.
+func _still_racing() -> int:
+	return ai_cars.filter(func(d) -> bool: return not d.finished).size() + (0 if race_done else 1)
+
+
+func _race_left() -> float:
+	return flag_at + RaceEnd.WINDOW - (sim_time - go_time)
+
+
+## It's over when the last car has finished, or its time is up.
+func _check_race_over() -> void:
+	if session_mode == "race" and session_state == "running" and flag_at >= 0.0 and (_still_racing() == 0 or _race_left() <= 0.0):
+		_finish_ai_race()
 
 
 func _finish_ai_race() -> void:
+	var cars := _solo_cars()
 	session_state = "done"
-	_beep(1320.0, 0.8)
-	var total := sim_time - go_time
-	var rows := [{"name": _driver_name(), "you": true, "car": 1, "finished": true, "time": total, "laps": laps, "best": best_lap, "progress": INF}]
-	for i in ai_cars.size():
-		var d = ai_cars[i]
-		rows.append({"name": d.name, "you": false, "car": i + 2, "finished": d.finished, "time": d.finish_time, "laps": d.laps,
-			"best": d.best_lap, "progress": _progress(d.car, d.laps, d.lap_start != null, d.index)})
-	rows.sort_custom(func(a, b) -> bool:
-		if a.finished != b.finished:
-			return a.finished
-		if a.finished:
-			return a.time < b.time
-		return a.progress > b.progress)
+	var rows := cars.map(func(c) -> Dictionary:
+		return {"name": _driver_name() if c.car == 1 else c.name, "you": c.car == 1, "car": c.car, "finished": c.finished, "laps": c.laps,
+			"time": c.cross, "best": c.best if c.best >= 0.0 else null})
 	solo_order = rows.filter(func(r) -> bool: return r.laps > 0).map(func(r) -> int: return r.car)
 	var track_name: String = str(current_track.get("name", ""))
 	menu.show_race_results({"track": track_name if track_name.strip_edges() != "" else "(unnamed track)",
@@ -4424,9 +4455,8 @@ func _record_others(clock: float) -> void:
 		for i in _rec_cars.size():
 			if _rec_cars[i].id != r.id or _rec_cars[i].you:
 				continue
-			var done: bool = r.finished and r.get("time") != null and int(recorder.info.laps) > 0
-			var n: int = int(recorder.info.laps) if done else int(r.laps)
-			var cross := float(r.time) if done else float(r.cross)
+			var n := int(r.laps)
+			var cross := float(r.time) if r.finished and r.get("time") != null and int(recorder.info.laps) > 0 else float(r.cross)
 			if n <= _rec_laps[i]:
 				continue
 			var time: float = cross - _rec_cross[i] if n == _rec_laps[i] + 1 and _rec_laps[i] > 0 else -1.0

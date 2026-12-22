@@ -8,6 +8,8 @@
 ##    frames: PackedFloat32Array, STRIDE numbers for each car in each frame}
 extends RefCounted
 
+const RaceEnd = preload("res://scripts/race_end.gd")
+
 const HZ := 20
 ## position x y z, quaternion x y z w, steering, wheel spin, 1 if it's there
 const STRIDE := 10
@@ -185,8 +187,13 @@ static func places(replay: Dictionary, t: float) -> Array:
 	var out: Array = []
 	for i in replay.cars.size():
 		out.append({"index": i, "laps": 0, "cross": -1.0, "best": -1.0, "finished": false, "last": -1.0, "lapFrom": -1.0})
+	var flag := -1.0 # the winner's time: the others finish at their next crossing
+	if replay.laps > 0:
+		for e in replay.events:
+			if e.laps >= replay.laps and (flag < 0.0 or e.cross < flag):
+				flag = e.cross
 	for e in replay.events:
-		if e.t > t or e.car >= out.size():
+		if e.t > t or e.car >= out.size() or out[e.car].finished:
 			continue
 		var p: Dictionary = out[e.car]
 		p.laps = int(e.laps)
@@ -195,7 +202,7 @@ static func places(replay: Dictionary, t: float) -> Array:
 		p.lapFrom = e.t
 		if e.time > 0.0:
 			p.last = e.time
-		p.finished = e.laps >= replay.laps if replay.laps > 0 else replay.minutes > 0 and e.cross >= replay.minutes * 60.0
+		p.finished = RaceEnd.finishes(p.laps, e.cross, replay.laps, flag) if replay.laps > 0 else replay.minutes > 0 and e.cross >= replay.minutes * 60.0
 	out.sort_custom(func(a, b) -> bool:
 		if a.laps != b.laps:
 			return a.laps > b.laps

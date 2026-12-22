@@ -142,12 +142,12 @@ func _run() -> void:
 	var before: float = h._start_at_host
 	h._start_at_host -= 10000.0
 	h.mark_racing()
-	g1.finish(9.0)
+	g1.finish(9.0, 5)
 	check("one's finished", h._finish_times.has("g1"))
 	h.restart_race()
 	check("restarted for everyone", everyone(func(r) -> bool: return r.phase == "countdown" and r._finish_times.is_empty()) and h._start_at_host >= before)
 	check("on the same grid", grid() == ["g1", "h", "g2"], slots)
-	rooms.g2.finish(8.0)
+	rooms.g2.finish(8.0, 5)
 	check("a finish from before it doesn't count", h._finish_times.is_empty())
 	rooms.g2._finish_times.clear()
 	h.finish_now()
@@ -155,7 +155,7 @@ func _run() -> void:
 	h._start_at_host -= 10000.0
 	for id in ["h", "g1", "g2"]:
 		rooms[id].mark_racing()
-	rooms.g2.finish(9.0)
+	rooms.g2.finish(9.0, 5)
 	h.finish_now()
 	check("finished early: results for all", everyone(func(r) -> bool: return r.phase == "results" and r.standings[0].id == "g2" and r.standings[0].finished))
 	h.set_grid("result")

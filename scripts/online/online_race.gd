@@ -4,7 +4,9 @@
 ## shared race clock, and the lobby -> countdown -> racing -> results flow.
 ##
 ## Races are a number of laps, or timed ("minutes": when the time is up each
-## driver finishes the lap they're on; the result is laps plus time). A race
+## driver finishes the lap they're on; the result is laps plus time). Over laps
+## it's the same once the winner's done them ({"t": "flag"}, see race_end.gd;
+## the host watches for cars on older versions, which don't know it). A race
 ## can be for some of the room only ("drivers"); the others watch. On top of
 ## that the host can run a race event (heats, qualifying, finals: see
 ## race_event.gd), sent to everyone as {"t": "event"}.
@@ -23,6 +25,7 @@ extends Node
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const RaceEvent = preload("res://scripts/online/race_event.gd")
 const RaceBoard = preload("res://scripts/online/race_board.gd")
+const RaceEnd = preload("res://scripts/race_end.gd")
 
 ## A race is starting: grid slot (-1: you're watching), local start time
 ## (RoomConnection.now_ms()), laps (0 for a timed race), minutes (0 for laps).
@@ -51,10 +54,6 @@ const FINAL_BEEPS_END_MS := 3000.0
 const RACE_OVER_MS := 5500.0
 const RACE_OVER_CAR_MS := 550.0
 const FINAL_PAUSE_MS := [3000.0, 5000.0]
-## After the first car finishes, the others have this long.
-const FINISH_WINDOW_MS := 45000.0
-## A timed race: once the time is up, drivers have this long to finish their lap.
-const TIMED_FINISH_WINDOW_MS := 40000.0
 ## Rolling starts: the gap between cars leaving the queue, and time allowed
 ## for the last one to reach the line.
 const RELEASE_MS := 1000.0
@@ -116,10 +115,11 @@ var _best_rtt := INF
 var _last_ping := -1.0e9
 var _start_at_host := 0.0
 var _finish_times := {}
-var _finish_laps := {} # timed races: laps at the finish
-var _results: Array = [] # timed races: [{id, laps, time}] from the host
+var _finish_laps := {} # laps at the finish
+var _results: Array = [] # [{id, laps, time}] from the host
+var _unfinished: Array = [] # a race over laps: whose time ran out
+var flag_at := -1.0 # a race over laps: its winner's time (below 0: nobody's finished)
 var _rng := RandomNumberGenerator.new()
-var _first_finish_at := 0.0
 var _self_race := {"laps": 0, "lastCross": -1.0}
 var _lap_log := {} # id -> {laps, cross, best}: each car's best lap this race
 var _standings_key := ""
@@ -300,6 +300,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				for id in times:
 					_finish_times[str(id)] = float(times[id])
 			_results = []
+			_unfinished = msg.get("unfinished") if msg.get("unfinished") is Array else []
 			if msg.get("results") is Array:
 				for r in msg.results:
 					if r is Dictionary:
@@ -307,6 +308,9 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			phase = "results"
 			standings = _compute_standings()
 			changed.emit()
+		"flag":
+			if not host and _busy() and minutes == 0 and is_finite(float(msg.get("time", NAN))):
+				flag_at = float(msg.time)
 		"lobby":
 			if not host:
 				_to_lobby()
@@ -693,7 +697,7 @@ func _to_lobby() -> void:
 	drivers = []
 	race_title = ""
 	rolling = false
-	_first_finish_at = 0.0
+	flag_at = -1.0
 	phase = "lobby"
 	standings = []
 	changed.emit()
@@ -722,7 +726,8 @@ func _begin_race(start_at_host: float, race_laps: int, grid: Array, race_minutes
 	_finish_times.clear()
 	_finish_laps.clear()
 	_results = []
-	_first_finish_at = 0.0
+	_unfinished = []
+	flag_at = -1.0
 	minutes = race_minutes
 	drivers = who
 	race_title = title
@@ -751,10 +756,10 @@ func _record_finish(id: String, time: float, lap_count := -1) -> void:
 	if not is_finite(time) or _finish_times.has(id) or not is_racing(id):
 		return
 	_finish_times[id] = time
-	if lap_count >= 0:
-		_finish_laps[id] = lap_count
-	if _first_finish_at == 0.0:
-		_first_finish_at = RoomConnection.now_ms()
+	_finish_laps[id] = lap_count if lap_count >= 0 or minutes > 0 else laps
+	if is_host() and minutes == 0 and flag_at < 0.0:
+		flag_at = time
+		connection.send_control({"t": "flag", "time": time})
 	if is_host() and _racers().all(func(pid) -> bool: return _finish_times.has(pid)):
 		_publish_results()
 
@@ -763,9 +768,11 @@ func _publish_results() -> void:
 	if phase == "results":
 		return
 	var msg := {"t": "results", "times": _finish_times.duplicate()}
-	if minutes > 0:
-		_results = _timed_results()
-		msg["results"] = _results
+	_results = _laps_and_times()
+	msg["results"] = _results
+	if minutes == 0:
+		_unfinished = _results.map(func(r) -> String: return r.id).filter(func(id) -> bool: return not _finish_times.has(id))
+		msg["unfinished"] = _unfinished
 	if race_title != "":
 		msg["title"] = race_title
 	connection.send_control(msg)
@@ -780,9 +787,9 @@ func _publish_results() -> void:
 	changed.emit()
 
 
-## Laps plus time for everyone in a timed race: their finish, or (if they
+## Laps plus time for everyone in the race: their finish, or (if they
 ## didn't finish) the last line crossing their car reported.
-func _timed_results() -> Array:
+func _laps_and_times() -> Array:
 	var out: Array = []
 	for id in drivers if not drivers.is_empty() else players.keys():
 		if _finish_times.has(id):
@@ -815,20 +822,44 @@ func mark_racing() -> void:
 		changed.emit()
 
 
-## This player crossed the line for the last lap (race time in seconds; and,
-## in a timed race, the laps done).
-func finish(time: float, lap_count := -1) -> void:
+## This player crossed the line for the last lap (race time in seconds, and the
+## laps done).
+func finish(time: float, lap_count: int) -> void:
 	if _finish_times.has(self_id):
 		return
 	if is_host():
 		_record_finish(self_id, time, lap_count)
 	else:
 		_finish_times[self_id] = time
-		if lap_count >= 0:
-			_finish_laps[self_id] = lap_count
-			connection.send_control({"t": "finish", "time": time, "laps": lap_count})
-		else:
-			connection.send_control({"t": "finish", "time": time})
+		_finish_laps[self_id] = lap_count
+		connection.send_control({"t": "finish", "time": time, "laps": lap_count})
+
+
+## Seconds the drivers still racing have, once the flag's out (or, in a timed
+## race, the time is up); below 0 until then.
+func end_left() -> float:
+	if phase != "racing":
+		return -1.0
+	var since := (RoomConnection.now_ms() - (_start_at_host - _clock_offset)) / 1000.0
+	var from := flag_at if minutes == 0 else minutes * 60.0 + _roll_allowance() / 1000.0
+	return maxf(0.0, from + RaceEnd.WINDOW - since) if from >= 0.0 and since >= from else -1.0
+
+
+func still_racing() -> int:
+	return standings.filter(func(r) -> bool: return not r.finished).size()
+
+
+## Host: cars across the line since the flag have finished. (Their own word
+## for it comes too, unless their version doesn't know about the flag.)
+func _watch_the_line() -> void:
+	for id in _racers():
+		var list: Array = _samples.get(id, [])
+		if phase != "racing" or _finish_times.has(id) or list.is_empty():
+			continue
+		var now: Dictionary = list[list.size() - 1]
+		# (packets have the time to about 0.0001 s)
+		if int(now.laps) > 0 and float(now.lastCross) > flag_at + 0.001:
+			_record_finish(id, snappedf(float(now.lastCross), 0.001), mini(int(now.laps), laps))
 
 
 func _ping() -> void:
@@ -845,6 +876,8 @@ func update(pose: Dictionary, race: Dictionary) -> void:
 		changed.emit()
 	if not is_host() and connected and now - _last_ping > 2000.0:
 		_ping()
+	if _finish_laps.has(self_id): # (the slowing-down laps don't count)
+		race = {"laps": _finish_laps[self_id], "lastCross": _finish_times[self_id]}
 	if now - _last_sent >= SEND_INTERVAL_MS:
 		_last_sent = now
 		var floats := PackedFloat32Array([pose.x, pose.y, pose.heading, pose.vx, pose.vy, pose.yawRate,
@@ -865,10 +898,9 @@ func update(pose: Dictionary, race: Dictionary) -> void:
 	# Host: close the results once everyone's in, or a while after the winner
 	# (a timed race: a while after the time is up).
 	if is_host() and phase == "racing":
-		if minutes > 0:
-			if now - (_start_at_host - _clock_offset) > minutes * 60000.0 + TIMED_FINISH_WINDOW_MS + _roll_allowance():
-				_publish_results()
-		elif _first_finish_at > 0.0 and now - _first_finish_at > FINISH_WINDOW_MS:
+		if minutes == 0 and flag_at >= 0.0:
+			_watch_the_line()
+		if end_left() == 0.0:
 			_publish_results()
 
 
@@ -902,7 +934,7 @@ func _log_laps() -> void:
 func _compute_standings() -> Array:
 	if phase == "results" and not _results.is_empty():
 		return _results.map(func(r) -> Dictionary:
-			return {"id": r.id, "name": _name_of(r.id), "laps": r.laps, "finished": true, "time": r.time, "self": r.id == self_id,
+			return {"id": r.id, "name": _name_of(r.id), "laps": r.laps, "finished": not _unfinished.has(r.id), "time": r.time, "self": r.id == self_id,
 				"cross": r.time if r.laps > 0 else -1.0, "best": float(_lap_log.get(r.id, {}).get("best", -1.0))})
 	var rows: Array = []
 	for player in players.values():
@@ -918,27 +950,13 @@ func _compute_standings() -> Array:
 			time = float(latest.finishTime)
 		rows.append({"id": player.id, "name": player.name, "laps": lap_count, "finished": time != null,
 			"time": time, "self": me, "lastCross": last_cross, "cross": last_cross, "best": float(_lap_log.get(player.id, {}).get("best", -1.0))})
-	if minutes > 0:
-		# Timed: laps, then who got there first.
-		for r in rows:
-			if r.finished:
-				r.laps = int(_finish_laps.get(r.id, r.laps))
-				r.lastCross = float(r.time)
-				r.cross = r.lastCross
-		rows.sort_custom(func(a, b) -> bool:
-			if a.laps != b.laps:
-				return a.laps > b.laps
-			var ta: float = INF if a.lastCross < 0.0 else a.lastCross
-			var tb: float = INF if b.lastCross < 0.0 else b.lastCross
-			return ta < tb)
-		for r in rows:
-			r.erase("lastCross")
-		return rows
+	# Laps, then who got there first.
+	for r in rows:
+		if r.finished:
+			r.laps = int(_finish_laps.get(r.id, r.laps if minutes > 0 else mini(r.laps, laps)))
+			r.lastCross = float(r.time)
+			r.cross = r.lastCross
 	rows.sort_custom(func(a, b) -> bool:
-		if a.finished != b.finished:
-			return a.finished
-		if a.finished and b.finished:
-			return float(a.time) < float(b.time)
 		if a.laps != b.laps:
 			return a.laps > b.laps
 		var ca: float = INF if a.lastCross < 0.0 else a.lastCross
