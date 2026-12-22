@@ -6,11 +6,11 @@ extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
 const ReadyPanel = preload("res://scripts/ready_panel.gd")
+const HostPanel = preload("res://scripts/host_panel.gd")
 
 ## "back", "sign_in", "host" (pick a track to host on), "host_meeting" (the
 ## same, opening straight into race meeting setup), "join" (code),
-## "leave", "start_race" (when everyone's ready), "stop_waiting" (after all), "laps" (n), "lobby", "drive", "event" (the race
-## event page), "results" (saved race events)
+## "leave", "lobby", "drive", "event" (the race event page), "results" (saved race events)
 signal request(what: String, arg)
 
 const DIM := Color(0.62, 0.64, 0.68)
@@ -46,10 +46,9 @@ var _phase: Label
 var _people: RichTextLabel
 var _ready_scroll: ScrollContainer
 var _ready_panel: ReadyPanel
-var _laps_row: HBoxContainer
-var _laps: Label
-var _start: Button
-var _lobby: Button
+var _host_card: PanelContainer
+var _host_panel: HostPanel
+var _results_lobby: Button # after an event's race
 var _message: Label
 var _drive: Button
 var _event: Button
@@ -144,18 +143,9 @@ func _ready() -> void:
 	_people.add_theme_font_size_override("normal_font_size", 20)
 	_people.add_theme_font_size_override("bold_font_size", 20)
 	_in.add_child(_people)
-	_laps_row = _row(_in)
-	var laps_caption := _label("Race laps", 18, DIM)
-	laps_caption.autowrap_mode = TextServer.AUTOWRAP_OFF
-	laps_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_laps_row.add_child(laps_caption)
-	_button("−", func() -> void: _step_laps(-1), _laps_row)
-	_laps = _label("", 20)
-	_laps.custom_minimum_size = Vector2(60, 0)
-	_laps.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_laps.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_laps_row.add_child(_laps)
-	_button("+", func() -> void: _step_laps(1), _laps_row)
+	_host_card = UiStyle.card(_in, 12)
+	_host_panel = HostPanel.new()
+	_host_card.add_child(_host_panel)
 	_message = _label("", 18, Color(1.0, 0.72, 0.45))
 	_in.add_child(_message)
 	var bottom := _row(_in)
@@ -164,10 +154,8 @@ func _ready() -> void:
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(gap)
 	_event = _button("Race event…", func() -> void: request.emit("event", null), bottom)
-	_lobby = _button("Back to lobby", func() -> void: request.emit("lobby", null), bottom)
+	_results_lobby = _button("Back to lobby", func() -> void: request.emit("lobby", null), bottom)
 	_drive = _button("Drive", func() -> void: request.emit("drive", null), bottom)
-	_start = UiStyle.primary(_button("Start race", func() -> void: request.emit("stop_waiting" if race.waiting else "start_race", null), bottom), "flag")
-	_start.custom_minimum_size = Vector2(180, 0)
 	refresh()
 
 
@@ -204,12 +192,23 @@ func _update_join() -> void:
 	_join.disabled = busy or _code.text.length() != 6
 
 
-func _step_laps(dir: int) -> void:
-	var options: Array = race.LAP_OPTIONS
-	var i := options.find(race.laps)
-	if i < 0:
-		i = options.find(5)
-	request.emit("laps", options[clampi(i + dir, 0, options.size() - 1)])
+## The practice clock runs on.
+func _process(_delta: float) -> void:
+	if race != null and is_visible_in_tree() and race.phase == "lobby" and race.practice_on():
+		_phase.text = _lobby_text()
+
+
+func _lobby_text() -> String:
+	if not race.connected:
+		return "Connecting to the host…"
+	if race.practice_on():
+		var left := ceili(race.practice_left())
+		return "Practice · %d:%02d left" % [left / 60, left % 60]
+	if race.practice != null:
+		return "Practice is over"
+	if race.is_host():
+		return "Lobby · %d driver%s. The race starts when everyone in it is ready." % [race.players.size(), "" if race.players.size() == 1 else "s"]
+	return "Lobby · waiting for the host to start the race (%s)" % ("%d min" % race.race_minutes if race.race_minutes > 0 else "%d laps" % race.laps)
 
 
 static func format_time(seconds) -> String:
@@ -250,16 +249,11 @@ func refresh() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: _copy.text = "Copy invite link")
 	match race.phase:
 		"lobby":
-			if host:
-				_phase.text = "Lobby · %d driver%s. The race starts when everyone in it is ready." % [race.players.size(), "" if race.players.size() == 1 else "s"]
-			elif not race.connected:
-				_phase.text = "Connecting to the host…"
-			else:
-				_phase.text = "Lobby · waiting for the host to start the race (%d laps)" % race.laps
+			_phase.text = _lobby_text()
 		"countdown":
 			_phase.text = "Race starting…"
 		"racing":
-			_phase.text = "Racing · %d laps" % race.laps
+			_phase.text = "Racing · " + ("%d min" % race.minutes if race.minutes > 0 else "%d laps" % race.laps)
 		"results":
 			_phase.text = "Results"
 	var t := ""
@@ -287,6 +281,10 @@ func refresh() -> void:
 			var name_text := str(row.name)
 			if row.self:
 				name_text = "[b]%s[/b]" % name_text
+			if race.phase == "results" and race.minutes > 0:
+				t += "P%d   %s   [color=#a0a4aa]%s[/color]\n" % [pos, name_text, "%d laps  %s" % [row.laps, format_time(row.time)] if row.laps > 0 else "no laps"]
+				pos += 1
+				continue
 			var detail := ("finished  " + format_time(row.time)) if row.finished else ("%d lap%s" % [row.laps, "" if row.laps == 1 else "s"])
 			t += "P%d   %s   [color=#a0a4aa]%s[/color]\n" % [pos, name_text, detail]
 			pos += 1
@@ -297,11 +295,10 @@ func refresh() -> void:
 	_event.text = ("Race event: " + {"setup": "setting up", "seeding": "seeding", "qualifying": "qualifying", "break": "break",
 		"finals": "finals", "done": "results"}.get(race.event.stage, "") + "…") if in_event else "Race event…"
 	_event.visible = host or in_event
-	_laps_row.visible = host and race.phase == "lobby" and not in_event
-	_laps.text = str(race.laps)
-	_start.visible = host and race.phase == "lobby" and not in_event
-	_start.text = "Don't start yet" if race.waiting else "Start race"
-	_lobby.visible = host and race.phase == "results"
+	_host_panel.race = race
+	_host_panel.refresh()
+	_host_card.visible = host and not in_event
+	_results_lobby.visible = host and in_event and race.phase == "results"
 	_drive.text = "Back to the car" if race.phase in ["countdown", "racing"] else "Drive"
 	_message.text = race.message
 	if race.phase == "results" and race.message == "":

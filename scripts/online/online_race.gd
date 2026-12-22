@@ -13,6 +13,11 @@
 ## everyone sees who is (in the roster), and the host can leave out whoever
 ## isn't, or take them out of the room ({"t": "removed"}). Drivers on versions
 ## from before that (no "ready" in their hello) aren't waited for.
+##
+## Outside a race event the host can also run a timed practice ({"t":
+## "practice"}: everyone goes to the start, a clock runs, and each driver's
+## laps ({"t": "lap"}) make a list of best ones). Older versions don't know
+## the message and just carry on driving.
 extends Node
 
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
@@ -23,6 +28,8 @@ const RaceBoard = preload("res://scripts/online/race_board.gd")
 ## (RoomConnection.now_ms()), laps (0 for a timed race), minutes (0 for laps).
 signal race_start(slot: int, start_at_local: float, laps: int, minutes: int)
 signal lobby
+## A timed practice is starting: our place among the cars at the start.
+signal practice_start(slot: int, count: int)
 ## Something on the page changed (players, phase, standings, links, message).
 signal changed
 ## Host: the event reached a point worth saving (after qualifying, at the end).
@@ -54,6 +61,9 @@ const RELEASE_MS := 1000.0
 const ROLL_IN_MS := 15000.0
 const PACKET_FLOATS := 14
 const LAP_OPTIONS := [3, 5, 10, 15, 20]
+const MINUTE_OPTIONS := [2, 3, 5, 8, 10, 15, 20]
+const PRACTICE_OPTIONS := [3, 5, 10, 15, 20, 30]
+const GRIDS := ["room", "practice", "result", "reversed", "random"]
 
 var connection: RoomConnection
 var self_id := ""
@@ -70,6 +80,13 @@ var players := {}
 var waiting := false
 var phase := "lobby" # lobby, countdown, racing, results
 var laps := 5
+var race_minutes := 0 # the next race's length, not an event's (0: it's over laps)
+## Host: what order the next race's grid is in (GRIDS).
+var grid_by := "room"
+var practice_minutes := 5 # host: how long the next timed practice is
+## The timed practice being run, or the last one until something else starts:
+## {minutes, ends_at (local time), over, rows: [{id, name, laps, best}] fastest first}.
+var practice = null
 var standings: Array = [] # [{id, name, laps, finished, time, self}]
 var message := ""
 var connected := false
@@ -107,6 +124,9 @@ var _self_race := {"laps": 0, "lastCross": -1.0}
 var _lap_log := {} # id -> {laps, cross, best}: each car's best lap this race
 var _standings_key := ""
 var _removed := false
+var _practice_order: Array = [] # host: the last practice's drivers, fastest first
+var _result_order: Array = [] # host: the last race's, in finishing order
+var _last_grid: Array = [] # host: the race being run
 
 
 func setup(conn: RoomConnection, my_id: String, my_name: String, room_track: Dictionary) -> void:
@@ -142,6 +162,25 @@ func set_laps(n: int) -> void:
 	if is_host():
 		laps = n
 		_publish_roster()
+
+
+## The next race's length (0: it's over laps).
+func set_race_minutes(n: int) -> void:
+	if is_host():
+		race_minutes = n
+		_publish_roster()
+
+
+func set_grid(by: String) -> void:
+	if is_host() and by in GRIDS:
+		grid_by = by
+		changed.emit()
+
+
+func set_practice_minutes(n: int) -> void:
+	if is_host():
+		practice_minutes = n
+		changed.emit()
 
 
 # --- connection events ---------------------------------------------------------------
@@ -197,6 +236,8 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			if event != null:
 				_sync_entries()
 				_publish_event()
+			if practice != null:
+				_publish_practice(from_id)
 		"roster":
 			if host:
 				return
@@ -214,10 +255,17 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			if n > 0:
 				laps = n
 			waiting = msg.get("waiting") == true
+			race_minutes = int(msg.minutes) if msg.get("minutes") is float else 0
 			changed.emit()
 		"ready":
 			if host:
 				_mark_ready(from_id, msg.get("on") == true)
+		"practice":
+			if not host:
+				_on_practice(msg)
+		"lap":
+			if host and players.has(from_id) and msg.get("time") is float:
+				_record_practice(from_id, msg.time)
 		"removed":
 			if not host:
 				_removed = true
@@ -241,7 +289,8 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				who.map(func(x) -> String: return str(x)), str(msg.get("title", "")), msg.get("rolling") == true,
 				float(msg.countTo) if msg.get("countTo") is float or msg.get("countTo") is int else 0.0)
 		"finish":
-			if host:
+			# (one from before a restart doesn't count)
+			if host and (event_race or RoomConnection.now_ms() >= _start_at_host):
 				_record_finish(from_id, float(msg.get("time", NAN)), int(msg.get("laps", -1)) if msg.has("laps") else -1)
 		"results":
 			if host:
@@ -267,6 +316,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			event = msg.get("event") if msg.get("event") is Dictionary else null
 			if event != null:
 				_numbers(event)
+				practice = null
 			var left = msg.get("breakLeft")
 			break_ends_at = RoomConnection.now_ms() + float(left) if (left is float or left is int) and float(left) > 0.0 else 0.0
 			var gap = msg.get("nextLeft")
@@ -306,21 +356,161 @@ func _on_state(from_id: String, packet: PackedByteArray) -> void:
 # --- host actions ---------------------------------------------------------------------
 
 func _publish_roster() -> void:
-	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "waiting": waiting})
+	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "minutes": race_minutes, "waiting": waiting})
 	changed.emit()
 
 
 func start_race() -> void:
-	if not is_host():
-		return
-	var grid := sorted_players().filter(func(p) -> bool: return not p.out).map(func(p) -> String: return p.id)
+	if is_host():
+		_run_race(_grid_order(sorted_players().filter(func(p) -> bool: return not p.out).map(func(p) -> String: return p.id)))
+
+
+func _run_race(grid: Array) -> void:
 	if grid.is_empty():
 		return
 	var who: Array = grid if grid.size() < players.size() else [] # (empty: everyone)
 	var start_at := RoomConnection.now_ms() + COUNTDOWN_MS
+	var over_laps := 0 if race_minutes > 0 else laps
+	# (its title, or older versions would call a timed race "5 laps")
+	var title := "Race" if race_minutes > 0 else ""
 	event_race = false
-	connection.send_control({"t": "start", "startAt": start_at, "laps": laps, "grid": grid, "drivers": who})
-	_begin_race(start_at, laps, grid, 0, who)
+	_last_grid = grid
+	connection.send_control({"t": "start", "startAt": start_at, "laps": over_laps, "grid": grid, "drivers": who, "minutes": race_minutes, "title": title})
+	_begin_race(start_at, over_laps, grid, race_minutes, who, title)
+
+
+## These drivers in the order the host wants the grid in. Anyone who wasn't in
+## that practice or race starts at the back.
+func _grid_order(ids: Array) -> Array:
+	var order: Array = []
+	match grid_by:
+		"practice":
+			order = _practice_order
+		"result":
+			order = _result_order
+		"reversed":
+			order = _result_order.duplicate()
+			order.reverse()
+		"random":
+			order = ids.duplicate()
+			_rng.randomize()
+			for i in range(order.size() - 1, 0, -1):
+				var k := _rng.randi_range(0, i)
+				var other = order[i]
+				order[i] = order[k]
+				order[k] = other
+	return order.filter(func(id) -> bool: return ids.has(id)) + ids.filter(func(id) -> bool: return not order.has(id))
+
+
+## Host: the race again from the start, with the same grid.
+func restart_race() -> void:
+	if is_host() and event == null and _busy():
+		_run_race(_last_grid.filter(func(id) -> bool: return players.has(id)))
+
+
+## Host: the race is over now; the result is the order they're in.
+func finish_now() -> void:
+	if is_host() and event == null and phase == "racing":
+		_publish_results()
+
+
+## Host: another race like the last one, once everyone's ready.
+func race_again() -> void:
+	if is_host() and event == null and phase == "results":
+		back_to_lobby()
+		ask_to_start()
+
+
+# --- timed practice ----------------------------------------------------------------------
+
+## Is a timed practice being run?
+func practice_on() -> bool:
+	return practice != null and not practice.over
+
+
+## Seconds left of it.
+func practice_left() -> float:
+	return maxf(0.0, (practice.ends_at - RoomConnection.now_ms()) / 1000.0) if practice_on() else 0.0
+
+
+## Host: everyone to the start, and the clock runs from now.
+func start_practice() -> void:
+	if not is_host() or event != null or _busy():
+		return
+	if phase != "lobby":
+		back_to_lobby()
+	waiting = false
+	for p in players.values():
+		if p.ready is bool:
+			p.ready = false
+		p.out = false
+	_practice_order = []
+	_begin_practice(practice_minutes, practice_minutes * 60000.0)
+	_publish_practice("", true)
+	_publish_roster()
+	practice_start.emit(sorted_players().map(func(p) -> String: return p.id).find(self_id), players.size())
+
+
+## Host: that's enough practice (the times stand).
+func end_practice() -> void:
+	if is_host() and practice_on():
+		practice.ends_at = RoomConnection.now_ms()
+		practice.over = true
+		_publish_practice()
+		changed.emit()
+
+
+func _begin_practice(length: int, left: float) -> void:
+	practice = {"minutes": length, "ends_at": RoomConnection.now_ms() + left, "over": left <= 0.0, "rows": []}
+
+
+func _publish_practice(to := "", starting := false) -> void:
+	connection.send_control({"t": "practice", "minutes": practice.minutes, "left": maxf(0.0, practice.ends_at - RoomConnection.now_ms()),
+		"rows": practice.rows, "new": starting}, to)
+
+
+func _on_practice(msg: Dictionary) -> void:
+	var number := func(v) -> float: return float(v) if (v is float or v is int) and is_finite(float(v)) else 0.0
+	var length := int(number.call(msg.get("minutes")))
+	if length <= 0:
+		return
+	var until: float = practice.ends_at if practice != null and msg.get("new") != true else INF
+	_begin_practice(length, number.call(msg.get("left")))
+	# (messages take a moment: the end never moves later, or it could end twice)
+	practice.ends_at = minf(practice.ends_at, until)
+	practice.over = RoomConnection.now_ms() >= practice.ends_at
+	for r in msg.get("rows") if msg.get("rows") is Array else []:
+		if r is Dictionary:
+			practice.rows.append({"id": str(r.get("id", "")), "name": str(r.get("name", "Driver")), "laps": int(number.call(r.get("laps"))), "best": number.call(r.get("best"))})
+	changed.emit()
+	if msg.get("new") == true:
+		practice_start.emit(sorted_players().map(func(p) -> String: return p.id).find(self_id), players.size())
+
+
+## We've done a lap (seconds). One begun before the time was up counts.
+func practice_lap(time: float) -> void:
+	if practice == null or phase != "lobby":
+		return
+	if is_host():
+		_record_practice(self_id, time)
+	elif RoomConnection.now_ms() - time * 1000.0 < practice.ends_at:
+		connection.send_control({"t": "lap", "time": time})
+
+
+func _record_practice(id: String, time: float) -> void:
+	# (a second's grace: a guest's lap takes a moment to arrive)
+	if practice == null or not is_finite(time) or time <= 0.0 or RoomConnection.now_ms() - time * 1000.0 > practice.ends_at + (0.0 if id == self_id else 1000.0):
+		return
+	var at: Array = practice.rows.filter(func(r) -> bool: return r.id == id)
+	if at.is_empty():
+		practice.rows.append({"id": id, "name": _name_of(id), "laps": 1, "best": time})
+	else:
+		at[0].laps += 1
+		at[0].best = minf(at[0].best, time)
+	practice.rows.sort_custom(func(a, b) -> bool: return a.best < b.best)
+	_practice_order = practice.rows.map(func(r) -> String: return r.id)
+	_publish_practice()
+	changed.emit()
 
 
 # --- who's ready ------------------------------------------------------------------------
@@ -512,6 +702,7 @@ func _to_lobby() -> void:
 
 func _begin_race(start_at_host: float, race_laps: int, grid: Array, race_minutes := 0, who: Array = [], title := "", roll := false, zero := 0.0) -> void:
 	waiting = false
+	practice = null
 	for p in players.values():
 		# Everyone says again for the next one.
 		if p.ready is bool:
@@ -580,6 +771,8 @@ func _publish_results() -> void:
 	connection.send_control(msg)
 	phase = "results"
 	standings = _compute_standings()
+	if event == null:
+		_result_order = standings.map(func(r) -> String: return r.id)
 	if event_race and event != null:
 		event_race = false
 		RaceEvent.record(event, _results)
@@ -647,6 +840,9 @@ func _ping() -> void:
 ## pose: {x, y, heading, vx, vy, yawRate, steer, wheelSpin, z, roll, pitch}; race: {laps, lastCross}.
 func update(pose: Dictionary, race: Dictionary) -> void:
 	var now := RoomConnection.now_ms()
+	if practice_on() and now >= practice.ends_at:
+		practice.over = true
+		changed.emit()
 	if not is_host() and connected and now - _last_ping > 2000.0:
 		_ping()
 	if now - _last_sent >= SEND_INTERVAL_MS:
@@ -816,6 +1012,8 @@ func _name_of(id: String) -> String:
 func create_event(config: Dictionary = {}) -> void:
 	if not is_host() or event != null:
 		return
+	end_practice()
+	practice = null
 	event = RaceEvent.new_event(sorted_players().map(func(p) -> Dictionary: return {"id": p.id, "name": p.name}), config)
 	event["id"] = load("res://scripts/firebase_client.gd").new_doc_id()
 	event["trackName"] = str(track.get("name", ""))
@@ -962,6 +1160,12 @@ static func _most_laps(rows: Array) -> int:
 	return rows.reduce(func(most: int, r) -> int: return maxi(most, int(r.laps)), 0)
 
 
+func _race_name() -> String:
+	if minutes > 0 and event == null:
+		return "%d minute race" % minutes
+	return race_title if race_title != "" else "%d laps" % laps
+
+
 ## What the race information board and the TV show:
 ## {timer, number, round, laps, title, caption, rows}.
 func board_state() -> Dictionary:
@@ -974,7 +1178,7 @@ func board_state() -> Dictionary:
 		out.timer = (now - start) / 1000.0 if now >= start else ceilf(maxf(0.0, count_to - now) / 1000.0)
 		if race_index >= 0 and event != null:
 			shown = event.races[race_index]
-		out.caption = race_title if race_title != "" else "%d laps" % laps
+		out.caption = _race_name()
 		if phase == "countdown" and shown != null:
 			out.rows = RaceBoard.line_up(event, shown)
 		else:
@@ -989,10 +1193,16 @@ func board_state() -> Dictionary:
 		if phase == "results" and (shown == null or waiting):
 			out.rows = _board_rows()
 			out.laps = _most_laps(standings)
-			out.caption = "Result: " + (race_title if race_title != "" else "%d laps" % laps)
+			out.caption = "Result: " + _race_name()
 		elif shown != null:
 			out.rows = RaceBoard.line_up(event, shown)
 			out.caption = "Next: " + RaceEvent.race_title(shown)
+		elif practice != null:
+			out.timer = ceilf(practice_left()) if practice_on() else null
+			out.caption = "Practice · %d min" % practice.minutes if practice_on() else "Practice is over"
+			out.rows = RaceBoard.rows(practice.rows.map(func(r) -> Dictionary:
+				return {"id": r.id, "car": _car_number(r.id), "name": r.name, "laps": r.laps, "cross": -1.0, "best": r.best}), 0.0)
+			out.laps = _most_laps(practice.rows)
 		var wait := wait_text()
 		if wait != "":
 			out.caption = wait

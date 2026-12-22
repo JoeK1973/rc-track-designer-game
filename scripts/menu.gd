@@ -33,7 +33,7 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 ## choices), "open_file", "camera" (mode), "colour", "vr_scale", "msaa", "quality", "upscaling", "foveation", "vr_runtime", "fullscreen", "show_fps", "people", "volume", "line_toggle", "line_style" (each with the new value, or null to step to the next), "bind_key" ([action, slot, keycode or 0]), "keys_default",
 ## "vr", "vr_drive", "recentre", "setup" (setup dictionary, after every change
 ## on the setup sheet), "quit"; online rooms: "online_host" (session dict),
-## "online_join" (code), "online_leave", "online_start_race", "online_laps" (n),
+## "online_join" (code), "online_leave",
 ## "online_lobby", "online_drive"; "liveries" (open the Livery Viewer);
 ## "tester_changed", "tester_drive", "tester_setup", "tester_report" (see tester_page.gd);
 ## "replay" (watch the session so far, or the one just finished), "replay_file"

@@ -1,6 +1,7 @@
 ## Who's ready for the next race, with the button to say you are; the host can
 ## go without whoever isn't, or take them out of the room. Shown in the lobby
 ## and between an event's races (the website: components/drive/ReadyPanel.tsx).
+## During and after a timed practice it has the best laps too, fastest first.
 extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -59,7 +60,13 @@ func refresh() -> void:
 	var shown: Array = race.sorted_players()
 	if race.event != null:
 		shown = shown.filter(func(p) -> bool: return due.has(p.id))
-	var key := JSON.stringify([shown.map(func(p) -> Array: return [p.id, p.name, p.ready, p.out]), race.waiting, host, race.asks_ready()])
+	var times := {}
+	if race.practice != null:
+		for row in race.practice.rows:
+			times[row.id] = row
+		shown = race.practice.rows.map(func(x) -> String: return x.id).filter(func(id) -> bool: return race.players.has(id)).map(func(id) -> Dictionary: return race.players[id]) \
+			+ shown.filter(func(p) -> bool: return not times.has(p.id))
+	var key := JSON.stringify([shown.map(func(p) -> Array: return [p.id, p.name, p.ready, p.out]), race.waiting, host, race.asks_ready(), race.practice != null, times])
 	if key == _key:
 		return
 	_key = key
@@ -69,12 +76,16 @@ func refresh() -> void:
 		var r := _row()
 		var tags := ("  (host)" if p.id == race.connection.host_id else "") + ("  (you)" if p.id == race.self_id else "")
 		var who := _label(str(p.name) + tags, 20, Color.WHITE if p.id == race.self_id else Color(0.92, 0.92, 0.92), r)
-		who.custom_minimum_size = Vector2(260, 34)
+		who.custom_minimum_size = Vector2(170 if race.practice != null else 260, 34)
 		who.clip_text = true
 		who.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if race.practice != null:
+			var row = times.get(p.id)
+			_label("%.3f" % row.best if row != null else "no time", 20, UiStyle.ACCENT_TEXT if row != null else DIM, r).custom_minimum_size = Vector2(80, 0)
+			_label("%d lap%s" % [row.laps, "" if row.laps == 1 else "s"] if row != null else "", 17, DIM, r).custom_minimum_size = Vector2(70, 0)
 		if shown.size() > 1 or race.event != null:
 			var waiting: bool = p.ready is bool and not p.ready
-			_label(_state(p), 19, DIM if p.out or p.ready == null else (WAITING if waiting else GOOD), r).custom_minimum_size = Vector2(170, 0)
+			_label(_state(p), 19, DIM if p.out or p.ready == null else (WAITING if waiting else GOOD), r).custom_minimum_size = Vector2(110 if race.practice != null and p.ready != null and not p.out else 170, 0)
 			if host and waiting and not p.out and race.waiting:
 				_button("Race without " + ("me" if p.id == race.self_id else "them"), func() -> void: race.leave_out(p.id), r)
 		if host and p.id != race.self_id:

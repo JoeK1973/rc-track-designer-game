@@ -1543,15 +1543,6 @@ func _on_menu_action(what: String, arg) -> void:
 			_join_room(str(arg))
 		"online_leave":
 			_leave_room()
-		"online_start_race":
-			if online != null:
-				online.ask_to_start()
-		"online_stop_waiting":
-			if online != null:
-				online.stop_waiting()
-		"online_laps":
-			if online != null:
-				online.set_laps(int(arg))
 		"online_lobby":
 			if online != null:
 				online.back_to_lobby()
@@ -2895,6 +2886,8 @@ func _update_laps() -> void:
 							_finish_ai_race()
 					if not race.active and session_mode != "race":
 						_speak_lap(time, is_best)
+						if online != null:
+							online.practice_lap(time)
 				lap_start = sim_time
 				lap_valid = true
 				lap_whole = true
@@ -3002,8 +2995,20 @@ func _online_hud(out: Dictionary) -> void:
 			out.time = _clock_text(until)
 			if online.next_held >= 0.0:
 				out.note += " · on hold"
-		if online.players.size() > 1 or online.event != null:
-			if online.phase == "lobby" or online.event != null:
+		var practising: bool = online.practice != null and online.phase == "lobby"
+		if practising:
+			out.what = "Practice · %d min" % online.practice.minutes
+			if online.practice_on():
+				out.time = _clock_text(online.practice_left())
+				out.note = "left"
+			else:
+				out.note = "Practice is over"
+			out.places_by = "BEST"
+			out.places = online.practice.rows.map(func(r) -> Dictionary:
+				return {"car": online._car_number(r.id), "name": r.name, "laps": "%.2f" % r.best, "finished": false, "you": r.id == online.self_id})
+		# (while a practice runs, nobody's asked until the host wants the race)
+		if (online.players.size() > 1 and (not online.practice_on() or online.waiting)) or online.event != null:
+			if (online.phase == "lobby" and (not practising or online.waiting)) or online.event != null:
 				out["ready"] = online.due_drivers().map(func(id) -> Dictionary:
 					return {"name": online.players[id].name, "ready": online.players[id].ready, "you": id == online.self_id})
 			var wait := online.wait_text()
@@ -3279,6 +3284,8 @@ func _session_text() -> String:
 			match online.phase:
 				"results":
 					return "Room %s · results" % online.connection.code
+			if online.practice_on():
+				return "Practice · %s left" % _clock_text(online.practice_left())
 			return "Room %s · lobby (free practice)" % online.connection.code
 		"open":
 			return "Open practice" if session_state != "countdown" else "Get ready…"
@@ -3492,6 +3499,7 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 		if race.active:
 			_begin_laps("Online practice")
 		race.active = false)
+	online.practice_start.connect(_on_practice_start)
 	online.changed.connect(_on_online_changed)
 	online.event_save.connect(_save_event)
 	_last_phase = online.phase
@@ -3499,6 +3507,7 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	menu.set_online(online)
 	_end_recording()
 	last_replay = {}
+	_was_practice = false
 	session = {"track": track, "mode": "online", "minutes": 0, "speed_class": speed_class}
 	session_mode = "online"
 	session_state = "running"
@@ -3572,9 +3581,35 @@ func _on_race_start(slot: int, start_at_local: float, race_laps: int, race_minut
 	_set_menu(false)
 
 
+var _was_practice := false
+
+
+## The host starts a timed practice: everyone to the start, lap times afresh.
+func _on_practice_start(slot: int, count: int) -> void:
+	var pose: Dictionary = _start_spots(maxi(count, slot + 1), false).poses[maxi(0, slot)]
+	_reset_car()
+	car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
+	prev_x = car.x
+	prev_y = car.y
+	prev_heading = car.heading
+	previous_side = _line_side(car.x, car.y) if built.has_start_line else 0.0
+	laps = 0
+	last_lap = null
+	best_lap = null
+	_begin_laps("Practice · %d min" % online.practice.minutes)
+	_beep(1320.0, 0.5)
+	voice.say("Practice has started. %d minutes" % online.practice.minutes)
+	_set_menu(false)
+
+
 func _on_online_changed() -> void:
 	if online == null:
 		return
+	if online.practice_on() != _was_practice:
+		_was_practice = online.practice_on()
+		if online.practice != null and not _was_practice:
+			_beep(990.0, 0.6)
+			voice.say("Practice is over")
 	if online.phase == "results" and _last_phase != "results":
 		if race.active and not race.watching:
 			lap_log.finish(online.standings.map(func(r) -> Dictionary:

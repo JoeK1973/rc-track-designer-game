@@ -177,7 +177,8 @@ func _build_places() -> void:
 ## s: {what, time (text, "" for none), note, driving (false: just watching),
 ##  laps, total (null: not over laps), lap, last, best (texts), valid, timing
 ##  (false: the track has no start line), speed, speed_class,
-##  places: [{car, name, laps, finished, you}] in race order;
+##  places: [{car, name, laps, finished, you}] in race order (places_by: what
+##  their last column is, if not laps);
 ##  and if there are any: ready: [{name, ready (null: can't say), you}], the
 ##  next race's drivers, shown instead; prompt, under the clock; camera, the
 ##  one in use while watching}
@@ -205,6 +206,7 @@ func show_state(s: Dictionary) -> void:
 		return {"car": "", "name": d.name, "laps": "✓ ready" if d.ready == true else ("–" if d.ready == null else "not yet"), "finished": false, "you": d.you})
 	_places_head.text = "POSITIONS" if ready.is_empty() else "READY TO RACE"
 	_laps_head.visible = ready.is_empty()
+	_laps_head.text = s.get("places_by", "LAPS")
 	_places_panel.visible = not places.is_empty()
 	# Too many to fit: the leaders, and you at the bottom if you're further back.
 	var you := -1
