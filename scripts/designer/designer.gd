@@ -643,12 +643,21 @@ func _build_area(work: HBoxContainer) -> void:
 		canvas.queue_redraw()
 		_refresh_all())
 	g.add_child(_validate)
+	g = _group(tools, "Curve")
+	_tools.arc = _button("Draw curve", func() -> void:
+		canvas.arc_mode = not canvas.arc_mode
+		if canvas.arc_mode:
+			canvas.measure_mode = false
+			canvas.start_line_mode = false
+			canvas.grid_mode = false
+		_refresh_tools(), g, "A curved barrier: click its two ends (they snap to the ends of other pieces), then move the mouse to bend it and click again. Select it later to drag its ends, or the blue dot for its apex")
 	g = _group(tools, "Measure")
 	_tools.measure = _button("Measure", func() -> void:
 		canvas.measure_mode = not canvas.measure_mode
 		if canvas.measure_mode:
 			canvas.start_line_mode = false
 			canvas.grid_mode = false
+			canvas.arc_mode = false
 		_refresh_tools(), g, "Click two points to measure (on a piece, it measures to its centre line)")
 	_tools.measure_delete = _button("Delete measurement", func() -> void:
 		model.delete_measurement(canvas.selected_measurement)
@@ -672,6 +681,7 @@ func _build_area(work: HBoxContainer) -> void:
 		if canvas.start_line_mode:
 			canvas.measure_mode = false
 			canvas.grid_mode = false
+			canvas.arc_mode = false
 		_refresh_tools(), g, "Click the two ends of the start line, across the track (on a pipe, it snaps to its centre line). Cars line up behind it for heats, practice and timed sessions, and laps are timed across it")
 	_tools.start_flip = _button("⇅ Flip", func() -> void:
 		model.flip_start_line()
@@ -686,6 +696,7 @@ func _build_area(work: HBoxContainer) -> void:
 		if canvas.grid_mode:
 			canvas.measure_mode = false
 			canvas.start_line_mode = false
+			canvas.arc_mode = false
 		_refresh_tools(), g, "Click where the front position goes: the rest line up behind it. Finals start from these, place 1 at the front (12 at most). Drag them to move; Ctrl/Shift-click or drag a box to select several")
 	_grid_count = _grid_spin(g, 1, TrackGeometry.MAX_GRID, 1, "How many to place at a time", func(v: float) -> void: if canvas != null: canvas.grid_count = int(v))
 	_grid_count.value = 1
@@ -831,6 +842,7 @@ func _after_load() -> void:
 	canvas.measure_mode = false
 	canvas.start_line_mode = false
 	canvas.grid_mode = false
+	canvas.arc_mode = false
 	canvas.set_selection([], "")
 	_name.text = model.name
 	_length.set_value_no_signal(model.track_length)
@@ -1637,6 +1649,9 @@ func _input(event: InputEvent) -> void:
 		_undo()
 	elif (mod and key == KEY_Y) or (event.meta_pressed and event.shift_pressed and key == KEY_Z):
 		_redo()
+	elif key == KEY_ESCAPE and canvas.arc_mode:
+		canvas.arc_mode = false
+		_refresh_tools()
 	elif not mod and key == KEY_L and not canvas.selected.is_empty():
 		_toggle_lock()
 	elif key == KEY_DELETE or key == KEY_BACKSPACE:
@@ -1759,6 +1774,8 @@ func _refresh_tools() -> void:
 	var one_unlocked: bool = sel.size() == 1 and p != null and not p.get("locked", false)
 	_tools.angle_up.disabled = read_only or not one_unlocked
 	_tools.angle_down.disabled = read_only or not one_unlocked
+	_tools.arc.text = "Cancel" if canvas.arc_mode else "Draw curve"
+	_tools.arc.disabled = read_only
 	_tools.measure.text = "Exit measure" if canvas.measure_mode else "Measure"
 	_tools.measure_delete.disabled = read_only or canvas.selected_measurement < 0
 	var has_arrow: bool = model.direction_arrow != null

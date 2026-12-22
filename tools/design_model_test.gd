@@ -7,6 +7,7 @@ const DesignModel = preload("res://scripts/designer/design_model.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
+const ArcPiece = preload("res://scripts/arc_piece.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
@@ -254,5 +255,76 @@ func _run() -> void:
 	check("a bad grid is ignored", TrackGeometry.clean_grid([{"x": 1}, 5, {"x": 1, "y": 2}]).size() == 1 and TrackGeometry.clean_grid("no").is_empty())
 	check("format_length", DesignModel.format_length(0.3) == "30cm" and DesignModel.format_length(2.5) == "2.5m" and DesignModel.format_length(1.0) == "1m",
 		[DesignModel.format_length(0.3), DesignModel.format_length(2.5), DesignModel.format_length(1.0)])
+	_curve_checks()
 	print("%d failure%s" % [failures, "" if failures == 1 else "s"])
 	quit(1 if failures > 0 else 0)
+
+
+## Curves: a line between two points, bent by a third.
+func _curve_checks() -> void:
+	var m := DesignModel.new()
+	m.track_length = 20.0
+	m.track_width = 10.0
+	# Two 4 m straights at right angles, their near ends at (8, 3) and (10, 5).
+	var one := m.find(m.add_piece({"type": "straight", "length": 4.0}, Vector2(30, 30))) as Dictionary
+	var two := m.find(m.add_piece({"type": "straight", "length": 4.0}, Vector2(50, 60))) as Dictionary
+	two.rotation = 90.0
+	two.x = 50.0
+	two.y = 70.0
+	m.touch()
+	check("curve end snaps to a piece", m.snap_end(Vector2(8.2, 3.1)) == Vector2(8, 3), m.snap_end(Vector2(8.2, 3.1)))
+	check("curve end snaps to the edge", m.snap_end(Vector2(14, 0.2)) == Vector2(14, 0) and m.snap_end(Vector2(14, 4)) == null)
+	var a := Vector2(8, 3)
+	var b := Vector2(10, 5)
+	var through := Vector2(9.3, 3.5)
+	var free := ArcPiece.bend_through(a, b, through)
+	var off := INF
+	var path := ArcPiece.path(a, b, free)
+	for i in path.size() - 1:
+		off = minf(off, through.distance_to(DesignModel.nearest_on_segment(through, path[i], path[i + 1])))
+	check("goes through the third point", off < 0.004, off)
+	# The quarter circle from one to the other: 2 m radius.
+	var quarter := 2.0 - sqrt(2.0)
+	var pulled := m.arc_bend(a, b, Vector2(9.0, 4.0) + Vector2(1, -1).normalized() * (quarter + 0.03))
+	check("snaps to a smooth join", pulled.smooth and absf(absf(pulled.bend) - quarter) < 0.001, pulled)
+	check("bent away from it, it doesn't", not m.arc_bend(a, b, Vector2(9.2, 3.8)).smooth)
+	var before := m.pieces.size()
+	var id := m.add_arc(a, b, pulled.bend)
+	var c := m.find(id) as Dictionary
+	check("true length", is_equal_approx(DesignModel.piece_length(c), 3.14), DesignModel.piece_length(c))
+	check("ends stay put", m.endpoints(c)[0].distance_to(a) < 1e-4 and m.endpoints(c)[1].distance_to(b) < 1e-4, m.endpoints(c))
+	check("two straight joins", m.connector_requirements().straight_join == 2, m.connector_requirements())
+	check("joined, clear of the others", m.collisions().is_empty() and m.disconnected_endpoints().size() == 2, [m.collisions(), m.disconnected_endpoints()])
+	check("in the picking list, not the inventory", m.picking_list().any(func(r) -> bool: return r.label == "3.14m Curve" and r.quantity == 1)
+		and not m.inventory_issues({"pieces": []}).any(func(t) -> bool: return t.contains("Curve") or t.contains("Oval")), m.inventory_issues({"pieces": []}))
+	check("too short is refused", m.add_arc(a, a + Vector2(0.1, 0), 0.0) == "")
+	m.undo()
+	check("undo", m.pieces.size() == before)
+	m.redo()
+	c = m.find(id)
+	# A straight across the bow of the curve, but clear of the line between its ends.
+	var bow := m.find(m.add_piece({"type": "straight", "length": 0.5}, Vector2(47, 35))) as Dictionary
+	bow.x = 9.414 / 20.0 * 100.0
+	bow.y = 35.86
+	m.touch()
+	check("overlap is with the curve", m.collisions().has(id), m.collisions())
+	m.delete_pieces([bow.instanceId])
+	# Saving, the physics, and the way through an online room.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(m.to_dict()))
+	var back := DesignModel.new()
+	back.load_dict(saved)
+	check("round trip", is_equal_approx(back.find(id).bend, c.bend) and is_equal_approx(back.find(id).length, c.length))
+	var t: Dictionary = TrackLoader.normalise(saved)
+	var built := TrackGeometry.build_track(t.pieces, 20.0, 10.0, null)
+	check("a quarter turn is about 15 short barriers", built.pipes.size() in [17, 18] and built.segment_count() > built.pipes.size(), [built.pipes.size(), built.segment_count()])
+	check("the middle of the curve is solid", TrackGeometry.clearance_at(9.4142, 3.5858, built.segments, built.circles) < 0.0
+		and TrackGeometry.clearance_at(9.0, 4.0, built.segments, built.circles) > 0.3)
+	var sent: Array = JSON.parse_string(JSON.stringify(ArcPiece.for_room(t.pieces, 20.0, 10.0)))
+	var old := TrackGeometry.build_track(sent, 20.0, 10.0, null) # an older version: just straights
+	var worst := 0.0
+	for i in built.segments.size():
+		worst = maxf(worst, absf(built.segments[i] - old.segments[i]))
+	check("older versions get the same barriers", old.segments.size() == built.segments.size() and worst < 1e-9 and sent.all(func(p) -> bool: return p.type == "straight"), worst)
+	var got: Dictionary = TrackLoader.normalise({"pieces": sent, "trackLength": 20.0, "trackWidth": 10.0})
+	check("newer ones get the curve", got.pieces.size() == 3 and got.pieces[2].type == "arc" and got.pieces[2].bend == t.pieces[2].bend, got.pieces)
+	check("a bad bend is harmless", ArcPiece.clean_bend("x", 2.0) == 0.0 and ArcPiece.clean_bend(NAN, 2.0) == 0.0 and ArcPiece.clean_bend(9.0, 2.0) == 1.0)

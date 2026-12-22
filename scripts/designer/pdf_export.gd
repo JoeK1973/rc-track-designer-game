@@ -169,6 +169,8 @@ static func _piece_colour(p: Dictionary) -> String:
 		return "facc15"
 	if p.type == "red-marker":
 		return "dc2626"
+	if p.type == "arc":
+		return "646464"
 	return TRACK_COLOURS.get(DesignModel._trim(float(p.length), 3), "646464")
 
 
@@ -253,6 +255,14 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 		var t: Vector2 = to_pdf.call(e[1])
 		pdf.stroke_colour(_piece_colour(p))
 		pdf.line_width(maxf(2.5, 0.2 * scale))
+		if p.type == "arc":
+			var pts := model.path(p)
+			for i in pts.size() - 1:
+				var from: Vector2 = to_pdf.call(pts[i])
+				var to: Vector2 = to_pdf.call(pts[i + 1])
+				pdf.line(from.x, from.y, to.x, to.y, 1) # (round ends: no gaps round the bend)
+			_label(pdf, DesignModel.format_length(DesignModel.piece_length(p)), to_pdf.call(model.arc_label(p, 0.7)))
+			continue
 		pdf.line(s.x, s.y, t.x, t.y)
 		var mid: Vector2 = (e[0] + e[1]) / 2.0
 		var rot := DesignModel.normalise_rotation(float(p.rotation))

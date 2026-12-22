@@ -15,6 +15,7 @@ const StartSpots = preload("res://scripts/start_spots.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
+const ArcPiece = preload("res://scripts/arc_piece.gd")
 
 const PIPE_RADIUS := 0.033
 const OVAL_LOOP_RADIUS := 0.075
@@ -36,7 +37,8 @@ const RIGHT_OF := {"top": "left", "bottom": "right", "left": "bottom", "right": 
 class Built:
 	var segments := PackedFloat64Array()
 	var circles := PackedFloat64Array()
-	## Rendering: Array of {a: Vector2, b: Vector2, oval: bool, length: float}
+	## Rendering: Array of {a: Vector2, b: Vector2, oval: bool, length: float};
+	## a curve is several, one after another, with the same `curve` number.
 	var pipes: Array = []
 	## Corner markers (rendering, and bumps for the physics): Array of
 	## {c: Vector2, colour: "yellow"|"red"}
@@ -219,6 +221,7 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 	margins = HallMargins.with_mats(margins, built.mats_side)
 	var segments := PackedFloat64Array()
 	var circles := PackedFloat64Array()
+	var curves := 0
 
 	for piece in pieces:
 		var type: String = str(piece.get("type", "straight"))
@@ -239,6 +242,16 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 		var ay := cy - dy
 		var bx := cx + dx
 		var by := cy + dy
+
+		if type == "arc":
+			var pts := ArcPiece.points(ax, ay, bx, by, ArcPiece.clean_bend(piece.get("bend"), length))
+			curves += 1
+			for i in range(0, pts.size() - 2, 2):
+				segments.append_array(PackedFloat64Array([pts[i], pts[i + 1], pts[i + 2], pts[i + 3], PIPE_RADIUS]))
+				var from := Vector2(pts[i], pts[i + 1])
+				var to := Vector2(pts[i + 2], pts[i + 3])
+				built.pipes.append({"a": from, "b": to, "oval": false, "length": from.distance_to(to), "curve": curves})
+			continue
 
 		segments.append_array(PackedFloat64Array([ax, ay, bx, by, PIPE_RADIUS]))
 		built.pipes.append({"a": Vector2(ax, ay), "b": Vector2(bx, by), "oval": type == "oval", "length": length})

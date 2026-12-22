@@ -4,6 +4,7 @@
 extends Node3D
 
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const ArcPiece = preload("res://scripts/arc_piece.gd")
 const TrackColliders = preload("res://scripts/track_colliders.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
@@ -3408,9 +3409,6 @@ func _driver_name() -> String:
 
 ## The website's RoomTrack: the track as a room carries it.
 static func _room_track(t: Dictionary) -> Dictionary:
-	var pieces: Array = []
-	for p in t.pieces:
-		pieces.append({"type": p.type, "length": float(p.length), "x": float(p.x), "y": float(p.y), "rotation": float(p.rotation)})
 	var arrow = t.directionArrow
 	return {
 		"name": str(t.name).strip_edges() if str(t.name).strip_edges() != "" else "RC track",
@@ -3425,7 +3423,7 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"directionArrow": {"x": float(arrow.x), "y": float(arrow.y), "rotation": float(arrow.rotation)} if arrow is Dictionary else null,
 		"startLine": TrackGeometry.clean_start_line(t.get("startLine")),
 		"gridPositions": TrackGeometry.clean_grid(t.get("gridPositions")),
-		"pieces": pieces,
+		"pieces": ArcPiece.for_room(t.pieces, float(t.trackLength), float(t.trackWidth)),
 	}
 
 

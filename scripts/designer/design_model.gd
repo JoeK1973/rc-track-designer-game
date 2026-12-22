@@ -4,7 +4,7 @@
 ## overlaps, disconnected ends, boundary and inventory checks, editing
 ## (rotate, length, duplicate, lock, delete) and undo/redo.
 ## Pieces are stored exactly as the website stores them (placedPieces):
-## {instanceId, id, type, length, x, y, rotation, locked?} with x and y in
+## {instanceId, id, type, length, x, y, rotation, bend? (curves), locked?} with x and y in
 ## percent of the track area and rotation in degrees.
 extends RefCounted
 
@@ -17,6 +17,7 @@ const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const ArcPiece = preload("res://scripts/arc_piece.gd")
 
 const MARKER_DIAMETER := 0.3
 const MARKER_RADIUS := MARKER_DIAMETER / 2.0
@@ -24,7 +25,7 @@ const CONNECTION_TOLERANCE := 0.35
 const SNAP_DISTANCE := 0.35
 const COLLISION_WIDTH := 0.2
 const TRACK_HALF_WIDTH := 0.1
-const PIECE_TYPES := ["straight", "oval", "yellow-marker", "red-marker"]
+const PIECE_TYPES := ["straight", "oval", "arc", "yellow-marker", "red-marker"]
 const CONNECTOR_TYPES := ["forty-five", "ninety-degree-join", "t-piece", "straight-join"]
 
 var name := ""
@@ -134,12 +135,47 @@ func endpoints(p: Dictionary) -> Array:
 	return [c - d, c + d]
 
 
-## The ends that must connect: both ends of a straight, the open end of an oval.
+## A piece's centre line in metres: two points, or those along a curve.
+func path(p: Dictionary) -> PackedVector2Array:
+	var e := endpoints(p)
+	if p.type == "arc":
+		return ArcPiece.path(e[0], e[1], float(p.get("bend", 0.0)))
+	return PackedVector2Array(e)
+
+
+## How long a piece is: along the curve, to the nearest cm, for a curve.
+static func piece_length(p: Dictionary) -> float:
+	if p.type == "arc":
+		return roundf(ArcPiece.true_length(float(p.length), float(p.get("bend", 0.0))) * 100.0) / 100.0
+	return float(p.length)
+
+
+## The way a piece leaves one of its ends, towards the rest of it.
+func inward(p: Dictionary, end: Vector2) -> Vector2:
+	if p.type == "arc":
+		var e := endpoints(p)
+		return ArcPiece.inward(e[0], e[1], float(p.get("bend", 0.0)), end.distance_to(e[1]) < end.distance_to(e[0]))
+	return (centre(p) - end).normalized()
+
+
+## The middle of a curve.
+func apex(p: Dictionary) -> Vector2:
+	var a := deg_to_rad(float(p.rotation))
+	return centre(p) + Vector2(-sin(a), cos(a)) * float(p.get("bend", 0.0))
+
+
+## Where a curve's length is written: `gap` metres outside its apex.
+func arc_label(p: Dictionary, gap: float) -> Vector2:
+	var a := deg_to_rad(float(p.rotation))
+	return apex(p) + Vector2(-sin(a), cos(a)) * gap * (1.0 if float(p.get("bend", 0.0)) >= 0.0 else -1.0)
+
+
+## The ends that must connect: both ends of a straight or curve, the open end of an oval.
 func required_endpoints(p: Dictionary) -> Array:
 	if is_marker(p.type):
 		return []
 	var e := endpoints(p)
-	return e if p.type == "straight" else [e[0]]
+	return [e[0]] if p.type == "oval" else e
 
 
 ## Groups of connected ends: [{endpoints: [{id, piece, point}], point}] with 2+ pieces.
@@ -184,8 +220,8 @@ func connector_requirements(list: Array = pieces) -> Dictionary:
 			continue
 		if items.size() != 2:
 			continue
-		var d1: Vector2 = (centre(items[0].piece) - items[0].point).normalized()
-		var d2: Vector2 = (centre(items[1].piece) - items[1].point).normalized()
+		var d1: Vector2 = inward(items[0].piece, items[0].point)
+		var d2: Vector2 = inward(items[1].piece, items[1].point)
 		var angle := 0.0
 		if d1 != Vector2.ZERO and d2 != Vector2.ZERO:
 			angle = rad_to_deg(acos(clampf(d1.dot(d2), -1.0, 1.0)))
@@ -203,6 +239,7 @@ func connector_requirements(list: Array = pieces) -> Dictionary:
 func picking_list(connector_types: Array = []) -> Array:
 	var straights := {}
 	var ovals := {}
+	var curves := {}
 	var yellow := 0
 	var red := 0
 	for p in pieces:
@@ -214,6 +251,9 @@ func picking_list(connector_types: Array = []) -> Array:
 			"oval":
 				if is_finite(l) and l > 0.0:
 					ovals[l] = ovals.get(l, 0) + 1
+			"arc":
+				l = piece_length(p)
+				curves[l] = curves.get(l, 0) + 1
 			"yellow-marker":
 				yellow += 1
 			"red-marker":
@@ -229,6 +269,10 @@ func picking_list(connector_types: Array = []) -> Array:
 	keys.sort_custom(desc)
 	for l in keys:
 		rows.append({"key": "oval-%s" % l, "label": format_length(l) + " (W)", "quantity": ovals[l], "section": "Track Pieces"})
+	keys = curves.keys()
+	keys.sort_custom(desc)
+	for l in keys:
+		rows.append({"key": "arc-%s" % l, "label": format_length(l) + " Curve", "quantity": curves[l], "section": "Track Pieces"})
 	if yellow > 0:
 		rows.append({"key": "yellow-marker", "label": "Yellow Marker", "quantity": yellow, "section": "Markers"})
 	if red > 0:
@@ -286,7 +330,17 @@ func pieces_collide(p: Dictionary, q: Dictionary) -> bool:
 		return false
 	var a := endpoints(p)
 	var b := endpoints(q)
-	if segment_distance(a[0], a[1], b[0], b[1]) > COLLISION_WIDTH:
+	var pa := path(p)
+	var pb := path(q)
+	var near := false
+	for i in pa.size() - 1:
+		for j in pb.size() - 1:
+			if segment_distance(pa[i], pa[i + 1], pb[j], pb[j + 1]) <= COLLISION_WIDTH:
+				near = true
+				break
+		if near:
+			break
+	if not near:
 		return false
 	for x in a:
 		for y in b:
@@ -337,10 +391,9 @@ func disconnected_endpoints() -> Array:
 
 
 func _yellow_marker_at(p: Dictionary, e: Vector2) -> bool:
-	if p.type != "straight":
+	if p.type != "straight" and p.type != "arc":
 		return false
-	var a := deg_to_rad(float(p.rotation))
-	var d := Vector2(cos(a), sin(a)) * MARKER_RADIUS
+	var d := inward(p, e) * MARKER_RADIUS
 	for m in pieces:
 		if m.type != "yellow-marker":
 			continue
@@ -364,13 +417,14 @@ func boundary_violations() -> Array:
 			amount = maxf(maxf(-(c.x - MARKER_RADIUS), c.x + MARKER_RADIUS - L), maxf(-(c.y - MARKER_RADIUS), c.y + MARKER_RADIUS - W))
 			amount = maxf(amount, 0.0)
 		else:
-			var e := endpoints(p)
-			var d: Vector2 = e[1] - e[0]
-			if d.length() == 0.0:
-				continue
-			var perp := Vector2(-d.y, d.x) / d.length() * TRACK_HALF_WIDTH
-			for corner in [e[0] + perp, e[0] - perp, e[1] + perp, e[1] - perp]:
-				amount = maxf(amount, maxf(maxf(-corner.x, corner.x - L), maxf(-corner.y, corner.y - W)))
+			var e := path(p)
+			for i in e.size() - 1:
+				var d: Vector2 = e[i + 1] - e[i]
+				if d.length() == 0.0:
+					continue
+				var perp := Vector2(-d.y, d.x) / d.length() * (TRACK_HALF_WIDTH if p.type != "arc" else 0.0) # (a curve may end at the edge, at a slant)
+				for corner in [e[i] + perp, e[i] - perp, e[i + 1] + perp, e[i + 1] - perp]:
+					amount = maxf(amount, maxf(maxf(-corner.x, corner.x - L), maxf(-corner.y, corner.y - W)))
 		if amount > 0.000001:
 			out.append({"id": p.instanceId, "amount": amount})
 	_cache.boundary = out
@@ -401,6 +455,8 @@ func inventory_issues(track_set) -> Array:
 	var used := {}
 	var used_order: Array = []
 	for p in pieces:
+		if p.type == "arc": # made to measure: not in track sets
+			continue
 		var key := _inventory_key(p.type, p.length)
 		if not used.has(key):
 			used_order.append(key)
@@ -434,12 +490,10 @@ func _snap_yellow(p: Dictionary, others: Array) -> Dictionary:
 	var c := centre(p)
 	var best = null
 	for o in others:
-		if o.type != "straight":
+		if o.type != "straight" and o.type != "arc":
 			continue
 		var e := endpoints(o)
-		var a := deg_to_rad(float(o.rotation))
-		var d := Vector2(cos(a), sin(a)) * MARKER_RADIUS
-		for cand in [[e[0], e[0] - d], [e[1], e[1] + d]]:
+		for cand in [[e[0], e[0] - inward(o, e[0]) * MARKER_RADIUS], [e[1], e[1] - inward(o, e[1]) * MARKER_RADIUS]]:
 			var dist: float = c.distance_to(cand[1])
 			if dist <= SNAP_DISTANCE and (best == null or dist < best.distance):
 				best = {"distance": dist, "at": cand[1], "target": cand[0]}
@@ -593,6 +647,67 @@ func add_piece(source: Dictionary, at: Vector2) -> String:
 	pieces.append(p)
 	touch()
 	return p.instanceId
+
+
+## Sets a curve's ends (metres) and bend.
+func place_arc(p: Dictionary, a: Vector2, b: Vector2, bend: float) -> void:
+	var mid := to_percent((a + b) / 2.0)
+	p.x = mid.x
+	p.y = mid.y
+	p.length = a.distance_to(b)
+	p.rotation = normalise_rotation(rad_to_deg((b - a).angle()))
+	p.bend = ArcPiece.clean_bend(roundf(bend * 1000.0) / 1000.0, p.length)
+
+
+## Adds a curve between two points (metres). Returns its id ("": too short).
+func add_arc(a: Vector2, b: Vector2, bend: float) -> String:
+	if a.distance_to(b) < ArcPiece.MIN_LENGTH:
+		return ""
+	var p := {"id": "arc", "type": "arc", "instanceId": new_instance_id()}
+	place_arc(p, a, b, bend)
+	record_history()
+	pieces.append(p)
+	touch()
+	return p.instanceId
+
+
+## Where the end of a curve snaps to: the end of another piece, or the edge of
+## the track (metres), or null. `but` is the curve itself.
+func snap_end(at: Vector2, but := ""):
+	var best = null
+	for p in pieces:
+		if p.instanceId == but or is_marker(p.type):
+			continue
+		for e in endpoints(p):
+			if at.distance_to(e) <= SNAP_DISTANCE and (best == null or at.distance_to(e) < at.distance_to(best)):
+				best = e
+	if best != null:
+		return best
+	for e in [Vector2(at.x, 0.0), Vector2(at.x, safe_width()), Vector2(0.0, at.y), Vector2(safe_length(), at.y)]:
+		if at.distance_to(e) <= SNAP_DISTANCE and (best == null or at.distance_to(e) < at.distance_to(best)):
+			best = e
+	return best
+
+
+## The bend for a curve from a to b pulled to a point: through the point, or
+## the one near it that carries straight on from a piece it joins.
+## {bend, smooth}
+func arc_bend(a: Vector2, b: Vector2, at: Vector2, but := "") -> Dictionary:
+	var bend := ArcPiece.bend_through(a, b, at)
+	var best := {"bend": bend, "smooth": false}
+	var gap := ArcPiece.SMOOTH_SNAP
+	for p in pieces:
+		if p.instanceId == but or is_marker(p.type):
+			continue
+		for e in endpoints(p):
+			for at_end in [false, true]:
+				if e.distance_to(b if at_end else a) > 0.02:
+					continue
+				var smooth := ArcPiece.smooth_bend(a, b, inward(p, e), at_end)
+				if is_finite(smooth) and absf(smooth - bend) <= gap:
+					gap = absf(smooth - bend)
+					best = {"bend": smooth, "smooth": true}
+	return best
 
 
 func rotate(ids: Array, direction: int, step: float) -> void:
@@ -1074,6 +1189,8 @@ func load_dict(d: Dictionary) -> void:
 		var q := {"id": str(p.get("id", "")), "type": str(p.type), "length": float(p.get("length", 0.0)),
 			"x": float(p.get("x", 50.0)), "y": float(p.get("y", 50.0)), "rotation": float(p.get("rotation", 0.0)),
 			"instanceId": str(p.get("instanceId", "")) if str(p.get("instanceId", "")) != "" else new_instance_id()}
+		if q.type == "arc":
+			q.bend = ArcPiece.clean_bend(p.get("bend"), q.length)
 		if p.get("locked", false) == true:
 			q.locked = true
 		pieces.append(q)

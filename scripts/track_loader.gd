@@ -14,6 +14,7 @@ const HallBoards = preload("res://scripts/hall_boards.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const ArcPiece = preload("res://scripts/arc_piece.gd")
 ## Outdoor tracks that come with the sim (their track.json files).
 const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json", "res://tracks/snetterton/track.json"]
 
@@ -79,11 +80,11 @@ static func normalise(data: Dictionary):
 	if not (pieces is Array):
 		return null
 	var clean: Array = []
-	for p in pieces:
+	for p in ArcPiece.from_room(pieces):
 		if not (p is Dictionary):
 			continue
 		var type := str(p.get("type", ""))
-		if type not in ["straight", "oval", "yellow-marker", "red-marker"]:
+		if type not in ["straight", "oval", "arc", "yellow-marker", "red-marker"]:
 			continue
 		clean.append({
 			"type": type,
@@ -92,6 +93,8 @@ static func normalise(data: Dictionary):
 			"y": float(p.get("y", 0.0)),
 			"rotation": float(p.get("rotation", 0.0)),
 		})
+		if type == "arc":
+			clean.back()["bend"] = ArcPiece.clean_bend(p.get("bend"), clean.back().length)
 	var arrow = data.get("directionArrow", null)
 	if arrow is Dictionary:
 		arrow = {"x": float(arrow.get("x", 50.0)), "y": float(arrow.get("y", 50.0)), "rotation": float(arrow.get("rotation", 0.0))}

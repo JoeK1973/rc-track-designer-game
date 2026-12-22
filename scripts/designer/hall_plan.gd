@@ -137,8 +137,7 @@ func _draw() -> void:
 	draw_rect(track, CARPET)
 	for p in model.pieces: # to find your way round
 		if not DesignModel.is_marker(p.type):
-			var e := model.endpoints(p)
-			draw_line(e[0], e[1], Color(0.68, 0.71, 0.74), 2.0 * px)
+			draw_polyline(model.path(p), Color(0.68, 0.71, 0.74), 2.0 * px)
 	var spot := TrackGeometry.rostrum_placement(model.rostrum, track.size.x, track.size.y, model.real_margins(), model.pit_tables)
 	var upright: bool = model.rostrum in ["left", "right"]
 	var stand := Vector2(1.33, spot.span) if upright else Vector2(spot.span, 1.33)

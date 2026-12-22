@@ -12,6 +12,7 @@ signal edited
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const ArcPiece = preload("res://scripts/arc_piece.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 
 const DARK := Color("17212b")
@@ -49,6 +50,16 @@ var start_line_mode := false:
 		_measure_snap = null
 		queue_redraw()
 
+## Drawing a curve: click its two ends, then bend the line and click again.
+var arc_mode := false:
+	set(v):
+		arc_mode = v
+		_arc = {}
+		_snap = null
+		if v:
+			set_selection([], "")
+		queue_redraw()
+
 ## Placing grid positions: a click puts grid_count of them down, the first
 ## where you click and the rest behind it, grid_spacing metres apart.
 var grid_mode := false:
@@ -78,6 +89,8 @@ var _arrow_drag = null # percent offset
 var _marquee = null # {start, current (px), additive}
 var _grid_at = null # metres: where the mouse is while placing
 var _grid_drag = null # {at: metres, hit: index, start: snapshot, moved}
+var _arc := {} # the curve being drawn: {a, b, at, bend, smooth} (metres), as far as it's got
+var _arc_drag := {} # a selected curve's handle: {id, handle: 0 start, 1 end, 2 apex, start, moved, smooth}
 var _measure_start = null # metres
 var _measure_current = null
 var _measure_snap = null
@@ -150,9 +163,87 @@ func _piece_box(p: Dictionary) -> PackedVector2Array:
 func piece_at(px: Vector2):
 	for i in range(model.pieces.size() - 1, -1, -1):
 		var p: Dictionary = model.pieces[i]
+		if p.type == "arc":
+			if _path_distance(px, model.path(p)) <= PIECE_HALF_HEIGHT:
+				return p
+			continue
 		if Geometry2D.is_point_in_polygon(px, _piece_box(p)):
 			return p
 	return null
+
+
+## How far (px) a point on the screen is from a line of points in metres.
+func _path_distance(px: Vector2, path: PackedVector2Array) -> float:
+	var best := INF
+	for i in path.size() - 1:
+		best = minf(best, px.distance_to(Geometry2D.get_closest_point_to_segment(px, m_to_px(path[i]), m_to_px(path[i + 1]))))
+	return best
+
+
+## The selected curve, when it's the only piece selected and can be changed.
+func _handled_arc():
+	if read_only or selected.size() != 1:
+		return null
+	var p = model.find(selected[0])
+	return p if p != null and p.type == "arc" and not p.get("locked", false) else null
+
+
+## Its handles, in metres: start, end and apex.
+func _arc_handles(p: Dictionary) -> Array:
+	return model.endpoints(p) + [model.apex(p)]
+
+
+func _press_arc(px: Vector2) -> void:
+	if px_to_pct(px) == null:
+		return
+	_move_arc(px)
+	if not _arc.has("a"):
+		_arc = {"a": _arc.at}
+	elif not _arc.has("b"):
+		if _arc.a.distance_to(_arc.at) >= ArcPiece.MIN_LENGTH:
+			_arc.b = _arc.at
+			_arc.bend = 0.0
+			_arc.smooth = false
+			_snap = null
+	else:
+		var id := model.add_arc(_arc.a, _arc.b, _arc.bend)
+		arc_mode = false
+		set_selection([id], id)
+		edited.emit()
+	queue_redraw()
+
+
+func _move_arc(px: Vector2) -> void:
+	var m := px_to_m(px).clamp(Vector2.ZERO, Vector2(model.safe_length(), model.safe_width()))
+	if _arc.has("b"):
+		_arc.merge(model.arc_bend(_arc.a, _arc.b, m), true)
+	else:
+		_snap = model.snap_end(m)
+		_arc.at = _snap if _snap != null else m
+	queue_redraw()
+
+
+## Drags a selected curve's end (keeping its shape) or apex.
+func _drag_arc(px: Vector2) -> void:
+	var p = model.find(_arc_drag.id)
+	if p == null:
+		_arc_drag = {}
+		return
+	var m := px_to_m(px).clamp(Vector2.ZERO, Vector2(model.safe_length(), model.safe_width()))
+	var e: Array = model.endpoints(p)
+	if _arc_drag.handle == 2:
+		var got := model.arc_bend(e[0], e[1], m, p.instanceId)
+		_arc_drag.smooth = got.smooth
+		model.place_arc(p, e[0], e[1], got.bend)
+	else:
+		_snap = model.snap_end(m, p.instanceId)
+		var ends := e.duplicate()
+		ends[_arc_drag.handle] = _snap if _snap != null else m
+		if ends[0].distance_to(ends[1]) < ArcPiece.MIN_LENGTH:
+			return
+		model.place_arc(p, ends[0], ends[1], _arc_drag.shape * ends[0].distance_to(ends[1]))
+	_arc_drag.moved = true
+	model.touch()
 
 
 func _arrow_rect() -> Dictionary:
@@ -212,7 +303,7 @@ func begin_palette_drag(source: Dictionary) -> void:
 
 
 func is_busy() -> bool:
-	return _palette != null or _moving != "" or _marquee != null or _arrow_drag != null or _grid_drag != null
+	return _palette != null or _moving != "" or _marquee != null or _arrow_drag != null or _grid_drag != null or not _arc_drag.is_empty()
 
 
 func set_selection(ids: Array, primary_id: String) -> void:
@@ -301,6 +392,9 @@ func _press(px: Vector2, multi: bool) -> void:
 		return
 	if read_only:
 		return
+	if arc_mode:
+		_press_arc(px)
+		return
 	if grid_mode:
 		if px_to_pct(px) != null:
 			var placed := model.place_grid(px_to_m(px), grid_count, grid_spacing)
@@ -309,6 +403,14 @@ func _press(px: Vector2, multi: bool) -> void:
 				set_grid_selection(placed)
 				edited.emit()
 		return
+	var curve = _handled_arc()
+	if curve != null and not multi:
+		var handles := _arc_handles(curve)
+		for i in [2, 0, 1]:
+			if px.distance_to(m_to_px(handles[i])) <= 10.0:
+				_arc_drag = {"id": curve.instanceId, "handle": i, "start": model.snapshot(), "moved": false, "smooth": false,
+					"shape": float(curve.bend) / maxf(float(curve.length), 0.001)}
+				return
 	var gi := grid_at(px)
 	if gi >= 0:
 		if multi: # Ctrl/Shift-click only selects
@@ -379,6 +481,11 @@ func _motion(px: Vector2) -> void:
 			_measure_current = point
 			_measure_snap = point if hover != null else null
 			queue_redraw()
+	if arc_mode:
+		_move_arc(px)
+	if not _arc_drag.is_empty():
+		_drag_arc(px)
+		queue_redraw()
 	if grid_mode:
 		_grid_at = px_to_m(px) if px_to_pct(px) != null else null
 		queue_redraw()
@@ -420,6 +527,8 @@ func _release(px: Vector2) -> void:
 			var ids: Array = selected.duplicate() if m.additive else []
 			for p in model.pieces:
 				var box := _piece_box(p)
+				if p.type == "arc":
+					box = PackedVector2Array(Array(model.path(p)).map(m_to_px))
 				var bounds := Rect2(box[0], Vector2.ZERO)
 				for c in box:
 					bounds = bounds.expand(c)
@@ -436,6 +545,13 @@ func _release(px: Vector2) -> void:
 				set_selection(ids, ids.back() if not ids.is_empty() else "")
 		elif not m.additive:
 			set_selection([], "")
+		queue_redraw()
+	if not _arc_drag.is_empty():
+		if _arc_drag.moved:
+			model.record_history(_arc_drag.start)
+			edited.emit()
+		_arc_drag = {}
+		_snap = null
 		queue_redraw()
 	if _moving != "":
 		if _move_changed and _move_start != null:
@@ -462,8 +578,13 @@ func _measure_point(px: Vector2, piece):
 	var m := px_to_m(px)
 	if piece == null:
 		return m
-	var e := model.endpoints(piece)
-	return DesignModel.nearest_on_segment(m, e[0], e[1])
+	var path := model.path(piece)
+	var best := path[0]
+	for i in path.size() - 1:
+		var near := DesignModel.nearest_on_segment(m, path[i], path[i + 1])
+		if near.distance_to(m) < best.distance_to(m):
+			best = near
+	return best
 
 
 # --- Drawing -----------------------------------------------------------------------------
@@ -531,6 +652,12 @@ func _draw() -> void:
 		_draw_piece_shape(_preview, DARK, 0.55, false)
 		if not DesignModel.is_marker(_preview.type):
 			_centred(font, DesignModel.format_length(_preview.length), pct_to_px(Vector2(_preview.x, _preview.y)) + Vector2(0, -16), 12, Color("b43d2d"), true)
+	if arc_mode:
+		_draw_new_arc(area, font)
+	if not _arc_drag.is_empty():
+		var p = model.find(_arc_drag.id)
+		if p != null:
+			_arc_note(p, _arc_drag.smooth, font)
 	if _snap != null:
 		var c := m_to_px(_snap)
 		var sc := 0.85 + 0.3 * (0.5 + 0.5 * sin(_time * TAU / 0.8))
@@ -703,6 +830,15 @@ func _draw_piece_shape(p: Dictionary, color: Color, alpha: float, glow: bool) ->
 		draw_circle(c, rad, Color(fill, alpha))
 		draw_arc(c, rad - 1.0, 0, TAU, 32, Color(edge, alpha), 2.0, true)
 		return
+	if p.type == "arc":
+		var pts := PackedVector2Array(Array(model.path(p)).map(m_to_px))
+		if glow:
+			draw_polyline(pts, Color(ACCENT, 0.25), 10.0, true)
+		draw_set_transform(Vector2(0, 1))
+		draw_polyline(pts, Color(0, 0, 0, 0.18 * alpha), 4.0, true)
+		draw_set_transform(Vector2.ZERO)
+		draw_polyline(pts, Color(color, alpha), 4.0, true)
+		return
 	var half := _piece_length_px(p) / 2.0
 	var s := c - u * half
 	var e := c + u * half
@@ -736,7 +872,16 @@ func _draw_piece(p: Dictionary, collision: bool, boundary: bool, pulse: float, f
 		alpha *= 0.78
 	_draw_piece_shape(p, color, alpha, sel)
 	var c := pct_to_px(Vector2(p.x, p.y))
-	if sel:
+	if p.type == "arc":
+		c = m_to_px(model.apex(p))
+		if sel:
+			var handles := _arc_handles(p)
+			if _handled_arc() == p: # how far its apex stands off the line
+				draw_dashed_line(m_to_px(handles[0]), m_to_px(handles[1]), Color(ACCENT, 0.5), 1.0, 5.0)
+			for i in 3 if _handled_arc() == p else 2:
+				draw_circle(m_to_px(handles[i]), 7.5, Color.WHITE)
+				draw_circle(m_to_px(handles[i]), 5.5, Color("2563eb") if i == 2 else ACCENT)
+	elif sel:
 		var box := _piece_box(p)
 		var a := deg_to_rad(float(p.rotation))
 		var u := Vector2(cos(a), sin(a))
@@ -758,7 +903,45 @@ func _draw_lock(c: Vector2) -> void:
 	draw_circle(c + Vector2(0, 2.5), 1.4, Color.WHITE)
 
 
+## The curve being drawn, and what to do next.
+func _draw_new_arc(area: Rect2, font: Font) -> void:
+	var say := "Click where the curve starts (it snaps to the end of a piece)"
+	if _arc.has("b"):
+		say = "Move the mouse to bend it, then click to finish"
+		var p := {"id": "", "type": "arc", "instanceId": ""}
+		model.place_arc(p, _arc.a, _arc.b, _arc.bend)
+		draw_dashed_line(m_to_px(_arc.a), m_to_px(_arc.b), Color(ACCENT, 0.5), 1.0, 5.0)
+		_draw_piece_shape(p, DARK, 0.8, true)
+		_arc_note(p, _arc.smooth, font)
+	elif _arc.has("a"):
+		say = "Click where it ends"
+		draw_line(m_to_px(_arc.a), m_to_px(_arc.at), Color(DARK, 0.6), 4.0, true)
+		_centred(font, "%.2f m" % _arc.a.distance_to(_arc.at), m_to_px((_arc.a + _arc.at) / 2.0) + Vector2(0, -18), 12, DARK, true)
+	for k in ["a", "b"]:
+		if _arc.has(k):
+			draw_circle(m_to_px(_arc[k]), 6.0, ACCENT)
+			draw_circle(m_to_px(_arc[k]), 2.5, Color.WHITE)
+	_centred(font, say, Vector2(area.get_center().x, maxf(14.0, area.position.y - 32.0)), 14, Color("b43d2d"), true)
+
+
+## A curve's length and apex, while it's being bent.
+func _arc_note(p: Dictionary, smooth: bool, font: Font) -> void:
+	var text := "%s · apex %.2f m" % [DesignModel.format_length(DesignModel.piece_length(p)), absf(float(p.bend))]
+	_beside_apex(p, text + (" · smooth join" if smooth else ""), 13, Color("15803d") if smooth else Color("b43d2d"), font)
+
+
+## Writes something just outside a curve's apex, clear of the curve.
+func _beside_apex(p: Dictionary, text: String, font_size: int, colour: Color, font: Font) -> void:
+	var out := model.arc_label(p, 1.0) - model.arc_label(p, 0.0)
+	var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x / 2.0
+	_centred(font, text, m_to_px(model.apex(p)) + out * (14.0 + absf(out.x) * half + absf(out.y) * 8.0), font_size, colour, true)
+
+
 func _draw_length_label(p: Dictionary, font: Font) -> void:
+	if p.type == "arc":
+		if _arc_drag.get("id", "") != p.instanceId:
+			_beside_apex(p, DesignModel.format_length(DesignModel.piece_length(p)), 12, DARK, font)
+		return
 	var w := model.safe_length() * _ppm
 	var h := model.safe_width() * _ppm
 	var at := pct_to_px(Vector2(p.x, p.y))

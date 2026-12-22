@@ -485,6 +485,11 @@ func _build_barriers(pipes: Array) -> void:
 
 	# Where piece ends meet, and in which directions the pieces leave.
 	var ends := {}
+	var curves := _curves(pipes)
+	pipes = pipes.filter(func(p) -> bool: return not p.has("curve"))
+	for pts in curves:
+		_add_end(ends, pts[0], (pts[1] - pts[0]).normalized())
+		_add_end(ends, pts[-1], (pts[-2] - pts[-1]).normalized())
 	for pipe in pipes:
 		var a: Vector2 = pipe.a
 		var b: Vector2 = pipe.b
@@ -542,6 +547,29 @@ func _build_barriers(pipes: Array) -> void:
 			woggle.scale = Vector3(TrackGeometry.OVAL_LOOP_RADIUS * 1.15, 1, TrackGeometry.OVAL_LOOP_RADIUS)
 			hall.add_child(woggle)
 
+	# Curves: one beam each, bent along its line, its ends like a straight's.
+	for pts: PackedVector2Array in curves:
+		var first := (pts[0] - pts[1]).normalized()
+		var last := (pts[-1] - pts[-2]).normalized()
+		for along in [0.09, -0.09]:
+			var p: Vector2 = pts[0] - first * along if along > 0.0 else pts[-1] + last * along
+			fixings.append(Transform3D(Basis.IDENTITY, Vector3(p.x, BEAM_H + 0.0008, p.y)))
+		var start := pts[0] + first * _extension(ends, pts[0], first)
+		var finish := pts[-1] + last * _extension(ends, pts[-1], last)
+		var mid := (start + finish) / 2.0
+		var local := PackedVector2Array()
+		for p in pts:
+			local.append(p - mid)
+		local[0] = start - mid
+		local[-1] = finish - mid
+		var beam := MeshInstance3D.new()
+		var grow := 1.0 if beam_index % 2 == 0 else 1.012
+		beam.mesh = _curved_beam_mesh(local, grow)
+		beam.material_override = barrier_mat
+		beam.position = Vector3(mid.x, 0, mid.y)
+		beam_index += 1
+		hall.add_child(beam)
+
 	if not fixings.is_empty():
 		var washer := CylinderMesh.new()
 		washer.top_radius = 0.009
@@ -558,6 +586,70 @@ func _build_barriers(pipes: Array) -> void:
 		for t in fixings:
 			lifted.append((t as Transform3D).translated(Vector3(0, 0.0018, 0)))
 		_multimesh(hall, screw, _plain(Color8(0x3a, 0x3c, 0x40), 0.4, 0.6), lifted, false)
+
+
+## The curves among the pipes, each as the points along it. (One that runs off
+## the track's edge and back is more than one.)
+static func _curves(pipes: Array) -> Array:
+	var out: Array = []
+	var number := -1
+	for pipe in pipes:
+		if not pipe.has("curve") or (pipe.a as Vector2).distance_to(pipe.b) < 0.001:
+			continue
+		if pipe.curve != number or (out.back()[-1] as Vector2).distance_to(pipe.a) > 0.001:
+			out.append(PackedVector2Array([pipe.a]))
+			number = pipe.curve
+		out.back().append(pipe.b)
+	return out
+
+
+## A beam like _beam_mesh's, bent along a line of points on the floor.
+func _curved_beam_mesh(pts: PackedVector2Array, grow: float) -> ArrayMesh:
+	var section := _beam_section(BEAM_W * grow, BEAM_H * grow, BEAM_CORNER)
+	var n := section.size()
+	var along := [0.0]
+	for i in range(1, n):
+		along.append(along[i - 1] + (section[i] as Vector2).distance_to(section[i - 1]))
+	var perimeter: float = along[n - 1]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var far := 0.0
+	var rings: Array = [] # [point, across]
+	for k in pts.size():
+		var before := (pts[k] - pts[k - 1]).normalized() if k > 0 else (pts[1] - pts[0]).normalized()
+		var after := (pts[k + 1] - pts[k]).normalized() if k < pts.size() - 1 else before
+		var u := (before + after).normalized()
+		# Mitred, so it's as wide between the points as at its ends.
+		var across := Vector2(-u.y, u.x) / maxf(u.dot(before), 0.5)
+		rings.append([pts[k], across])
+		if k > 0:
+			far += pts[k].distance_to(pts[k - 1])
+		for i in n:
+			var s: Vector2 = section[i]
+			var at := pts[k] + across * s.x
+			st.set_uv(Vector2(along[i] / perimeter, far / TAPE_TILE))
+			st.add_vertex(Vector3(at.x, s.y, at.y))
+	for k in pts.size() - 1:
+		for i in n - 1:
+			var p := k * n + i
+			for v in [p, p + 1, p + n, p + 1, p + n + 1, p + n]:
+				st.add_index(v)
+	for cap in 2:
+		var start := pts.size() * n + cap * (n + 1)
+		var at: Vector2 = rings[-cap][0]
+		var across: Vector2 = rings[-cap][1]
+		st.set_uv(Vector2(0.5, 0.0))
+		st.add_vertex(Vector3(at.x, BEAM_H * grow / 2.0, at.y))
+		for i in n:
+			var s: Vector2 = section[i]
+			st.set_uv(Vector2(0.5 + s.x / BEAM_W, s.y / TAPE_TILE))
+			st.add_vertex(Vector3(at.x + across.x * s.x, s.y, at.y + across.y * s.x))
+		for i in n - 1:
+			for v in ([start, start + 2 + i, start + 1 + i] if cap == 0 else [start, start + 1 + i, start + 2 + i]):
+				st.add_index(v)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
 
 
 func _end_key(p: Vector2) -> String:
@@ -586,9 +678,8 @@ func _extension(ends: Dictionary, p: Vector2, outward: Vector2) -> float:
 	return BEAM_W * 0.35
 
 
-## A square beam with rounded edges, lying along x, standing on y = 0. Its
-## texture goes once round it and covers `tile` metres along it.
-func _beam_mesh(length: float, wide := BEAM_W, high := BEAM_H, corner := BEAM_CORNER, tile := TAPE_TILE, shift := 0.0) -> ArrayMesh:
+## A beam's cross-section: [across, up], once round it.
+static func _beam_section(wide: float, high: float, corner: float) -> Array:
 	var section: Array = []
 	var hw := wide / 2.0
 	var corners := [
@@ -602,6 +693,13 @@ func _beam_mesh(length: float, wide := BEAM_W, high := BEAM_H, corner := BEAM_CO
 			var ang: float = c[2] + (i / 4.0) * (PI / 2)
 			section.append(Vector2(c[0] + cos(ang) * corner, c[1] + sin(ang) * corner))
 	section.append(section[0])
+	return section
+
+
+## A square beam with rounded edges, lying along x, standing on y = 0. Its
+## texture goes once round it and covers `tile` metres along it.
+func _beam_mesh(length: float, wide := BEAM_W, high := BEAM_H, corner := BEAM_CORNER, tile := TAPE_TILE, shift := 0.0) -> ArrayMesh:
+	var section := _beam_section(wide, high, corner)
 	var along := [0.0]
 	for i in range(1, section.size()):
 		along.append(along[i - 1] + (section[i] as Vector2).distance_to(section[i - 1]))
