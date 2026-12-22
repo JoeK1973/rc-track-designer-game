@@ -15,6 +15,8 @@ const DIM := Color(0.62, 0.64, 0.68)
 const ACCENT := Color(1.0, 0.69, 0.4)
 const STAGES := {"setup": "Setting up", "seeding": "Seeding run", "qualifying": "Qualifying",
 	"break": "Comfort break", "finals": "Finals", "done": "Finished"}
+## The set-up's tabs (the website's EventPanel.tsx has the same).
+const TABS := [["Qualifying", "stopwatch"], ["Finals", "trophy"], ["Breaks", "player-pause"], ["Heats", "users"]]
 
 var race # OnlineRace while in a room
 var saved = null # a stored event to show (results view), when not in a room
@@ -22,7 +24,10 @@ var saved = null # a stored event to show (results view), when not in a room
 var _top: HBoxContainer # the header
 var _sub: Label
 var _room: Label # the room code, while in a live room
+var _tabs: HBoxContainer # while setting up
+var _tab := 0
 var _content: VBoxContainer
+var _foot: VBoxContainer # under the scrolling part: always in view
 var _break_label: Label
 var _next_label: Label
 var _key := ""
@@ -36,6 +41,7 @@ func _ready() -> void:
 	add_child(_room)
 	_sub = _label("", 19, DIM)
 	add_child(_sub)
+	_tabs = UiStyle.tab_bar(self, TABS, show_tab)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -44,6 +50,17 @@ func _ready() -> void:
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 10)
 	scroll.add_child(_content)
+	_foot = VBoxContainer.new()
+	_foot.add_theme_constant_override("separation", 10)
+	add_child(_foot)
+	refresh()
+
+
+## Opens one of the set-up's tabs.
+func show_tab(i: int) -> void:
+	_tab = i
+	_key = ""
+	(_content.get_parent() as ScrollContainer).scroll_vertical = 0
 	refresh()
 
 
@@ -98,39 +115,50 @@ func _section(text: String) -> void:
 	_content.add_child(l)
 
 
-## "Caption  [−] value [+]" for a whole-number setting (host only).
-func _stepper(parent: Control, caption: String, key: String, lo: int, hi: int, unit := "") -> void:
-	var cfg: Dictionary = _ev().config
-	var r := _row(parent)
-	var c := _label(caption, 18, DIM)
-	c.custom_minimum_size = Vector2(230, 0)
-	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.add_child(c)
-	if not _host() or _ev().stage != "setup":
-		r.add_child(_label("%s%s" % [cfg[key], unit], 18))
-		return
-	_button("−", func() -> void: _set_config(key, maxi(lo, int(cfg[key]) - 1)), r).disabled = int(cfg[key]) <= lo
-	var v := _label("%s%s" % [cfg[key], unit], 18)
-	v.custom_minimum_size = Vector2(90, 0)
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+## The settings can be changed (the host, before the event starts).
+func _editable() -> bool:
+	return _host() and _ev().stage == "setup"
+
+
+## A whole-number setting: [−] value [+] for the host, just the value for
+## everyone else.
+func _stepper(box: VBoxContainer, caption: String, note: String, key: String, lo: int, hi: int, unit := "", step := 1, text := "") -> void:
+	var value: int = _ev().config[key]
+	var shown := text if text != "" else "%d%s" % [value, unit]
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	var v := _label(shown, 20)
+	v.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.custom_minimum_size = Vector2(96, 0)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _editable() else HORIZONTAL_ALIGNMENT_RIGHT
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if _editable():
+		var less := _button("−", func() -> void: _set_config(key, maxi(lo, value - step)), r)
+		less.disabled = value <= lo
+		less.name = key + "_less"
+		less.custom_minimum_size = Vector2(48, 0)
 	r.add_child(v)
-	_button("+", func() -> void: _set_config(key, mini(hi, int(cfg[key]) + 1)), r).disabled = int(cfg[key]) >= hi
+	if _editable():
+		var more := _button("+", func() -> void: _set_config(key, mini(hi, value + step)), r)
+		more.disabled = value >= hi
+		more.name = key + "_more"
+		more.custom_minimum_size = Vector2(48, 0)
+	UiStyle.setting_row(box, caption, note, r)
 
 
 ## On/off (or two choices) setting.
-func _choice(parent: Control, caption: String, key: String, options: Array, labels: Array) -> void:
-	var cfg: Dictionary = _ev().config
-	var r := _row(parent)
-	var c := _label(caption, 18, DIM)
-	c.custom_minimum_size = Vector2(230, 0)
-	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.add_child(c)
+func _choice(box: VBoxContainer, caption: String, note: String, key: String, options: Array, labels: Array) -> void:
+	var at := options.find(_ev().config[key])
+	if not _editable():
+		var v := _label(labels[at], 20)
+		v.autowrap_mode = TextServer.AUTOWRAP_OFF
+		UiStyle.setting_row(box, caption, note, v)
+		return
+	var well := UiStyle.segmented(labels, func(i: int) -> void: _set_config(key, options[i]))
+	UiStyle.segmented_select(well, at)
 	for i in options.size():
-		var b := _button(labels[i], func() -> void: _set_config(key, options[i]), r)
-		b.toggle_mode = true
-		b.set_pressed_no_signal(cfg[key] == options[i])
-		b.disabled = not _host() or _ev().stage != "setup"
+		(well.get_meta("buttons")[i] as Button).name = "%s_%d" % [key, i]
+	UiStyle.setting_row(box, caption, note, well)
 
 
 func _set_config(key: String, value) -> void:
@@ -184,8 +212,14 @@ func refresh() -> void:
 	if key == _key:
 		return
 	_key = key
-	for c in _content.get_children():
-		c.queue_free()
+	# (everything's made afresh: a gamepad stays on the button it was on)
+	var held := get_viewport().gui_get_focus_owner()
+	var on: String = str(held.name) if held != null and (_content.is_ancestor_of(held) or _foot.is_ancestor_of(held)) else ""
+	for box in [_content, _foot]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
+	_tabs.get_parent().visible = ev != null and ev.stage == "setup"
 	_break_label = null
 	_next_label = null
 	if ev == null:
@@ -199,66 +233,94 @@ func refresh() -> void:
 	UiStyle.set_title(_top, "Race event" + (" · " + str(ev.trackName) if str(ev.get("trackName", "")) != "" else ""))
 	_sub.text = STAGES.get(ev.stage, ev.stage) + "   ·   %d driver%s" % [ev.entries.size(), "" if ev.entries.size() == 1 else "s"]
 	if ev.stage == "setup":
+		for i in TABS.size():
+			(_tabs.get_meta("buttons")[i] as Button).set_pressed_no_signal(i == _tab)
 		_setup(ev)
+		var again: Node = find_child(on, true, false) if on != "" and not on.begins_with("@") else null
+		if again is Button:
+			again.grab_focus()
 	else:
 		_running(ev)
 
 
 func _setup(ev: Dictionary) -> void:
 	var cfg: Dictionary = ev.config
-	_section("Qualifying")
-	_stepper(_content, "Rounds", "rounds", 1, 10)
-	_stepper(_content, "Heat length", "heatMinutes", 1, 30, " min")
-	_choice(_content, "Ranking", "ranking", ["split", "rounds"], ["Split (laps + time)", "Round by round"])
-	if cfg.ranking == "rounds":
-		_stepper(_content, "Rounds that count", "countBest", 1, cfg.rounds)
-	_choice(_content, "Seeding run", "seeding", [false, true], ["Off", "On"])
-	if cfg.seeding:
-		_stepper(_content, "Seeding run length", "seedMinutes", 1, 10, " min")
-		_content.add_child(_label("A seeding run in random heats comes first; its results set the qualifying heats.", 16, DIM))
-	_section("Finals")
-	_stepper(_content, "Drivers per final", "finalSize", 2, 6)
-	_stepper(_content, "Final length", "finalMinutes", 1, 30, " min")
-	_choice(_content, "Bump-ups", "bumpUps", [false, true], ["Off", "On"])
-	if cfg.bumpUps:
-		_stepper(_content, "Drivers bumped up", "bumpCount", 1, cfg.finalSize - 1)
-	_stepper(_content, "A final legs", "aLegs", 1, 5)
-	if cfg.aLegs > 1:
-		_stepper(_content, "A final legs that count", "aCountBest", 1, cfg.aLegs)
-	_content.add_child(_label("Finals run from the lowest letter up; the A final is last. Other finals are one leg.", 16, DIM))
-	_section("Between races")
-	var gap_row := _row(_content)
-	var gap_name := _label("Gap to next heat", 18, DIM)
-	gap_name.custom_minimum_size = Vector2(230, 0)
-	gap_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	gap_row.add_child(gap_name)
-	var gap: int = cfg.get("gapSeconds", 120)
-	var gap_text := _label("%d:%02d min" % [gap / 60, gap % 60], 18)
-	gap_text.custom_minimum_size = Vector2(90, 0)
-	gap_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gap_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	match _tab:
+		0:
+			var q := UiStyle.group(_content, "Qualifying", "stopwatch")
+			_stepper(q, "Rounds", "How many times each heat runs", "rounds", 1, 10)
+			_stepper(q, "Heat length", "", "heatMinutes", 1, 30, " min")
+			_choice(q, "Ranking", "Split: your best single run counts. Round by round: points for your place in each round",
+				"ranking", ["split", "rounds"], ["Split (laps + time)", "Round by round"])
+			if cfg.ranking == "rounds":
+				_stepper(q, "Rounds that count", "Each driver's best ones", "countBest", 1, cfg.rounds)
+			var s := UiStyle.group(_content, "Seeding", "list")
+			_choice(s, "Seeding run", "A run in random heats comes first; its results set the qualifying heats", "seeding", [false, true], ["Off", "On"])
+			if cfg.seeding:
+				_stepper(s, "Seeding run length", "", "seedMinutes", 1, 10, " min")
+		1:
+			var f := UiStyle.group(_content, "Finals", "trophy")
+			_stepper(f, "Drivers per final", "Finals run from the lowest letter up; the A final is last", "finalSize", 2, 6)
+			_stepper(f, "Final length", "", "finalMinutes", 1, 30, " min")
+			_choice(f, "Bump-ups", "The first home in each final also race in the next one up", "bumpUps", [false, true], ["Off", "On"])
+			if cfg.bumpUps:
+				_stepper(f, "Drivers bumped up", "", "bumpCount", 1, cfg.finalSize - 1)
+			var a := UiStyle.group(_content, "A final", "flag")
+			_stepper(a, "Legs", "How many times the A final runs. Other finals are one leg", "aLegs", 1, 5)
+			if cfg.aLegs > 1:
+				_stepper(a, "Legs that count", "Each driver's best ones", "aCountBest", 1, cfg.aLegs)
+		2:
+			var b := UiStyle.group(_content, "Between races", "stopwatch")
+			var gap: int = cfg.get("gapSeconds", 120)
+			if cfg.has("gapSeconds"):
+				_stepper(b, "Gap to next race", "Each race starts by itself this long after the last one ends. Its drivers can practise until 30 seconds before, when their cars are put in their starting places",
+					"gapSeconds", 30, 600, "", 30, _clock(gap) + " min")
+			var k := UiStyle.group(_content, "Comfort break before the finals", "player-pause")
+			_choice(k, "Finals start", "", "breakOn", [false, true], ["When the host says", "After a timed break"])
+			if cfg.breakOn:
+				_stepper(k, "Break length", "The host can still start them sooner", "breakMinutes", 1, 60, " min")
+		3:
+			if cfg.seeding:
+				_section("Drivers")
+				_content.add_child(_label(_names(ev.entries.map(func(e) -> String: return e.id)), 19))
+				_content.add_child(_label("The seeding run sets the qualifying heats, so there's nothing to do here. Turn it off under Qualifying to set them yourself.", 16, DIM))
+			else:
+				_section("Qualifying heats")
+				_heats(ev)
+				if _host():
+					_button("Random heats", func() -> void: race.event_allocate_random(), _row(_content)).name = "random"
+	# Always in view, whichever tab is open.
+	_foot.add_child(UiStyle.rule())
+	_foot.add_child(_label(summary(cfg), 18, DIM))
 	if _host():
-		_button("−", func() -> void: _set_config("gapSeconds", gap - 30), gap_row).disabled = gap <= 30
-	gap_row.add_child(gap_text)
-	if _host():
-		_button("+", func() -> void: _set_config("gapSeconds", gap + 30), gap_row).disabled = gap >= 600
-	_content.add_child(_label("Each race starts by itself this long after the last one ends. The drivers in it can practise until 30 seconds before, when their cars are put in their starting places.", 16, DIM))
-	_section("Comfort break before the finals")
-	_choice(_content, "Break", "breakOn", [false, true], ["Host starts the finals", "Timed"])
-	if cfg.breakOn:
-		_stepper(_content, "Break length", "breakMinutes", 1, 60, " min")
-	_section("Qualifying heats" + (" (set by the seeding run)" if cfg.seeding else ""))
-	if not cfg.seeding:
-		_heats(ev)
-	if _host():
-		var r := _row(_content)
-		if not cfg.seeding:
-			_button("Random heats", func() -> void: race.event_allocate_random(), r)
-		var start := _button("Start the event", func() -> void: race.event_start(), r)
+		var r := _row(_foot)
+		var start := UiStyle.primary(_button("Start the event", func() -> void: race.event_start(), r), "flag")
+		start.custom_minimum_size = Vector2(240, 56)
 		start.disabled = ev.entries.is_empty() or race.phase in ["countdown", "racing"]
 		_button("Cancel event", func() -> void: race.end_event(), r)
 	else:
-		_content.add_child(_label("Waiting for the host to start the event.", 18, DIM))
+		_foot.add_child(_label("Waiting for the host to start the event.", 18, ACCENT))
+
+
+static func _clock(seconds: int) -> String:
+	return "%d:%02d" % [seconds / 60, seconds % 60]
+
+
+## The whole set-up in a line (the website's setupSummary has the same words).
+static func summary(cfg: Dictionary) -> String:
+	var parts: Array = []
+	if cfg.seeding:
+		parts.append("%d min seeding run" % cfg.seedMinutes)
+	parts.append("%d round%s of %d min" % [cfg.rounds, "" if cfg.rounds == 1 else "s", cfg.heatMinutes])
+	parts.append("%d min finals of up to %d" % [cfg.finalMinutes, cfg.finalSize] + (", %d bumped up" % cfg.bumpCount if cfg.bumpUps else ""))
+	if cfg.aLegs > 1:
+		parts.append("A final of %d legs" % cfg.aLegs)
+	if cfg.has("gapSeconds"):
+		parts.append("%s between races" % _clock(cfg.gapSeconds))
+	if cfg.breakOn:
+		parts.append("%d min break" % cfg.breakMinutes)
+	# (a line breaks between the parts, not inside one)
+	return "   ·   ".join(parts.map(func(p: String) -> String: return p.replace(" ", "\u00a0")))
 
 
 ## Heats with ◀ ▶ to move drivers (host, while the heats can change).
