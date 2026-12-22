@@ -26,6 +26,8 @@ const LEVELS := {
 const VR_LEVELS := {"low": "low", "medium": "low", "high": "medium", "ultra": "high"}
 
 ## Where the tyres touch, in the car's own frame (nose along +x).
+## Where the wheels sit from the 4WD car's (the frontie's: CarSetup shift).
+var shift := Vector3.ZERO
 const REAR := [Vector3(-CarPhysics.CAR_B, 0.0, 0.082), Vector3(-CarPhysics.CAR_B, 0.0, -0.082)]
 const FRONT := [Vector3(CarPhysics.CAR_A, 0.0, 0.082), Vector3(CarPhysics.CAR_A, 0.0, -0.082)]
 
@@ -164,7 +166,7 @@ func _car(id: int, v: Node3D, step: float) -> void:
 	var emit: Array = c.emit
 	var wheels: Array = REAR + FRONT
 	for w in wheels.size():
-		var p: Vector3 = at + q * (wheels[w] as Vector3)
+		var p: Vector3 = at + q * ((wheels[w] as Vector3) + shift)
 		var ground := _ground(p.x, p.z)
 		if p.y - ground > AIRBORNE:
 			continue
@@ -172,8 +174,8 @@ func _car(id: int, v: Node3D, step: float) -> void:
 		var rear := w < 2
 		var k := (w % 2) * 3
 		if kind == GRASS:
-			# The rear tyres drive, and throw up the most.
-			var share := 1.0 if rear else 0.35
+			# The rear tyres throw up the most, or the front ones that drive the frontie.
+			var share := 1.0 if rear != (shift.x != 0.0) else 0.35
 			emit[k] += (CLIP_SPEED * speed + CLIP_SLIDE * slide) * share * step
 			emit[k + 1] += (PUFF_SPEED * speed + PUFF_SLIDE * slide) * share * step
 			while emit[k] >= 1.0:

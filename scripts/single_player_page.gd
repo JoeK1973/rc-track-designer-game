@@ -23,7 +23,7 @@ const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
-const CLASSES := ["beginner", "club", "modified"]
+const CLASSES := ["beginner", "club", "modified", "frontie"]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
@@ -247,7 +247,7 @@ func _build_steps() -> void:
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
 		var label: String = str(info.label).get_slice(" (", 0)
 		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		_two_lines(b, label, "%dkV · top %d km/h" % [int(info.kv), roundi(float(info.maxSpeed) * 3.6)])
+		_two_lines(b, label, "%s · top %d km/h" % ["Front-wheel drive, 17.5T" if info.get("fwd", false) else "%dkV" % int(info.kv), roundi(float(info.maxSpeed) * 3.6)])
 		col.add_child(b)
 		_class_buttons[c] = b
 

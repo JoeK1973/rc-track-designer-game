@@ -1,0 +1,85 @@
+## The front-wheel drive "frontie": how it handles, and its shell.
+##   godot --headless --path . --script res://tools/frontie_test.gd
+extends SceneTree
+
+const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
+const CarVisual = preload("res://scripts/car_visual.gd")
+const TrackColliders = preload("res://scripts/track_colliders.gd")
+const DT := 1.0 / 500.0
+
+var failed := 0
+var open := TrackColliders.new([], []) # nothing to hit
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "FAIL  ") + what)
+	if not ok:
+		failed += 1
+
+
+## How much tighter (+) or wider (-) the bend gets 0.1 s after the throttle
+## changes, and the biggest slide angle (degrees) in the 0.8 s after.
+func _bend(cls: String, speed: float, steer: float, throttle: float, brake: float, s: CarSetup.Derived) -> Array:
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	while c.forwardSpeed < speed:
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
+	var sum := 0.0
+	for i in 500:
+		var e := speed - Vector2(c.vx, c.vy).length()
+		sum += e * DT
+		CarPhysics.step_car(c, clampf(e * 0.8 + sum * 2.0 + 0.2, 0.0, 1.0), 0.0, steer, cls, DT, open, s)
+	var before := c.yawRate / Vector2(c.vx, c.vy).length()
+	var after := 0.0
+	var slide := 0.0
+	for i in 400:
+		CarPhysics.step_car(c, throttle, brake, steer, cls, DT, open, s)
+		var v := Vector2(c.vx, c.vy)
+		if i == 49:
+			after = c.yawRate / v.length()
+		if v.length() > 1.0:
+			slide = maxf(slide, rad_to_deg(absf(angle_difference(v.angle(), c.heading))))
+	return [after / before - 1.0, slide]
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var s := CarSetup.derive(CarSetup.default_setup())
+	for at: Array in [[5.0, 0.8], [7.0, 0.5]]:
+		var on := _bend("frontie", at[0], at[1], 1.0, 0.0, s)
+		var off := _bend("frontie", at[0], at[1], 0.0, 0.0, s)
+		var brake := _bend("frontie", at[0], at[1], 0.0, 0.6, s)
+		_check(on[0] < -0.2, "at %.0f m/s it pushes wide on power (%d%%)" % [at[0], roundi(on[0] * 100)])
+		_check(off[0] > 0.2, "and tucks in off it (%d%%)" % roundi(off[0] * 100))
+		_check(maxf(maxf(on[1], off[1]), brake[1]) < 20.0, "without spinning, brakes included (%d°)" % roundi(maxf(maxf(on[1], off[1]), brake[1])))
+	_check(is_equal_approx(s.a, CarSetup.NOMINAL_LENGTH / 2.0) and s.fwd.a < s.a and s.shift == 0.0, "the 4WD car's weight is where it was; the frontie's is in its nose")
+
+	var car := CarVisual.new()
+	car.livery = "scarlet"
+	root.add_child(car)
+	await process_frame
+	var count := car.get_child_count()
+	var front: float = car.pivots[0].position.x
+	var tag := Label3D.new()
+	car.add_child(tag)
+	for hi: bool in [false, true]:
+		car.set_detail(hi)
+		car.set_fwd(true)
+		await process_frame
+		_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - front - s.fwd.shift) < 0.003, "its wheels have moved to its own axles")
+		_check(absf(car.pivots[0].position.x - s.fwd.a) < 0.003, "which are where the physics has them")
+		car.set_livery("custom:not there.png")
+		_check(car._body_material.albedo_texture != null, "it has paint, even for a design made for the touring car")
+		car.set_livery("scarlet")
+		car.pose_wheels(0.2, 1.0, [0.0, 0.0, 0.0, 0.0])
+		car.set_fwd(false)
+		car.set_detail(false)
+		await process_frame
+		_check(car.get_child_count() == count + 1 and is_instance_valid(tag) and car.livery == "scarlet", "back to the touring car, with nothing left over")
+	car.queue_free()
+	await process_frame
+	print("FAILED %d" % failed if failed else "all passed")
+	quit(1 if failed else 0)

@@ -42,7 +42,7 @@ func _ready() -> void:
 	var cap := UiStyle.section("Speed class")
 	cap.custom_minimum_size = Vector2(130, 0)
 	row.add_child(cap)
-	for c in ["beginner", "club", "modified"]:
+	for c in CarPhysics.SPEED_CLASSES:
 		var b := Button.new()
 		b.text = CarPhysics.SPEED_CLASSES[c].label
 		b.toggle_mode = true

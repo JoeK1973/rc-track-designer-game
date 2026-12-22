@@ -62,6 +62,10 @@ class PhaseGrip:
 
 
 class Derived:
+	## The same setup on the front-wheel drive car (null on that one itself).
+	var fwd: Derived
+	## How far the body sits ahead of where the 4WD car's does, from the centre of mass (m).
+	var shift := 0.0
 	var a := 0.0
 	var b := 0.0
 	var L := 0.0
@@ -166,7 +170,19 @@ static func _clamp_grip(v: float) -> float:
 	return minf(1.25, maxf(0.75, 1.0 + v))
 
 
+## The front-wheel drive car carries its motor and gearbox in the nose: this
+## much more of its weight (%) is on the front wheels.
+const FWD_FRONT_WEIGHT := 11.0
+const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
+
+
 static func derive(setup: Dictionary) -> Derived:
+	var out := _derive(setup, false)
+	out.fwd = _derive(setup, true)
+	return out
+
+
+static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 	var s := setup
 	var d := DEFAULT_SETUP
 	var out := Derived.new()
@@ -176,7 +192,8 @@ static func derive(setup: Dictionary) -> Derived:
 	# --- Physical core -------------------------------------------------------
 	var L := NOMINAL_LENGTH + (float(front.axleShim) + float(rear.axleShim)) / 1000.0
 	# The CG stays put in the chassis; ballast sets where it is.
-	var a := NOMINAL_LENGTH * (1.0 - float(s.frontWeight) / 100.0) + float(front.axleShim) / 1000.0
+	var front_weight := float(s.frontWeight) + (FWD_FRONT_WEIGHT if fwd else 0.0)
+	var a := NOMINAL_LENGTH * (1.0 - front_weight / 100.0) + float(front.axleShim) / 1000.0
 	var b := L - a
 	var ride_avg := (float(front.rideHeight) + float(rear.rideHeight)) / 2.0
 	var h := 0.0165 + ride_avg / 1000.0
@@ -201,6 +218,7 @@ static func derive(setup: Dictionary) -> Derived:
 	# rear droop and front bottoming.
 	out.pitchUpMax = minf(droop_f / 1000.0 / a, maxf(0.5, float(rear.rideHeight) - 1.5) / 1000.0 / b)
 	out.pitchDownMax = minf(droop_r / 1000.0 / b, maxf(0.5, float(front.rideHeight) - 1.5) / 1000.0 / a)
+	out.shift = -NOMINAL_LENGTH * FWD_FRONT_WEIGHT / 100.0 if fwd else 0.0
 	out.L = L
 	out.a = a
 	out.b = b
@@ -335,6 +353,11 @@ static func derive(setup: Dictionary) -> Derived:
 	# The rear carries a little extra grip so the baseline car is stable.
 	# On power it squats onto the rear, which calms the steering a little.
 	out.gripR = PhaseGrip.new(_clamp_grip(0.025 + _sum(r_mid)), 0.04 + _sum(r_on), 0.025 + _sum(r_off))
+	if fwd:
+		# Its front tyres pull as well as steer, so it pushes wide on power by
+		# itself; off it, the nose bites and it tucks in, the rear following.
+		out.gripF = PhaseGrip.new(_clamp_grip(FWD_GRIP.front + _sum(f_mid)), FWD_GRIP.front_on + _sum(f_on), FWD_GRIP.front_off + _sum(f_off))
+		out.gripR = PhaseGrip.new(_clamp_grip(FWD_GRIP.rear + _sum(r_mid)), FWD_GRIP.rear_on + _sum(r_on), FWD_GRIP.rear_off + _sum(r_off))
 	out.rearBrakeGrip = rear_brake_grip
 	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw))
 	out.toeDrag = 0.035 * maxf(0.0, float(rear.toe))

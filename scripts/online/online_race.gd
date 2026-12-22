@@ -59,6 +59,8 @@ var connection: RoomConnection
 var self_id := ""
 var self_name := ""
 var livery := "blaze"
+## Driving the front-wheel drive car (sent with each packet, so others see its shell).
+var fwd := false
 var track: Dictionary = {}
 
 ## id -> {id, name, livery, index, ready (null: their version can't say), out
@@ -292,6 +294,8 @@ func _on_state(from_id: String, packet: PackedByteArray) -> void:
 	var li := int(packet[1])
 	if player != null and li < LIVERY_IDS.size():
 		player.livery = LIVERY_IDS[li]
+	if player != null:
+		player.fwd = packet[2] == 1
 	var list: Array = _samples.get(from_id, [])
 	list.append(s)
 	while list.size() > 12:
@@ -650,7 +654,7 @@ func update(pose: Dictionary, race: Dictionary) -> void:
 		var floats := PackedFloat32Array([pose.x, pose.y, pose.heading, pose.vx, pose.vy, pose.yawRate,
 			pose.steer, pose.wheelSpin, race.laps, race.lastCross, _finish_times.get(self_id, -1.0),
 			pose.z, pose.roll, pose.pitch])
-		var packet := PackedByteArray([maxi(0, connection.index_for(self_id)), maxi(0, LIVERY_IDS.find(livery)), 0, 0])
+		var packet := PackedByteArray([maxi(0, connection.index_for(self_id)), maxi(0, LIVERY_IDS.find(livery)), 1 if fwd else 0, 0])
 		packet.append_array(floats.to_byte_array())
 		connection.send_state(packet)
 		_self_race = race
@@ -791,7 +795,7 @@ func remote_cars() -> Array:
 			pose.x = last.x + last.vx * ahead
 			pose.y = last.y + last.vy * ahead
 			pose.heading = last.heading + last.yawRate * ahead
-		out.append({"id": id, "name": player.name, "livery": player.livery, "pose": pose})
+		out.append({"id": id, "name": player.name, "livery": player.livery, "fwd": player.get("fwd", false), "pose": pose})
 	return out
 
 

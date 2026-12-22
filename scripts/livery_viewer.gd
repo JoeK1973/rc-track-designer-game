@@ -19,6 +19,7 @@ const TEMPLATE_ID := "template"
 
 var current := "blaze" # the car's livery in the game
 var _shown := "" # the livery on the turntable
+var fwd := false # showing the front-wheel drive car
 var _car: CarVisual
 var _cam: Camera3D
 var _yaw := deg_to_rad(-35.0)
@@ -120,6 +121,7 @@ func _build_studio(vp: SubViewport) -> void:
 
 	_car = CarVisual.new()
 	_car.hi_detail = true
+	_car.fwd = fwd
 	_car.livery = current
 	vp.add_child(_car)
 
@@ -146,6 +148,23 @@ func _build_panel() -> void:
 	col.add_theme_constant_override("separation", 12)
 	panel.add_child(col)
 	UiStyle.header(col, "Liveries", "brush", func() -> void: closed.emit())
+
+	var cars := HBoxContainer.new()
+	cars.add_theme_constant_override("separation", 10)
+	col.add_child(cars)
+	var group := ButtonGroup.new()
+	for f in [false, true]:
+		var b := Button.new()
+		b.text = "Frontie" if f else "Touring car"
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = f == fwd
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			fwd = f
+			_car.set_fwd(f)
+			_show(_shown))
+		cars.add_child(b)
 
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -250,7 +269,10 @@ func _select(id: String) -> void:
 
 func _show(id: String) -> void:
 	_shown = id
-	if id == TEMPLATE_ID:
+	if fwd and not Liveries.STOCK.has(id):
+		_car.set_livery("blaze")
+		_status.text = "The template and your own designs are for the touring car's body. On the frontie they show as Blue blaze."
+	elif id == TEMPLATE_ID:
 		if _guide == null:
 			_guide = Liveries.guide_texture()
 		_car.set_livery("blaze")
@@ -269,7 +291,7 @@ func _show(id: String) -> void:
 
 
 func _update_use() -> void:
-	_use.disabled = _shown == TEMPLATE_ID or _shown == current or _car.livery != _shown
+	_use.disabled = _shown == TEMPLATE_ID or _shown == current or (not fwd and _car.livery != _shown)
 	_use.text = "Your car's livery" if _shown == current else "Use this livery"
 	# Mark the car's livery in the list.
 	for i in _ids.size():

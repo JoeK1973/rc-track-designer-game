@@ -15,14 +15,20 @@ const DT = 1 / 500;
 for (let i = 1; i <= 6000; i += 1) {
   const s = i * DT;
   const input = { throttle: s < 4 ? 1 : s < 5 ? 0 : 0.7, brake: s >= 4 && s < 5 ? 0.6 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) };
-  stepCar(car, input, "club", DT, track.segments, track.circles);
+  stepCar(car, input, "club", DT, track.segments, track.circles, undefined, track.bumps);
   if (i % 500 === 0) out.push(["step", i, car.x, car.y, car.heading, car.vx, car.vy, car.yawRate, car.roll, car.pitch]);
 }
 const car2 = createCarState(1.2, 5.25, 0);
 for (let i = 1; i <= 8000; i += 1) {
   const s = i * DT;
-  stepCar(car2, { throttle: 0.45 + 0.2 * Math.sin(s * 0.7), brake: s % 3 < 0.3 ? 0.4 : 0, steer: 0.3 * Math.sin(s * 0.9) }, "beginner", DT, track.segments, track.circles);
+  stepCar(car2, { throttle: 0.45 + 0.2 * Math.sin(s * 0.7), brake: s % 3 < 0.3 ? 0.4 : 0, steer: 0.3 * Math.sin(s * 0.9) }, "beginner", DT, track.segments, track.circles, undefined, track.bumps);
   if (i % 800 === 0) out.push(["step2", i, car2.x, car2.y, car2.heading, car2.vx, car2.vy, car2.yawRate, car2.roll, car2.pitch, car2.steer, car2.throttle]);
+}
+const car3 = createCarState(track.start.x, track.start.y, track.start.heading);
+for (let i = 1; i <= 6000; i += 1) {
+  const s = i * DT;
+  stepCar(car3, { throttle: s % 2.5 < 1.6 ? 1 : 0, brake: s % 5 > 4.6 ? 0.5 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) }, "frontie", DT, track.segments, track.circles, undefined, track.bumps);
+  if (i % 500 === 0) out.push(["step3", i, car3.x, car3.y, car3.heading, car3.vx, car3.vy, car3.yawRate, car3.roll, car3.pitch]);
 }
 const field = buildDistanceField(track, t.trackLength, t.trackWidth);
 for (const p of [[3, 3, 0.4], [6, 5.3, 2], [10.5, 4, -1], [car.x, car.y, car.heading]]) {

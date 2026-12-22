@@ -46,6 +46,12 @@ func _initialize() -> void:
 		CarPhysics.step_car(car2, 0.45 + 0.2 * sin(s * 0.7), brake2, 0.3 * sin(s * 0.9), "beginner", dt, colliders, derived)
 		if i % 800 == 0:
 			print(_fmt(["step2", i, car2.x, car2.y, car2.heading, car2.vx, car2.vy, car2.yawRate, car2.roll, car2.pitch, car2.steer, car2.throttle]))
+	var car3 := CarPhysics.create_state(built.start_x, built.start_y, built.start_heading)
+	for i in range(1, 6001):
+		var s := i * dt
+		CarPhysics.step_car(car3, 1.0 if fmod(s, 2.5) < 1.6 else 0.0, 0.5 if fmod(s, 5.0) > 4.6 else 0.0, sin(s * 1.3) * (1.0 if s > 1.5 else 0.2), "frontie", dt, colliders, derived)
+		if i % 500 == 0:
+			print(_fmt(["step3", i, car3.x, car3.y, car3.heading, car3.vx, car3.vy, car3.yawRate, car3.roll, car3.pitch]))
 	var t1 := Time.get_ticks_usec()
 	var field := LaneLine.new()
 	field.build(built.segments, built.circles, t.trackLength, t.trackWidth)

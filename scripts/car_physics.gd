@@ -34,7 +34,15 @@ const SPEED_CLASSES := {
 	"beginner": {"label": "Beginner (2300kV)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 0.9, "drive": 10.0, "steer": 0.88, "front": 0.92},
 	"club": {"label": "Club (3450kV)", "kv": 3450.0, "maxSpeed": 3450.0 * SPEED_PER_KV, "drive": 16.0, "steer": 1.0, "front": 1.0},
 	"modified": {"label": "Modified (5000kV)", "kv": 5000.0, "maxSpeed": 5000.0 * SPEED_PER_KV, "drive": 19.0, "steer": 1.0, "front": 1.0},
+	# The front-wheel drive "frontie": a 17.5 turn motor on taller gearing (4.1:1).
+	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true},
 }
+
+
+## Is this class the front-wheel drive car (its own shell, wheels and weight)?
+static func is_fwd(speed_class: String) -> bool:
+	return SPEED_CLASSES.has(speed_class) and SPEED_CLASSES[speed_class].get("fwd", false)
+
 
 const MASS := 1.3 # ready to race, with battery
 const INERTIA := 0.012 # yaw (kg m²): battery and motor sit near the middle
@@ -57,6 +65,9 @@ const ROLLING := 0.35
 const HIT_RADIUS := 0.095 # the old flat model's hit circles (kept for reference)
 
 const G := 9.81
+## How much of a front-wheel drive car's pull comes out of its front grip
+## (4WD shares the work, so it uses 0.6).
+const FWD_SHARE := 1.2
 ## Pacejka shape factor: how rounded the lateral force curve is.
 const SHAPE := 1.3
 
@@ -191,7 +202,7 @@ class Acc:
 static func create_state(x: float, y: float, heading: float) -> State:
 	var c := State.new(x, y, heading)
 	set_orientation(c, heading, 0.0, 0.0)
-	c.sph = _spheres(0.1285, 0.1285, 0.162, 0.162, 0.02175, 0.00525, 0.005, 0.0055)
+	c.sph = _spheres(0.0, 0.1285, 0.1285, 0.162, 0.162, 0.02175, 0.00525, 0.005, 0.0055)
 	return c
 
 
@@ -203,7 +214,7 @@ static func place(car: State, s: CarSetup.Derived) -> void:
 	car.wx = 0.0
 	car.wy = 0.0
 	set_orientation(car, car.heading, 0.0, 0.0)
-	car.sph = _spheres(s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
+	car.sph = _spheres(s.shift, s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
 	car.placed = true
 
 
@@ -271,13 +282,13 @@ static func view_origin(car: State) -> Vector3:
 	return Vector3(car.x + R[2] * h, car.z - R[8] * h, car.y + R[5] * h)
 
 
-static func _spheres(a: float, b: float, tf: float, tr: float, h: float, ride: float, ride_f: float, ride_r: float) -> PackedFloat64Array:
+static func _spheres(shift: float, a: float, b: float, tf: float, tr: float, h: float, ride: float, ride_f: float, ride_r: float) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	# The shell: two rows of three along the car, and the front bumper.
 	for sx: float in [0.15, 0.0, -0.15]:
 		for sy: float in [-0.045, 0.045]:
-			out.append_array([sx, sy, h - 0.055, 0.045])
-	out.append_array([0.17, 0.0, h - 0.025, 0.035])
+			out.append_array([sx + shift, sy, h - 0.055, 0.045])
+	out.append_array([0.17 + shift, 0.0, h - 0.025, 0.035])
 	# The wheels, touching the outside of each tyre.
 	var hub_f := h - ride - WHEEL_RADIUS + ride_f
 	var hub_r := h - ride - WHEEL_RADIUS + ride_r
@@ -344,8 +355,8 @@ static func _traction(grip: AxleGrip, lock: float) -> float:
 	return 2.0 * inner_cap + lock * (outer_cap - inner_cap)
 
 
-static func _remaining(peak: float, long_force: float) -> float:
-	return sqrt(maxf(0.0, peak * peak - long_force * 0.6 * long_force * 0.6))
+static func _remaining(peak: float, long_force: float, share := 0.6) -> float:
+	return sqrt(maxf(0.0, peak * peak - long_force * share * long_force * share))
 
 
 # --- Rigid-body helpers -----------------------------------------------------------------
@@ -475,11 +486,14 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		speed_class: String, dt: float, colliders, s: CarSetup.Derived) -> void:
 	# Outdoor tracks: the ground's height and slope, and grass or asphalt.
 	var terrain = colliders.terrain if colliders != null else null
+	var cls: Dictionary = SPEED_CLASSES[speed_class]
+	var fwd: bool = cls.get("fwd", false)
+	if fwd:
+		s = s.fwd
 	if not car.placed:
 		if terrain != null:
 			car.base_z = terrain.height_at(car.x, car.y)
 		place(car, s)
-	var cls: Dictionary = SPEED_CLASSES[speed_class]
 	var mu := s.mu
 	var mu_r := s.mu
 	var grass_drag := 0.0
@@ -633,17 +647,17 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var rear_spin := 1.0
 	if throttle > 0.0:
 		var headroom := maxf(0.0, 1.0 - maxf(0.0, u) / max_speed)
-		var demand: float = (throttle * float(cls.drive) * s.driveFactor * m * headroom) / 2.0
+		var demand: float = (throttle * float(cls.drive) * s.driveFactor * m * headroom) * (1.0 if fwd else 0.5)
 		# A diff sends drive to the wheel with least grip; locking lets the
 		# loaded outside wheel use more of it.
 		var cap_f := _traction(front, s.frontLock)
 		var cap_r := _traction(rear, s.rearLock)
 		drive_front = minf(demand, cap_f)
-		drive_rear = minf(demand, cap_r)
+		drive_rear = 0.0 if fwd else minf(demand, cap_r)
 		# Wheelspin uses up lateral grip.
 		if demand > cap_f:
 			front_spin = spin_f
-		if demand > cap_r:
+		if demand > cap_r and not fwd:
 			rear_spin = spin_r
 	var brake_force := 0.0
 	if absf(u) > 0.05:
@@ -651,10 +665,11 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			brake_force = brake * s.brakeDecel * m
 		elif throttle == 0.0:
 			brake_force = s.dragDecel * m # ESC drag brake
-	brake_force = minf(brake_force, 0.98 * (front.peak + rear.peak))
+	brake_force = minf(brake_force, 0.98 * (front.peak + (0.0 if fwd else rear.peak)))
 	var brake_sign := _sign(u)
-	# Brakes on all four wheels, shared by axle load.
-	var brake_front := brake_force * (load_front / maxf(1e-9, load_front + load_rear))
+	# Brakes on all four wheels, shared by axle load (the motor does the
+	# braking, so a front-wheel drive car's are on the front only).
+	var brake_front := brake_force * (1.0 if fwd else load_front / maxf(1e-9, load_front + load_rear))
 	var brake_rear := brake_force - brake_front
 	var rolling := ((ROLLING + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
 	var long_front := drive_front - brake_front * brake_sign - rolling / 2.0
@@ -688,7 +703,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var vf_lat := -uf * sd + vf * cd
 	var alpha_f := atan(vf_lat / maxf(absf(vf_long), 0.35))
 	var alpha_r := atan(vr_lat / maxf(absf(ur), 0.35))
-	var fy_front := lateral_force(alpha_f, _remaining(front.peak, long_front) * front_spin, front.stiffness)
+	var fy_front := lateral_force(alpha_f, _remaining(front.peak, long_front, FWD_SHARE if fwd else 0.6) * front_spin, front.stiffness)
 	var fy_rear := lateral_force(alpha_r, _remaining(rear.peak, long_rear) * rear_spin, rear.stiffness)
 	car.slip = absf(vr_lat)
 
@@ -725,12 +740,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var plate := s.h - ride
 	for px: float in [0.15, -0.15]:
 		for py: float in [-0.07, 0.07]:
-			_ground_point(car, R, acc, px, py, plate, 1.0, SHELL_FRICTION, bumps, terrain)
+			_ground_point(car, R, acc, px + s.shift, py, plate, 1.0, SHELL_FRICTION, bumps, terrain)
 	for p: Array in BODY_POINTS:
-		_ground_point(car, R, acc, p[0], p[1], s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
+		_ground_point(car, R, acc, float(p[0]) + s.shift, p[1], s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
 	if dZ < 0.9:
 		for p: Array in SHELL_POINTS:
-			_ground_point(car, R, acc, p[0], p[1], s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
+			_ground_point(car, R, acc, float(p[0]) + s.shift, p[1], s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
 	if blend < 1.0:
 		# The lowest point of each tyre's outer face.
 		var len := sqrt(R[6] * R[6] + R[8] * R[8])

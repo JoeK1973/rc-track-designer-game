@@ -1746,6 +1746,7 @@ func _build_world(track: Dictionary) -> void:
 	car_visual = CarVisual.new()
 	car_visual.hi_detail = _own_car_detailed()
 	car_visual.livery = settings.livery
+	car_visual.fwd = CarPhysics.is_fwd(speed_class)
 	world.add_child(car_visual)
 
 	# The race information board and the TV, on the walls the track wants them.
@@ -1875,6 +1876,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	car_visual = CarVisual.new()
 	car_visual.hi_detail = _own_car_detailed()
 	car_visual.livery = settings.livery
+	car_visual.fwd = CarPhysics.is_fwd(speed_class)
 	world.add_child(car_visual)
 
 	placement = outdoor.rostrum()
@@ -2173,6 +2175,7 @@ func _process(delta: float) -> void:
 		trail.pop_front()
 	if online != null:
 		online.update_event()
+		online.fwd = CarPhysics.is_fwd(speed_class)
 		online.update({"x": car.x, "y": car.y, "heading": car.heading, "vx": car.vx, "vy": car.vy,
 			"yawRate": car.yawRate, "steer": car.steer, "wheelSpin": car.wheelSpin, "z": car.z, "roll": car.roll, "pitch": car.pitch},
 			{"laps": laps if race.active else 0, "lastCross": race.last_cross if race.active else -1.0})
@@ -2185,6 +2188,7 @@ func _process(delta: float) -> void:
 	view_y = car.y if jumped else prev_y + (car.y - prev_y) * alpha
 	view_heading = car.heading if jumped else prev_heading + (car.heading - prev_heading) * alpha
 	if car_visual != null:
+		car_visual.set_fwd(CarPhysics.is_fwd(speed_class))
 		car_visual.visible = not watching
 		# The body as the physics has it: pitch, roll, airborne, upside down.
 		var origin := CarPhysics.view_origin(car)
@@ -3065,7 +3069,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line
 	if ghost_on:
 		ghost.open(Ghost.key_for(current_track, speed_class))
-		ghost.make_visual(world)
+		ghost.make_visual(world).set_fwd(CarPhysics.is_fwd(speed_class))
 	if session_mode == "race" and not _start_ai_race(cfg):
 		session_mode = "open"
 		session.mode = "open"
@@ -3629,6 +3633,7 @@ func _update_remotes() -> void:
 			if r == null:
 				var visual := CarVisual.new()
 				visual.livery = other.livery
+				visual.fwd = other.fwd
 				world.add_child(visual)
 				var tag := Label3D.new()
 				tag.text = other.name
@@ -3641,6 +3646,7 @@ func _update_remotes() -> void:
 				visual.add_child(tag)
 				r = {"visual": visual, "tag": tag, "seen": now, "livery": other.livery, "wheels": [0.0, 0.0]}
 				remotes[other.id] = r
+			r.visual.set_fwd(other.fwd)
 			if r.livery != other.livery:
 				r.visual.set_livery(other.livery)
 				r.livery = other.livery
@@ -3715,6 +3721,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		d.previous_side = _line_side(d.car.x, d.car.y)
 		var visual := CarVisual.new()
 		visual.livery = d.livery
+		visual.fwd = CarPhysics.is_fwd(speed_class)
 		world.add_child(visual)
 		var tag := Label3D.new()
 		tag.text = d.name
@@ -3932,6 +3939,8 @@ func _draw_ghost_and_ai(alpha: float) -> void:
 ## The tyre marks and scuffs, and the dust and clippings: from the replay's cars as
 ## they play (held still while it's paused), or the session's.
 func _update_dust(dt: float) -> void:
+	if not _replaying():
+		_shift_wheels(speed_class)
 	if marks != null and is_instance_valid(marks):
 		if _replaying():
 			marks.update_replay(replay_t, dt)
@@ -3948,6 +3957,15 @@ func _update_dust(dt: float) -> void:
 		dust.update(replay_visuals, dt * replay_speed if replay_playing and not menu_open else 0.0)
 		return
 	dust.update(_session_cars(), dt)
+
+
+## The frontie's wheels sit further back from its centre of mass: its marks and dust follow.
+func _shift_wheels(cls: String) -> void:
+	var shift := Vector3(derived.fwd.shift if CarPhysics.is_fwd(cls) else 0.0, 0.0, 0.0)
+	if marks != null and is_instance_valid(marks):
+		marks.shift = shift
+	if dust != null and is_instance_valid(dust):
+		dust.shift = shift
 
 
 ## The session's cars as drawn: yours, the computer's and other people's.
@@ -4303,6 +4321,7 @@ func _start_replay(r: Dictionary, back: String) -> void:
 	replay_back = back
 	replay_t = 0.0
 	_clear_dust()
+	_shift_wheels(str(r.speedClass))
 	if marks != null and is_instance_valid(marks):
 		marks.begin_replay(r)
 	if scuffs != null and is_instance_valid(scuffs):
@@ -4318,6 +4337,7 @@ func _start_replay(r: Dictionary, back: String) -> void:
 			replay_follow = i
 		var visual := CarVisual.new()
 		visual.livery = str(c.livery)
+		visual.fwd = CarPhysics.is_fwd(str(r.speedClass))
 		world.add_child(visual)
 		if r.cars.size() > 1:
 			var tag := Label3D.new()
