@@ -8,6 +8,7 @@ const ControllerConfig = preload("res://scripts/controller_config.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
 const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
+const LayoutsPage = preload("res://scripts/layouts_page.gd")
 const MultiplayerPage = preload("res://scripts/multiplayer_page.gd")
 const EventPage = preload("res://scripts/event_page.gd")
 const ResultsPage = preload("res://scripts/results_page.gd")
@@ -80,6 +81,10 @@ var _pause_designer: Button
 var _designer_button: Button
 var _liveries_button: Button
 var _designer_sub: Label
+var _layouts_button: Button
+var _layouts: LayoutsPage
+var _home_tiles: Array = []
+var _home_buttons: Array = []
 var _account_dot: Panel
 var _panel_dark: StyleBox
 var _panel_clear: StyleBox
@@ -168,6 +173,9 @@ func _ready() -> void:
 	_single = SinglePlayerPage.new()
 	_single.request.connect(_on_single_request)
 	_add_page(stack, "single", _single)
+	_layouts = LayoutsPage.new()
+	_layouts.request.connect(_on_layouts_request)
+	_add_page(stack, "layouts", _layouts)
 	_multi = MultiplayerPage.new()
 	_multi.request.connect(_on_multi_request)
 	_add_page(stack, "multi", _multi)
@@ -264,6 +272,8 @@ func _show_page(page_name: String) -> void:
 	for k in _pages:
 		_pages[k].visible = k == page_name
 	_update_panel_style()
+	if page_name == "layouts":
+		_layouts.refresh()
 	if page_name == "wizard" or page_name == "test":
 		# Controller buttons pressed during setup mustn't click a focused button.
 		get_viewport().gui_release_focus()
@@ -318,7 +328,8 @@ func _spacer(p: Control) -> void:
 
 # --- Main menu ---------------------------------------------------------------------
 
-## Logo, three picture tiles (single player, multiplayer, track designer),
+## Logo, picture tiles (single player, multiplayer, and on the desktop the
+## track designer and the outdoor layout editor),
 ## then options, results and quit, and the account.
 func _build_home(p: VBoxContainer) -> void:
 	p.add_theme_constant_override("separation", 0)
@@ -344,6 +355,9 @@ func _build_home(p: VBoxContainer) -> void:
 	_designer_button = _tile(tiles, "Track designer", "Build your club's layout", "route", "tile_designer",
 		func() -> void: action.emit("designer", null))
 	_designer_sub = _designer_button.get_meta("sub")
+	_layouts_button = _tile(tiles, "Layout editor", "Change outdoor tracks", "road", "tile_layouts",
+		func() -> void: go("layouts"))
+	_home_tiles = tiles.get_children()
 	_gap(p, 20)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 19)
@@ -359,6 +373,7 @@ func _build_home(p: VBoxContainer) -> void:
 		b.custom_minimum_size = Vector2(142, 54)
 		if item[0] == "Liveries":
 			_liveries_button = b # desktop only (hidden in VR)
+		_home_buttons.append(b)
 		b.add_theme_font_override("font", FONT_BOLD)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_spacer(p)
@@ -415,6 +430,35 @@ func _build_home(p: VBoxContainer) -> void:
 	test.add_theme_color_override("font_color", DIM)
 
 
+## On the desktop the main menu has a fourth tile, and no panel round it, so
+## it can be wider than the other pages.
+func _fit_home(in_vr: bool) -> void:
+	_layouts_button.visible = not in_vr
+	var wide := 0.0 if in_vr else 110.0
+	_pages.home.offset_left = -wide
+	_pages.home.offset_right = wide
+	for t: Button in _home_tiles:
+		t.custom_minimum_size.x = 246 if in_vr else 232
+	for b: Button in _home_buttons:
+		b.custom_minimum_size.x = 142 if in_vr else 181
+
+
+func _on_layouts_request(what: String, arg) -> void:
+	match what:
+		"back":
+			back()
+		"edit":
+			action.emit("layout", arg.merged({"from_page": true}))
+		"deleted":
+			_single.layouts_changed()
+
+
+## A layout was saved.
+func layouts_changed() -> void:
+	_single.layouts_changed()
+	_layouts.layouts_changed()
+
+
 func _gap(p: Control, height: int) -> void:
 	var g := Control.new()
 	g.custom_minimum_size = Vector2(0, height)
@@ -444,6 +488,8 @@ func refresh_account() -> void:
 	_account_dot.add_theme_stylebox_override("panel", dot)
 	_account_button.text = "Sign out" if signed_in else "Sign in…"
 	_single.client = client
+	_layouts.client = client
+	_layouts.clear_online()
 	_single.clear_online()
 	_single.refresh()
 	_multi.client = client
@@ -790,6 +836,7 @@ func refresh(s: Dictionary) -> void:
 	_liveries_button.visible = not s.in_vr
 	_designer_sub.text = "Desktop only" if s.in_vr else "Build your club's layout"
 	_designer_button.get_meta("update").call()
+	_fit_home(s.in_vr)
 	_update_panel_style()
 	_options.refresh(s)
 	if s.has("setup"):

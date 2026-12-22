@@ -294,6 +294,7 @@ var designer = null # the track designer, once opened
 var designer_open := false
 var from_designer := false # driving a layout straight from the designer
 var layout_editor = null # the outdoor tracks' layout editor, once opened
+var layouts_from_page := false # opened from the main menu's Layout editor page
 var from_layouts := false # ... from_designer, but it was that one
 ## The race in progress: grid start, countdown, laps to go (as the web sim).
 ## rolling: a qualifying-style start (see StartSpots): we leave the queue at
@@ -386,7 +387,7 @@ func _ready() -> void:
 		if args["menu"] == "pause":
 			_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
 		_set_menu(true, "home")
-		if args["menu"] in ["single", "multi", "options", "pause", "setup", "devices", "signin", "tester"]:
+		if args["menu"] in ["single", "multi", "options", "pause", "setup", "devices", "signin", "tester", "layouts"]:
 			menu.go(args["menu"])
 		elif args["menu"] == "wizard" and not Input.get_connected_joypads().is_empty():
 			menu._start_setup(Input.get_connected_joypads()[0])
@@ -1624,7 +1625,7 @@ func _on_designer_request(what: String, arg) -> void:
 
 # --- Outdoor layouts --------------------------------------------------------------------------
 
-## arg: {track, mine} to open, or null to go back to the one being worked on.
+## arg: {track, mine, from_page} to open, or null to go back to the one being worked on.
 func _open_layout_editor(arg) -> void:
 	if in_vr:
 		_toast("Layouts are made on the desktop: turn VR off in Options to use it.")
@@ -1646,11 +1647,12 @@ func _open_layout_editor(arg) -> void:
 	if session_mode != "none": # back from driving it
 		session_mode = "none"
 		_reset_car()
+	layout_editor.visible = true # (first: it may ask about unsaved changes)
 	if arg != null:
-		layout_editor.open(arg.track, bool(arg.get("mine", false)))
+		layouts_from_page = bool(arg.get("from_page", false))
+		layout_editor.open_after_check(arg.track, bool(arg.get("mine", false)))
 	from_designer = false
 	designer_open = true
-	layout_editor.visible = true
 	_set_menu(true)
 
 
@@ -1659,6 +1661,9 @@ func _on_layout_request(what: String, arg) -> void:
 		"close":
 			designer_open = false
 			layout_editor.visible = false
+			if layouts_from_page:
+				_set_menu(true, "layouts")
+				return
 			if str(arg) != "":
 				menu._single.show_layout(str(arg))
 			_set_menu(true, "single")
@@ -1669,7 +1674,7 @@ func _on_layout_request(what: String, arg) -> void:
 			from_designer = true
 			from_layouts = true
 		"changed":
-			menu._single.layouts_changed()
+			menu.layouts_changed()
 
 
 ## Designs saved by the designer, as tracks (listed under "My designs").

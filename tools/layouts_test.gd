@@ -10,6 +10,7 @@ const TrackLoader = preload("res://scripts/track_loader.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
 const LayoutEditor = preload("res://scripts/layout_editor.gd")
 const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
+const LayoutsPage = preload("res://scripts/layouts_page.gd")
 const FirebaseClient = preload("res://scripts/firebase_client.gd")
 const Ghost = preload("res://scripts/ghost.gd")
 const Ai = preload("res://scripts/ai_driver.gd")
@@ -26,6 +27,8 @@ class Account:
 	var writes: Array = []
 	var answer := 200
 	var mine: Array = []
+	var shared: Array = []
+	var asked: Array = []
 	func is_signed_in() -> bool: return uid != ""
 	func save_layout(l: Dictionary, first: bool) -> int:
 		await Engine.get_main_loop().process_frame
@@ -35,8 +38,9 @@ class Account:
 		writes.append(path)
 		return answer
 	func fetch_layouts(which: String) -> Dictionary:
+		asked.append(which)
 		await Engine.get_main_loop().process_frame
-		return {"layouts": mine if which == "mine" else [], "error": ""}
+		return {"layouts": mine if which == "mine" else shared, "error": ""}
 
 
 func _init() -> void:
@@ -56,6 +60,7 @@ func _run() -> void:
 	await _editor()
 	await _saving()
 	await _browser()
+	await _page()
 	for id in made:
 		LayoutStore.remove(id)
 	print("%d failures" % failures)
@@ -323,3 +328,75 @@ func _browser() -> void:
 	check("nobody's shared", page._shown.is_empty() and page._status.text.begins_with("Nobody"), page._status.text)
 	page.queue_free()
 	acc.queue_free()
+
+
+## The main menu's Layout editor page.
+func _page() -> void:
+	var acc := Account.new()
+	root.add_child(acc)
+	acc.mine = [{"id": "test-page", "name": "Page test", "track": "snetterton", "barriers": OutdoorLayout.standard("snetterton"), "owner": "Sam", "public": true}]
+	acc.shared = [{"id": "test-shared", "name": "Theirs", "track": "cmcc", "barriers": OutdoorLayout.standard("cmcc"), "owner": "Alex", "public": true}]
+	made.append("test-page")
+	var page := LayoutsPage.new()
+	page.client = acc
+	root.add_child(page)
+	var asked := []
+	page.request.connect(func(what: String, arg) -> void: asked.append([what, arg]))
+	check("a tile for every track that has layouts", page._bases.keys().all(func(k) -> bool: return OutdoorLayout.TRACKS.has(k)) and page._bases.size() == OutdoorLayout.TRACKS.size(), page._bases.keys())
+	(page.find_child("cmcc", true, false) as Button).pressed.emit()
+	check("a new one starts from the track", asked[-1][0] == "edit" and asked[-1][1].track.name == "Colchester" and not asked[-1][1].track.has("layout") and not asked[-1][1].mine)
+	page.refresh()
+	for i in 4:
+		await process_frame
+	var row := _row_with(page, "Page test")
+	check("yours are listed", row != null)
+	if row != null:
+		(row.get_child(1) as Button).pressed.emit()
+		check("and open to change", asked[-1][1].mine and asked[-1][1].track.layout.id == "test-page")
+		var del := row.get_child(2) as Button
+		del.pressed.emit()
+		check("deleting asks first", del.text == "Really delete it?" and acc.writes.is_empty())
+		LayoutStore.write(acc.mine[0], "me")
+		del.pressed.emit()
+		for i in 4:
+			await process_frame
+		check("then deletes it", asked[-1][0] == "deleted" and _row_with(page, "Page test") == null and acc.writes == ["outdoorLayouts/test-page"], acc.writes)
+	page._public = true
+	page.refresh()
+	for i in 4:
+		await process_frame
+	row = _row_with(page, "Theirs")
+	check("shared ones can only be copied", row != null and row.get_child_count() == 2)
+	if row != null:
+		(row.get_child(1) as Button).pressed.emit()
+		check("as a copy", not asked[-1][1].mine and asked[-1][1].track.layout.id == "test-shared")
+	page.refresh()
+	page._public = false
+	page.refresh()
+	check("each list is asked for once", acc.asked == ["mine", "public"], acc.asked)
+	acc.uid = ""
+	page._public = true
+	page.clear_online()
+	check("nothing shared when signed out", _row_with(page, "Theirs") == null and page._status.text.begins_with("Sign in"), page._status.text)
+	page.queue_free()
+
+	# Unsaved changes aren't lost by opening another.
+	var ed := LayoutEditor.new()
+	root.add_child(ed)
+	ed.open(TrackLoader.load_file(OutdoorLayout.path_of("cmcc"))[0])
+	ed.dirty = true
+	ed.open_after_check(TrackLoader.load_file(OutdoorLayout.path_of("snetterton"))[0])
+	check("unsaved changes are asked about", ed.layout.track == "cmcc")
+	ed._confirm.confirmed.emit()
+	check("then the other opens", ed.layout.track == "snetterton" and not ed.dirty)
+	while ed.checking():
+		await process_frame
+	ed.queue_free()
+	acc.queue_free()
+
+
+func _row_with(page, text: String) -> Control:
+	for row in page._list.get_children():
+		if (row.get_child(0) as Label).text.contains(text):
+			return row
+	return null

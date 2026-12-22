@@ -327,7 +327,7 @@ static func tile(parent: Control, title: String, sub: String, icon_name: String,
 	mask.add_theme_stylebox_override("panel", mask_style)
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	var pic := _fill(TextureRect.new(), mask) as TextureRect
-	pic.texture = Assets.texture("res://assets/ui/%s.jpg" % art)
+	pic.texture = Assets.texture(art if art.begins_with("res://") else "res://assets/ui/%s.jpg" % art)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var shade := _fill(TextureRect.new(), mask) as TextureRect

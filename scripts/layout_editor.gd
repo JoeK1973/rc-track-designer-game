@@ -123,7 +123,9 @@ func _build_bar(root: VBoxContainer) -> void:
 	bar.add_child(_name)
 	_save = _button("Save", save, bar, "device-floppy")
 	_drive = UiStyle.primary(_button("Drive it", drive, bar), "player-play")
-	_button("Back", func() -> void: _or_discard(func() -> void: request.emit("close", str(layout.id))), bar, "arrow-left")
+	_button("Back", func() -> void: _or_discard(func() -> void:
+		dirty = false
+		request.emit("close", str(layout.id))), bar, "arrow-left")
 
 
 func _build_side(work: HBoxContainer) -> void:
@@ -180,6 +182,12 @@ func _wrapped(text: String, size: int, colour: Color, parent: Control) -> Label:
 
 ## track: an outdoor track's menu entry; with a layout on it, that's opened (a
 ## copy of it, if it's someone else's), else a new one from the standard lap.
+## Opens one, once it's all right to lose any changes left unsaved in the last
+## (driving a layout leaves it open here).
+func open_after_check(track: Dictionary, mine := false) -> void:
+	_or_discard(func() -> void: open(track, mine))
+
+
 func open(track: Dictionary, mine := false) -> void:
 	var name := OutdoorLayout.track_of(track)
 	if name == "":
