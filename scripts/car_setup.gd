@@ -3,6 +3,8 @@
 ## text and local storage are not ported (not in phase 1).
 extends RefCounted
 
+const CarFeel = preload("res://scripts/car_feel.gd")
+
 const DEFAULT_SETUP := {
 	"name": "Baseline carpet",
 	"front": {
@@ -64,6 +66,8 @@ class PhaseGrip:
 class Derived:
 	## The same setup on the front-wheel drive car (null on that one itself).
 	var fwd: Derived
+	## The test drivers' numbers (standard unless Test mode changed them).
+	var feel: CarFeel.Feel = CarFeel.STANDARD
 	## How far the body sits ahead of where the 4WD car's does, from the centre of mass (m).
 	var shift := 0.0
 	var a := 0.0
@@ -176,9 +180,12 @@ const FWD_FRONT_WEIGHT := 11.0
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 
 
-static func derive(setup: Dictionary) -> Derived:
+## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}} (see CarFeel).
+static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	var out := _derive(setup, false)
 	out.fwd = _derive(setup, true)
+	CarFeel.apply(out, tuned.get("tc", {}), false)
+	CarFeel.apply(out.fwd, tuned.get("fwd", {}), true)
 	return out
 
 

@@ -15,6 +15,7 @@ const LeaderboardPage = preload("res://scripts/leaderboard_page.gd")
 const OptionsPage = preload("res://scripts/options_page.gd")
 const ReplaysPage = preload("res://scripts/replays_page.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
+const TesterPage = preload("res://scripts/tester_page.gd")
 const LapTimesPage = preload("res://scripts/lap_times_page.gd")
 const Assets = preload("res://scripts/assets.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -34,6 +35,7 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 ## on the setup sheet), "quit"; online rooms: "online_host" (session dict),
 ## "online_join" (code), "online_leave", "online_start_race", "online_laps" (n),
 ## "online_lobby", "online_drive"; "liveries" (open the Livery Viewer);
+## "tester_changed", "tester_drive", "tester_setup", "tester_report" (see tester_page.gd);
 ## "replay" (watch the session so far, or the one just finished), "replay_file"
 ## (a saved one's id), "replay_control" ([what, arg], see replay_bar.gd).
 signal action(name: String, arg)
@@ -66,6 +68,9 @@ var _leaderboard: LeaderboardPage
 var _options: OptionsPage
 var _lap_times: LapTimesPage
 var _replays: ReplaysPage
+var tester: TesterPage
+var tester_store # Tester, set by the main scene
+var _pause_tester: Button
 var _replay_bar: ReplayBar # the controls in VR
 var _replay_buttons: Array = []
 var _pause_restart: Button
@@ -187,7 +192,21 @@ func _ready() -> void:
 		else:
 			action.emit("replay_file", arg))
 	_add_page(stack, "replays", _replays)
+	tester = TesterPage.new()
+	tester.tester = tester_store
+	tester.request.connect(_on_tester_request)
+	_add_page(stack, "tester", tester)
 	_show_page("home")
+
+
+func _on_tester_request(what: String, arg) -> void:
+	match what:
+		"back":
+			back()
+		"sheet":
+			go("setup")
+		_:
+			action.emit("tester_" + what, arg)
 
 
 func _add_page(stack: Control, page_name: String, page: Control) -> void:
@@ -384,7 +403,15 @@ func _build_home(p: VBoxContainer) -> void:
 	_account_button.add_theme_color_override("font_hover_color", Color(1, 0.8, 0.5))
 	var version := _label("Version " + Version.current(), 14, DIM)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p.add_child(version)
+	version.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var foot := _row(p)
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	version.autowrap_mode = TextServer.AUTOWRAP_OFF
+	foot.add_child(version)
+	var test := _button("Test mode", func() -> void: go("tester"), foot)
+	test.flat = true
+	test.add_theme_font_size_override("font_size", 15)
+	test.add_theme_color_override("font_color", DIM)
 
 
 func _gap(p: Control, height: int) -> void:
@@ -646,6 +673,7 @@ func _build_pause(p: VBoxContainer) -> void:
 	_spacer(p)
 	r = _row(p)
 	_button("Setup sheet…", func() -> void: go("setup"), r)
+	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
 	_replay_buttons.append(_button("Watch the replay", func() -> void: action.emit("replay", null), r))
@@ -747,6 +775,10 @@ func refresh(s: Dictionary) -> void:
 	for b: Button in _replay_buttons:
 		b.visible = not online
 		b.disabled = not s.get("can_replay", false)
+	tester.online = online
+	tester.setup = s.get("setup", {})
+	tester.refresh()
+	_pause_tester.visible = tester.tester != null and tester.tester.unlocked()
 	_pause_main.text = "Leave room" if online else "Main menu"
 	_pause_designer.visible = s.get("from_designer", false)
 	_designer_button.disabled = s.in_vr

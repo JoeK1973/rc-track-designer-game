@@ -7,6 +7,8 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const TrackColliders = preload("res://scripts/track_colliders.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
+const CarFeel = preload("res://scripts/car_feel.gd")
+const Tester = preload("res://scripts/tester.gd")
 const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
@@ -149,6 +151,9 @@ var _outdoor_sky: Sky
 # Simulation ------------------------------------------------------------------
 var setup := CarSetup.default_setup()
 var derived: CarSetup.Derived = CarSetup.derive(setup)
+## Test mode: the test driver's own numbers, and your car with them (see _own_car).
+var tester := Tester.new()
+var derived_test: CarSetup.Derived = derived
 var speed_class := "club"
 var car: CarPhysics.State
 var sim_time := 0.0
@@ -352,6 +357,8 @@ func _ready() -> void:
 	var setup_json = _read_json(setup_path) if FileAccess.file_exists(setup_path) else null
 	setup = CarSetup.normalise(setup_json) if setup_json != null else CarSetup.default_setup()
 	derived = CarSetup.derive(setup)
+	tester.load_from_disk()
+	_tester_changed()
 	if args.has("class") and CarPhysics.SPEED_CLASSES.has(args["class"]):
 		speed_class = args["class"]
 	outdoor_tracks = TrackLoader.outdoor_tracks()
@@ -369,7 +376,7 @@ func _ready() -> void:
 		if args["menu"] == "pause":
 			_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
 		_set_menu(true, "home")
-		if args["menu"] in ["single", "multi", "options", "pause", "setup", "devices", "signin"]:
+		if args["menu"] in ["single", "multi", "options", "pause", "setup", "devices", "signin", "tester"]:
 			menu.go(args["menu"])
 		elif args["menu"] == "wizard" and not Input.get_connected_joypads().is_empty():
 			menu._start_setup(Input.get_connected_joypads()[0])
@@ -1136,6 +1143,7 @@ func _recentre() -> void:
 
 func _build_menu() -> void:
 	menu = Menu.new()
+	menu.tester_store = tester
 	menu.bindings = bindings
 	menu.action.connect(_on_menu_action)
 	menu.bindings_changed.connect(func(b: Dictionary) -> void: bindings = b)
@@ -1508,9 +1516,21 @@ func _on_menu_action(what: String, arg) -> void:
 		"setup":
 			setup = CarSetup.normalise(arg)
 			derived = CarSetup.derive(setup)
+			_tester_changed()
 			var f := FileAccess.open(CURRENT_SETUP_PATH, FileAccess.WRITE)
 			if f != null:
 				f.store_string(JSON.stringify(setup, "  "))
+		"tester_changed":
+			_tester_changed()
+			if car != null and online == null:
+				car.placed = false # stand it at its (perhaps new) height
+		"tester_setup":
+			_on_menu_action("setup", arg)
+			menu.refresh(_menu_state())
+		"tester_drive":
+			_tester_drive(str(arg))
+		"tester_report":
+			_tester_report()
 		"recentre":
 			_recentre()
 			_set_menu(true)
@@ -2152,13 +2172,16 @@ func _process(delta: float) -> void:
 	accumulator = 0.0 if held else accumulator + dt
 	if menu_open and in_vr:
 		_update_vr_pointer()
+	var own := _own_car()
+	if own != derived:
+		_keep_test_laps_out()
 	while accumulator >= PHYSICS_DT:
 		prev_x = car.x
 		prev_y = car.y
 		prev_heading = car.heading
 		prev_origin = CarPhysics.view_origin(car)
 		prev_quat = CarPhysics.view_quat(car)
-		CarPhysics.step_car(car, input[0], input[1], input[2], speed_class, PHYSICS_DT, colliders, derived)
+		CarPhysics.step_car(car, input[0], input[1], input[2], speed_class, PHYSICS_DT, colliders, own)
 		if CarPhysics.update_tipped(car, PHYSICS_DT):
 			_marshal()
 		sim_time += PHYSICS_DT
@@ -2182,6 +2205,17 @@ func _process(delta: float) -> void:
 
 	# Where the car is drawn: between the last two physics steps, matching the
 	# moment the frame is shown.
+	if own != derived and not is_finite(car.x + car.y + car.z + car.vx + car.vy + car.vz + car.yawRate + car.qw):
+		car = CarPhysics.create_state(0.0, 0.0, 0.0)
+		trail.clear()
+		accumulator = 0.0
+		_reset_car()
+		prev_x = car.x
+		prev_y = car.y
+		prev_heading = car.heading
+		prev_origin = CarPhysics.view_origin(car)
+		prev_quat = CarPhysics.view_quat(car)
+		_toast("Those test settings threw the car off: it's been reset")
 	var alpha := accumulator / PHYSICS_DT
 	var jumped := Vector2(car.x - prev_x, car.y - prev_y).length() > 0.1 # reset/marshal
 	view_x = car.x if jumped else prev_x + (car.x - prev_x) * alpha
@@ -2197,6 +2231,9 @@ func _process(delta: float) -> void:
 		var snap := jumped or prev_origin.distance_to(origin) > 0.1 or prev_quat.dot(quat) ** 2 < 0.5
 		car_visual.position = origin if snap else prev_origin.lerp(origin, alpha)
 		car_visual.quaternion = quat if snap else prev_quat.slerp(quat, alpha)
+		if own != derived: # (its weight may have moved along it)
+			var fwd := CarPhysics.is_fwd(speed_class)
+			car_visual.position += car_visual.basis.x * ((own.fwd.shift - derived.fwd.shift) if fwd else (own.shift - derived.shift))
 		car_visual.pose_wheels(car.steer, car.wheelSpin, car.travel)
 	_draw_ghost_and_ai(alpha)
 	_update_racing_line()
@@ -2214,7 +2251,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 	if audio != null and _replaying():
 		_replay_sound(dt)
 	elif audio != null:
-		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.maxSpeedFactor
+		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
 		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, float(setup.fdr), brake, dt)
 	if info_board != null or race_tv != null:
 		boards_timer -= dt
@@ -2894,7 +2931,7 @@ func _update_hud() -> void:
 		timing = "No start line (draw one, or add a direction arrow, in the designer for lap timing)"
 	var speed := absf(car.forwardSpeed) * 3.6
 	var line := _session_text()
-	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, CarPhysics.SPEED_CLASSES[speed_class].label,
+	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, _class_label(),
 		CAMERA_LABELS[camera_mode], "   VR" if in_vr else ""]
 	vr_hud.text = "%s%.0f km/h\n%s\nBest %s" % [line + "\n" if line != "" else "", speed, _format_time(current), _format_time(best_lap)]
 
@@ -2904,7 +2941,7 @@ func _hud_state(current) -> Dictionary:
 	var out := {"what": "", "time": "", "note": "", "driving": true, "laps": laps, "total": null,
 		"lap": _format_time(current), "last": _format_time(last_lap), "best": _format_time(best_lap), "valid": lap_valid,
 		"timing": built.has_start_line, "speed": absf(car.forwardSpeed) * 3.6,
-		"speed_class": CarPhysics.SPEED_CLASSES[speed_class].label, "places": []}
+		"speed_class": _class_label(), "places": []}
 	if not built.has_start_line:
 		out.note = "No start line: no lap timing"
 	if session_mode == "online":
@@ -3025,8 +3062,8 @@ func _update_racing_line() -> void:
 			line_view.visible = false
 		return
 	var cls: Dictionary = CarPhysics.SPEED_CLASSES[speed_class]
-	var top := float(cls.maxSpeed) * derived.maxSpeedFactor
-	var drive := float(cls.drive) * derived.driveFactor
+	var top := float(cls.maxSpeed) * _own_part().maxSpeedFactor
+	var drive := float(cls.drive) * _own_part().driveFactor
 	var key := "%d %s %.4f %.4f %s" % [ai_line.get_instance_id(), speed_class, top, drive, settings.line_style]
 	if line_view == null or line_view.get_parent() != world:
 		line_view = RacingLineView.new()
@@ -3044,6 +3081,64 @@ func _toast(message: String) -> void:
 		return
 	toast_label.text = message
 	toast_timer = 1.6
+
+
+# --- Test mode (scripts/tester.gd) -----------------------------------------------------
+
+## Is your car using a test driver's settings? Never online: everyone there
+## drives the standard cars.
+func _testing() -> bool:
+	return online == null and tester.unlocked_now and tester.changes(CarFeel.car_of(CarPhysics.is_fwd(speed_class)))
+
+
+## The numbers your own car drives with (the computer's cars use `derived`).
+func _own_car() -> CarSetup.Derived:
+	return derived_test if _testing() else derived
+
+
+func _own_part() -> CarSetup.Derived:
+	var s := _own_car()
+	return s.fwd if CarPhysics.is_fwd(speed_class) else s
+
+
+func _class_label() -> String:
+	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label)
+
+
+func _tester_changed() -> void:
+	tester.unlocked_now = tester.unlocked()
+	derived_test = CarSetup.derive(setup, tester.values)
+
+
+## Laps with test settings don't set lap records or ghosts, even if the
+## settings go back to standard later in the session.
+func _keep_test_laps_out() -> void:
+	record_track = ""
+	if ghost_on:
+		ghost_on = false
+		if ghost.visual != null and is_instance_valid(ghost.visual):
+			ghost.visual.visible = false
+
+
+func _tester_drive(cls: String) -> void:
+	if online != null:
+		return
+	if session_mode in ["open", "timed", "race"] and session_state != "done" and speed_class == cls:
+		_set_menu(false)
+		return
+	settings.single.speed_class = cls
+	_save_settings()
+	from_designer = false
+	_start_session({"track": current_track, "mode": "open", "minutes": 5, "speed_class": cls})
+
+
+func _tester_report() -> void:
+	var here: bool = _testing() and speed_class == tester.speed_class() and best_lap != null
+	var text := tester.report(setup, str(CarPhysics.SPEED_CLASSES[tester.speed_class()].label), Version.current(),
+		float(best_lap) if here else 0.0, str(current_track.get("name", "")))
+	DisplayServer.clipboard_set(text)
+	var file := Tester.save_report(text, str(tester.names[tester.car]))
+	menu.tester.say("Copied: paste it into a message." + ("" if file == "" else " Also saved in Documents, RC Track Sim, Test reports."))
 
 
 # --- Sessions (open / timed practice) -------------------------------------------------
@@ -3102,7 +3197,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 
 
 func _begin_laps(what: String) -> void:
-	lap_log.begin(what, str(current_track.get("name", "")), CarPhysics.SPEED_CLASSES[speed_class].label)
+	lap_log.begin(what, str(current_track.get("name", "")), _class_label())
 
 
 func _update_session(dt: float) -> void:

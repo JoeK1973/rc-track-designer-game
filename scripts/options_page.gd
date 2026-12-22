@@ -181,7 +181,7 @@ func _slider_row(g: VBoxContainer, title: String, note: String, lo: float, hi: f
 	s.step = step
 	s.custom_minimum_size = Vector2(260, 24)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_style_slider(s)
+	style_slider(s)
 	box.add_child(s)
 	var value := Label.new()
 	value.custom_minimum_size = Vector2(72, 0)
@@ -221,7 +221,7 @@ func _build_sound(p: VBoxContainer) -> void:
 	_volume.step = 0.05
 	_volume.custom_minimum_size = Vector2(260, 24)
 	_volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_style_slider(_volume)
+	style_slider(_volume)
 	_volume.value_changed.connect(func(v: float) -> void:
 		_volume_value.text = _percent(v)
 		action.emit("volume", v))
@@ -247,7 +247,7 @@ static func _percent(v: float) -> String:
 	return "Off" if v <= 0.0 else "%d%%" % roundi(v * 100.0)
 
 
-func _style_slider(s: HSlider) -> void:
+static func style_slider(s: HSlider) -> void:
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color(0.18, 0.19, 0.23)
 	track.set_corner_radius_all(3)

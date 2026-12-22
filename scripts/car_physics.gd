@@ -20,6 +20,7 @@
 extends RefCounted
 
 const CarSetup = preload("res://scripts/car_setup.gd")
+const CarFeel = preload("res://scripts/car_feel.gd")
 
 ## Wheel speed (m/s) per motor kV: a 2S LiPo under load (7.7 V), the setup sheet's
 ## default 5.5:1 final drive and 64 mm tyres. A class's maxSpeed is the
@@ -44,6 +45,8 @@ static func is_fwd(speed_class: String) -> bool:
 	return SPEED_CLASSES.has(speed_class) and SPEED_CLASSES[speed_class].get("fwd", false)
 
 
+# (Test mode can change these and some others below for your own car: the
+# car's own numbers are in its CarFeel.Feel, which starts out the same.)
 const MASS := 1.3 # ready to race, with battery
 const INERTIA := 0.012 # yaw (kg m²): battery and motor sit near the middle
 const ROLL_INERTIA := 0.0043
@@ -174,6 +177,8 @@ class State:
 	var fyF := 0.0
 	var fyR := 0.0
 	var fxT := 0.0
+	## Its weight, inertia and so on (Test mode changes your own car's).
+	var feel: CarFeel.Feel = CarFeel.STANDARD
 
 	func _init(px := 0.0, py := 0.0, h := 0.0) -> void:
 		x = px
@@ -309,13 +314,13 @@ static func _smooth(a: float, b: float, v: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
 
 
-static func _mu_at(mu0: float, fz: float, nominal: float) -> float:
-	return mu0 * maxf(0.55, 1.0 - LOAD_SENSITIVITY * (fz / nominal - 1.0))
+static func _mu_at(mu0: float, fz: float, nominal: float, feel: CarFeel.Feel) -> float:
+	return mu0 * maxf(0.55, 1.0 - feel.load_sensitivity * (fz / nominal - 1.0))
 
 
 ## Grip of one axle with a given total load and lateral load transfer.
-static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel: float, camber_factor: float) -> AxleGrip:
-	var nominal := (MASS * G) / 4.0
+static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel: float, camber_factor: float, feel: CarFeel.Feel) -> AxleGrip:
+	var nominal := (feel.mass * G) / 4.0
 	var outer := load / 2.0 + absf(transfer)
 	var inner := load / 2.0 - absf(transfer)
 	if inner < 0.0:
@@ -323,20 +328,20 @@ static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel
 		outer = maxf(0.0, load)
 		inner = 0.0
 	var g := AxleGrip.new()
-	g.peak = (_mu_at(mu0, outer, nominal) * outer + _mu_at(mu0, inner, nominal) * inner) * camber_factor
+	g.peak = (_mu_at(mu0, outer, nominal, feel) * outer + _mu_at(mu0, inner, nominal, feel) * inner) * camber_factor
 	g.stiffness = corner_per_wheel * (pow(maxf(0.0, outer) / nominal, 0.8) + pow(maxf(0.0, inner) / nominal, 0.8))
 	g.outer = outer
 	g.inner = inner
-	g.mu = _mu_at(mu0, outer, nominal)
+	g.mu = _mu_at(mu0, outer, nominal, feel)
 	return g
 
 
 ## Lateral force (N) for a slip angle, with a rounded peak and a gentle fall-off past it.
-static func lateral_force(alpha: float, peak: float, stiffness: float) -> float:
+static func lateral_force(alpha: float, peak: float, stiffness: float, shape: float) -> float:
 	if peak <= 1e-6:
 		return 0.0
-	var B := stiffness / (SHAPE * peak)
-	return -peak * sin(SHAPE * atan(B * alpha))
+	var B := stiffness / (shape * peak)
+	return -peak * sin(shape * atan(B * alpha))
 
 
 ## Grip factor for the loaded tyre's effective camber (deg).
@@ -355,7 +360,7 @@ static func _traction(grip: AxleGrip, lock: float) -> float:
 	return 2.0 * inner_cap + lock * (outer_cap - inner_cap)
 
 
-static func _remaining(peak: float, long_force: float, share := 0.6) -> float:
+static func _remaining(peak: float, long_force: float, share: float) -> float:
 	return sqrt(maxf(0.0, peak * peak - long_force * share * long_force * share))
 
 
@@ -375,32 +380,32 @@ static func _rot(c: State) -> PackedFloat64Array:
 
 
 ## Inverse inertia (world frame) times a world vector.
-static func _inv_inertia(R: PackedFloat64Array, x: float, y: float, z: float) -> Array:
-	var bx := (R[0] * x + R[3] * y + R[6] * z) / ROLL_INERTIA
-	var by := (R[1] * x + R[4] * y + R[7] * z) / PITCH_INERTIA
-	var bz := (R[2] * x + R[5] * y + R[8] * z) / INERTIA
+static func _inv_inertia(feel: CarFeel.Feel, R: PackedFloat64Array, x: float, y: float, z: float) -> Array:
+	var bx := (R[0] * x + R[3] * y + R[6] * z) / feel.roll_inertia
+	var by := (R[1] * x + R[4] * y + R[7] * z) / feel.pitch_inertia
+	var bz := (R[2] * x + R[5] * y + R[8] * z) / feel.inertia
 	return [R[0] * bx + R[1] * by + R[2] * bz, R[3] * bx + R[4] * by + R[5] * bz, R[6] * bx + R[7] * by + R[8] * bz]
 
 
 ## 1/m plus the rotational part for an impulse along n at arm (a): how much
 ## the contact point's velocity along n changes per unit impulse.
-static func _inv_mass_along(R: PackedFloat64Array, ax: float, ay: float, az: float, nx: float, ny: float, nz: float) -> float:
+static func _inv_mass_along(feel: CarFeel.Feel, R: PackedFloat64Array, ax: float, ay: float, az: float, nx: float, ny: float, nz: float) -> float:
 	var cx := ay * nz - az * ny
 	var cy := az * nx - ax * nz
 	var cz := ax * ny - ay * nx
-	var i := _inv_inertia(R, cx, cy, cz)
+	var i := _inv_inertia(feel, R, cx, cy, cz)
 	var wx: float = i[0]
 	var wy: float = i[1]
 	var wz: float = i[2]
-	return 1.0 / MASS + (cx * wx + cy * wy + cz * wz)
+	return 1.0 / feel.mass + (cx * wx + cy * wy + cz * wz)
 
 
 ## Applies impulse J (world, Z down) at arm a.
 static func _apply_impulse(car: State, R: PackedFloat64Array, ax: float, ay: float, az: float, jx: float, jy: float, jz: float) -> void:
-	car.vx += jx / MASS
-	car.vy += jy / MASS
-	car.vz -= jz / MASS
-	var i := _inv_inertia(R, ay * jz - az * jy, az * jx - ax * jz, ax * jy - ay * jx)
+	car.vx += jx / car.feel.mass
+	car.vy += jy / car.feel.mass
+	car.vz -= jz / car.feel.mass
+	var i := _inv_inertia(car.feel, R, ay * jz - az * jy, az * jx - ax * jz, ax * jy - ay * jx)
 	car.wx += i[0]
 	car.wy += i[1]
 	car.yawRate += i[2]
@@ -490,6 +495,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var fwd: bool = cls.get("fwd", false)
 	if fwd:
 		s = s.fwd
+	var feel := s.feel
+	car.feel = feel
 	if not car.placed:
 		if terrain != null:
 			car.base_z = terrain.height_at(car.x, car.y)
@@ -511,10 +518,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		mu = s.mu * terrain.grip_at(fax, fay)
 		mu_r = s.mu * terrain.grip_at(rax, ray)
 		front_bias = terrain.front_grip_at(car.x, car.y)
-		grass_drag = (terrain.drag_at(fax, fay) + terrain.drag_at(rax, ray)) / 2.0
+		grass_drag = (terrain.drag_at(fax, fay) + terrain.drag_at(rax, ray)) / 2.0 * s.feel.grass_drag
 		spin_f = terrain.spin_grip_at(fax, fay)
 		spin_r = terrain.spin_grip_at(rax, ray)
-	var m := MASS
+	spin_f *= feel.spin
+	spin_r *= feel.spin
+	var m := feel.mass
 	var R := _rot(car)
 	var dZ := R[8]
 	var fx := cos(car.heading)
@@ -599,7 +608,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	# lateral force acts at the roll centres, drive and braking at a height
 	# set by the anti geometry, so only the rest goes through the springs.
 	var anti := s.antiDiveFactor if car.fxT < 0.0 else 1.0
-	var hp := s.h * (1.0 - (1.0 - GEOMETRIC_PITCH) * anti)
+	var hp := s.h * (1.0 - feel.pitch_share * anti)
 	var load_front: float = loads[0] + loads[1]
 	var load_rear: float = loads[2] + loads[3]
 	var long_shift := car.fxT * hp / L
@@ -614,14 +623,14 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	# Steering ----------------------------------------------------------------
 	# A speed-sensitive limit (like a transmitter's dual rate) keeps full lock
 	# near the front tyres' peak slip, plus a servo-like slew rate.
-	var front_now := axle_grip(load_front, lat_transfer_f, mu, s.cornerF, front_bias)
-	var peak_slip := (tan(PI / (2.0 * SHAPE)) * SHAPE * front_now.peak) / maxf(1.0, front_now.stiffness)
-	var max_steer := MAX_STEER * s.steerRate
-	var steer_limit := minf(max_steer, peak_slip * 1.1 + (L * mu * G) / maxf(1.0, u * u))
+	var front_now := axle_grip(load_front, lat_transfer_f, mu, s.cornerF, front_bias, feel)
+	var peak_slip := (tan(PI / (2.0 * feel.shape)) * feel.shape * front_now.peak) / maxf(1.0, front_now.stiffness)
+	var max_steer := feel.max_steer * s.steerRate
+	var steer_limit := minf(max_steer, peak_slip * feel.steer_fast + (L * mu * G) / maxf(1.0, u * u))
 	if front_now.peak <= 1e-6:
 		steer_limit = max_steer
 	var target_steer := clampf(steer_in, -1.0, 1.0) * steer_limit * float(cls.steer)
-	var servo_rate := 10.5 # rad/s: a 0.10 s/60° servo
+	var servo_rate := feel.servo_rate # 10.5 rad/s: a 0.10 s/60° servo
 	car.steer += clampf(target_steer - car.steer, -servo_rate * dt, servo_rate * dt)
 	var delta := car.steer
 
@@ -636,8 +645,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var camber_f := camber_grip(s.camberF + roll_deg * 0.7 - caster_gain)
 	var camber_r := camber_grip(s.camberR + roll_deg * 0.7)
 
-	var front := axle_grip(load_front, lat_transfer_f, mu, s.cornerF, front_bias * camber_f * _phase_grip(s.gripF, on_power, off_power, 0.0) * float(cls.front))
-	var rear := axle_grip(load_rear, lat_transfer_r, mu_r, s.cornerR, camber_r * _phase_grip(s.gripR, on_power, off_power, brake * s.rearBrakeGrip))
+	var front := axle_grip(load_front, lat_transfer_f, mu, s.cornerF, front_bias * camber_f * _phase_grip(s.gripF, on_power, off_power, 0.0) * float(cls.front), feel)
+	var rear := axle_grip(load_rear, lat_transfer_r, mu_r, s.cornerR, camber_r * _phase_grip(s.gripR, on_power, off_power, brake * s.rearBrakeGrip), feel)
 
 	# Longitudinal forces -------------------------------------------------------
 	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor
@@ -647,17 +656,19 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var rear_spin := 1.0
 	if throttle > 0.0:
 		var headroom := maxf(0.0, 1.0 - maxf(0.0, u) / max_speed)
-		var demand: float = (throttle * float(cls.drive) * s.driveFactor * m * headroom) * (1.0 if fwd else 0.5)
+		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
+		var demand := pull * (1.0 if fwd else feel.drive_front)
+		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
 		# A diff sends drive to the wheel with least grip; locking lets the
 		# loaded outside wheel use more of it.
 		var cap_f := _traction(front, s.frontLock)
 		var cap_r := _traction(rear, s.rearLock)
 		drive_front = minf(demand, cap_f)
-		drive_rear = 0.0 if fwd else minf(demand, cap_r)
+		drive_rear = minf(demand_r, maxf(0.0, cap_r))
 		# Wheelspin uses up lateral grip.
 		if demand > cap_f:
 			front_spin = spin_f
-		if demand > cap_r and not fwd:
+		if not fwd and demand_r > cap_r:
 			rear_spin = spin_r
 	var brake_force := 0.0
 	if absf(u) > 0.05:
@@ -669,12 +680,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var brake_sign := _sign(u)
 	# Brakes on all four wheels, shared by axle load (the motor does the
 	# braking, so a front-wheel drive car's are on the front only).
-	var brake_front := brake_force * (1.0 if fwd else load_front / maxf(1e-9, load_front + load_rear))
+	var brake_front := brake_force * (1.0 if fwd else clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0))
 	var brake_rear := brake_force - brake_front
-	var rolling := ((ROLLING + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
+	var rolling := ((feel.rolling + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
 	var long_front := drive_front - brake_front * brake_sign - rolling / 2.0
 	var long_rear := drive_rear - brake_rear * brake_sign - rolling / 2.0
-	var drag := DRAG * u * absf(u) # air, at the centre of mass
+	var drag := feel.drag * u * absf(u) # air, at the centre of mass
 
 	# Slip at each axle's contact patch (the ground under the axle), in the
 	# car's heading frame.
@@ -703,8 +714,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var vf_lat := -uf * sd + vf * cd
 	var alpha_f := atan(vf_lat / maxf(absf(vf_long), 0.35))
 	var alpha_r := atan(vr_lat / maxf(absf(ur), 0.35))
-	var fy_front := lateral_force(alpha_f, _remaining(front.peak, long_front, FWD_SHARE if fwd else 0.6) * front_spin, front.stiffness)
-	var fy_rear := lateral_force(alpha_r, _remaining(rear.peak, long_rear) * rear_spin, rear.stiffness)
+	var fy_front := lateral_force(alpha_f, _remaining(front.peak, long_front, feel.share_front) * front_spin, front.stiffness, feel.shape)
+	var fy_rear := lateral_force(alpha_r, _remaining(rear.peak, long_rear, feel.share_rear) * rear_spin, rear.stiffness, feel.shape)
 	car.slip = absf(vr_lat)
 
 	# Heading-frame forces at each axle: lateral at the roll centre,
@@ -772,12 +783,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var tbx := R[0] * acc.tx + R[3] * acc.ty + R[6] * acc.tz
 	var tby := R[1] * acc.tx + R[4] * acc.ty + R[7] * acc.tz
 	var tbz := R[2] * acc.tx + R[5] * acc.ty + R[8] * acc.tz
-	var lx := ROLL_INERTIA * p
-	var ly := PITCH_INERTIA * q
-	var lz := INERTIA * r
-	p += (tbx - (q * lz - r * ly)) / ROLL_INERTIA * dt
-	q += (tby - (r * lx - p * lz)) / PITCH_INERTIA * dt
-	r += (tbz - (p * ly - q * lx)) / INERTIA * dt
+	var lx := feel.roll_inertia * p
+	var ly := feel.pitch_inertia * q
+	var lz := feel.inertia * r
+	p += (tbx - (q * lz - r * ly)) / feel.roll_inertia * dt
+	q += (tby - (r * lx - p * lz)) / feel.pitch_inertia * dt
+	r += (tbz - (p * ly - q * lx)) / feel.inertia * dt
 	car.wx = R[0] * p + R[1] * q + R[2] * r
 	car.wy = R[3] * p + R[4] * q + R[5] * r
 	car.yawRate = R[6] * p + R[7] * q + R[8] * r
@@ -954,7 +965,7 @@ static func _closest(segs: PackedFloat64Array, circs: PackedFloat64Array, is_seg
 static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: float, az: float, nx: float, ny: float, nz: float, mu: float, wall: bool) -> void:
 	if not wall and nz > -0.5: # (not landing on top of it)
 		var into := ((car.vx - car.yawRate * ay) * nx + (car.vy + car.yawRate * ax) * ny) / LIFT_SPEED
-		az *= HARD_LIFT + (LIGHT_LIFT - HARD_LIFT) / (1.0 + into * into)
+		az *= HARD_LIFT + (LIGHT_LIFT * car.feel.roll_hit - HARD_LIFT) / (1.0 + into * into)
 	var pvx := car.vx + car.wy * az - car.yawRate * ay
 	var pvy := car.vy + car.yawRate * ax - car.wx * az
 	var pvz := -car.vz + car.wx * ay - car.wy * ax
@@ -962,10 +973,11 @@ static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: f
 	if vn >= 0.0:
 		return
 	var hard := (vn / GIVE_SPEED) * (vn / GIVE_SPEED)
-	var e := WALL_BOUNCE if wall else HARD_BOUNCE + (LIGHT_BOUNCE - HARD_BOUNCE) / (1.0 + hard)
+	var e := WALL_BOUNCE if wall else car.feel.hard_bounce + (car.feel.light_bounce - car.feel.hard_bounce) / (1.0 + hard)
 	if wall:
 		mu = WALL_FRICTION
-	var j := -(1.0 + e) * vn / _inv_mass_along(R, ax, ay, az, nx, ny, nz)
+	mu *= car.feel.scrape
+	var j := -(1.0 + e) * vn / _inv_mass_along(car.feel, R, ax, ay, az, nx, ny, nz)
 	var jx := j * nx
 	var jy := j * ny
 	var jz := j * nz
@@ -978,7 +990,7 @@ static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: f
 		var tx := tvx / vt
 		var ty := tvy / vt
 		var tz := tvz / vt
-		var jt := minf(vt / _inv_mass_along(R, ax, ay, az, tx, ty, tz), mu * j)
+		var jt := minf(vt / _inv_mass_along(car.feel, R, ax, ay, az, tx, ty, tz), mu * j)
 		jx -= jt * tx
 		jy -= jt * ty
 		jz -= jt * tz
@@ -1097,7 +1109,7 @@ static func collide_cars(a: State, b: State, move_b := true) -> void:
 	var vn := rvx * nx + rvy * ny + rvz * nz
 	if vn >= 0.0:
 		return
-	var kn := _inv_mass_along(Ra, rax, ray, raz, nx, ny, nz) + _inv_mass_along(Rb, rbx, rby, rbz, nx, ny, nz)
+	var kn := _inv_mass_along(a.feel, Ra, rax, ray, raz, nx, ny, nz) + _inv_mass_along(b.feel, Rb, rbx, rby, rbz, nx, ny, nz)
 	var j := (-(1.0 + CAR_RESTITUTION) * vn) / kn
 	var ix := j * nx
 	var iy := j * ny
@@ -1111,7 +1123,7 @@ static func collide_cars(a: State, b: State, move_b := true) -> void:
 		var ux := tvx / vt
 		var uy := tvy / vt
 		var uz := tvz / vt
-		var kt := _inv_mass_along(Ra, rax, ray, raz, ux, uy, uz) + _inv_mass_along(Rb, rbx, rby, rbz, ux, uy, uz)
+		var kt := _inv_mass_along(a.feel, Ra, rax, ray, raz, ux, uy, uz) + _inv_mass_along(b.feel, Rb, rbx, rby, rbz, ux, uy, uz)
 		var jt := minf(vt / kt, CAR_FRICTION * j)
 		ix -= jt * ux
 		iy -= jt * uy
