@@ -13,6 +13,7 @@ const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
+const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
@@ -58,7 +59,6 @@ const GroundKind = preload("res://scripts/ground_kind.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const PHYSICS_DT := 1.0 / 500.0
-const ROSTRUM_HEIGHT := HallBuilder.ROSTRUM_HEIGHT
 ## Driver eye height above the rostrum deck: at least 40 cm over the rail.
 const EYE_MIN := 1.5 # max(1.5, rail height 1.0 + 0.4)
 ## How far ahead of the middle of the rostrum a driver's eyes are in VR: 5 cm
@@ -141,7 +141,7 @@ var marks = null # TyreMarks: the marks they leave
 var scuffs = null # BarrierScuffs: and on the barriers
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
-var rostrum_deck := ROSTRUM_HEIGHT
+var rostrum_deck := RostrumStand.STANDARD
 ## Extra eye height on an outdoor rostrum whose front board would otherwise
 ## fill the view (track.json rostrum.eye_raise, metres).
 var rostrum_eye_raise := 0.0
@@ -1712,7 +1712,7 @@ func _build_world(track: Dictionary) -> void:
 	race_lights = null
 	gantry_lights = null
 	_set_outdoor_look(false)
-	rostrum_deck = ROSTRUM_HEIGHT
+	rostrum_deck = RostrumStand.normalise(track.get("rostrumHeight"))
 	rostrum_eye_raise = 0.0
 
 	track_length = track.trackLength
@@ -1728,7 +1728,7 @@ func _build_world(track: Dictionary) -> void:
 	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, Rect2(0, 0, track_length, track_width)))
 
 	var builder := HallBuilder.new()
-	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []))
+	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck)
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
 	marks = TyreMarks.new()
@@ -3417,6 +3417,7 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"trackLength": float(t.trackLength),
 		"trackWidth": float(t.trackWidth),
 		"rostrum": t.rostrum,
+		"rostrumHeight": RostrumStand.normalise(t.get("rostrumHeight")),
 		"hallMargins": t.get("hallMargins"),
 		"hallBoards": t.get("hallBoards"),
 		"pitTables": t.get("pitTables", []),

@@ -12,12 +12,11 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const ClubHall = preload("res://scripts/club_hall.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const PitClutter = preload("res://scripts/pit_clutter.gd")
 
-## Height of the rostrum deck above the floor (metres).
-const ROSTRUM_HEIGHT := 1.0
 ## Height of the rostrum handrail above the deck (metres).
 const ROSTRUM_RAIL_HEIGHT := 1.0
 const FLOOR_TILE := 1.7
@@ -47,6 +46,8 @@ const ROOF_LAYER := 2
 var hall: Node3D
 var bounds := {}
 var rostrum := {}
+## Height of its deck above the floor (metres).
+var deck_height := RostrumStand.STANDARD
 ## The gap on each side of the track and whether it has pit tables, as built
 ## (see HallMargins).
 var margins := {}
@@ -71,7 +72,8 @@ var carpet_rect := Rect2()
 
 ## track_margins: the track's hallMargins, or null for the standard hall;
 ## pit_tables: its pitTables.
-func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, track_margins = null, pit_tables: Array = []) -> Node3D:
+func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, track_margins = null, pit_tables: Array = [], rostrum_height := RostrumStand.STANDARD) -> Node3D:
+	deck_height = rostrum_height
 	hall = Node3D.new()
 	hall.name = "Hall"
 	parent.add_child(hall)
@@ -765,6 +767,9 @@ func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D) -> void:
 	# Local frame: +x faces the track, z runs along the rostrum.
 	var span: float = placement.span
 	if bay != null and steps != null:
+		var standard := is_equal_approx(deck_height, RostrumStand.STANDARD)
+		if not standard:
+			RostrumStand.stretch(bay, deck_height)
 		var bay_length := 1.5
 		var count := maxi(1, int(ceil(span / bay_length - 0.15)))
 		for i in count:
@@ -775,24 +780,30 @@ func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D) -> void:
 			group.add_child(section)
 		# Steps up at both ends (the model's run 1.2 m).
 		for end in [-1.0, 1.0]:
-			var stairs := steps.duplicate() as Node3D
-			stairs.transform = Transform3D.IDENTITY
+			var stairs: Node3D
+			if standard:
+				stairs = steps.duplicate() as Node3D
+				stairs.transform = Transform3D.IDENTITY
+				stairs.scale = Vector3(1, 1, TrackGeometry.STEPS_RUN / 1.2)
+			else:
+				var own := MeshInstance3D.new()
+				own.mesh = RostrumStand.steps(deck_height, TrackGeometry.STEPS_RUN, _prop_material(bay, "Deck"), _prop_material(bay, "Aluminium"))
+				stairs = own
 			stairs.position = Vector3(-0.1, 0, end * span / 2)
 			stairs.rotation.y = PI if end > 0.0 else 0.0
-			stairs.scale = Vector3(1, 1, TrackGeometry.STEPS_RUN / 1.2)
 			group.add_child(stairs)
 	else:
 		var alu := _plain(Color8(0xc4, 0xc9, 0xcf), 0.35, 0.8)
 		var deck := _plain(Color8(0x3d, 0x3f, 0x42), 0.9)
-		_box(group, deck, Vector3(1.3, 0.06, span), Vector3(0, ROSTRUM_HEIGHT - 0.03, 0), true)
+		_box(group, deck, Vector3(1.3, 0.06, span), Vector3(0, deck_height - 0.03, 0), true)
 		for x in [0.62, -0.62]:
 			for h in [0.5, 1.0]:
-				_tube(group, alu, 0.02, Vector3(x, ROSTRUM_HEIGHT + h, -span / 2), Vector3(x, ROSTRUM_HEIGHT + h, span / 2))
+				_tube(group, alu, 0.02, Vector3(x, deck_height + h, -span / 2), Vector3(x, deck_height + h, span / 2))
 		var legs := maxi(2, roundi(span / 1.5) + 1)
 		for i in legs:
 			var z := -span / 2 + 0.05 + ((span - 0.1) * i) / (legs - 1)
 			for x in [-0.6, 0.6]:
-				_tube(group, alu, 0.024, Vector3(x, 0, z), Vector3(x, ROSTRUM_HEIGHT - 0.06, z))
+				_tube(group, alu, 0.024, Vector3(x, 0, z), Vector3(x, deck_height - 0.06, z))
 
 	# The club's banner on the front rail, facing the track; plain back
 	# (tools/make_club_banner.py draws it).
@@ -808,9 +819,19 @@ func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D) -> void:
 	banner_mat.emission_texture = banner_mat.albedo_texture
 	banner_mat.emission_energy_multiplier = 0.3
 	# Tied to the outside of the rails, its top just under the top rail's.
-	var at := Vector3(0.685, ROSTRUM_HEIGHT + 0.99 - size.y / 2.0, 0)
+	var at := Vector3(0.685, deck_height + 0.99 - size.y / 2.0, 0)
 	_mesh(group, banner, banner_mat, at, false).rotation.y = PI / 2
 	_mesh(group, banner, _plain(Color8(0x2a, 0x2c, 0x2f), 0.8), at - Vector3(0.004, 0, 0), false).rotation.y = -PI / 2
+
+
+## A material of the props' own, by name.
+func _prop_material(part: Node3D, called: String) -> Material:
+	for m: MeshInstance3D in Assets.meshes(part):
+		for s in m.mesh.get_surface_count():
+			var mat := m.get_active_material(s)
+			if mat != null and mat.resource_name == called:
+				return mat
+	return _plain(Color8(0x3d, 0x3f, 0x42), 0.9)
 
 
 # --- Building blocks ---------------------------------------------------------

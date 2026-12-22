@@ -20,6 +20,7 @@ const ViewPoints = preload("res://scripts/view_points.gd")
 const HallPlan = preload("res://scripts/designer/hall_plan.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
+const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const PdfExport = preload("res://scripts/designer/pdf_export.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -74,6 +75,7 @@ var _message: Label
 var _settings: PanelContainer
 var _length: SpinBox
 var _width: SpinBox
+var _rostrum_height: SpinBox
 var _rostrum_buttons := {}
 var _margin_rows := {} # side: {on: CheckBox, gap: SpinBox, tables: CheckBox}
 var _margin_note: Label
@@ -224,7 +226,10 @@ func _build_settings(root: VBoxContainer) -> void:
 	rows.add_child(row)
 	var info := VBoxContainer.new()
 	info.add_child(_label("Track settings", 20, Color.WHITE))
-	info.add_child(_label("The size of the racing area, and the hall round it.", 14, DIM))
+	var about := _label("The racing area, and the hall round it.", 14, DIM)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(172, 0)
+	info.add_child(about)
 	row.add_child(info)
 	_length = _spin("Track length", row)
 	_width = _spin("Track width", row)
@@ -248,6 +253,14 @@ func _build_settings(root: VBoxContainer) -> void:
 		b.toggle_mode = true
 		_rostrum_buttons[pos] = b
 	row.add_child(ros)
+	_rostrum_height = _spin("Rostrum height", row)
+	_rostrum_height.min_value = RostrumStand.LOWEST
+	_rostrum_height.max_value = RostrumStand.HIGHEST
+	_rostrum_height.step = RostrumStand.STEP
+	_rostrum_height.tooltip_text = "How high the drivers stand above the floor: %s m is the usual. Its steps take up the same room at any height" % RostrumStand.STANDARD
+	_rostrum_height.value_changed.connect(func(v: float) -> void:
+		model.rostrum_height = RostrumStand.normalise(v)
+		_mark_dirty())
 	_visibility_box = VBoxContainer.new()
 	row.add_child(_visibility_box)
 	_build_boards(row)
@@ -822,6 +835,7 @@ func _after_load() -> void:
 	_name.text = model.name
 	_length.set_value_no_signal(model.track_length)
 	_width.set_value_no_signal(model.track_width)
+	_rostrum_height.set_value_no_signal(model.rostrum_height)
 	dirty = false
 	_show_message("")
 	_refresh_all()
@@ -1662,6 +1676,7 @@ func _refresh_all() -> void:
 	_refresh_margins()
 	_length.editable = not read_only
 	_width.editable = not read_only
+	_rostrum_height.editable = not read_only
 	_name.editable = not read_only
 	_save.visible = not read_only
 	_copy.visible = read_only

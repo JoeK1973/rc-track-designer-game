@@ -13,6 +13,7 @@ signal changed
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
+const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
@@ -30,6 +31,8 @@ var name := ""
 var track_length := 12.0
 var track_width := 8.0
 var rostrum := "bottom"
+## How high its deck is (m).
+var rostrum_height := RostrumStand.STANDARD
 ## The gaps between the track and the hall's walls (see HallMargins), or null
 ## for a track that has never had any set.
 var hall_margins = null
@@ -1021,6 +1024,7 @@ func to_dict() -> Dictionary:
 		"trackLength": safe_length(),
 		"trackWidth": safe_width(),
 		"rostrum": rostrum,
+		"rostrumHeight": rostrum_height,
 		"trackSetId": track_set_id,
 		"placedPieces": pieces.duplicate(true),
 		"measurements": ms,
@@ -1047,6 +1051,7 @@ func load_dict(d: Dictionary) -> void:
 	rostrum = str(d.get("rostrum", "bottom"))
 	if rostrum not in ["top", "bottom", "left", "right"]:
 		rostrum = "bottom"
+	rostrum_height = RostrumStand.normalise(d.get("rostrumHeight"))
 	hall_margins = HallMargins.normalise(d.get("hallMargins"))
 	hall_boards = HallBoards.normalise(d.get("hallBoards"))
 	pit_tables = PitTables.normalise(d.get("pitTables"))

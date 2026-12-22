@@ -6,6 +6,7 @@ extends SceneTree
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
@@ -123,6 +124,19 @@ func _run() -> void:
 	n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
 	check("boards round trip", n.hall_boards == m.hall_boards and n.hall_boards.tv.side == "left" and not n.hall_boards.info.on, n.hall_boards)
 	check("boards reach the sim", TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hallBoards.tv.at == 0.25)
+	# How high the rostrum is.
+	check("a rostrum is 1 m high unless it says", TrackLoader.normalise({"pieces": []}).rostrumHeight == 1.0 and data.rostrumHeight == 1.0)
+	m.rostrum_height = 1.4
+	n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+	check("rostrum height round trip", n.rostrum_height == 1.4 and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).rostrumHeight == 1.4, n.rostrum_height)
+	for bad in [["9", 1.0], [null, 1.0], [NAN, 1.0], [-3, 0.2], [50.0, 2.0], [{}, 1.0], [2, 2.0]]:
+		check("tidies a rostrum height of %s" % [bad[0]], is_equal_approx(RostrumStand.normalise(bad[0]), bad[1]), RostrumStand.normalise(bad[0]))
+	for h in [0.2, 0.3, 0.5, 1.0, 1.5, 2.0]:
+		var all := RostrumStand.treads(h, TrackGeometry.STEPS_RUN)
+		check("steps up to %s m: even, on their own floor and level with the deck" % h, is_equal_approx(all[-1].top, h) and all[0].out + all[0].deep / 2.0 <= TrackGeometry.STEPS_RUN + 1e-6
+			and h / all.size() <= 0.3 and is_equal_approx(all[-1].out, all[-1].deep / 2.0), all)
+		check("staging at %s m keeps its order" % h, RostrumStand.height_at(0.0, h) == 0.0 and RostrumStand.height_at(0.23, h) < RostrumStand.height_at(0.85, h)
+			and is_equal_approx(RostrumStand.height_at(1.0, h), h) and is_equal_approx(RostrumStand.height_at(2.0, h), h + 1.0))
 	check("no margins until set", not data.has("hallMargins") and n.hall_margins == null)
 	m.hall_margins = HallMargins.none()
 	m.rostrum = "left"
