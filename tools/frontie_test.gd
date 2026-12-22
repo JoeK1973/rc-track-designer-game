@@ -2,6 +2,7 @@
 ##   godot --headless --path . --script res://tools/frontie_test.gd
 extends SceneTree
 
+const Assets = preload("res://scripts/assets.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
@@ -86,6 +87,24 @@ func _run() -> void:
 	_check(car._chassis.size() == 7 and car._steer_link != null, "it has its own chassis under the detailed body (%d parts)" % car._chassis.size())
 	car.pose_wheels(0.3, 0.0)
 	_check(absf(car._steer_link.position.z) > 0.003, "whose steering follows the wheels")
+
+	# The posts and clips are plain black, not paint, on both bodies.
+	for hi in [false, true]:
+		var model := car._model(hi)
+		var body := model.find_child("Body", true, false)
+		var high := 0 # corners of black plastic above the bonnet, where only the posts are
+		var painted := 0
+		for mi: MeshInstance3D in Assets.meshes(body):
+			for k in mi.mesh.get_surface_count():
+				var plain: bool = Assets.surface_material(mi, k).resource_name == "Underside"
+				for v: Vector3 in mi.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+					if absf(v.x - 0.151) < 0.008 and absf(absf(v.z) - 0.032) < 0.008 and v.y > 0.0735:
+						if plain:
+							high += 1
+						else:
+							painted += 1
+		_check(high > 20 and painted == 0, "the front posts are black plastic (%d, %d painted)" % [high, painted])
+		model.free()
 
 	# Painted designs: each car's own.
 	_check(Liveries.folder().ends_with("frontie_test_liveries"), "(run with -- --liveries-dir=<somewhere>/frontie_test_liveries)")

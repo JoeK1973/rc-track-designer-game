@@ -3,12 +3,27 @@
 #   python tools/frontie/paint_frontie.py <out folder>
 import sys, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
+from scipy.ndimage import distance_transform_edt
 OUT = sys.argv[1]; N = 2048; UNIT = 1.42
 P = np.load(OUT+"/position.npy").astype(np.float32)[::-1]; AO = np.load(OUT+"/ao.npy").astype(np.float32)[::-1, :, 0]   # rows from the top
-X, Y, Z = P[..., 0], P[..., 1], P[..., 2]; AX = np.abs(X)
-VIEWS = {"left": (.01, 1.105, .982, .303), "right": (.01, .79, .982, .303), "top": (.01, .32, .982, .492), "front": (.01, .01, .492, .303), "back": (.51, .01, .492, .303), "wing": (1.0, .5, .2, .44)}
+VIEWS = {"left": (.01, 1.105, .982, .303), "right": (.01, .79, .982, .303), "top": (.01, .29, .982, .492), "front": (.01, .01, .492, .272), "back": (.51, .01, .492, .272), "wing": (1.02, .5, .25, .44), "end_left": (1.02, .36, .25, .075), "end_right": (1.02, .25, .25, .075)}
 row, col = np.mgrid[0:N, 0:N]; U = col/N*UNIT; V = (1-row/N)*UNIT
 IN = {k: (U >= u-.004) & (U <= u+w+.004) & (V >= v-.004) & (V <= v+h+.004) for k, (u, v, w, h) in VIEWS.items()}
+# How deep each spot is comes from the bake: near a panel's edge, or where no
+# face is (under the posts, say), it's as the nearest sure one. The other two
+# ways are the sheet's own.
+sure = cv2.erode(P.any(2).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0; near = tuple(distance_transform_edt(~sure, return_distances=False, return_indices=True)); P = P[near]; AO = AO[near]
+X, Y, Z = P[..., 0].copy(), P[..., 1].copy(), P[..., 2].copy()
+for k, (u, v, w, h) in VIEWS.items():
+    m = IN[k]; a, b = U-u, V-v
+    if k in ("left", "right", "top"): Y[m] = (a-.491 if k != "right" else .491-a)[m]
+    if k in ("left", "right", "front", "back"): Z[m] = b[m]
+    if k in ("front", "back"): X[m] = (a-.246 if k == "front" else .246-a)[m]
+    if k == "top": X[m] = (.246-b)[m]
+    if k == "wing": Y[m] = (a+.25)[m]; X[m] = (.22-b)[m]
+    if k == "end_left": Y[m] = (a+.25)[m]; Z[m] = (b+.24)[m]
+    if k == "end_right": Y[m] = (.50-a)[m]; Z[m] = (b+.24)[m]
+AX = np.abs(X)
 # specks on the back from surfaces deep inside the car, which share its part of
 # the sheet: they take the place of the bumper or boot round them
 box = lambda n: np.ones((n, n), np.uint8)
@@ -16,10 +31,7 @@ outer = cv2.morphologyEx(np.where(IN["back"], Y, -1).astype(np.float32), cv2.MOR
 speck = cv2.dilate(speck.astype(np.uint8), box(3)).astype(bool) & (outer > .33)
 Y = np.where(speck, outer, Y); X = np.where(speck, .246-(U-VIEWS["back"][0]), X); Z = np.where(speck, V-VIEWS["back"][1], Z); X, Z = X.astype(np.float32), Z.astype(np.float32); AX = np.abs(X)
 AO = np.where(speck, cv2.inpaint((np.clip(AO, 0, 1)*255).astype(np.uint8), speck.astype(np.uint8), 5, cv2.INPAINT_TELEA)/255, AO).astype(np.float32)
-# the body clips on the back: what stands off the bumper just there
-usual = cv2.medianBlur((np.clip((Y-.40)/.10, 0, 1)*255).astype(np.uint8), 33)/255*.10+.40
-CLIP = (AX > .10) & (AX < .17) & (Z > .116) & (Z < .1425) & np.where(IN["back"], Y-usual > .003, Y > .470)
-CLIP = cv2.morphologyEx(CLIP.astype(np.uint8), cv2.MORPH_CLOSE, box(3)).astype(np.float32)
+WINGS = IN["wing"] | IN["end_left"] | IN["end_right"]
 SIDE = IN["left"] | IN["right"]
 SS = 4
 def poly(a, b, pts, where):
@@ -32,7 +44,7 @@ F = lambda px, py: ((750-px)*.54/1500, .15+(472-py)*.54/1500) # the front and ba
 T = lambda px, py: ((px-750)/1500, (405-py)/1500)             # the top view's -> y, |x|
 side = lambda pts: poly(Y, Z, [S(*p) for p in pts], (AX > .11) & (Z > .16))
 front = lambda pts: poly(AX, Z, [F(*p) for p in pts], Y < -.30)
-back = lambda pts: poly(AX, Z, [F(*p) for p in pts], (Y > .33) & ~IN["wing"])
+back = lambda pts: poly(AX, Z, [F(*p) for p in pts], (Y > .33) & ~WINGS)
 top = lambda pts: poly(Y, AX, [T(*p) for p in pts], (Z > .17) & IN["top"])
 soft = lambda d, w=.0007: np.clip(d/w+.5, 0, 1)
 
@@ -47,7 +59,7 @@ grille = np.maximum.reduce([front([(790, 520), (470, 507), (490, 550), (528, 614
 black = np.maximum.reduce([soft(.0445-Z)*(Y < -.36), soft(.0465-Z)*(Y > -.18)*(Y < .25), soft(.0985-Z)*(Y > .40)*(AX < .172)])
 lamp = front([(224, 457), (442, 500), (486, 552), (392, 546), (262, 507)]); tail = back([(301, 228), (408, 208), (425, 262), (456, 322), (372, 305), (304, 274)])
 vents = back([(133, 511), (190, 511), (190, 600), (133, 600)])
-pins = np.maximum(soft(.0225-np.hypot(AX-.0800, Y+.3707))*(Z > .2005)*(Y < -.33), CLIP)
+# (the body posts and clips aren't painted: they're black plastic, off the sheet)
 
 def text(img, s, centre, height, view, colour, tilt=0):
     """lettering on a view, reading properly from outside; centre in the view's own units"""
@@ -59,7 +71,7 @@ def over(img, colour, m): return img*(1-m[..., None]) + np.array(colour, np.floa
 
 DARK, WHITE = (.03, .032, .038), (.93, .94, .95)
 # windows, lights and trim, from the bottom up
-FITTINGS = ((black, DARK), (trim, (.012, .012, .014)), (glass, (.045, .052, .062)), (grille, (.02, .02, .022)), (vents, DARK), (lamp, (.62, .66, .70)), (tail, (.55, .02, .025)), (pins, (.75, .76, .78)))
+FITTINGS = ((black, DARK), (trim, (.012, .012, .014)), (glass, (.045, .052, .062)), (grille, (.02, .02, .022)), (vents, DARK), (lamp, (.62, .66, .70)), (tail, (.55, .02, .025)))
 def shading():
     """panel lines and creases, from the shape's own shading: 1 where it's plain"""
     a = cv2.GaussianBlur(AO, (0, 0), .8); k = np.clip(a/np.maximum(cv2.GaussianBlur(AO, (0, 0), 24), .05), 0, 1)
@@ -69,7 +81,7 @@ def paint(base, second):
     # a white flash sweeping up from behind the front wheels to the roof's tail, with a dark pinstripe
     edge = Y - (.02 + (Z-.05)*1.15); c = over(c, second, soft(edge)); c = over(c, DARK, soft(.011-np.abs(edge+.014)))
     # and two stripes over the bonnet and roof
-    c = over(c, second, soft(.016-np.abs(AX-.045))*soft(-edge-.025)*IN["top"]*(Z > .118)*(Y > -.44))
+    c = over(c, second, soft(.016-np.abs(AX-.045))*soft(-edge-.025)*(IN["top"] | IN["front"])*(Z > .13))
     c = over(c, base, soft(.016-np.abs(AX-.045))*soft(edge)*IN["top"]*(Z > .245))
     for v in ("left", "right"):
         cy = .1255; along = .055; u = along+.491 if v == "left" else .491-along; d = np.hypot(Y-along, Z-cy)*IN[v]+(~IN[v])*9
@@ -77,7 +89,7 @@ def paint(base, second):
         u = -.072+.491 if v == "left" else .491+.072; c = text(c, "VOLTA", (u, .075), .022, v, WHITE, .25)
         u = .205+.491 if v == "left" else .491-.205; c = text(c, "APEX RC", (u, .160), .014, v, DARK, .25)
     c = text(c, "KERB & CO", (.246, .164), .017, "back", DARK)
-    c = over(c, DARK, IN["wing"].astype(np.float32))
+    c = over(c, DARK, WINGS.astype(np.float32))
     for m, k in FITTINGS: c = over(c, k, m)
     return np.clip(c*shading()[..., None], 0, 1)
 

@@ -6,7 +6,10 @@ A 17.5T hatchback body for the "Frontie" class, made from a shape-only model
 1. `convert_frontie.py` (Blender 5.3) cuts out the wheels and the underside,
    smooths off the badge, sets it on the physics' wheelbase, makes the light
    (about 30,000 triangles) and detailed (about 200,000) bodies, and lays both
-   out flat for painting.
+   out flat for painting, in whole panels (`views_of`). The body posts, their
+   clips and the torn scraps under the back bumper aren't on the sheet: they're
+   the plain black `Underside` material (`fittings`). `again` lays out and
+   bakes the cleaned shape (`shell.blend`) without needing the source.
 2. `paint_frontie.py` (numpy, Pillow, scipy) paints the five stock liveries.
 3. `make_template.py` (the same, with opencv and psd-tools) makes the painting
    template and the painted example in `assets/livery_template/frontie/`. Run

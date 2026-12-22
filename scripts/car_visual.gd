@@ -75,7 +75,16 @@ func set_fwd(on: bool) -> void:
 
 ## The body model: the game's, or the detailed one.
 func _model(hi: bool) -> Node3D:
-	return Assets.scene("res://assets/models/%s%s.glb" % ["frontie_car" if fwd else "touring_car", "_hi" if hi else ""])
+	var model := Assets.scene("res://assets/models/%s%s.glb" % ["frontie_car" if fwd else "touring_car", "_hi" if hi else ""])
+	if fwd and model != null:
+		# Its posts, clips and underside: black plastic that hardly shines (the
+		# import leaves the model's own setting for that out).
+		for mi: MeshInstance3D in Assets.meshes(model):
+			for s in mi.mesh.get_surface_count():
+				var sm := Assets.surface_material(mi, s) as StandardMaterial3D
+				if sm != null and sm.resource_name == "Underside":
+					sm.metallic_specular = 0.12
+	return model
 
 
 func _ready() -> void:

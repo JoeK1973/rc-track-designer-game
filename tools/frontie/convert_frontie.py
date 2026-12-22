@@ -2,7 +2,8 @@
 # plain unpainted shape) to the game.
 #   blender -b --factory-startup --python tools/frontie/convert_frontie.py -- <source.glb> <out folder>
 #   python tools/frontie/paint_frontie.py <out folder>       (numpy, pillow, opencv)
-# then the first again with "pack" on the end. See README.md.
+# then the first again with "pack" on the end. "again" lays the cleaned shape
+# out and bakes it without needing the source. See README.md.
 #
 # Source frame (Tripo units): front -Y, left +X, up +Z.
 import bpy, bmesh, sys, math, os
@@ -12,16 +13,21 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 
 
-args = sys.argv[sys.argv.index("--")+1:]; SRC, OUT = args[0], args[1]; PACK = "pack" in args
+args = sys.argv[sys.argv.index("--")+1:]; SRC, OUT = args[0], args[1]; PACK, AGAIN = "pack" in args, "again" in args
 FRONT_Y, REAR_Y, AXLE_Z, TYRE_R = -.2587, .3253, .0833, .0818   # the moulded wheels
 SCALE = .257/(REAR_Y-FRONT_Y); WIDE = .400                       # to metres: along and up; across
 FRONT_X = .13 - .257*.11    # the front axle, ahead of the centre of mass (car_setup.gd FWD_FRONT_WEIGHT)
 HI, LO = 200000, 30000
 UNIT = 1.42                 # the paint sheet is this many Tripo units square
 # where each view sits on the sheet: left edge, bottom edge (units)
-VIEWS = {"left": (.01, 1.105), "right": (.01, .79), "top": (.01, .32), "front": (.01, .01), "back": (.51, .01), "wing": (1.0, .5)}
-WING = lambda c: c.y > .352 and c.z > .262
-BOOT = lambda c: c.y > .35 and .15 < c.z < .25 and abs(c.x) < .13   # painted all over, under its lip too
+VIEWS = {"left": (.01, 1.105), "right": (.01, .79), "top": (.01, .29), "front": (.01, .01), "back": (.51, .01), "wing": (1.02, .5), "end_left": (1.02, .36), "end_right": (1.02, .25)}
+WING = lambda c: (c.y > .352 and c.z > .262 and not (c.y < .380 and abs(c.x) < .097)) or (abs(c.x) > .185 and c.y > .26 and c.z > .25) or (abs(c.x) > .16 and c.y > .352 and c.z > .25)
+NAMES = ("left", "right", "front", "back", "top", "wing", "end_left", "end_right")
+# parts of the front and back that are painted from there whichever way they
+# lean, as paint_frontie.py draws them: |x|, z
+F = lambda *pts: [((750-px)*.54/1500, .15+(472-py)*.54/1500) for px, py in pts]
+GRILLES = [F((790, 510), (462, 497), (484, 556), (520, 624), (790, 626)), F((252, 631), (496, 646), (536, 706), (496, 749), (258, 711)), F((790, 631), (504, 632), (536, 698), (790, 698))]
+LAMPS = F((214, 447), (446, 492), (496, 562), (392, 556), (252, 512)); TAILS = F((291, 218), (412, 198), (435, 260), (466, 332), (368, 315), (294, 280))
 
 
 def uv_of(view, p):
@@ -31,17 +37,93 @@ def uv_of(view, p):
     elif view == "top": a, b = p.y+.491, .246-p.x
     elif view == "front": a, b = p.x+.246, p.z
     elif view == "back": a, b = .246-p.x, p.z
-    else: a, b = p.y-.30, .22-p.x
+    elif view == "end_left": a, b = p.y-.25, p.z-.24     # the wing's end plates
+    elif view == "end_right": a, b = .50-p.y, p.z-.24
+    else: a, b = p.y-.25, .22-p.x
     return (u+a)/UNIT, (v+b)/UNIT
 
 
-def view_of(f):
-    n, c = f.normal, f.calc_center_median()
-    if WING(c): return "wing"
-    if BOOT(c) and n.y > -.2 and n.z < .5: return "back"
-    if n.z < -.55 or (n.z < -.2 and c.z < .03): return None
-    s = {"left": n.x, "right": -n.x, "front": -n.y*(1 if c.y < -.3 else .2), "back": n.y*(1 if c.y > .3 else .2), "top": n.z*1.05}
-    return max(s, key=s.get)
+def inside(poly, a, b):
+    hit = False
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:]+poly[:1]):
+        if (y0 > b) != (y1 > b) and a < (x1-x0)*(b-y0)/(y1-y0)+x0: hit = not hit
+    return hit
+
+
+def fittings(co):
+    """the body posts and their clips: what stands up off the bonnet, or out
+    from the back bumper, round each post. They're black, and not on the sheet."""
+    out = np.zeros(len(co), bool); x, y, z = co.T
+    for sx in (1, -1):
+        a, b = x-sx*.080, y+.3707; r = np.hypot(a, b); up = z > .150; ring = up & (r > .026) & (r < .060)
+        q = lambda m: np.c_[np.ones(m.sum()), a[m], b[m], a[m]**2, a[m]*b[m], b[m]**2]; m = ring
+        for _ in range(6):          # (a smooth surface through the bonnet round it, leaving out what isn't on it)
+            w = np.linalg.lstsq(q(m), z[m], rcond=None)[0]; d = np.zeros(len(z)); near = up & (r < .060); d[near] = z[near]-q(near)@w; m = ring & (np.abs(d) < max(.0015, np.median(np.abs(d[m]))*2.5))
+        out |= up & (((r < .046) & (d > .0032)) | ((r < .0115) & (d > -.002)))
+        # the bumper's own line, just below the clip
+        u = x*sx; row = (y > .43) & (z > .108) & (z < .1125) & (u > .06) & (u < .20); at = [k for k in np.arange(.065, .196, .01) if (row & (np.abs(u-k) < .006)).any()]; line = [np.percentile(y[row & (np.abs(u-k) < .006)], 97) for k in at]
+        d = y-np.interp(u, at, line)+.2*(z-.110); box = (u > .092) & (u < .174) & (z > .1135) & (z < .1435)
+        out |= (box & (d > .0045)) | ((np.hypot(u-.1345, z-.129) < .0112) & (d > -.003) & (y > .40))
+    return out
+
+
+def views_of(bm):
+    """which view each face is painted from (-1: none), in whole panels with
+    clean edges: how well each view sees a face is shared out between
+    neighbours first, and scraps go to the panel round them"""
+    bm.faces.ensure_lookup_table(); bm.faces.index_update(); bm.normal_update(); n = len(bm.faces)
+    c = np.array([f.calc_center_median() for f in bm.faces]); nn = np.array([f.normal for f in bm.faces]); area = np.array([f.calc_area() for f in bm.faces])
+    e = np.array([[f.index for f in g.link_faces] for g in bm.edges if len(g.link_faces) == 2]); ax = np.abs(c[:, 0]); y, z = c[:, 1], c[:, 2]
+    s = np.stack([nn[:, 0], -nn[:, 0], -nn[:, 1]*np.where(y < -.3, 1, .2), nn[:, 1]*np.where(y > .3, 1, .2), nn[:, 2]*1.05], 1)
+    side = np.where(c[:, 0] > 0, 0, 1); rows = np.arange(n)
+    s[rows, side] += np.where((ax > .15) & (y > -.20) & (y < .27) & (z < .20), 1.5, 0)              # doors and sills, ledges and all
+    s[rows, side] += np.where((ax > .105) & (y > -.21) & (y < .33) & (z > .16) & (z < .268), .45, 0)  # the side windows and their frames
+    s[rows, 4] += np.where((np.hypot(ax-.080, y+.3707) < .05) & (z > .15), 1, 0)
+    s[rows, 4] += np.where((y > -.46) & (y < -.21) & (z > .15) & (nn[:, 2] > .4), .9, 0)                 # the bonnet, creases and all
+    s[rows, 3] += np.where((y > .42) & (z > .0985) & (z < .162) & (ax < .175), 1.2, 0)              # the back bumper, ledge and all
+    pick = np.zeros(n, int)
+    for i in np.nonzero((y < -.28) & (nn[:, 1] < .6))[0]:
+        if inside(LAMPS, ax[i], z[i]) or any(inside(g, ax[i], z[i]) for g in GRILLES): pick[i] = 1
+    for i in np.nonzero(y > .33)[0]:
+        if inside(TAILS, ax[i], z[i]) or (.15 < z[i] < .245 and ax[i] < .13): pick[i] = 2
+    s[pick == 1, 2] += 4; s[pick == 2, 3] += 4
+    deg = np.bincount(e.ravel(), minlength=n)
+    for _ in range(60):
+        t = np.zeros_like(s)
+        for k in range(5): t[:, k] = np.bincount(e[:, 0], s[e[:, 1], k], n)+np.bincount(e[:, 1], s[e[:, 0], k], n)
+        s = .4*s+.6*t/np.maximum(deg, 1)[:, None]
+    v = s.argmax(1)
+    wing = np.array([WING(Vector(q)) for q in c]); v[wing] = 5; plate = wing & (ax > .17) & (np.abs(nn[:, 0]) > .55); v[plate] = np.where(c[plate, 0] > 0, 6, 7)
+    # no paint: posts, clips, the bottom, and the torn scraps below the back bumper
+    post = fittings(c); none = post | ((nn[:, 2] < -.55) & (v < 5) & (z < .20)) | ((nn[:, 2] < -.2) & (z < .03)) | ((y > .36) & (z < .0985) & (ax < .172))
+    never = post | ((np.abs(y-FRONT_Y) < .068) & (z < .036) & (ax > .10))      # (nor the strip left under each front wheel)
+    v[none | never] = -1
+    def parts(v):
+        label = np.arange(n); same = e[v[e[:, 0]] == v[e[:, 1]]]
+        while True:
+            m = np.minimum(label[same[:, 0]], label[same[:, 1]]); new = label.copy(); np.minimum.at(new, same[:, 0], m); np.minimum.at(new, same[:, 1], m); new = new[new]
+            if (new == label).all(): return label
+            label = new
+    # what another part of the body hides isn't painted, or it would share the paint in front of it
+    out = [Vector(q) for q in ((1, 0, 0), (-1, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, 1))]
+    bm.verts.index_update(); tree = BVHTree.FromPolygons([q.co.copy() for q in bm.verts], [[q.index for q in f.verts] for f in bm.faces if v[f.index] < 5 and not post[f.index]])
+    hid = np.zeros(n, bool)
+    for f in bm.faces:
+        i = f.index
+        if 0 <= v[i] < 5 and pick[i] == 0: hid[i] = tree.ray_cast(f.calc_center_median()+f.normal*.0015+out[v[i]]*.002, out[v[i]])[0] is not None
+    w = np.where(hid, v+10, v); lab = parts(w); size = np.bincount(lab, area, n)
+    v[hid & (size[lab] > .0012)] = -1
+    for _ in range(12):        # scraps join the panel they share most edge with
+        lab = parts(v); size = np.bincount(lab, area, n); small = (size[lab] < np.where(wing, .0012, .0045)) & ~post
+        a, b = e[:, 0], e[:, 1]; cut = (lab[a] != lab[b]) & ~post[a] & ~post[b]; a, b = np.r_[a[cut], b[cut]], np.r_[b[cut], a[cut]]; m = small[a] & (size[lab[b]] > size[lab[a]]) & (wing[a] == wing[b])
+        if not m.any(): break
+        votes = {}
+        for q, r in zip(lab[a[m]], v[b[m]]): d = votes.setdefault(q, {}); d[r] = d.get(r, 0)+(1 if r >= 0 else .5)
+        new = v.copy(); order = np.argsort(lab); at = lab[order]
+        for q, d in votes.items(): k = order[np.searchsorted(at, q):np.searchsorted(at, q, "right")]; new[k] = max(d, key=d.get)
+        new[never] = -1; v = new
+    lab = parts(v); size = np.bincount(lab, area, n); v[(size[lab] < .0008)] = -1      # (what's left is loose)
+    print("VIEWS", {m: int((v == k).sum()) for k, m in enumerate(NAMES)}, "posts", int(post.sum()), "none", int((v < 0).sum())); return v
 
 
 def load(o_name="Body"):
@@ -107,37 +189,26 @@ def clean(o):
     bm.to_mesh(o.data); bm.free(); print("CLEAN", len(o.data.polygons))
 
 
-def layout(o):
+def layout(o, like=None):
+    """lays the body out on the sheet; a lighter copy, as the full one (like) is"""
     me = o.data; me.materials.clear()
     for n in ("FrontieLivery", "Underside"): me.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
-    bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); uv = bm.loops.layers.uv.verify(); views = {}
-    for f in bm.faces: views[f] = view_of(f)
-    # what another part of the body hides (the insides of the arches, the back
-    # of the grille) isn't painted, or it would share the paint in front of it
-    out = {"left": Vector((1, 0, 0)), "right": Vector((-1, 0, 0)), "front": Vector((0, -1, 0)), "back": Vector((0, 1, 0)), "top": Vector((0, 0, 1))}
-    bm.verts.index_update(); tree = BVHTree.FromPolygons([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces if views[f] != "wing"])
-    hid = {}
-    for f in bm.faces:
-        if views[f] in out and not BOOT(f.calc_center_median()) and tree.ray_cast(f.calc_center_median()+f.normal*.0015+out[views[f]]*.002, out[views[f]])[0]: hid[f] = views[f]
-    seen = set()           # (specks of a few faces don't count)
-    for f in hid:
-        if f in seen: continue
-        st, part = [f], []; seen.add(f)
-        while st:
-            g = st.pop(); part.append(g)
-            for e in g.edges:
-                for h in e.link_faces:
-                    if h in hid and h not in seen: seen.add(h); st.append(h)
-        if sum(g.calc_area() for g in part) > .0012:
-            for g in part: views[g] = None
-    for _ in range(3):     # lone faces join the view round them
+    bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
+    if like is None: views = views_of(bm)
+    else:
+        tree, normals, known = like; views = []
         for f in bm.faces:
-            around = [views[g] for e in f.edges for g in e.link_faces if g is not f]
-            if len(around) == 3 and around.count(views[f]) == 0 and views[f] != "wing": views[f] = max(set(around), key=around.count)
-    for f in bm.faces:
-        v = views[f]; f.material_index = 0 if v else 1; f.smooth = True
-        for l in f.loops: l[uv].uv = uv_of(v or "wing", l.vert.co)
+            near = [q for q in tree.find_nearest_range(f.calc_center_median(), .004) if normals[q[2]].dot(f.normal) > .3] or [tree.find_nearest(f.calc_center_median())]
+            views.append(known[min(near, key=lambda q: q[3])[2]])
+    uv = bm.loops.layers.uv.verify(); keep = bm.faces.layers.int.get("view") or bm.faces.layers.int.new("view")
+    for f, v in zip(bm.faces, views):
+        f.material_index = 0 if v >= 0 else 1; f.smooth = True; f[keep] = int(v)
+        for l in f.loops: l[uv].uv = uv_of(NAMES[v], l.vert.co)
     bm.to_mesh(me); bm.free()
+
+
+def layout_of(o):
+    me = o.data; return BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons]), [p.normal.copy() for p in me.polygons], [d.value for d in me.attributes["view"].data]
 
 
 def place(o):
@@ -166,7 +237,10 @@ def under(low):
 bpy.ops.wm.read_factory_settings(use_empty=True); os.makedirs(OUT, exist_ok=True)
 if not PACK:
     cache = OUT + "/shell.blend"
-    o = load(); clean(o); layout(o)
+    if AGAIN: bpy.ops.wm.open_mainfile(filepath=cache); o = bpy.data.objects["Body"]     # (the shape as it was)
+    else: o = load(); clean(o)
+    layout(o)
+    if "stop" in args: bpy.ops.wm.save_as_mainfile(filepath=OUT+"/try.blend"); sys.exit()
     bpy.ops.wm.save_as_mainfile(filepath=cache)
     # where each spot of the sheet is on the car, and how shaded it is
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = 24; sc.render.bake.margin = 12
@@ -176,7 +250,7 @@ if not PACK:
     spare = bpy.data.images.new("spare", 16, 16); u = bpy.data.materials["Underside"].node_tree.nodes.new("ShaderNodeTexImage"); u.image = spare; bpy.data.materials["Underside"].node_tree.nodes.active = u
     for kind, size in (("POSITION", 2048), ("AO", 2048)):
         im = bpy.data.images.new(kind, size, size, float_buffer=True, is_data=True); node.image = im
-        sc.cycles.samples = 1 if kind == "POSITION" else 24     # (positions come out added up over the samples)
+        sc.cycles.samples = 1 if kind == "POSITION" else 128     # (positions come out added up over the samples)
         bpy.ops.object.bake(type=kind); a = np.empty(size*size*4, np.float32); im.pixels.foreach_get(a); np.save(f"{OUT}/{kind.lower()}.npy", a.reshape(size, size, 4)[..., :3].astype(np.float16))
         print("BAKED", kind)
 else:
@@ -184,10 +258,10 @@ else:
         bpy.ops.wm.open_mainfile(filepath=OUT + "/shell.blend"); o = bpy.data.objects["Body"]
         # (decimated as one piece, then laid out again: the views come from the shape)
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
-        decimate(o, faces); layout(o); place(o); m = bpy.data.materials["FrontieLivery"]; m.use_nodes = True; bsdf = m.node_tree.nodes["Principled BSDF"]
+        like = layout_of(o); decimate(o, faces); layout(o, like); place(o); m = bpy.data.materials["FrontieLivery"]; m.use_nodes = True; bsdf = m.node_tree.nodes["Principled BSDF"]
         bsdf.inputs["Roughness"].default_value = .32; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(OUT + "/frontie_blaze.jpg"); t.image.name = "frontie_body"
         m.node_tree.links.new(t.outputs[0], bsdf.inputs["Base Color"])
-        d = bpy.data.materials["Underside"]; d.use_nodes = True; d.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.012, .012, .013, 1); d.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .8; d.use_backface_culling = False
+        d = bpy.data.materials["Underside"]; d.use_nodes = True; d.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.0025, .0025, .0027, 1); d.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .8; d.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = .12; d.use_backface_culling = False
         fl = under(name == "frontie_car"); bpy.ops.object.select_all(action="DESELECT")
         if name == "frontie_car": o.select_set(True); fl.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
         o.name = "Body"; o.data.name = name
