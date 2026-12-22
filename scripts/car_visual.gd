@@ -28,6 +28,11 @@ var livery := "blaze"
 ## simplifies it with distance, so it costs most close up.
 var hi_detail := false
 var _body: Node3D
+## Under the detailed body: the Vibe TC chassis (vibe_tc_car.glb, made by
+## tools/vibe_tc/), in place of the body's flat floor. Its hubs ride on the
+## wheels' pivots, and its steering link slides as they turn.
+var _chassis: Array[Node3D] = []
+var _steer_link: Node3D
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
 var _touring := false # the touring car model (touring_car.glb)
@@ -175,6 +180,9 @@ func _ready() -> void:
 		if place[2]:
 			front_pivots.append(pivot)
 
+	if _touring:
+		_fit_chassis(touring if hi_detail else null)
+
 	car.free()
 	if converted != null:
 		converted.free()
@@ -203,6 +211,95 @@ func _paint(body: Node3D, m: Material) -> void:
 				mesh_instance.set_surface_override_material(s, m)
 
 
+## The chassis under the detailed body, or none (`model` null). Without its
+## model file, the body keeps its flat floor.
+func _fit_chassis(model: Node3D) -> void:
+	for n in _chassis:
+		if is_instance_valid(n):
+			n.queue_free()
+	_chassis.clear()
+	_steer_link = null
+	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if model == null:
+		return
+	var vibe := Assets.scene("res://assets/models/vibe_tc_car.glb")
+	if vibe == null:
+		var under := model.find_child("Floor", true, false) as Node3D
+		if under != null:
+			_adopt(under)
+			_own_layer(under)
+			_chassis.append(under)
+		return
+	_vertex_colours(vibe)
+	for part_name in ["Chassis", "SteerLink", "HubFR", "HubFL", "HubRR", "HubRL"]:
+		var part := vibe.find_child(part_name, true, false) as Node3D
+		if part == null:
+			continue
+		_adopt(part)
+		var hub := ["HubFR", "HubFL", "HubRR", "HubRL"].find(part_name)
+		if hub >= 0 and hub < pivots.size():
+			part.reparent(pivots[hub], false)
+			part.position = -Vector3(pivots[hub].position.x, pivot_heights[hub], pivots[hub].position.z)
+		elif part_name == "SteerLink":
+			_steer_link = part
+		# In the body's shadow anyway.
+		for mi in Assets.meshes(part):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_own_layer(part)
+		_chassis.append(part)
+	vibe.free()
+	# The shell's inside, dark as if backed with black: only its outside is
+	# painted, and the inside is the game's lighter body seen from within.
+	var lining := _lining()
+	if lining != null:
+		var inside := MeshInstance3D.new()
+		inside.mesh = lining
+		inside.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		inside.layers = LAYER
+		add_child(inside)
+		_chassis.append(inside)
+		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
+
+
+static var _lining_mesh: ArrayMesh
+
+
+## The game's body's painted surface, only its inside showing, dark.
+static func _lining() -> ArrayMesh:
+	if _lining_mesh != null:
+		return _lining_mesh
+	var model := Assets.scene("res://assets/models/touring_car.glb")
+	if model == null:
+		return null
+	var body := model.find_child("Body", true, false)
+	for mi: MeshInstance3D in Assets.meshes(body):
+		for s in mi.mesh.get_surface_count():
+			var sm := Assets.surface_material(mi, s)
+			if sm != null and UNPAINTED.has(sm.resource_name):
+				continue
+			var from := mi.mesh.surface_get_arrays(s)
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_INDEX]:
+				arrays[k] = from[k]
+			var dark := StandardMaterial3D.new()
+			dark.albedo_color = Color(0.09, 0.09, 0.1)
+			dark.roughness = 0.6
+			dark.cull_mode = BaseMaterial3D.CULL_FRONT
+			_lining_mesh = ArrayMesh.new()
+			_lining_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			_lining_mesh.surface_set_material(0, dark)
+			break
+		if _lining_mesh != null:
+			break
+	model.free()
+	return _lining_mesh
+
+
+## How far behind the steering axis the track rods join the hubs (m).
+const STEER_ARM := 0.0287
+
+
 ## Swaps between the game's body and the detailed one.
 func set_detail(hi: bool) -> void:
 	if hi == hi_detail:
@@ -223,6 +320,7 @@ func set_detail(hi: bool) -> void:
 		_adopt(body)
 		_own_layer(body)
 		_body = body
+		_fit_chassis(model if hi else null)
 		set_livery(livery) # a custom design is sharper on the detailed body
 	model.free()
 
@@ -361,5 +459,7 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	var outer := sgn * lock_ratio * CarPhysics.MAX_STEER_OUTER
 	front_pivots[0].rotation.y = -(inner if steer > 0.0 else outer)
 	front_pivots[1].rotation.y = -(outer if steer > 0.0 else inner)
+	if _steer_link != null:
+		_steer_link.position.z = STEER_ARM * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
 	for spinner in spinners:
 		spinner.rotation.z = -wheel_spin

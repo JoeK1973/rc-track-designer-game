@@ -5,6 +5,7 @@
 extends SceneTree
 const PitClutter = preload("res://scripts/pit_clutter.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
+const CarVisual = preload("res://scripts/car_visual.gd")
 var fails := 0
 
 func check(what: String, ok: bool) -> void:
@@ -53,6 +54,32 @@ func _init() -> void:
 	var c2 = PitClutter.new()
 	c2.add_table(at, with_box, true)
 	check("the same each time", placed == items(c2))
+
+	# The chassis on show: one on the first table with room, never more than
+	# MOST_CHASSIS, clear of the box and of the table's edges.
+	check("a chassis on the first table", c2._chassis.size() == 1)
+	for k in 30:
+		c2.add_table(Transform3D(Basis(), Vector3(3.0 * k, 0.0, 9.0)), faces, k % 2 == 0)
+	check("a few chassis at most (%d on 31 tables)" % c2._chassis.size(), c2._chassis.size() == PitClutter.MOST_CHASSIS)
+	var first: Vector3 = at.affine_inverse() * c2._chassis[0].origin
+	check("on the table, off the box (%s)" % first, first.x > -0.25 + 0.19 and first.x < 0.9 - 0.19 and absf(first.z) < 0.375 - 0.09 and absf(first.y - 0.74) < 0.01)
+	var before: int = c2.get_child_count()
+	c2.finish()
+	check("the chassis drawn", c2.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and not n is MultiMeshInstance3D).size() == PitClutter.MOST_CHASSIS and before == 0)
+
+	# Under the detailed car: on when it's detailed, gone when it isn't, and
+	# the front hubs turn with the wheels.
+	var car = CarVisual.new()
+	car.hi_detail = true
+	root.add_child(car)
+	if not car.is_node_ready():
+		car._ready()
+	check("the chassis under the detailed car (%d parts)" % car._chassis.size(), car._chassis.size() == 7 and car._steer_link != null)
+	car.pose_wheels(0.3, 0.0)
+	check("its steering follows the wheels", absf(car._steer_link.position.z) > 0.003)
+	car.set_detail(false)
+	check("none under the game's body", car._chassis.is_empty() and car._steer_link == null)
+	car.pose_wheels(0.3, 0.0)
 
 	# In scenery: a table top called "Table top", turned and moved.
 	var scenery := Node3D.new()

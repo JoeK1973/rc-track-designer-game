@@ -1,5 +1,7 @@
 # Builds the Vibe TC chassis from its instruction manual's drawings.
-#   blender --background --python tools/vibe_tc/build_vibe.py -- <out folder> [glb] [render] [lines]
+#   blender --background --python tools/vibe_tc/build_vibe.py -- <out folder> [glb] [render] [lines] [level=car|table]
+# level=car and level=table make the game's two lighter ones (vibe_tc_car.glb,
+# vibe_tc_table.glb): fewer sides, no threads or teeth, colours on the corners.
 # Millimetres while building: x forward (0 = middle of the wheelbase), y left,
 # z up from the top of the chassis plate. outlines.json holds the flat parts'
 # shapes, traced from the manual. See README.md for what is traced and what is
@@ -10,6 +12,11 @@ from mathutils import Vector, Matrix, geometry
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["."]
 OUT = ARGS[0]
+LEVEL = next((a[6:] for a in ARGS if a.startswith("level=")), "full")
+CAR, TABLE, LITE = LEVEL == "car", LEVEL == "table", LEVEL != "full"
+def seg(n):
+    """how many sides something round gets"""
+    return n if not LITE else max(6, min(16, round(n*.5))) if CAR else max(5, min(16, round(n*.3)))
 PARTS = json.load(open(os.path.join(HERE, "outlines.json")))
 
 AXLE = 128.45          # half the wheelbase
@@ -17,6 +24,8 @@ AXLE_Z = 23.6          # axle above the plate's top
 TYRE_R = 31.5
 GROUND = AXLE_Z - TYRE_R
 PLATE = 2.5
+STAND = 45.0            # the table one sits on a car stand this high
+if TABLE: GROUND = -PLATE - STAND
 KING_Y = 69.4          # outer lower ball
 BULK_R, BULK_F = 20.5 - 152.9, 283.9 - 152.9   # middle of each pair of housings
 DIFF_Z = 18.35
@@ -99,7 +108,22 @@ def prism(material, outer, holes, z0, z1, m=Matrix.Identity(4)):
             j = (i + 1) % len(l); f.append([k+i, k+j, k+j+n, k+i+n])
         k += len(l)
     part(material).add([(*p, z0) for p in flat] + [(*p, z1) for p in flat], f, False, XF[-1] @ m)
-def traced(material, name, z0, z1, m=Matrix.Identity(4)): prism(material, PARTS[name]["o"], PARTS[name]["h"], z0, z1, m)
+def thin(c, tol):
+    """drops the points of a closed outline that hardly change its shape"""
+    def dp(p):
+        if len(p) < 3: return p
+        a, b = Vector(p[0]), Vector(p[-1]); d = b-a; L = d.length
+        far, k = max((abs((Vector(q)-a).cross(d))/L if L > 1e-9 else (Vector(q)-a).length, i) for i, q in enumerate(p))
+        return dp(p[:k+1])[:-1] + dp(p[k:]) if far > tol and 0 < k < len(p)-1 else [p[0], p[-1]]
+    c = [tuple(p) for p in c]; k = max(range(len(c)), key=lambda i: (Vector(c[i])-Vector(c[0])).length)
+    return dp(c[:k+1])[:-1] + dp(c[k:] + c[:1])[:-1]
+def traced(material, name, z0, z1, m=Matrix.Identity(4)):
+    o, H = PARTS[name]["o"], PARTS[name]["h"]
+    if LITE:
+        size = lambda h: max(max(p[i] for p in h)-min(p[i] for p in h) for i in (0, 1))
+        tol, least = (.2, 6.0) if CAR else (1.1, 14); o = thin(o, tol); H = [thin(h, tol) for h in H if size(h) > least]
+        H = [h for h in H if len(h) > 2]
+    prism(material, o, H, z0, z1, m)
 XZ = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))    # (a,b,h) -> x=a, z=b, y=-h
 YZ = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))     # (a,b,h) -> y=a, z=b, x=h
 
@@ -107,12 +131,23 @@ def box(material, x0, x1, y0, y1, z0, z1, r=0., m=Matrix.Identity(4)):
     if r:
         c = []
         for (cx, cy, a0) in ((x1-r, y1-r, 0), (x0+r, y1-r, 90), (x0+r, y0+r, 180), (x1-r, y0+r, 270)):
-            c += [(cx + r*math.cos(math.radians(a0+t)), cy + r*math.sin(math.radians(a0+t))) for t in (0, 30, 60, 90)]
+            c += [(cx + r*math.cos(math.radians(a0+t)), cy + r*math.sin(math.radians(a0+t))) for t in ((0, 30, 60, 90) if not LITE else (0, 90))]
         return prism(material, c, [], z0, z1, m)
     prism(material, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [], z0, z1, m)
 def lathe(material, prof, m=Matrix.Identity(4), n=24, smooth=True):
     """(radius, height) points turned about z"""
-    v, f = [], []
+    if area([tuple(p) for p in prof]) < -1e-6: prof = prof[::-1]    # so its faces point outwards
+    v, f = [], []; n = seg(n)
+    if TABLE:
+        big = max(p[0] for p in prof); n = 16 if big > 25 else 10 if big > 14 else 7 if big > 6 else 5
+        if big < 1.4: return
+        # plain steps only, and nothing of the inside
+        def dp(p):
+            if len(p) < 3: return p
+            a, b = Vector(p[0]), Vector(p[-1]); d = b-a; L = d.length
+            far, k = max((abs((Vector(q)-a).cross(d))/L if L > 1e-9 else (Vector(q)-a).length, i) for i, q in enumerate(p))
+            return dp(p[:k+1])[:-1] + dp(p[k:]) if far > big*.1 and 0 < k < len(p)-1 else [p[0], p[-1]]
+        prof = dp([tuple(p) for p in prof])
     # split at every corner so edges stay crisp
     for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
         if abs(r0-r1) + abs(z0-z1) < 1e-6: continue
@@ -126,16 +161,28 @@ def lathe(material, prof, m=Matrix.Identity(4), n=24, smooth=True):
             else: q = [o+i, o+j, o+n+j, o+n+i]
             f.append(q)
     part(material).add(v, f, smooth, XF[-1] @ m)
+def band(material, prof, m, n):
+    """a turned shape with exactly these points and n sides"""
+    v = [(r*math.cos(2*math.pi*i/n), r*math.sin(2*math.pi*i/n), z) for r, z in prof for i in range(n)]; f = []
+    for a, (p, q) in enumerate(zip(prof, prof[1:])):
+        for i in range(n):
+            j = (i+1) % n; g = [a*n+i, a*n+j, a*n+n+j, a*n+n+i]
+            if p[0] == 0: g = [a*n, a*n+n+j, a*n+n+i]
+            if q[0] == 0: g = [a*n+i, a*n+j, a*n+n]
+            f.append(g)
+    part(material).add(v, f, True, XF[-1] @ m)
 def cyl(material, p, q, r, n=16, r2=None):
     m, L = aim(p, q); r2 = r if r2 is None else r2
     lathe(material, [(0, 0), (r, 0), (r2, L), (0, L)], m, n)
 def tube(material, p, q, r, ri, n=20):
     m, L = aim(p, q); lathe(material, [(ri, 0), (r, 0), (r, L), (ri, L), (ri, 0)], m, n)
 def ball(material, c, r, n=14):
-    prof = [(r*math.sin(math.pi*i/8), -r*math.cos(math.pi*i/8)) for i in range(9)]; lathe(material, prof, T(*c), n)
+    if TABLE: return
+    k = 4 if CAR else 8
+    prof = [(r*math.sin(math.pi*i/k), -r*math.cos(math.pi*i/k)) for i in range(k+1)]; lathe(material, prof, T(*c), n)
 def hexbar(material, p, q, af, bore=0.):
     m, L = aim(p, q); R0 = af/math.sqrt(3); c = [(R0*math.cos(math.pi*i/3), R0*math.sin(math.pi*i/3)) for i in range(6)]
-    h = [[(bore*math.cos(-math.pi*i/8), bore*math.sin(-math.pi*i/8)) for i in range(16)]] if bore else []
+    h = [[(bore*math.cos(-math.pi*i/8), bore*math.sin(-math.pi*i/8)) for i in range(16)]] if bore and not LITE else []
     prism(material, c, h, 0, L, m)
 def sweep(material, pts, r, n=8, closed=False):
     """round wire along points"""
@@ -151,13 +198,17 @@ def sweep(material, pts, r, n=8, closed=False):
     part(material).add(v, f, True, XF[-1])
 def screw(p, d, length=8., head=2.77, material="dark_steel"):
     """button head at p, pointing along d"""
+    if TABLE: return
     p = Vector(p); d = Vector(d).normalized(); m, _ = aim(p, p - d)
+    if CAR: return lathe(material, [(0, 1.5), (1.6, 1.5), (head, 0)], m, 12)
     lathe(material, [(1.0, .6), (1.0, 1.55), (1.7, 1.55), (2.4, 1.05), (head, .35), (head, 0), (1.45, 0), (1.45, -length), (0, -length)], m, 14)
     lathe(material, [(0, .6), (1.0, .6)], m, 6, False)
 def nut(p, d, af=5.5, h=2.4, material="steel"):
+    if TABLE: return
     p = Vector(p); hexbar(material, p, p + Vector(d).normalized()*h, af, 1.5)
 def stud(base, top, material="steel", r=2.4):
     """ball stud: hex collar at base, ball at top"""
+    if TABLE: return
     base, top = Vector(base), Vector(top); d = (top-base).normalized()
     hexbar(material, base, base + d*1.6, 5.5); cyl(material, base + d*1.6, top, 1.3, 10); ball(material, top, r)
 def cup(p, along, material="plastic", r=3.7, body=3.4, L=14.):
@@ -168,11 +219,15 @@ def cup(p, along, material="plastic", r=3.7, body=3.4, L=14.):
     lathe(material, [(0, 2.6), (body*.8, 2.6), (body, 5), (body, L), (0, L)], m, 14)
 def rod(a, b, La=14., Lb=14.):
     """adjustable link between two balls"""
+    if TABLE: return cyl("plastic", a, b, 2.4, 5)
     a, b = Vector(a), Vector(b); d = (b-a).normalized(); cup(a, b, L=La); cup(b, a, L=Lb)
     cyl("dark_steel", a + d*(La-1), b - d*(Lb-1), 1.5, 12); mid = (a + d*La + b - d*Lb)/2
     hexbar("dark_steel", mid - d*2.6, mid + d*2.6, 4.6)
-def arc(cx, cy, r, a0, a1, n=8): return [(cx + r*math.cos(math.radians(a0+(a1-a0)*i/n)), cy + r*math.sin(math.radians(a0+(a1-a0)*i/n))) for i in range(n+1)]
-def circ(cx, cy, r, n=16): return arc(cx, cy, r, 0, 360*(n-1)/n, n-1)
+def arc(cx, cy, r, a0, a1, n=8):
+    if LITE: n = max(2, round(n*(.5 if CAR else .3)))
+    return [(cx + r*math.cos(math.radians(a0+(a1-a0)*i/n)), cy + r*math.sin(math.radians(a0+(a1-a0)*i/n))) for i in range(n+1)]
+def circ(cx, cy, r, n=16):
+    n = seg(n); return [(cx + r*math.cos(2*math.pi*i/n), cy + r*math.sin(2*math.pi*i/n)) for i in range(n)]
 
 # ---------------------------------------------------------------- plate, deck
 def chassis():
@@ -199,7 +254,7 @@ def housing(cx):
     # bearing in its adjuster ring, and the drive cup
     with at(T(0, 0, DIFF_Z)):
         tube("plastic", (0, 8.6, 0), (0, 16.6, 0), 9.3, 7.5, 28)
-        for i in range(26):
+        for i in range(0 if LITE else 26):
             with at(R(i*360/26, 'Y')): box("plastic", -.7, .7, 14.6, 16.6, 9.1, 10.3)
         tube("steel", (0, 10, 0), (0, 14, 0), 7.5, 5, 28)
 def cups(r=5.0):
@@ -210,6 +265,8 @@ def cups(r=5.0):
 def pulley(y, pd, teeth, fence, w=4.2, spokes=0):
     """toothed belt pulley with fences, axis y"""
     r = pd/2; c = []
+    if LITE:
+        lathe("plastic", [(5, w/2+.7), (fence, w/2+.7), (fence, w/2), (r, w/2), (r, -w/2), (fence, -w/2), (fence, -w/2-.7), (5, -w/2-.7)][::-1], T(0, y, 0) @ R(-90, 'X'), 36); return
     for i in range(teeth):
         a = 2*math.pi*i/teeth
         for da, rr in ((-.28, r-.9), (-.2, r+.1), (.2, r+.1), (.28, r-.9)): c.append((rr*math.cos(a+da*2*math.pi/teeth), rr*math.sin(a+da*2*math.pi/teeth)))
@@ -238,11 +295,11 @@ def gearbox():
         pulley(FRONT_BELT, 21.0, 22, 12.0); pulley(REAR_BELT, 21.0, 22, 12.0)
         cyl("steel", (0, -13.5, 0), (0, 10, 0), 2.4, 14); cyl("plastic", (0, -9.6, 0), (0, -6, 0), 12.6, 32)
         # spur gear
-        n, r = 76, 19.2; c = []
+        n, r = (76 if not LITE else 38 if CAR else 14), 19.2; c = []
         for i in range(n):
             a = 2*math.pi*i/n; p = 2*math.pi/n
             for da, rr in ((-.27, r-1.15), (-.1, r), (.1, r), (.27, r-1.15)): c.append((rr*math.cos(a+da*p), rr*math.sin(a+da*p)))
-        hs = [circ(0, 0, 3.6)] + [circ(13.7*math.cos(math.radians(45*i)), 13.7*math.sin(math.radians(45*i)), 3.05, 18) for i in range(8)]
+        hs = [] if TABLE else [circ(0, 0, 3.6)] + [circ(13.7*math.cos(math.radians(45*i)), 13.7*math.sin(math.radians(45*i)), 3.05, 18) for i in range(8)]
         prism("spur", c, hs, 9.8, 13.2, XZ)
         for i in range(3):
             a = math.radians(120*i+20); screw((7.2*math.cos(a), -13.2, 7.2*math.sin(a)), (0, 1, 0), 5, 2.3)
@@ -260,11 +317,12 @@ def belt(a, ra, b, rb, y):
     path += [(b.x+rb*math.cos(b0+(b1-b0)*i/40), b.y+rb*math.sin(b0+(b1-b0)*i/40)) for i in range(41)]
     P = [Vector(p) for p in path]; seg = [(P[(i+1) % len(P)]-P[i]).length for i in range(len(P))]; tot = sum(seg); N = round(tot/3.0)
     BELTS.append((round(tot, 1), N)); q = []
-    for k in range(N*4):
-        x = tot*k/(N*4); i = 0
+    if LITE: N = 28 if CAR else 14
+    for k in range(N*4 if not LITE else N):
+        x = tot*k/N if LITE else tot*k/(N*4); i = 0
         while x > seg[i]: x -= seg[i]; i += 1
         e = (P[(i+1) % len(P)]-P[i]).normalized(); q.append((P[i]+e*x, Vector((-e.y, e.x)), k % 4))
-    out = [tuple(p - m*.75) for p, m, _ in q]; inn = [tuple(p + m*(.95 if k in (0, 1) else .05)) for p, m, k in q]
+    out = [tuple(p - m*.75) for p, m, _ in q]; inn = [tuple(p + m*(.4 if LITE else .95 if k in (0, 1) else .05)) for p, m, k in q]
     v = [(p[0], y-1.5, p[1]) for p in out] + [(p[0], y+1.5, p[1]) for p in out] + [(p[0], y-1.5, p[1]) for p in inn] + [(p[0], y+1.5, p[1]) for p in inn]; n = len(q); f = []
     for i in range(n):
         j = (i+1) % n; f += [[i, i+n, j+n, j], [i+2*n, j+2*n, j+3*n, i+3*n], [i, j, j+2*n, i+2*n], [i+n, i+3*n, j+3*n, j+n]]
@@ -332,13 +390,13 @@ def hub(front):
     for sx in (-1, 1): box("plastic", sx*5.6-.8, sx*5.6+.8, -5.5, 6.8, -9.6, 9.6)
     prism("plastic", arc(s*9.2, 2.8+4, 3.6, 0, 180) + arc(s*9.2, 2.8-4, 3.6, 180, 360), [], pad-7.6, pad)
     tube("steel", (0, 7.0, 0), (0, 7.8, 0), 5, 3, 24); tube("steel", (0, -8, 0), (0, -7.4, 0), 5, 3, 24)
-    cyl("steel", (0, 7.8, 0), (0, 8.4, 0), 4.6, 20); hexbar("plastic", (0, 8.4, 0), (0, 12.6, 0), 12, 2.6); cyl("steel", (0, 8, 0), (0, 21.8, 0), 1.95, 14)
+    cyl("steel", (0, 7.8, 0), (0, 8.4, 0), 4.6, 20); hexbar("plastic", (0, 8.4, 0), (0, 12.6, 0), 12, 2.6); cyl("steel", (0, 8, 0), (0, 21.8 if not CAR else 14, 0), 1.95, 14)
     cyl("dark_steel", (0, -13.5, 0), (0, -7.5, 0), 4.2, 20)
 def corner(front):
     x = AXLE if front else -AXLE; s = 1 if front else -1; name = "front" if front else "rear"
     toe = 0. if front else 2.4; camber = 1.5 if front else 1.2
     with at(T(x, KING_Y, AXLE_Z) @ R(toe, 'Z') @ R(camber, 'X')):
-        group(name+"_hubs"); hub(front)
+        group(name+"_hubs" if not CAR else "Hub"+("F" if front else "R")+("R" if XF[-1].determinant() < 0 else "L")); hub(front)
         z = 1.1 if front else 4.6; q = Matrix(((-1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))) @ MIRROR if front else MIRROR
         # steering plates: the manual prints both of them full size
         m = T(-9.2 if front else 9.2, 2.8, 0) @ q
@@ -355,6 +413,9 @@ def corner(front):
 def wheel():
     """foam-free rubber tyre on a dish wheel; the wheel's own middle is 12.6 mm outside the hub's"""
     m = T(0, 12.6, 0) @ R(-90, 'X'); r, w = TYRE_R, 13.0; ri = 26.3
+    if TABLE:
+        v, f = [], []; n = 18; ring = [("rubber", (ri, -w)), ("rubber", (r-1.5, -w)), ("rubber", (r, -w+4)), ("rubber", (r, w-4)), ("rubber", (r-1.5, w)), ("rubber", (ri, w))]
+        band("rubber", [p for _, p in ring], m, n); band("wheel", [(ri, w), (24, w-1), (0, w-3)], m, n); band("dark_steel", [(0, -w+6), (ri, -w)], m, n); return
     lathe("rubber", [(ri, -w+.5), (ri+1.2, -w), (r-3.2, -w+.4), (r-1.2, -w+1.6), (r-.3, -w+3.6), (r, -w+7), (r, w-7), (r-.3, w-3.6), (r-1.2, w-1.6), (r-3.2, w-.4), (ri+1.2, w), (ri, w-.5)], m, 56)
     lathe("wheel", [(ri, w-.5), (ri-.4, w-.2), (24.6, w-.6), (17, w-1.2), (9, w-2.6), (6.3, w-3.2), (6.0, w-6.4), (2, w-6.4)], m, 56)
     lathe("wheel", [(2, w-8), (8, w-8), (8, w-9.6), (10, w-4.6), (24.2, w-2.6), (24.6, -w+1), (ri, -w+.4)], m, 56)
@@ -368,15 +429,17 @@ def shock(top, bottom, spring):
     P("steel", [(1.5, 8), (1.5, L-22)], 12)
     P("plastic", [(1.6, 9), (6, 9), (8.6, 10.4), (8.6, 11.6), (1.6, 11.6)])                       # spring seat
     P("plastic", [(1.6, L-25.6), (5, L-25.6), (5.2, L-22.4), (6.6, L-22.2), (6.6, L-9.2), (7.1, L-9), (7.1, L-8)])   # body
-    for i in range(9): P("plastic", [(6.6, L-21.6+i*1.1), (7.0, L-21.2+i*1.1), (6.6, L-20.8+i*1.1)])
+    for i in range(0 if LITE else 9): P("plastic", [(6.6, L-21.6+i*1.1), (7.0, L-21.2+i*1.1), (6.6, L-20.8+i*1.1)])
     P("purple", [(6.8, L-15.6), (8.7, L-15.6), (8.9, L-15.2), (8.9, L-13), (8.7, L-12.6), (6.8, L-12.6)], 40)        # spring adjuster
     c = [((7.7 if i % 2 else 7.2)*math.cos(math.radians(12*i)), (7.7 if i % 2 else 7.2)*math.sin(math.radians(12*i))) for i in range(30)]
+    if LITE: c = circ(0, 0, 7.5, 24)
     prism("plastic", c, [], L-9, L-4.6, m); P("plastic", [(0, L-3.4), (4, L-3.4), (7.0, L-4.6)])
     prism("plastic", arc(0, 0, 4.1, 0, 180) + [(-4.1, -5), (4.1, -5)], [circ(0, 0, 2.4)], -2.4, 2.4, T(*t) @ (m.to_3x3().to_4x4()) @ Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
-    ball("steel", t, 2.75); n = 5.2; N = 110; z0, z1 = 12.2, L-16.2; pts = []
+    ball("steel", t, 2.75); n = 5.2; N = 52 if CAR else 110; z0, z1 = 12.2, L-16.2; pts = []
+    if TABLE: return P(spring, [(7.8, z0-.5), (7.8, z1)], 24)
     for i in range(N+1):
         a = 2*math.pi*n*i/N; f = min(1, max(0, (i/N*n-.75)/(n-1.5))); pts.append(m @ Vector((7.5*math.cos(a), 7.5*math.sin(a), z0+(z1-z0)*f + .5*math.sin(0))))
-    sweep(spring, pts, .62, 7)
+    sweep(spring, pts, .68, 4 if CAR else 7)
 def shocks():
     for s, x in ((1, 300.5-152.9), (-1, 5.6-152.9)):
         ty = 33.6 if s > 0 else 35.6; top = (x, ty, 41.0); low = (301.3-152.9, 53.2, 3) if s > 0 else (-140.7-8.2, 60, 3); both(shock, top, low, "spring_front" if s > 0 else "spring_rear")
@@ -390,7 +453,7 @@ def bell():
     tube("steel", (POST, 12, 20.6), (POST, 12, 21.2), 4, 2, 20); hexbar("dark_steel", (POST, 12, 2.4), (POST, 12, 13), 5.5); screw((POST, 12, 21.2), (0, 0, -1), 6)
     prism("plastic", arc(POST, 12, 4.4, 60, 300) + arc(POST+21.9, 12, 3.3, -90, 90), [circ(POST+21.9, 12, 1.5, 10)], 13.2, 17)
 def steering():
-    group("steering"); both(bell)
+    group("steering"); both(bell); group("SteerLink")
     m = T(POST+21.9, 0, 0); traced("carbon", "link", 17.4, 19.9, m)
     for y in (12.05, -12.05): screw((POST+21.9, y, 19.9), (0, 0, -1), 8)
     hs = sorted(PARTS["link"]["h"], key=lambda h: max(p[0] for p in h) - min(p[0] for p in h))[:3]; c = [(sum(p[0] for p in h)/len(h), sum(p[1] for p in h)/len(h)) for h in hs]
@@ -404,7 +467,7 @@ def steering():
     X = 205.7-152.9; box("case", X-15, X+15, 8.4, 48.6, 3, 23, .8); box("case", X+2.8, X+5.2, 1.6, 55.4, 3.6, 22.4, .6)
     X += 8; sy = 38.4; cyl("case", (X+7, sy, 13), (X+9, sy, 13), 6, 24); cyl("plastic", (X+9, sy, 13), (X+14, sy, 13), 4.6, 24)
     prism("plastic", arc(sy, 13, 4.4, 180, 360) + arc(sy, 30, 4.6, 0, 180), [circ(sy+a, 30+b, 1.35, 10) for a, b in ((0, 0), (2.8, 1.4), (-2.8, 1.4), (1.8, -2.9), (-1.8, -2.9))], X+11, X+14.6, YZ)
-    screw((X+14.6, sy, 13), (-1, 0, 0), 5); hb = Vector((X+19, sy, 30)); stud((X+14.6, sy, 30), hb); group("steering"); rod(hb, draglink, 9.5, 9.5)
+    screw((X+14.6, sy, 13), (-1, 0, 0), 5); hb = Vector((X+19, sy, 30)); stud((X+14.6, sy, 30), hb); group("SteerLink"); rod(hb, draglink, 9.5, 9.5)
     for s, i in ((1, inner[1]), (-1, inner[0])): rod(i, Vector((HUB_BALLS[True].x, s*HUB_BALLS[True].y, HUB_BALLS[True].z)), 13, 13)
     group("rear_links")
     for s in (1, -1): p = Vector((50.6-152.9, s*12.4, 15.6)); stud((42.2-152.9, s*12.4, 15.6), p); rod(p, Vector((HUB_BALLS[False].x, s*HUB_BALLS[False].y, HUB_BALLS[False].z)), 14, 14)
@@ -459,7 +522,7 @@ def lipo():
 
 # ---------------------------------------------------------------- bumper, body posts
 def post(x, y, z0, z1):
-    cyl("plastic", (x, y, z0), (x, y, z1), 2.95, 18); n = int((z1-z0-6)/4.2)
+    cyl("plastic", (x, y, z0), (x, y, z1), 2.95, 18); n = 0 if LITE else int((z1-z0-6)/4.2)
     for i in range(n): cyl("dark_steel", (x+2.7, y, z1-4-4.2*i), (x+3.0, y, z1-4-4.2*i), .75, 8)
     h = z1-9; prism("plastic", arc(x, y+2.6, 5.4, 0, 180) + arc(x, y-2.6, 5.4, 180, 360), [arc(x, y+2.2, 3.3, 0, 180, 6) + arc(x, y-2.2, 3.3, 180, 360, 6)], h, h+1.7)
 def bumper():
@@ -475,8 +538,8 @@ def bumper():
     for y in (13.0, -13.0): cyl("plastic", (bx-14.9, y, 0), (bx-14.9, y, 18.6), 3.4, 18); screw((bx-14.9, y, 20.6), (0, 0, -1), 10)
     group("body_posts")
     for y in (35, -35):
-        cyl("plastic", (bx, y, 18.2), (bx, y, 28.5), 4.8, 24, 4.4); box("plastic", bx-7.4, bx-2, y-2.6, y+2.6, 18.2, 27.5); post(bx, y, 28, 54)
-        x = 5-152.9; cyl("plastic", (x-6.3, y*59.1/35, 37.9), (x+4, y*59.1/35, 37.9), 3.3, 18); prism("plastic", [(y*59.1/35-3.6, 37.9), (y*59.1/35+3.6, 37.9), (y*59.1/35+3, 48), (y*59.1/35-3, 48)], [], x-6.3, x-1, YZ); post(x, y*59.1/35, 38, 73.5)
+        cyl("plastic", (bx, y, 18.2), (bx, y, 28.5), 4.8, 24, 4.4); box("plastic", bx-7.4, bx-2, y-2.6, y+2.6, 18.2, 27.5); post(bx, y, 28, 54 if not CAR else 50.5)
+        x = 5-152.9; cyl("plastic", (x-6.3, y*59.1/35, 37.9), (x+4, y*59.1/35, 37.9), 3.3, 18); prism("plastic", [(y*59.1/35-3.6, 37.9), (y*59.1/35+3.6, 37.9), (y*59.1/35+3, 48), (y*59.1/35-3, 48)], [], x-6.3, x-1, YZ); post(x, y*59.1/35, 38, 73.5 if not CAR else 69.5)
         cyl("plastic", (x-6.3, y*59.1/35, 45.2), (x-9, y*59.1/35, 45.2), 2.6, 14); screw((-4.3-152.9, y*59.1/35, 37.9), (1, 0, 0), 8)
 def antiroll():
     group("antiroll_bars")
@@ -488,11 +551,59 @@ def antiroll():
 chassis(); gearbox(); tower_mounts(); mounts()
 both(front_corner); both(rear_corner); both(upper_arm, BULK_R); both(upper_arm, BULK_F)
 both(corner, True); both(corner, False); shocks(); steering(); power(); lipo(); bumper(); antiroll()
+if TABLE:
+    group("stand"); box("foam", -75, 75, -36, 36, -PLATE-STAND, -PLATE-STAND+8); box("foam", -55, 55, -24, 24, -PLATE-STAND+8, -PLATE)
 
 # ---------------------------------------------------------------- make the objects
 root = bpy.data.objects.new("vibe_tc", None); scene.collection.objects.link(root)
 tris = {}
-for (g, m), p in GROUPS.items():
+if LITE:
+    # the game's: one mesh a node, colours on the corners, two materials
+    # (painted and metal) or, on the table, one
+    GLOSSY = ("steel", "purple", "can", "dark_steel"); LIFT = {"carbon": (.028, .028, .03), "plastic": (.02, .02, .022), "case": (.026, .026, .029), "rubber": (.018, .018, .018)}
+    mat("vibe", (1, 1, 1), .5); mat("vibe_metal", (1, 1, 1), .35, .85); nodes = {}
+    for (g, m), p in GROUPS.items():
+        if CAR and g == "wheels": continue
+        nodes.setdefault(g if CAR and (g.startswith("Hub") or g == "SteerLink") else "Chassis", []).append((m, p))
+    # faces buried in other parts, never seen from outside, are left out
+    from mathutils.bvhtree import BVHTree
+    av, af = [], []
+    for ps in nodes.values():
+        for m, p in ps: o = len(av); av += p.v; af += [[o+i for i in f] for f in p.f]
+    tree = BVHTree.FromPolygons(av, af); DIRS = []
+    for i in range(64):   # spread evenly over a ball; the table's is never seen from below
+        z = 1-2*(i+.5)/64; a = i*2.399963; q = math.sqrt(1-z*z); d = Vector((q*math.cos(a), q*math.sin(a), z))
+        if CAR or z > -.05: DIRS.append(d)
+    def seen(c):
+        n = geometry.normal(c) if len(c) > 2 else Vector(); mid = sum(c, Vector())/len(c)
+        if n.length < .5: return False
+        hits = total = 0
+        for q in [mid] + [mid.lerp(w, .8) for w in (c if len(c) < 5 else c[::max(1, len(c)//4)])]:
+            for d in DIRS:
+                if d.dot(n) > .05:
+                    total += 1; hits += tree.ray_cast(q + n*.02, d)[0] is None
+                    if CAR and hits: return True
+        return hits > total*.05
+    for g, ps in nodes.items():
+        for m, p in ps:
+            p.f = [f for f in p.f if len(f) > 8 or seen([p.v[i] for i in f])]
+        v, fs, cols, mi = [], [], [], []
+        for m, p in ps:
+            o = len(v); v += [(q.x*.001, q.y*.001, (q.z-GROUND)*.001) for q in p.v]; fs += [[o+i for i in f] for f in p.f]
+            col = LIFT.get(m, tuple(MATS[m].diffuse_color)[:3]); cols += [col]*len(p.f); mi += [int(CAR and m in GLOSSY)]*len(p.f)
+        me = bpy.data.meshes.new(g); me.from_pydata(v, [], fs); me.materials.append(MATS["vibe"])
+        if CAR: me.materials.append(MATS["vibe_metal"])
+        me.polygons.foreach_set("material_index", mi); ca = me.color_attributes.new("Color", 'FLOAT_COLOR', 'CORNER')
+        for pl, col in zip(me.polygons, cols):
+            for k in pl.loop_indices: ca.data[k].color = (*col, 1)
+        import bmesh; b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-6)
+        bmesh.ops.dissolve_degenerate(b, edges=b.edges, dist=1e-6); b.to_mesh(me); b.free()
+        me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(50)); o = bpy.data.objects.new(g, me); scene.collection.objects.link(o); o.parent = root
+        me.calc_loop_triangles(); tris[g] = len(me.loop_triangles)
+    by = {}
+    for (g, m), p in GROUPS.items(): by[g] = by.get(g, 0)+sum(len(f)-2 for f in p.f)
+    print("TRI BY GROUP", sorted(by.items(), key=lambda t: -t[1])[:30])
+for (g, m), p in ({} if LITE else GROUPS).items():
     me = bpy.data.meshes.new(g+"_"+m); me.from_pydata([(v.x*.001, v.y*.001, (v.z-GROUND)*.001) for v in p.v], [], p.f)
     me.materials.append(MATS[m]); me.validate(); me.update()
     import bmesh; b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-6); b.to_mesh(me); b.free(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(32))
@@ -512,14 +623,18 @@ if "lines" in ARGS:   # sharp edges, to lay over the manual's own drawings
         b.free()
     a = np.array(out); a[:, [2, 5]] += GROUND; np.save(os.path.join(OUT, "lines.npy"), a)
 if "glb" in ARGS:
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "vibe_tc.glb"), export_format='GLB', export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "vibe_tc.glb" if not LITE else "vibe_tc_%s.glb" % LEVEL), export_format='GLB', export_apply=True,
+        **(dict(export_vertex_color='ACTIVE', export_all_vertex_colors=False) if LITE else {}))
 if "render" in ARGS:
     w = bpy.data.worlds.new("w"); scene.world = w; w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .55
     bpy.ops.mesh.primitive_plane_add(size=6); fl = bpy.context.object; mat("floor", (.8, .8, .8), .6); fl.data.materials.append(MATS["floor"])
     for loc, e, s in (((.5, -.6, .9), 14, .7), ((-.7, .5, .8), 9, .8), ((.2, .9, .5), 6, .5)):
         l = bpy.data.lights.new("a", 'AREA'); l.energy = e; l.size = s; o = bpy.data.objects.new("a", l); o.location = loc; o.rotation_euler = (Vector((0, 0, 0))-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); scene.collection.objects.link(o)
     c = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", c); scene.collection.objects.link(co); scene.camera = co
-    scene.render.engine = 'CYCLES'; scene.cycles.samples = 48; scene.cycles.use_denoising = True; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = -.25
+    scene.render.engine = 'CYCLES'
+    for n in ("vibe", "vibe_metal") if LITE else ():
+        t = MATS[n].node_tree; a = t.nodes.new("ShaderNodeVertexColor"); a.layer_name = "Color"; t.links.new(a.outputs[0], t.nodes["Principled BSDF"].inputs["Base Color"])
+    scene.cycles.samples = 48; scene.cycles.use_denoising = True; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = -.25
     try:
         pr = bpy.context.preferences.addons['cycles'].preferences
         for k in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
@@ -535,4 +650,4 @@ if "render" in ARGS:
         if len([a for a in ARGS if a.startswith("view=")]) and "view="+name not in ARGS: continue
         for o in wheels: o.hide_render = not show
         co.location = pos; d = Vector(tgt)-Vector(pos); co.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); c.lens = lens
-        scene.render.filepath = os.path.join(OUT, "r_"+name+".png"); bpy.ops.render.render(write_still=True)
+        scene.render.filepath = os.path.join(OUT, ("r_" if not LITE else "r_"+LEVEL+"_")+name+".png"); bpy.ops.render.render(write_still=True)

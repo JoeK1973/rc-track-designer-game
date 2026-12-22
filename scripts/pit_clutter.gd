@@ -11,7 +11,13 @@
 ##
 ## Everything is a handful of small shapes, one MultiMesh per kind of thing
 ## (a dozen draw calls in all), with no shadows: nothing for the headset.
+##
+## A few tables also show a touring car chassis on a stand (the Vibe TC,
+## vibe_tc_table.glb, made by tools/vibe_tc/). Those are single models, so
+## Godot simplifies them with distance and skips the ones out of view.
 extends Node3D
+
+const Assets = preload("res://scripts/assets.gd")
 
 const CELL := 0.02
 ## Clear of the edge (m); and the most a spot's ground can vary for
@@ -19,6 +25,11 @@ const CELL := 0.02
 const EDGE := 0.03
 const FLAT := 0.012
 
+## At most this many chassis at a track, and how far off they're drawn (m).
+const MOST_CHASSIS := 3
+const CHASSIS_RANGE := 25.0
+
+var _chassis: Array[Transform3D] = []
 var _material: StandardMaterial3D
 var _meshes := {} # kind: ArrayMesh
 var _xforms := {} # kind: Array[Transform3D]
@@ -234,6 +245,23 @@ func add_table(table_xform: Transform3D, faces: PackedVector3Array, bare: bool) 
 					cells[j * int(ceil(size.x / CELL)) + i] = top + 0.004
 		put.call("toolbox", Vector2(0.44, 0.24), [Color8(200, 40, 40), Color8(40, 90, 190), Color8(60, 60, 64), Color8(230, 150, 30)][rng.randi() % 4], 40)
 		put.call("charger", Vector2(0.17, 0.13), Color8(60, 140, 220), 40)
+	# A chassis on its stand: on the first table with room for one, then on
+	# about one in four.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = rng.seed + 1
+	if _chassis.size() < MOST_CHASSIS and (_chassis.is_empty() or dice.randf() < 0.25):
+		# As near the front as there's room, where it can be seen.
+		var foot := Vector2(0.4, 0.21)
+		var best := []
+		for k in 60:
+			var turn := dice.randf_range(-0.3, 0.3)
+			var at := Vector2(dice.randf_range(-size.x / 2.0, size.x / 2.0), dice.randf_range(-size.y / 2.0, size.y / 2.0))
+			var y = _fits(cells, size, top, at, foot, turn)
+			if y != null and (best.is_empty() or at.y > best[0].y):
+				best = [at, turn, y]
+		if not best.is_empty():
+			_take(cells, size, best[0], foot, best[1])
+			_chassis.append(xform * Transform3D(Basis(Vector3.UP, best[1] + (PI if dice.randf() < 0.5 else 0.0)), Vector3(best[0].x, best[2], best[0].y)))
 	var tints := [Color8(220, 50, 40), Color8(40, 110, 220), Color8(240, 200, 40), Color8(60, 180, 90), Color8(230, 230, 230), Color8(240, 120, 30)]
 	if rng.randf() < 0.8:
 		put.call("wheels", Vector2(0.15, 0.15), tints[rng.randi() % tints.size()])
@@ -369,12 +397,29 @@ func finish() -> void:
 		add_child(mi)
 	_xforms.clear()
 	_colours.clear()
+	_show_chassis()
+
+
+func _show_chassis() -> void:
+	var model := Assets.scene("res://assets/models/vibe_tc_table.glb") if not _chassis.is_empty() else null
+	if model != null:
+		var mesh := (Assets.meshes(model)[0] as MeshInstance3D).mesh
+		for x in _chassis:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.transform = x
+			mi.material_override = _material
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = CHASSIS_RANGE
+			add_child(mi)
+		model.free()
+	_chassis.clear()
 
 
 func count() -> int:
 	var n := 0
 	for mi in get_children():
-		n += (mi as MultiMeshInstance3D).multimesh.instance_count
+		n += (mi as MultiMeshInstance3D).multimesh.instance_count if mi is MultiMeshInstance3D else 1
 	return n
 
 
