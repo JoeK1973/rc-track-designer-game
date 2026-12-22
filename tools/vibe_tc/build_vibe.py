@@ -1,0 +1,538 @@
+# Builds the Vibe TC chassis from its instruction manual's drawings.
+#   blender --background --python tools/vibe_tc/build_vibe.py -- <out folder> [glb] [render] [lines]
+# Millimetres while building: x forward (0 = middle of the wheelbase), y left,
+# z up from the top of the chassis plate. outlines.json holds the flat parts'
+# shapes, traced from the manual. See README.md for what is traced and what is
+# estimated.
+import bpy, sys, os, json, math
+from mathutils import Vector, Matrix, geometry
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["."]
+OUT = ARGS[0]
+PARTS = json.load(open(os.path.join(HERE, "outlines.json")))
+
+AXLE = 128.45          # half the wheelbase
+AXLE_Z = 23.6          # axle above the plate's top
+TYRE_R = 31.5
+GROUND = AXLE_Z - TYRE_R
+PLATE = 2.5
+KING_Y = 69.4          # outer lower ball
+BULK_R, BULK_F = 20.5 - 152.9, 283.9 - 152.9   # middle of each pair of housings
+DIFF_Z = 18.35
+LAY = (151.7 - 152.9, 21.7)                    # layshaft x, z
+MOTOR = (124.5 - 152.9, 17.6)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+MATS = {}
+def mat(name, col, rough=.5, metal=0., coat=0.):
+    m = bpy.data.materials.new(name);
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal; b.inputs["Coat Weight"].default_value = coat
+    m.diffuse_color = (*col, 1); MATS[name] = m
+mat("carbon", (.012, .012, .013), .4, 0, .15)
+mat("plastic", (.014, .014, .015), .55)
+mat("purple", (.27, .09, .45), .3, .9)
+mat("steel", (.55, .56, .58), .28, 1)
+mat("dark_steel", (.06, .06, .065), .35, .9)
+mat("foam", (.13, .13, .135), .95)
+mat("rubber", (.012, .012, .012), .45)
+mat("wheel", (.85, .85, .85), .35)
+mat("belt", (.02, .02, .02), .8)
+mat("spur", (.42, .43, .44), .5)
+mat("spring_front", (.03, .12, .6), .35, .3)
+mat("spring_rear", (.85, .28, .03), .35, .3)
+mat("battery", (.05, .055, .07), .4)
+mat("label", (.62, .66, .7), .5)
+mat("case", (.02, .02, .022), .42)
+mat("can", (.33, .33, .35), .3, .9)
+
+# ---------------------------------------------------------------- shapes
+class Part:
+    """collects geometry of one material"""
+    def __init__(s): s.v, s.f, s.smooth = [], [], []
+    def add(s, v, f, smooth=False, m=None):
+        o = len(s.v); s.v += [(m @ Vector(p)) if m else Vector(p) for p in v]
+        flip = m is not None and m.to_3x3().determinant() < 0
+        for q in f:
+            s.f.append([o + i for i in (reversed(q) if flip else q)]); s.smooth.append(smooth)
+
+GROUPS = {}
+CUR = ["chassis"]; XF = [Matrix.Identity(4)]
+def part(material): return GROUPS.setdefault((CUR[0], material), Part())
+def group(n): CUR[0] = n
+def T(x=0, y=0, z=0): return Matrix.Translation((x, y, z))
+def R(deg, axis): return Matrix.Rotation(math.radians(deg), 4, axis)
+MIRROR = Matrix.Scale(-1, 4, (0, 1, 0))
+class at:
+    """everything inside is moved by m"""
+    def __init__(s, m): s.m = m
+    def __enter__(s): XF.append(XF[-1] @ s.m)
+    def __exit__(s, *a): XF.pop()
+def both(fn, *a):
+    """the left side, and its mirror image on the right"""
+    fn(*a)
+    with at(MIRROR): fn(*a)
+def aim(p, q):
+    """turns +z to point from p to q, starting at p"""
+    d = Vector(q) - Vector(p)
+    return T(*p) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4(), d.length
+
+def area(c): return sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(c, c[1:] + c[:1])) / 2
+def prism(material, outer, holes, z0, z1, m=Matrix.Identity(4)):
+    """a flat outline with holes, made thick from z0 to z1"""
+    o = [tuple(p) for p in outer]; o = o if area(o) > 0 else o[::-1]
+    H = [[tuple(p) for p in h] for h in holes]; H = [h if area(h) < 0 else h[::-1] for h in H]
+    loops = [o] + H; flat = [p for l in loops for p in l]; n = len(flat)
+    tri = geometry.tessellate_polygon([[Vector((*p, 0)) for p in l] for l in loops]); f = []
+    for t in tri:
+        a, b, c = (flat[i] for i in t)
+        up = (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]) > 0
+        t = tuple(t) if up else tuple(reversed(t))
+        f.append([i + n for i in t]); f.append(list(reversed(t)))
+    k = 0
+    for l in loops:
+        for i in range(len(l)):
+            j = (i + 1) % len(l); f.append([k+i, k+j, k+j+n, k+i+n])
+        k += len(l)
+    part(material).add([(*p, z0) for p in flat] + [(*p, z1) for p in flat], f, False, XF[-1] @ m)
+def traced(material, name, z0, z1, m=Matrix.Identity(4)): prism(material, PARTS[name]["o"], PARTS[name]["h"], z0, z1, m)
+XZ = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))    # (a,b,h) -> x=a, z=b, y=-h
+YZ = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))     # (a,b,h) -> y=a, z=b, x=h
+
+def box(material, x0, x1, y0, y1, z0, z1, r=0., m=Matrix.Identity(4)):
+    if r:
+        c = []
+        for (cx, cy, a0) in ((x1-r, y1-r, 0), (x0+r, y1-r, 90), (x0+r, y0+r, 180), (x1-r, y0+r, 270)):
+            c += [(cx + r*math.cos(math.radians(a0+t)), cy + r*math.sin(math.radians(a0+t))) for t in (0, 30, 60, 90)]
+        return prism(material, c, [], z0, z1, m)
+    prism(material, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [], z0, z1, m)
+def lathe(material, prof, m=Matrix.Identity(4), n=24, smooth=True):
+    """(radius, height) points turned about z"""
+    v, f = [], []
+    # split at every corner so edges stay crisp
+    for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        if abs(r0-r1) + abs(z0-z1) < 1e-6: continue
+        o = len(v)
+        for r, z in ((r0, z0), (r1, z1)):
+            v += [(r*math.cos(2*math.pi*i/n), r*math.sin(2*math.pi*i/n), z) for i in range(n)]
+        for i in range(n):
+            j = (i+1) % n
+            if r0 < 1e-6: q = [o+i, o+n+j, o+n+i]
+            elif r1 < 1e-6: q = [o+i, o+j, o+n+i]
+            else: q = [o+i, o+j, o+n+j, o+n+i]
+            f.append(q)
+    part(material).add(v, f, smooth, XF[-1] @ m)
+def cyl(material, p, q, r, n=16, r2=None):
+    m, L = aim(p, q); r2 = r if r2 is None else r2
+    lathe(material, [(0, 0), (r, 0), (r2, L), (0, L)], m, n)
+def tube(material, p, q, r, ri, n=20):
+    m, L = aim(p, q); lathe(material, [(ri, 0), (r, 0), (r, L), (ri, L), (ri, 0)], m, n)
+def ball(material, c, r, n=14):
+    prof = [(r*math.sin(math.pi*i/8), -r*math.cos(math.pi*i/8)) for i in range(9)]; lathe(material, prof, T(*c), n)
+def hexbar(material, p, q, af, bore=0.):
+    m, L = aim(p, q); R0 = af/math.sqrt(3); c = [(R0*math.cos(math.pi*i/3), R0*math.sin(math.pi*i/3)) for i in range(6)]
+    h = [[(bore*math.cos(-math.pi*i/8), bore*math.sin(-math.pi*i/8)) for i in range(16)]] if bore else []
+    prism(material, c, h, 0, L, m)
+def sweep(material, pts, r, n=8, closed=False):
+    """round wire along points"""
+    P = [Vector(p) for p in pts]; v, f = [], []; up = None
+    for i, p in enumerate(P):
+        d = (P[min(i+1, len(P)-1)] - P[max(i-1, 0)]).normalized()
+        if up is None: up = d.orthogonal().normalized()
+        up = (up - d*up.dot(d)).normalized(); s = d.cross(up)
+        v += [p + (up*math.cos(2*math.pi*k/n) + s*math.sin(2*math.pi*k/n))*r for k in range(n)]
+        if i:
+            for k in range(n): f.append([(i-1)*n+k, (i-1)*n+(k+1) % n, i*n+(k+1) % n, i*n+k])
+    f.append(list(range(n))[::-1]); f.append([(len(P)-1)*n+k for k in range(n)])
+    part(material).add(v, f, True, XF[-1])
+def screw(p, d, length=8., head=2.77, material="dark_steel"):
+    """button head at p, pointing along d"""
+    p = Vector(p); d = Vector(d).normalized(); m, _ = aim(p, p - d)
+    lathe(material, [(1.0, .6), (1.0, 1.55), (1.7, 1.55), (2.4, 1.05), (head, .35), (head, 0), (1.45, 0), (1.45, -length), (0, -length)], m, 14)
+    lathe(material, [(0, .6), (1.0, .6)], m, 6, False)
+def nut(p, d, af=5.5, h=2.4, material="steel"):
+    p = Vector(p); hexbar(material, p, p + Vector(d).normalized()*h, af, 1.5)
+def stud(base, top, material="steel", r=2.4):
+    """ball stud: hex collar at base, ball at top"""
+    base, top = Vector(base), Vector(top); d = (top-base).normalized()
+    hexbar(material, base, base + d*1.6, 5.5); cyl(material, base + d*1.6, top, 1.3, 10); ball(material, top, r)
+def cup(p, along, material="plastic", r=3.7, body=3.4, L=14.):
+    """ball cup on a rod: socket at p, sleeve towards `along`"""
+    p, along = Vector(p), Vector(along); d = (along-p).normalized()
+    m, _ = aim(p, along); side = Vector((0, 0, 1)) - d*d.z
+    ax = side.normalized(); cyl(material, p - ax*2.6, p + ax*2.6, r, 16)
+    lathe(material, [(0, 2.6), (body*.8, 2.6), (body, 5), (body, L), (0, L)], m, 14)
+def rod(a, b, La=14., Lb=14.):
+    """adjustable link between two balls"""
+    a, b = Vector(a), Vector(b); d = (b-a).normalized(); cup(a, b, L=La); cup(b, a, L=Lb)
+    cyl("dark_steel", a + d*(La-1), b - d*(Lb-1), 1.5, 12); mid = (a + d*La + b - d*Lb)/2
+    hexbar("dark_steel", mid - d*2.6, mid + d*2.6, 4.6)
+def arc(cx, cy, r, a0, a1, n=8): return [(cx + r*math.cos(math.radians(a0+(a1-a0)*i/n)), cy + r*math.sin(math.radians(a0+(a1-a0)*i/n))) for i in range(n+1)]
+def circ(cx, cy, r, n=16): return arc(cx, cy, r, 0, 360*(n-1)/n, n-1)
+
+# ---------------------------------------------------------------- plate, deck
+def chassis():
+    group("chassis"); traced("carbon", "plate", -PLATE, 0)
+    group("top_deck"); traced("carbon", "deck", 29.05, 31.05)
+    for x in (41.0-152.9, 263.4-152.9):
+        for y in (12.15, -12.15): screw((x, y, 31.05), (0, 0, -1), 10)
+    screw((99.3-152.9, 3.3, 31.05), (0, 0, -1), 8)
+
+# ---------------------------------------------------------------- housings
+def housing(cx):
+    """one side's gearbox housing: the manual's flat side view, 7.3 mm thick"""
+    k = 1/3.122; u = lambda a, b: ((a-72)*k, b*k)
+    U = [(98.9, 90.7), (98.1, 60.7), (97.2, 53.5), (94.7, 47), (91, 41.3), (86, 36.8), (80.2, 33.7), (74, 32.2)]
+    leg = [(108, 0), (108, 15), (109, 21.3), (111.6, 27.2), (114.8, 31.4), (119, 35), (123.8, 37.7), (129.5, 38.9), (138.2, 38.9), (139.6, 40.5), (139.6, 90.7)]
+    half = [u(a, b) for a, b in leg + U]
+    o = [u(88, 0)] + half; o = o + [(-a, b) for a, b in reversed(o)]
+    prism("plastic", o + [], [], -16.3, -9.0, XZ)
+    with at(T(0, 0, 0)):
+        for s in (-1, 1):
+            for a in (13.7, 20.5):   # the four screw towers
+                cyl("plastic", (s*a, 12.4, 13), (s*a, 12.4, 29.05), 3.9, 14)
+            cyl("plastic", (s*20.5, 12.4, 19.7), (s*23.4, 12.4, 19.7), 1.9, 12)
+    # bearing in its adjuster ring, and the drive cup
+    with at(T(0, 0, DIFF_Z)):
+        tube("plastic", (0, 8.6, 0), (0, 16.6, 0), 9.3, 7.5, 28)
+        for i in range(26):
+            with at(R(i*360/26, 'Y')): box("plastic", -.7, .7, 14.6, 16.6, 9.1, 10.3)
+        tube("steel", (0, 10, 0), (0, 14, 0), 7.5, 5, 28)
+def cups(r=5.0):
+    y0, y1 = 9, 24.5
+    for s in (0, 180):
+        with at(R(s, 'Z')):
+            m = R(-90, 'X'); lathe("dark_steel", [(0, y0), (r, y0), (r, y1), (3.7, y1), (3.7, 15), (0, 15)], m, 24)
+def pulley(y, pd, teeth, fence, w=4.2, spokes=0):
+    """toothed belt pulley with fences, axis y"""
+    r = pd/2; c = []
+    for i in range(teeth):
+        a = 2*math.pi*i/teeth
+        for da, rr in ((-.28, r-.9), (-.2, r+.1), (.2, r+.1), (.28, r-.9)): c.append((rr*math.cos(a+da*2*math.pi/teeth), rr*math.sin(a+da*2*math.pi/teeth)))
+    H = [circ(0, 0, 5.1, 20)] if not spokes else [circ(0, 0, 5.1, 20)] + [
+        arc(0, 0, r-3, 360*i/spokes+7, 360*(i+1)/spokes-7, 5) + arc(0, 0, 7.6, 360*(i+1)/spokes-20, 360*i/spokes+20, 3) for i in range(spokes)]
+    prism("plastic", c, H, -y-w/2, -y+w/2, XZ)
+    for s in (-1, 1):
+        yy = -y + s*(w/2+.35); hs = [circ(0, 0, r-3, 32)] + [circ((r-.3)*math.cos(2*math.pi*(i+.5)/teeth), (r-.3)*math.sin(2*math.pi*(i+.5)/teeth), .55, 6) for i in range(teeth)] if not spokes else [circ(0, 0, r-2.6, 32)]
+        prism("plastic", circ(0, 0, fence, 44), hs, yy-.35, yy+.35, XZ)
+FRONT_BELT, REAR_BELT = -4.2, .8
+def gearbox():
+    for name, cx in (("rear_housing", BULK_R), ("front_housing", BULK_F)):
+        group(name)
+        with at(T(cx, 0, 0)): both(housing, cx)
+    group("rear_diff")
+    with at(T(BULK_R, 0, DIFF_Z)):
+        pulley(REAR_BELT, 34.4, 36, 18.3); cups()
+        cyl("plastic", (0, -6.4, 0), (0, 6.6, 0), 13.2, 36); tube("plastic", (0, -9.4, 0), (0, 9.4, 0), 7, 5, 28)
+        for i in range(4):
+            with at(R(45+90*i, 'Y')): cyl("plastic", (9.6, -7.6, 0), (9.6, 7.6, 0), 2.9, 14); cyl("dark_steel", (9.6, -7.7, 0), (9.6, -7.5, 0), 2.1, 6)
+    group("front_spool")
+    with at(T(BULK_F, 0, DIFF_Z)):
+        pulley(FRONT_BELT, 34.4, 36, 18.3, spokes=8); cups(); tube("plastic", (0, -9.4, 0), (0, 9.4, 0), 6.6, 5, 28)
+    group("layshaft")
+    with at(T(LAY[0], 0, LAY[1])):
+        pulley(FRONT_BELT, 21.0, 22, 12.0); pulley(REAR_BELT, 21.0, 22, 12.0)
+        cyl("steel", (0, -13.5, 0), (0, 10, 0), 2.4, 14); cyl("plastic", (0, -9.6, 0), (0, -6, 0), 12.6, 32)
+        # spur gear
+        n, r = 76, 19.2; c = []
+        for i in range(n):
+            a = 2*math.pi*i/n; p = 2*math.pi/n
+            for da, rr in ((-.27, r-1.15), (-.1, r), (.1, r), (.27, r-1.15)): c.append((rr*math.cos(a+da*p), rr*math.sin(a+da*p)))
+        hs = [circ(0, 0, 3.6)] + [circ(13.7*math.cos(math.radians(45*i)), 13.7*math.sin(math.radians(45*i)), 3.05, 18) for i in range(8)]
+        prism("spur", c, hs, 9.8, 13.2, XZ)
+        for i in range(3):
+            a = math.radians(120*i+20); screw((7.2*math.cos(a), -13.2, 7.2*math.sin(a)), (0, 1, 0), 5, 2.3)
+        nut((0, -13.4, 0), (0, -1, 0), 5, 1.6, "dark_steel")
+    group("belts")
+    belt((BULK_R, DIFF_Z), 17.2, (LAY[0], LAY[1]), 10.5, REAR_BELT); belt((LAY[0], LAY[1]), 10.5, (BULK_F, DIFF_Z), 17.2, FRONT_BELT)
+def belt(a, ra, b, rb, y):
+    """3 mm pitch toothed belt round two pulleys (a behind b)"""
+    a, b = Vector(a), Vector(b); d = b-a; L = d.length; t = d/L; n = Vector((-t.y, t.x)); s = (ra-rb)/L; c = math.sqrt(1-s*s)
+    up = n*c + t*s; dn = -n*c + t*s; path = []
+    a0 = math.atan2(up.y, up.x); a1 = math.atan2(dn.y, dn.x)
+    if a1 < a0: a1 += 2*math.pi
+    path += [(a.x+ra*math.cos(a0+(a1-a0)*i/40), a.y+ra*math.sin(a0+(a1-a0)*i/40)) for i in range(41)]
+    b0 = a1; b1 = a0 + 2*math.pi
+    path += [(b.x+rb*math.cos(b0+(b1-b0)*i/40), b.y+rb*math.sin(b0+(b1-b0)*i/40)) for i in range(41)]
+    P = [Vector(p) for p in path]; seg = [(P[(i+1) % len(P)]-P[i]).length for i in range(len(P))]; tot = sum(seg); N = round(tot/3.0)
+    BELTS.append((round(tot, 1), N)); q = []
+    for k in range(N*4):
+        x = tot*k/(N*4); i = 0
+        while x > seg[i]: x -= seg[i]; i += 1
+        e = (P[(i+1) % len(P)]-P[i]).normalized(); q.append((P[i]+e*x, Vector((-e.y, e.x)), k % 4))
+    out = [tuple(p - m*.75) for p, m, _ in q]; inn = [tuple(p + m*(.95 if k in (0, 1) else .05)) for p, m, k in q]
+    v = [(p[0], y-1.5, p[1]) for p in out] + [(p[0], y+1.5, p[1]) for p in out] + [(p[0], y-1.5, p[1]) for p in inn] + [(p[0], y+1.5, p[1]) for p in inn]; n = len(q); f = []
+    for i in range(n):
+        j = (i+1) % n; f += [[i, i+n, j+n, j], [i+2*n, j+2*n, j+3*n, i+3*n], [i, j, j+2*n, i+2*n], [i+n, i+3*n, j+3*n, j+n]]
+    part("belt").add(v, f, False, XF[-1])
+BELTS = []
+
+# ---------------------------------------------------------------- towers and mounts
+def tower_mounts():
+    group("shock_towers")
+    # the front and rear towers are the same shape in the manual
+    for x in (-4.3-152.9, 307.7-152.9):
+        traced("carbon", "ftow", x, x+3, T(0, 0, 15.75) @ YZ); s = 1 if x > 0 else -1; face = x+3 if x > 0 else x
+        for y in (12.25, -12.25): screw((face, y, 15.85), (-s, 0, 0), 10)
+def link_mount(cx, s):
+    """the raised blocks that carry the upper arms' inner balls"""
+    for dx in (-17.4, 14.9):
+        x = cx+dx; prism("plastic", arc(x, 19.3, 3.9, -90, 90) + arc(x, 11.7, 3.9, 90, 270), [], 29.05, 32.4)
+        stud((x, 19.3, 32.4), (x, 19.3, 36.8)); screw((x + (3.4 if dx < 0 else -1.3), 11.7, 32.4), (0, 0, -1))
+def mounts():
+    group("upper_mounts")
+    for cx in (BULK_R, BULK_F): both(link_mount, cx, 1)
+
+# ---------------------------------------------------------------- suspension
+def front_corner():
+    group("front_arms"); traced("carbon", "farm", 6.0, 9.0); K = (AXLE+1.6, KING_Y+.6)
+    for x in (263.9-152.9, 305.9-152.9): pivot(x, 12.2)
+    x, y = 293.1-152.9, 54.7; clamp(x, y, 1)
+    outer_socket(AXLE, K[1])
+    screw((255.6-152.9, 28., 11.2), (0, 0, -1), 9, 1.6)
+def rear_corner():
+    group("rear_arms"); traced("carbon", "rarm", 6.0, 9.0)
+    for x, y in ((-152.9, 13.3), (53.8-152.9, 10.6)): pivot(x, y)
+    clamp(-140.7, 61.5, -1); outer_socket(-AXLE-.2, KING_Y)
+def pivot(x, y):
+    lathe("plastic", [(3.0, 11.2), (3.9, 11.2), (3.9, 9), (5.2, 9), (5.2, 4.8), (3.0, 4.8)], T(x, y, 0), 20)
+    ball("steel", (x, y, 8), 2.75); hexbar("steel", (x, y, 0), (x, y, 3.6), 7); cyl("steel", (x, y, 3.6), (x, y, 7), 2, 12)
+def outer_socket(x, y):
+    lathe("plastic", [(3.2, 11.6), (4.6, 11.6), (6.3, 10.2), (6.3, 5.4), (4.8, 4.6), (3.2, 4.6)], T(x, y, 0), 24)
+    ball("steel", (x, y, 8.4), 3.2); screw((x, y, 4.4), (0, 0, 1), 9)
+def clamp(x, y, s):
+    """the block under each lower arm that carries the shock's bottom ball"""
+    box("plastic", x-3.1, x+3.1, y-6, y+6, 0.2, 6, 1.6)
+    for dy in (-3.2, 3.2): screw((x, y+dy, 9), (0, 0, -1), 8, 2.3)
+    stud((x+s*3.1, y-1.5, 3), (x+s*8.2, y-1.5, 3))
+def upper_arm(cx, w=1):
+    """moulded upper wishbone: plan view p11 of the manual, 1.84 page units per mm"""
+    group("upper_arms"); Z = 35.2
+    xr, xf = cx-17.4, cx+14.9; k = 1/1.84; f = lambda a, b: (xr - (b+450)*k, 19.3+(a-456)*k)   # page (across, down) -> car
+    o = [(461, -454.5), (464, -451), (489, -466), (508, -482), (510, -484), (510, -497), (507, -498), (464, -512), (461, -506.5), (456, -503), (456, -457.5)]
+    h = [(464.5, -467), (467, -466), (483, -477), (485, -481), (485, -492), (467, -499.5), (464.5, -498)]
+    prism("plastic", [f(*p) for p in o], [[f(*p) for p in h]], Z-1.0, Z+2.0)
+    for x in (xr, xf):
+        lathe("plastic", [(2.2, 38.4), (3.9, 38.4), (3.95, 34), (2.2, 34)], T(x, 19.3, 0), 20); ball("steel", (x, 19.3, 36.6), 2.6)
+    xo = xr + 40*k; a = Vector((xo, 19.3+30*k, 36.4)); b = Vector((xo, KING_Y-1.6, 40.6)); d = (b-a).normalized()
+    m, _ = aim(a - d*2, b); lathe("plastic", [(0, 0), (3.7, 0), (4.2, 12), (4.35, 15.5), (0, 15.5)], m, 18)
+    e = a + d*13.4; cyl("steel", e, b - d*8, 1.6, 12); hexbar("steel", e + d*1.4, e + d*4.2, 4.4)
+    cup(b, a, L=15.4, r=4.1, body=3.7); cyl("steel", b, b - Vector((0, 0, 5.5)), 1.5, 10)
+    cyl("plastic", b - Vector((0, 0, 5.6)), b - Vector((0, 0, 3.2)), 3, 14)
+def hub(front):
+    """upright with its bearings, wheel hex, axle and driveshaft; drawn at the axle's centre"""
+    s = -1 if front else 1
+    lathe("plastic", [(5, -7.5), (7.6, -7.5), (7.9, -3), (7.9, 6.5), (7.2, 7.6), (5, 7.6)], R(-90, 'X'), 28)
+    cyl("plastic", (0, -.8, 6), (0, -.8, 13.4), 4.0, 18, 3.6); cyl("plastic", (0, 0, -6), (0, 0, -11.6), 3.8, 18)
+    pad = 1.1 if front else 4.6
+    for sx in (-1, 1): box("plastic", sx*5.6-.8, sx*5.6+.8, -5.5, 6.8, -9.6, 9.6)
+    prism("plastic", arc(s*9.2, 2.8+4, 3.6, 0, 180) + arc(s*9.2, 2.8-4, 3.6, 180, 360), [], pad-7.6, pad)
+    tube("steel", (0, 7.0, 0), (0, 7.8, 0), 5, 3, 24); tube("steel", (0, -8, 0), (0, -7.4, 0), 5, 3, 24)
+    cyl("steel", (0, 7.8, 0), (0, 8.4, 0), 4.6, 20); hexbar("plastic", (0, 8.4, 0), (0, 12.6, 0), 12, 2.6); cyl("steel", (0, 8, 0), (0, 21.8, 0), 1.95, 14)
+    cyl("dark_steel", (0, -13.5, 0), (0, -7.5, 0), 4.2, 20)
+def corner(front):
+    x = AXLE if front else -AXLE; s = 1 if front else -1; name = "front" if front else "rear"
+    toe = 0. if front else 2.4; camber = 1.5 if front else 1.2
+    with at(T(x, KING_Y, AXLE_Z) @ R(toe, 'Z') @ R(camber, 'X')):
+        group(name+"_hubs"); hub(front)
+        z = 1.1 if front else 4.6; q = Matrix(((-1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))) @ MIRROR if front else MIRROR
+        # steering plates: the manual prints both of them full size
+        m = T(-9.2 if front else 9.2, 2.8, 0) @ q
+        traced("carbon", "fsteer" if front else "rsteer", z, z+2, m)
+        for dy in (-4, 4): screw((-9.2 if front else 9.2, 2.8+dy, z+2), (0, 0, -1))
+        e = m @ Vector((19.5, -9.61, 0)) if front else m @ Vector((13.25, 10.25, 0))
+        nut((e.x, e.y, z+2), (0, 0, 1)); cyl("plastic", (e.x, e.y, z-3), (e.x, e.y, z), 3, 14); stud((e.x, e.y, z-3), (e.x, e.y, z-7.4)); cyl("steel", (e.x, e.y, z+2), (e.x, e.y, z+5.4), 1.4, 10)
+        group("wheels"); wheel()
+    # driveshaft from the cup to the hub, with its cross pin
+    group(name+"_driveshafts"); cx = BULK_F if front else BULK_R
+    a, b = Vector((cx, 20.5, DIFF_Z)), Vector((x, KING_Y-10, AXLE_Z)); d = (b-a).normalized()
+    ball("steel", a, 3.4); cyl("steel", a - Vector((4.8, 0, 0)), a + Vector((4.8, 0, 0)), 1.0, 10); cyl("steel", a, b, 1.75, 14); lathe("dark_steel", [(0, 0), (3, 0), (4.3, 3), (4.3, 9), (0, 9)], aim(b - d*6, b)[0], 20)
+    return
+def wheel():
+    """foam-free rubber tyre on a dish wheel; the wheel's own middle is 12.6 mm outside the hub's"""
+    m = T(0, 12.6, 0) @ R(-90, 'X'); r, w = TYRE_R, 13.0; ri = 26.3
+    lathe("rubber", [(ri, -w+.5), (ri+1.2, -w), (r-3.2, -w+.4), (r-1.2, -w+1.6), (r-.3, -w+3.6), (r, -w+7), (r, w-7), (r-.3, w-3.6), (r-1.2, w-1.6), (r-3.2, w-.4), (ri+1.2, w), (ri, w-.5)], m, 56)
+    lathe("wheel", [(ri, w-.5), (ri-.4, w-.2), (24.6, w-.6), (17, w-1.2), (9, w-2.6), (6.3, w-3.2), (6.0, w-6.4), (2, w-6.4)], m, 56)
+    lathe("wheel", [(2, w-8), (8, w-8), (8, w-9.6), (10, w-4.6), (24.2, w-2.6), (24.6, -w+1), (ri, -w+.4)], m, 56)
+    for i in range(6):
+        with at(m @ R(60*i, 'Z')): box("wheel", 7, 24.6, -.8, .8, w-9, w-2.6)
+    a = T(0, 12.6 + w - 6.4, 0) @ R(-90, 'X'); lathe("steel", [(4.4, 0), (4.4, .9), (3.4, 1.1), (3.4, 4.2), (2, 4.4)], a, 6, False)
+def shock(top, bottom, spring):
+    group("shocks"); m, L = aim(bottom, top); P = lambda mat_, prof, n=24: lathe(mat_, prof, m, n)
+    side = Vector((1, 0, 0)); b, t = Vector(bottom), Vector(top)
+    cyl("plastic", b - side*2.2, b + side*2.2, 3.5, 16); P("plastic", [(0, 1.5), (2.7, 1.5), (2.7, 9), (0, 9)], 14)
+    P("steel", [(1.5, 8), (1.5, L-22)], 12)
+    P("plastic", [(1.6, 9), (6, 9), (8.6, 10.4), (8.6, 11.6), (1.6, 11.6)])                       # spring seat
+    P("plastic", [(1.6, L-25.6), (5, L-25.6), (5.2, L-22.4), (6.6, L-22.2), (6.6, L-9.2), (7.1, L-9), (7.1, L-8)])   # body
+    for i in range(9): P("plastic", [(6.6, L-21.6+i*1.1), (7.0, L-21.2+i*1.1), (6.6, L-20.8+i*1.1)])
+    P("purple", [(6.8, L-15.6), (8.7, L-15.6), (8.9, L-15.2), (8.9, L-13), (8.7, L-12.6), (6.8, L-12.6)], 40)        # spring adjuster
+    c = [((7.7 if i % 2 else 7.2)*math.cos(math.radians(12*i)), (7.7 if i % 2 else 7.2)*math.sin(math.radians(12*i))) for i in range(30)]
+    prism("plastic", c, [], L-9, L-4.6, m); P("plastic", [(0, L-3.4), (4, L-3.4), (7.0, L-4.6)])
+    prism("plastic", arc(0, 0, 4.1, 0, 180) + [(-4.1, -5), (4.1, -5)], [circ(0, 0, 2.4)], -2.4, 2.4, T(*t) @ (m.to_3x3().to_4x4()) @ Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
+    ball("steel", t, 2.75); n = 5.2; N = 110; z0, z1 = 12.2, L-16.2; pts = []
+    for i in range(N+1):
+        a = 2*math.pi*n*i/N; f = min(1, max(0, (i/N*n-.75)/(n-1.5))); pts.append(m @ Vector((7.5*math.cos(a), 7.5*math.sin(a), z0+(z1-z0)*f + .5*math.sin(0))))
+    sweep(spring, pts, .62, 7)
+def shocks():
+    for s, x in ((1, 300.5-152.9), (-1, 5.6-152.9)):
+        ty = 33.6 if s > 0 else 35.6; top = (x, ty, 41.0); low = (301.3-152.9, 53.2, 3) if s > 0 else (-140.7-8.2, 60, 3); both(shock, top, low, "spring_front" if s > 0 else "spring_rear")
+        face = 310.7-152.9 if s > 0 else -4.3-152.9; group("shock_towers")
+        for y in (ty, -ty): screw((face, y, 41), (-s, 0, 0), 9); cyl("plastic", (face-s*3, y, 41), (x+s*2.4, y, 41), 2.6, 12)
+
+# ---------------------------------------------------------------- steering
+POST = 227.3-152.9
+def bell():
+    lathe("plastic", [(2.2, 21), (4, 21), (5.6, 20.4), (5.6, 13.4), (4, 13), (2.2, 13)], T(POST, 12.0, 0), 24)
+    tube("steel", (POST, 12, 20.6), (POST, 12, 21.2), 4, 2, 20); hexbar("dark_steel", (POST, 12, 2.4), (POST, 12, 13), 5.5); screw((POST, 12, 21.2), (0, 0, -1), 6)
+    prism("plastic", arc(POST, 12, 4.4, 60, 300) + arc(POST+21.9, 12, 3.3, -90, 90), [circ(POST+21.9, 12, 1.5, 10)], 13.2, 17)
+def steering():
+    group("steering"); both(bell)
+    m = T(POST+21.9, 0, 0); traced("carbon", "link", 17.4, 19.9, m)
+    for y in (12.05, -12.05): screw((POST+21.9, y, 19.9), (0, 0, -1), 8)
+    hs = sorted(PARTS["link"]["h"], key=lambda h: max(p[0] for p in h) - min(p[0] for p in h))[:3]; c = [(sum(p[0] for p in h)/len(h), sum(p[1] for p in h)/len(h)) for h in hs]
+    c.sort(); (dx, dy), t1, t2 = c[0], *sorted(c[1:], key=lambda p: p[1])
+    stud((POST+21.9+dx, dy, 19.9), (POST+21.9+dx, dy, 25.6)); draglink = Vector((POST+21.9+dx, dy, 25.6))
+    inner = []
+    for a, b in (t1, t2): p = (POST+21.9+a, b); nut((*p, 19.9), (0, 0, 1)); stud((*p, 17.4), (*p, 13)); inner.append(Vector((*p, 13)))
+    # servo and its carbon mount
+    group("servo"); traced("carbon", "servo", 0.2, 2.4)
+    for y in (52.5, 4.4): prism("plastic", [(-3, 2.4), (3, 2.4), (3, 14.5)] + arc(0, 14.5, 3, 0, 180) + [(-3, 14.5)], [circ(0, 14.5, 1.5, 10)], -2.6, 2.6, T(205.7-152.9, y, 0) @ YZ); screw((205.7-152.9+5.2, y, 14.5), (-1, 0, 0), 7)
+    X = 205.7-152.9; box("case", X-15, X+15, 8.4, 48.6, 3, 23, .8); box("case", X+2.8, X+5.2, 1.6, 55.4, 3.6, 22.4, .6)
+    X += 8; sy = 38.4; cyl("case", (X+7, sy, 13), (X+9, sy, 13), 6, 24); cyl("plastic", (X+9, sy, 13), (X+14, sy, 13), 4.6, 24)
+    prism("plastic", arc(sy, 13, 4.4, 180, 360) + arc(sy, 30, 4.6, 0, 180), [circ(sy+a, 30+b, 1.35, 10) for a, b in ((0, 0), (2.8, 1.4), (-2.8, 1.4), (1.8, -2.9), (-1.8, -2.9))], X+11, X+14.6, YZ)
+    screw((X+14.6, sy, 13), (-1, 0, 0), 5); hb = Vector((X+19, sy, 30)); stud((X+14.6, sy, 30), hb); group("steering"); rod(hb, draglink, 9.5, 9.5)
+    for s, i in ((1, inner[1]), (-1, inner[0])): rod(i, Vector((HUB_BALLS[True].x, s*HUB_BALLS[True].y, HUB_BALLS[True].z)), 13, 13)
+    group("rear_links")
+    for s in (1, -1): p = Vector((50.6-152.9, s*12.4, 15.6)); stud((42.2-152.9, s*12.4, 15.6), p); rod(p, Vector((HUB_BALLS[False].x, s*HUB_BALLS[False].y, HUB_BALLS[False].z)), 14, 14)
+HUB_BALLS = {}
+for fr in (True, False):
+    x = AXLE if fr else -AXLE; M = T(x, KING_Y, AXLE_Z) @ R(0 if fr else 2.4, 'Z') @ R(1.5 if fr else 1.2, 'X')
+    HUB_BALLS[fr] = M @ (Vector((-9.2-19.5, 2.8-9.61, -6.3)) if fr else Vector((9.2+13.25, 2.8-10.25, -2.8)))
+
+# ---------------------------------------------------------------- motor, electronics
+def power():
+    group("motor_mount"); mx, mz = MOTOR; lx, lz = LAY; y = .6
+    o = [(mx-24, 0), (mx+46, 0), (mx+46, 6.5), (mx+41, 8), (lx+8.4, 13)] + arc(lx, lz, 6.4, -20, 175, 8) + [(mx+20.4, 13.5)] + arc(mx, mz, 20.4, -20, -188, 12) + [(mx-20.6, 29.05), (mx-27.4, 29.05), (mx-27.6, 20), (mx-25, 11)]
+    hs = [arc(mx-9.5, 3.6, 1.5, 90, 270, 4) + arc(mx-3.5, 3.6, 1.5, -90, 90, 4), arc(mx+4, 3.6, 1.5, 90, 270, 4) + arc(mx+10, 3.6, 1.5, -90, 90, 4), circ(mx+36, 6, 0.1, 3)]
+    prism("purple", o, hs[:2], -y-4.4, -y, XZ)
+    # layshaft strut
+    a, b, c = (lx, lz), (lx-9, 5), (lx+12.5, 5); y2 = 8.6
+    prism("purple", arc(*a, 4.6, 20, 160, 6) + arc(*b, 4.6, 160, 270, 5) + arc(*c, 4.6, 270, 380, 5), [[(lx, lz-7.4), (lx-5, 7.4), (lx+7, 7.4)][::-1]], -y2-3.4, -y2, XZ)
+    for p in (b, c): cyl("purple", (p[0], y+4, p[1]), (p[0], y2, p[1]), 3, 14); screw((p[0], y2+3.4, p[1]), (0, -1, 0), 8)
+    cyl("steel", (lx, y, lz), (lx, y2, lz), 2.4, 14); screw((lx, y2+3.4, lz), (0, -1, 0), 6)
+    group("motor")
+    with at(T(mx, 12.4, mz)):
+        lathe("case", [(3.4, -.1), (15, -.1), (17.4, .8), (17.9, 2.4), (17.9, 11), (17.5, 11.4)], R(-90, 'X'), 40)
+        lathe("can", [(17.6, 11.4), (17.6, 34)], R(-90, 'X'), 40); lathe("case", [(17.9, 34), (17.9, 42.4), (15.5, 44.4), (6.2, 44.4), (6.2, 45.8), (0, 45.8)], R(-90, 'X'), 40)
+        cyl("steel", (0, -27, 0), (0, 0, 0), 1.6, 12)
+        for i in (0, 1, 2):
+            with at(R(-38+38*i-20, 'Y')): box("steel", -3, 3, 45, 49, 11, 12.2)
+        box("case", -9, 9, 9, 31, 16.4, 18.8, 1.5)
+        r, n = 9.3, 36; c = []
+        for i in range(n):
+            q = 2*math.pi*i/n; p = 2*math.pi/n
+            for da, rr in ((-.27, r-1.1), (-.1, r), (.1, r), (.27, r-1.1)): c.append((rr*math.cos(q+da*p), rr*math.sin(q+da*p)))
+        prism("steel", c, [circ(0, 0, 1.6, 12)], 22.2, 26.4, XZ); cyl("steel", (0, -22.2, 0), (0, -17, 0), 4.2, 18)
+    group("esc"); x0, x1, y0, y1 = 157.5-152.9, 188.5-152.9, 15.5, 42.5
+    box("case", x0, x1, y0-.5, y1, .4, 17, 1.4); fx, fy = (x0+x1)/2, (y0+y1)/2
+    prism("case", [(fx-12.5, fy-12.5), (fx+12.5, fy-12.5), (fx+12.5, fy+12.5), (fx-12.5, fy+12.5)], [circ(fx, fy, 11.4, 30)], 17, 27)
+    cyl("case", (fx, fy, 17.4), (fx, fy, 26), 4.6, 20)
+    for i in range(7):
+        with at(T(fx, fy, 21.6) @ R(360*i/7, 'Z') @ R(32, 'X')): box("case", 4, 11, -2.6, 2.6, -.35, .35)
+    group("receiver"); box("case", 62-152.9, 92-152.9, 22, 43, .4, 11.5, 1); box("label", 65-152.9, 89-152.9, 25, 40, 11.5, 11.6)
+    p = (58-152.9, 24); cyl("plastic", (*p, 0), (*p, 5), 3.2, 16); cyl("plastic", (*p, 5), (*p, 26), 1.35, 12)
+def lipo():
+    group("battery"); x0, x1, y0, y1 = 100.4-152.9, 196.6-152.9, -61, -14.6
+    box("battery", x0, x1, y0, y1, .3, 23, 2.2); box("label", x0+9, x1-14, y0+5, y1-5, 23, 23.08)
+    for y in (-53, -45.5, -30, -22.5): cyl("steel", (x1-6, y, 22.9), (x1-6, y, 23.15), 2.1, 18)
+    group("battery_mounts")
+    for s, px, hook in ((1, 203-152.9, x1), (-1, 94-152.9, x0)):
+        y = -36.7; cyl("plastic", (px, y, 0), (px, y, 24), 3.4, 20); screw((px, y, 27), (0, 0, -1), 6)
+        prism("plastic", arc(px, y, 3.6, -90 if s > 0 else 90, 90 if s > 0 else 270, 6) + ([(px-9, y+3), (px-9, y-3)] if s > 0 else [(px+9, y-3), (px+9, y+3)]), [], 24, 27)
+        q = [(px-3.4, y+7), (px+3.4, y+7), (px+3.4, y-30), (px+1, y-31.5), (hook+s*-7, y-31.5), (hook+s*-7, y-27.2), (px-3.4*s, y-27.2)] if s > 0 else [(px+3.4, y+7), (px-3.4, y+7), (px-3.4, y-30), (px-1, y-31.5), (hook+7, y-31.5), (hook+7, y-27.2), (px+3.4, y-27.2)]
+        q[0] = (px-s*2.9, y+7); q[6] = (px-s*2.9, y-24.6); prism("plastic", q, [], .3, 5)
+    for x in (118-152.9, 185-152.9): box("plastic", x-10.5, x+10.5, -14.3, -7.4, 0, 4.4, .8); cyl("label", (x, -10.8, 4.4), (x, -10.8, 4.5), 1.5, 10)
+
+# ---------------------------------------------------------------- bumper, body posts
+def post(x, y, z0, z1):
+    cyl("plastic", (x, y, z0), (x, y, z1), 2.95, 18); n = int((z1-z0-6)/4.2)
+    for i in range(n): cyl("dark_steel", (x+2.7, y, z1-4-4.2*i), (x+3.0, y, z1-4-4.2*i), .75, 8)
+    h = z1-9; prism("plastic", arc(x, y+2.6, 5.4, 0, 180) + arc(x, y-2.6, 5.4, 180, 360), [arc(x, y+2.2, 3.3, 0, 180, 6) + arc(x, y-2.2, 3.3, 180, 360, 6)], h, h+1.7)
+def bumper():
+    group("bumper"); bx = 332.4-152.9; m = T(bx, 0, 0); traced("foam", "foam", 2, 14.2, m)
+    # the upper brace: half of it traced by eye from the manual's plan view, mirrored
+    k = 1/1.523; f = lambda a, b: ((a-161.2)*k, (b-275.8)*k)
+    half = [(166.8, 275.8), (168, 290), (172, 306), (177.5, 322), (178, 331), (174, 338), (167, 340), (157, 337), (150, 335), (147, 331), (146.8, 326), (149, 321), (148.5, 316), (141, 303), (138, 303.5), (134.5, 301), (133.2, 297), (134.5, 293), (138.5, 291.5), (138.5, 275.8)]
+    h1 = [f(*p) for p in half]; o = h1 + [(a, -b) for a, b in reversed(h1[1:-1])]
+    win = [[f(*p) for p in q] for q in ([(144, 298), (147, 300), (156, 320), (160, 321), (163, 318), (157, 293), (152, 291)],)]; win.append([(a, -b) for a, b in reversed(win[0])]); win.append([f(*p) for p in ((143, 265), (143, 286), (146, 289), (153, 285), (153, 263), (146, 261.5))])
+    prism("plastic", o, win, 14.8, 18.2, m)
+    traced("carbon", "strap", 0, 2, T(bx-14.9, 0, 18.6)); pl = [(-6, -45), (0, -57), (8, -57), (14, -42), (17, 0), (14, 42), (8, 57), (0, 57), (-6, 45), (-10, 22), (-17, 18), (-17, -18), (-10, -22)]
+    prism("plastic", pl, [], 0.1, 2, m)
+    for y in (13.0, -13.0): cyl("plastic", (bx-14.9, y, 0), (bx-14.9, y, 18.6), 3.4, 18); screw((bx-14.9, y, 20.6), (0, 0, -1), 10)
+    group("body_posts")
+    for y in (35, -35):
+        cyl("plastic", (bx, y, 18.2), (bx, y, 28.5), 4.8, 24, 4.4); box("plastic", bx-7.4, bx-2, y-2.6, y+2.6, 18.2, 27.5); post(bx, y, 28, 54)
+        x = 5-152.9; cyl("plastic", (x-6.3, y*59.1/35, 37.9), (x+4, y*59.1/35, 37.9), 3.3, 18); prism("plastic", [(y*59.1/35-3.6, 37.9), (y*59.1/35+3.6, 37.9), (y*59.1/35+3, 48), (y*59.1/35-3, 48)], [], x-6.3, x-1, YZ); post(x, y*59.1/35, 38, 73.5)
+        cyl("plastic", (x-6.3, y*59.1/35, 45.2), (x-9, y*59.1/35, 45.2), 2.6, 14); screw((-4.3-152.9, y*59.1/35, 37.9), (1, 0, 0), 8)
+def antiroll():
+    group("antiroll_bars")
+    for s, cx, r in ((1, 314.5-152.9, .6), (-1, -8-152.9, .65)):
+        ax = 293.1-152.9+4 if s > 0 else -140.7-4; pts = [(cx, y, 9.4) for y in (-20, 20)]
+        P = [(ax-s*1, -46, 9.8), (cx-s*3, -26, 9.6), (cx, -21, 9.4), (cx, 21, 9.4), (cx-s*3, 26, 9.6), (ax-s*1, 46, 9.8)]; sweep("steel", P, r, 8)
+        for y in (46, -46): cyl("plastic", (ax-s*1, y, 8.4), (ax-s*1, y, 11.4), 2.1, 12)
+
+chassis(); gearbox(); tower_mounts(); mounts()
+both(front_corner); both(rear_corner); both(upper_arm, BULK_R); both(upper_arm, BULK_F)
+both(corner, True); both(corner, False); shocks(); steering(); power(); lipo(); bumper(); antiroll()
+
+# ---------------------------------------------------------------- make the objects
+root = bpy.data.objects.new("vibe_tc", None); scene.collection.objects.link(root)
+tris = {}
+for (g, m), p in GROUPS.items():
+    me = bpy.data.meshes.new(g+"_"+m); me.from_pydata([(v.x*.001, v.y*.001, (v.z-GROUND)*.001) for v in p.v], [], p.f)
+    me.materials.append(MATS[m]); me.validate(); me.update()
+    import bmesh; b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-6); b.to_mesh(me); b.free(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(32))
+    o = bpy.data.objects.new(g+"_"+m, me); scene.collection.objects.link(o); o.parent = root
+    tris[g] = tris.get(g, 0) + sum(len(f)-2 for f in p.f)
+print("BELTS (length mm, teeth):", BELTS); print("TRIANGLES", sum(tris.values()), sorted(tris.items(), key=lambda t: -t[1])[:12])
+xs = [v for p in GROUPS.values() for v in p.v]; print("SIZE", [round(max(v[i] for v in xs)-min(v[i] for v in xs), 1) for i in range(3)])
+
+if "lines" in ARGS:   # sharp edges, to lay over the manual's own drawings
+    import bmesh, numpy as np
+    out = []
+    for o in scene.objects:
+        if o.type != 'MESH': continue
+        b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-6)
+        for e in b.edges:
+            if len(e.link_faces) != 2 or e.calc_face_angle(0) > .6: out.append([*(e.verts[0].co*1000), *(e.verts[1].co*1000)])
+        b.free()
+    a = np.array(out); a[:, [2, 5]] += GROUND; np.save(os.path.join(OUT, "lines.npy"), a)
+if "glb" in ARGS:
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "vibe_tc.glb"), export_format='GLB', export_apply=True)
+if "render" in ARGS:
+    w = bpy.data.worlds.new("w"); scene.world = w; w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .55
+    bpy.ops.mesh.primitive_plane_add(size=6); fl = bpy.context.object; mat("floor", (.8, .8, .8), .6); fl.data.materials.append(MATS["floor"])
+    for loc, e, s in (((.5, -.6, .9), 14, .7), ((-.7, .5, .8), 9, .8), ((.2, .9, .5), 6, .5)):
+        l = bpy.data.lights.new("a", 'AREA'); l.energy = e; l.size = s; o = bpy.data.objects.new("a", l); o.location = loc; o.rotation_euler = (Vector((0, 0, 0))-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); scene.collection.objects.link(o)
+    c = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", c); scene.collection.objects.link(co); scene.camera = co
+    scene.render.engine = 'CYCLES'; scene.cycles.samples = 48; scene.cycles.use_denoising = True; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = -.25
+    try:
+        pr = bpy.context.preferences.addons['cycles'].preferences
+        for k in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
+            try: pr.compute_device_type = k; pr.get_devices()
+            except Exception: continue
+            if any(d.type == k for d in pr.devices):
+                for d in pr.devices: d.use = d.type == k
+                scene.cycles.device = 'GPU'; print("rendering on", k); break
+    except Exception as ex: print("CPU render", ex)
+    scene.render.resolution_x, scene.render.resolution_y = 1500, 900
+    wheels = [o for o in scene.objects if o.name.startswith("wheels")]
+    for name, pos, tgt, lens, show in (("cover", (.62, .43, .2), (.02, 0, .025), 60, 1), ("open", (.36, -.42, .4), (.0, 0, .02), 50, 0), ("rear", (-.5, .4, .3), (0, 0, .02), 55, 1), ("top", (.0001, 0, 1.0), (0, 0, .0), 82, 0), ("front_close", (.36, .22, .16), (.12, .01, .03), 60, 0), ("mid_close", (.06, .34, .2), (-.01, 0, .02), 60, 0)):
+        if len([a for a in ARGS if a.startswith("view=")]) and "view="+name not in ARGS: continue
+        for o in wheels: o.hide_render = not show
+        co.location = pos; d = Vector(tgt)-Vector(pos); co.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); c.lens = lens
+        scene.render.filepath = os.path.join(OUT, "r_"+name+".png"); bpy.ops.render.render(write_still=True)
