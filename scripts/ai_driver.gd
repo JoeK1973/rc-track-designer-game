@@ -222,6 +222,26 @@ class RacingLine:
 		ok = points.size() > 20
 		return ok
 
+	## The line worked out beforehand (tools/make_racing_lines.gd): a long lap
+	## takes this 15 s or more. False if there's none, or if it was made for
+	## another field or start line than these.
+	func load_ready(file: String, field, b) -> bool:
+		ok = false
+		if not b.has_start_line or not FileAccess.file_exists(file):
+			return false
+		var data = JSON.parse_string(FileAccess.get_file_as_string(file))
+		if not (data is Dictionary) or int(data.get("made_for", 0)) != made_for(field, b):
+			return false
+		points = PackedVector2Array()
+		for p in data.points:
+			points.append(Vector2(p[0], p[1]))
+		_measure()
+		ok = points.size() > 20
+		return ok
+
+	static func made_for(field, b) -> int:
+		return hash([hash(field.grid), "%.3f %.3f %.3f %.3f %.3f %.3f" % [b.line_ax, b.line_ay, b.line_bx, b.line_by, b.line_dx, b.line_dy]])
+
 	## Lap time (s) round a closed line of points for a car that corners at
 	## grip_g, brakes at BRAKE and pulls like a club car: the speed plan's
 	## forward (power) and backward (braking) passes.

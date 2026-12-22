@@ -247,7 +247,20 @@ func _triangle(world: PackedVector3Array, ia: int, ib: int, ic: int, top: Packed
 		probes.append_array([Vector2(0.02, 0.02), Vector2(0.98, 0.02), Vector2(0.02, 0.98), Vector2(0.98, 0.98)])
 	var hit := false
 	for j in range(y0, y1 + 1):
-		for i in range(x0, x1 + 1):
+		# only the squares the triangle reaches in this row (long thin ones
+		# across the whole track took minutes)
+		var lo := INF
+		var hi := -INF
+		for e: Array in [[a, b], [b, c], [c, a]]:
+			var p: Vector3 = e[0]
+			var r: Vector3 = e[1]
+			if maxf(p.z, r.z) < j * CELL or minf(p.z, r.z) > (j + 1) * CELL:
+				continue
+			for z: float in [clampf(p.z, j * CELL, (j + 1) * CELL), clampf(r.z, j * CELL, (j + 1) * CELL)]:
+				var x := lerpf(p.x, r.x, (z - p.z) / (r.z - p.z)) if absf(r.z - p.z) > 1e-6 else p.x
+				lo = minf(lo, minf(x, x if absf(r.z - p.z) > 1e-6 else r.x))
+				hi = maxf(hi, maxf(x, x if absf(r.z - p.z) > 1e-6 else r.x))
+		for i: int in range(maxi(x0, int(floor(lo / CELL)) - 1), mini(x1, int(floor(hi / CELL)) + 1) + 1) if lo <= hi else []:
 			for q: Vector2 in probes:
 				var px := (i + q.x) * CELL
 				var py := (j + q.y) * CELL

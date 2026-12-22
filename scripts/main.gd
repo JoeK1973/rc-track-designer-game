@@ -2055,7 +2055,8 @@ func _build_outdoor_world(track: Dictionary) -> void:
 func _build_outdoor_line(b) -> void:
 	var line := Ai.RacingLine.new()
 	var t0 := Time.get_ticks_msec()
-	line.build(field, b)
+	if not line.load_ready(outdoor.dir.path_join("racing_line.json"), field, b):
+		line.build(field, b)
 	if line.ok:
 		line.set_terrain(outdoor.terrain)
 	print("Racing line: %s, %d points in %d ms" % ["ok" if line.ok else "none", line.points.size(), Time.get_ticks_msec() - t0])
