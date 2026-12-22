@@ -1,7 +1,7 @@
-# Builds the Vibe TC chassis from its instruction manual's drawings.
-#   blender --background --python tools/vibe_tc/build_vibe.py -- <out folder> [glb] [render] [lines] [level=car|table]
-# level=car and level=table make the game's two lighter ones (vibe_tc_car.glb,
-# vibe_tc_table.glb): fewer sides, no threads or teeth, colours on the corners.
+# Builds the 4WD TC chassis from its instruction manual's drawings.
+#   blender --background --python tools/4wd_tc/build_4wd_tc.py -- <out folder> [glb] [render] [lines] [level=car|table]
+# level=car and level=table make the game's two lighter ones (4wd_tc_car.glb,
+# 4wd_tc_table.glb): fewer sides, no threads or teeth, colours on the corners.
 # Millimetres while building: x forward (0 = middle of the wheelbase), y left,
 # z up from the top of the chassis plate. outlines.json holds the flat parts'
 # shapes, traced from the manual. See README.md for what is traced and what is
@@ -555,13 +555,13 @@ if TABLE:
     group("stand"); box("foam", -75, 75, -36, 36, -PLATE-STAND, -PLATE-STAND+8); box("foam", -55, 55, -24, 24, -PLATE-STAND+8, -PLATE)
 
 # ---------------------------------------------------------------- make the objects
-root = bpy.data.objects.new("vibe_tc", None); scene.collection.objects.link(root)
+root = bpy.data.objects.new("4wd_tc", None); scene.collection.objects.link(root)
 tris = {}
 if LITE:
     # the game's: one mesh a node, colours on the corners, two materials
     # (painted and metal) or, on the table, one
     GLOSSY = ("steel", "purple", "can", "dark_steel"); LIFT = {"carbon": (.028, .028, .03), "plastic": (.02, .02, .022), "case": (.026, .026, .029), "rubber": (.018, .018, .018)}
-    mat("vibe", (1, 1, 1), .5); mat("vibe_metal", (1, 1, 1), .35, .85); nodes = {}
+    mat("tc_paint", (1, 1, 1), .5); mat("tc_metal", (1, 1, 1), .35, .85); nodes = {}
     for (g, m), p in GROUPS.items():
         if CAR and g == "wheels": continue
         nodes.setdefault(g if CAR and (g.startswith("Hub") or g == "SteerLink") else "Chassis", []).append((m, p))
@@ -591,8 +591,8 @@ if LITE:
         for m, p in ps:
             o = len(v); v += [(q.x*.001, q.y*.001, (q.z-GROUND)*.001) for q in p.v]; fs += [[o+i for i in f] for f in p.f]
             col = LIFT.get(m, tuple(MATS[m].diffuse_color)[:3]); cols += [col]*len(p.f); mi += [int(CAR and m in GLOSSY)]*len(p.f)
-        me = bpy.data.meshes.new(g); me.from_pydata(v, [], fs); me.materials.append(MATS["vibe"])
-        if CAR: me.materials.append(MATS["vibe_metal"])
+        me = bpy.data.meshes.new(g); me.from_pydata(v, [], fs); me.materials.append(MATS["tc_paint"])
+        if CAR: me.materials.append(MATS["tc_metal"])
         me.polygons.foreach_set("material_index", mi); ca = me.color_attributes.new("Color", 'FLOAT_COLOR', 'CORNER')
         for pl, col in zip(me.polygons, cols):
             for k in pl.loop_indices: ca.data[k].color = (*col, 1)
@@ -623,7 +623,7 @@ if "lines" in ARGS:   # sharp edges, to lay over the manual's own drawings
         b.free()
     a = np.array(out); a[:, [2, 5]] += GROUND; np.save(os.path.join(OUT, "lines.npy"), a)
 if "glb" in ARGS:
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "vibe_tc.glb" if not LITE else "vibe_tc_%s.glb" % LEVEL), export_format='GLB', export_apply=True,
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "4wd_tc.glb" if not LITE else "4wd_tc_%s.glb" % LEVEL), export_format='GLB', export_apply=True,
         **(dict(export_vertex_color='ACTIVE', export_all_vertex_colors=False) if LITE else {}))
 if "render" in ARGS:
     w = bpy.data.worlds.new("w"); scene.world = w; w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .55
@@ -632,7 +632,7 @@ if "render" in ARGS:
         l = bpy.data.lights.new("a", 'AREA'); l.energy = e; l.size = s; o = bpy.data.objects.new("a", l); o.location = loc; o.rotation_euler = (Vector((0, 0, 0))-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); scene.collection.objects.link(o)
     c = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", c); scene.collection.objects.link(co); scene.camera = co
     scene.render.engine = 'CYCLES'
-    for n in ("vibe", "vibe_metal") if LITE else ():
+    for n in ("tc_paint", "tc_metal") if LITE else ():
         t = MATS[n].node_tree; a = t.nodes.new("ShaderNodeVertexColor"); a.layer_name = "Color"; t.links.new(a.outputs[0], t.nodes["Principled BSDF"].inputs["Base Color"])
     scene.cycles.samples = 48; scene.cycles.use_denoising = True; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = -.25
     try:

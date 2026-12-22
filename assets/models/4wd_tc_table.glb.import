@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bpl3ljpt5k3i8"
-path="res://.godot/imported/vibe_tc_table.glb-b5e80807f8f5005947c519c86779bda2.scn"
+uid="uid://b0867pnqdebfw"
+path="res://.godot/imported/4wd_tc_table.glb-c1be167cf5efb22e182ab33943bc518b.scn"
 
 [deps]
 
-source_file="res://assets/models/vibe_tc_table.glb"
-dest_files=["res://.godot/imported/vibe_tc_table.glb-b5e80807f8f5005947c519c86779bda2.scn"]
+source_file="res://assets/models/4wd_tc_table.glb"
+dest_files=["res://.godot/imported/4wd_tc_table.glb-c1be167cf5efb22e182ab33943bc518b.scn"]
 
 [params]
 

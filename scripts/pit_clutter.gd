@@ -12,8 +12,8 @@
 ## Everything is a handful of small shapes, one MultiMesh per kind of thing
 ## (a dozen draw calls in all), with no shadows: nothing for the headset.
 ##
-## A few tables also show a touring car chassis on a stand (the Vibe TC,
-## vibe_tc_table.glb, made by tools/vibe_tc/). Those are single models, so
+## A few tables also show a touring car chassis on a stand (the 4WD TC,
+## 4wd_tc_table.glb, made by tools/4wd_tc/). Those are single models, so
 ## Godot simplifies them with distance and skips the ones out of view.
 extends Node3D
 
@@ -401,7 +401,7 @@ func finish() -> void:
 
 
 func _show_chassis() -> void:
-	var model := Assets.scene("res://assets/models/vibe_tc_table.glb") if not _chassis.is_empty() else null
+	var model := Assets.scene("res://assets/models/4wd_tc_table.glb") if not _chassis.is_empty() else null
 	if model != null:
 		var mesh := (Assets.meshes(model)[0] as MeshInstance3D).mesh
 		for x in _chassis:

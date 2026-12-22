@@ -1,21 +1,21 @@
-# Vibe TC chassis
+# 4WD TC chassis
 
-A 3D model of the Vibe TC touring car chassis, made only from its instruction
+A 3D model of the 4WD TC touring car chassis, made only from its instruction
 manual. The game uses two lighter versions of it.
 
-    blender --background --python tools/vibe_tc/build_vibe.py -- <out folder> glb render
+    blender --background --python tools/4wd_tc/build_4wd_tc.py -- <out folder> glb render
 
-(Blender 5.3.) `glb` writes `vibe_tc.glb`, `render` the pictures (`view=cover`
+(Blender 5.3.) `glb` writes `4wd_tc.glb`, `render` the pictures (`view=cover`
 for just one), and `lines` the edges used to lay the model over the manual's
 drawings. About 134,000 triangles: far too many for the game, so:
 
-- `level=car glb`: `assets/models/vibe_tc_car.glb` (about 25,000), under your
+- `level=car glb`: `assets/models/4wd_tc_car.glb` (about 25,000), under your
   own car's detailed body (`_fit_chassis` in `scripts/car_visual.gd`), on a
   monitor at High and Ultra, and in the Livery Viewer. The hubs and steering
   link are nodes of their own so they can follow the wheels. The body's flat
   floor was split off into a `Floor` node of `touring_car_hi.glb`, and isn't
   drawn.
-- `level=table glb`: `assets/models/vibe_tc_table.glb` (about 8,000), on a
+- `level=table glb`: `assets/models/4wd_tc_table.glb` (about 8,000), on a
   stand on up to three pit tables a track (`scripts/pit_clutter.gd`).
 
 Faces that can't be seen from outside are left out of both.

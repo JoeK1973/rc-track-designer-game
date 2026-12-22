@@ -28,8 +28,8 @@ var livery := "blaze"
 ## simplifies it with distance, so it costs most close up.
 var hi_detail := false
 var _body: Node3D
-## Under the detailed body: the Vibe TC chassis (vibe_tc_car.glb, made by
-## tools/vibe_tc/), in place of the body's flat floor. Its hubs ride on the
+## Under the detailed body: the 4WD TC chassis (4wd_tc_car.glb, made by
+## tools/4wd_tc/), in place of the body's flat floor. Its hubs ride on the
 ## wheels' pivots, and its steering link slides as they turn.
 var _chassis: Array[Node3D] = []
 var _steer_link: Node3D
@@ -222,17 +222,17 @@ func _fit_chassis(model: Node3D) -> void:
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
-	var vibe := Assets.scene("res://assets/models/vibe_tc_car.glb")
-	if vibe == null:
+	var chassis_model := Assets.scene("res://assets/models/4wd_tc_car.glb")
+	if chassis_model == null:
 		var under := model.find_child("Floor", true, false) as Node3D
 		if under != null:
 			_adopt(under)
 			_own_layer(under)
 			_chassis.append(under)
 		return
-	_vertex_colours(vibe)
+	_vertex_colours(chassis_model)
 	for part_name in ["Chassis", "SteerLink", "HubFR", "HubFL", "HubRR", "HubRL"]:
-		var part := vibe.find_child(part_name, true, false) as Node3D
+		var part := chassis_model.find_child(part_name, true, false) as Node3D
 		if part == null:
 			continue
 		_adopt(part)
@@ -247,7 +247,7 @@ func _fit_chassis(model: Node3D) -> void:
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_own_layer(part)
 		_chassis.append(part)
-	vibe.free()
+	chassis_model.free()
 	# The shell's inside, dark as if backed with black: only its outside is
 	# painted, and the inside is the game's lighter body seen from within.
 	var lining := _lining()
