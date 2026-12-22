@@ -9,6 +9,7 @@ import bpy, bmesh, sys, math, os
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import delaunay_2d_cdt
 
 
 args = sys.argv[sys.argv.index("--")+1:]; SRC, OUT = args[0], args[1]; PACK = "pack" in args
@@ -52,16 +53,36 @@ def decimate(o, n):
     m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, n/len(o.data.polygons)); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d")
 
 
+def debadge(bm):
+    """the letters off the boot: their patch is cut out, side walls and all, and
+    filled with a smooth surface that carries on from the boot round it"""
+    box = lambda c, m=0: abs(c.x) < .053+m and .1975-m*.13 < c.z < .2425+m*.13 and c.y > .37
+    ring = [v.co.copy() for v in bm.verts if box(v.co, .015) and not box(v.co)]
+    cut = {f for f in bm.faces if box(f.calc_center_median())}
+    edges = [e for e in {e for f in cut for e in f.edges} if len(e.link_faces) == 2 and sum(f in cut for f in e.link_faces) == 1]
+    bmesh.ops.delete(bm, geom=list(cut), context="FACES")
+    rim = list({v for e in edges for v in e.verts}); at = {v: i for i, v in enumerate(rim)}
+    # a thin plate through the boot round the hole
+    ring = np.array(ring + [v.co for v in rim]); ring = ring[::max(1, len(ring)//900)]; P = ring[:, [0, 2]]*20
+    def K(a, b): r = ((a[:, None]-b[None])**2).sum(2); return .5*r*np.log(r+1e-12)
+    one = lambda q: np.c_[np.ones(len(q)), q]; n = len(P)
+    w = np.linalg.solve(np.block([[K(P, P)+np.eye(n)*1e-3, one(P)], [one(P).T, np.zeros((3, 3))]]), np.r_[ring[:, 1], 0, 0, 0])
+    edge = np.array([(v.co.x, v.co.z) for v in rim])
+    grid = np.array([(x, z) for x in np.arange(-.06, .06, .0015) for z in np.arange(.194, .246, .0015)])
+    grid = grid[np.sqrt(((grid[:, None]-edge[None])**2).sum(2)).min(1) > .0008]
+    pts, _, tris, who, *_ = delaunay_2d_cdt([Vector(q) for q in np.r_[edge, grid]], [tuple(at[v] for v in e.verts) for e in edges], [], 1, 1e-7)
+    q = np.array([tuple(p) for p in pts])*20; y = K(q, P)@w[:n] + one(q)@w[n:]
+    new = [rim[k[0]] if k and k[0] < len(rim) else bm.verts.new((p.x, h, p.y)) for p, h, k in zip(pts, y, who)]
+    for t in tris:
+        f = bm.faces.new([new[i] for i in t]); f.normal_update()
+        if f.normal.y < 0: f.normal_flip()
+    print("BADGE", len(edges), "round the hole,", len(tris), "faces in it")
+
+
 def clean(o):
     """the wheels and the closed-in bottom out, the badge off the boot"""
     bm = bmesh.new(); bm.from_mesh(o.data)
-    # the badge: its patch of the boot follows the smooth surface round it
-    near = [v for v in bm.verts if abs(v.co.x) < .075 and .185 < v.co.z < .255 and v.co.y > .37 and v.normal.y > .1]
-    inside = [v for v in near if abs(v.co.x) < .056 and .195 < v.co.z < .2465]; ring = [v for v in near if not (abs(v.co.x) < .056 and .195 < v.co.z < .2465)]
-    B = lambda x, z: [1, x*x, z, z*z, z*x*x]
-    A = np.array([B(v.co.x*10, (v.co.z-.22)*10) for v in ring]); k, *_ = np.linalg.lstsq(A, np.array([v.co.y for v in ring]), rcond=None)
-    print("BADGE", len(inside), len(ring), "fit", float(np.abs(A@k-np.array([v.co.y for v in ring])).mean()))
-    for v in inside: v.co.y = float(np.dot(B(v.co.x*10, (v.co.z-.22)*10), k))
+    debadge(bm)
     bm.normal_update()
     def gone(f):
         c = f.calc_center_median()
