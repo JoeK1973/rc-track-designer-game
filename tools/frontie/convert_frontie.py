@@ -21,6 +21,7 @@ UNIT = 1.42                 # the paint sheet is this many Tripo units square
 # where each view sits on the sheet: left edge, bottom edge (units)
 VIEWS = {"left": (.01, 1.105), "right": (.01, .79), "top": (.01, .32), "front": (.01, .01), "back": (.51, .01), "wing": (1.0, .5)}
 WING = lambda c: c.y > .352 and c.z > .262
+BOOT = lambda c: c.y > .35 and .15 < c.z < .25 and abs(c.x) < .13   # painted all over, under its lip too
 
 
 def uv_of(view, p):
@@ -37,6 +38,7 @@ def uv_of(view, p):
 def view_of(f):
     n, c = f.normal, f.calc_center_median()
     if WING(c): return "wing"
+    if BOOT(c) and n.y > -.2 and n.z < .5: return "back"
     if n.z < -.55 or (n.z < -.2 and c.z < .03): return None
     s = {"left": n.x, "right": -n.x, "front": -n.y*(1 if c.y < -.3 else .2), "back": n.y*(1 if c.y > .3 else .2), "top": n.z*1.05}
     return max(s, key=s.get)
@@ -116,7 +118,7 @@ def layout(o):
     bm.verts.index_update(); tree = BVHTree.FromPolygons([v.co.copy() for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces if views[f] != "wing"])
     hid = {}
     for f in bm.faces:
-        if views[f] in out and tree.ray_cast(f.calc_center_median()+f.normal*.0015+out[views[f]]*.002, out[views[f]])[0]: hid[f] = views[f]
+        if views[f] in out and not BOOT(f.calc_center_median()) and tree.ray_cast(f.calc_center_median()+f.normal*.0015+out[views[f]]*.002, out[views[f]])[0]: hid[f] = views[f]
     seen = set()           # (specks of a few faces don't count)
     for f in hid:
         if f in seen: continue

@@ -9,6 +9,17 @@ X, Y, Z = P[..., 0], P[..., 1], P[..., 2]; AX = np.abs(X)
 VIEWS = {"left": (.01, 1.105, .982, .303), "right": (.01, .79, .982, .303), "top": (.01, .32, .982, .492), "front": (.01, .01, .492, .303), "back": (.51, .01, .492, .303), "wing": (1.0, .5, .2, .44)}
 row, col = np.mgrid[0:N, 0:N]; U = col/N*UNIT; V = (1-row/N)*UNIT
 IN = {k: (U >= u-.004) & (U <= u+w+.004) & (V >= v-.004) & (V <= v+h+.004) for k, (u, v, w, h) in VIEWS.items()}
+# specks on the back from surfaces deep inside the car, which share its part of
+# the sheet: they take the place of the bumper or boot round them
+box = lambda n: np.ones((n, n), np.uint8)
+outer = cv2.morphologyEx(np.where(IN["back"], Y, -1).astype(np.float32), cv2.MORPH_CLOSE, box(21)); speck = IN["back"] & (outer > .33) & (outer-Y > .03)
+speck = cv2.dilate(speck.astype(np.uint8), box(3)).astype(bool) & (outer > .33)
+Y = np.where(speck, outer, Y); X = np.where(speck, .246-(U-VIEWS["back"][0]), X); Z = np.where(speck, V-VIEWS["back"][1], Z); X, Z = X.astype(np.float32), Z.astype(np.float32); AX = np.abs(X)
+AO = np.where(speck, cv2.inpaint((np.clip(AO, 0, 1)*255).astype(np.uint8), speck.astype(np.uint8), 5, cv2.INPAINT_TELEA)/255, AO).astype(np.float32)
+# the body clips on the back: what stands off the bumper just there
+usual = cv2.medianBlur((np.clip((Y-.40)/.10, 0, 1)*255).astype(np.uint8), 33)/255*.10+.40
+CLIP = (AX > .10) & (AX < .17) & (Z > .116) & (Z < .1425) & np.where(IN["back"], Y-usual > .003, Y > .470)
+CLIP = cv2.morphologyEx(CLIP.astype(np.uint8), cv2.MORPH_CLOSE, box(3)).astype(np.float32)
 SIDE = IN["left"] | IN["right"]
 SS = 4
 def poly(a, b, pts, where):
@@ -36,7 +47,7 @@ grille = np.maximum.reduce([front([(790, 520), (470, 507), (490, 550), (528, 614
 black = np.maximum.reduce([soft(.0445-Z)*(Y < -.36), soft(.0465-Z)*(Y > -.18)*(Y < .25), soft(.0985-Z)*(Y > .40)*(AX < .172)])
 lamp = front([(224, 457), (442, 500), (486, 552), (392, 546), (262, 507)]); tail = back([(301, 228), (408, 208), (425, 262), (456, 322), (372, 305), (304, 274)])
 vents = back([(133, 511), (190, 511), (190, 600), (133, 600)])
-pins = np.maximum(soft(.0225-np.hypot(AX-.0800, Y+.3707))*(Z > .2005)*(Y < -.33), ((Y > .4595) & (Z < .16) & (Z > .11) & (AX > .10) & (AX < .172)).astype(np.float32))
+pins = np.maximum(soft(.0225-np.hypot(AX-.0800, Y+.3707))*(Z > .2005)*(Y < -.33), CLIP)
 
 def text(img, s, centre, height, view, colour, tilt=0):
     """lettering on a view, reading properly from outside; centre in the view's own units"""
