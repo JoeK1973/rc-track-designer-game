@@ -1,41 +1,22 @@
-# 4WD TC chassis
+# 4WD touring car chassis
 
-A 3D model of the 4WD TC touring car chassis, made only from its instruction
-manual. The game uses two lighter versions of it.
+The game's own 1:10 belt-driven touring car: a generic design, not a copy of
+any maker's car. The wheelbase, track, wheel size, belts and gears are usual
+sizes for the class.
 
     blender --background --python tools/4wd_tc/build_4wd_tc.py -- <out folder> glb render
 
-(Blender 5.3.) `glb` writes `4wd_tc.glb`, `render` the pictures (`view=cover`
-for just one), and `lines` the edges used to lay the model over the manual's
-drawings. About 134,000 triangles: far too many for the game, so:
+(Blender 5.3.) `glb` writes the model, `render` the pictures (`view=cover` for
+just one). The full model is about 100,000 triangles, so the game uses two
+lighter ones, with the faces nobody can see left out:
 
-- `level=car glb`: `assets/models/4wd_tc_car.glb` (about 25,000), under your
+- `level=car glb`: `assets/models/4wd_tc_car.glb` (about 20,000), under your
   own car's detailed body (`_fit_chassis` in `scripts/car_visual.gd`), on a
   monitor at High and Ultra, and in the Livery Viewer. The hubs and steering
   link are nodes of their own so they can follow the wheels. The body's flat
   floor was split off into a `Floor` node of `touring_car_hi.glb`, and isn't
   drawn.
-- `level=table glb`: `assets/models/4wd_tc_table.glb` (about 8,000), on a
+- `level=table glb`: `assets/models/4wd_tc_table.glb` (about 7,000), on a
   stand on up to three pit tables a track (`scripts/pit_clutter.gd`).
 
-Faces that can't be seen from outside are left out of both.
-
-The manual's pictures are CAD line drawings, so their angle and scale could be
-worked out exactly and sizes measured from them. The scale comes from the
-12 mm wheel hexes, checked against the full-size drawing in the manual.
-
-**Traced from the manual** (`outlines.json`): chassis plate, top deck, shock
-towers, lower arms, steering plates, steering link, servo mount, bumper foam
-and strap.
-
-**Measured from the drawings, shapes simplified:** gearbox housings, pulleys
-and belts, upper arms, shocks, wheel hubs, driveshafts, track rods, bumper
-brace, body posts, battery and its clamps, servo.
-
-**Check on the belts:** both come out at 117 teeth, as in the parts list, and
-that number was never fed in.
-
-**Estimated:** motor mount and layshaft strut shapes, anti-roll bar routes,
-inside of the diff, motor details, pinion size, speed controller and receiver
-boxes, tyre and wheel profile, belts' sideways positions, all colours. The
-spur gear is drawn at 38.4 mm; the listed 81T 48DP gear would be 43.9 mm.
+The flat parts' outlines are in `PARTS`, near the top of the script.
