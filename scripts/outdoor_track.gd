@@ -296,10 +296,16 @@ func scene() -> Node3D:
 	return node
 
 
+const SLOPING_GROUND := ["Asphalt", "Rubber", "Islands", "Ground_near", "Track_lines", "Kerbs"]
+
+
 ## Leaves are flat cards, so any shine mirrors the pale sky over a whole clump
 ## and turns it grey. Keep them matt.
 static func _matt_leaves(node: Node) -> void:
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		# (Simplified at a distance, sloping ground rises a few mm and hides its paint.)
+		if String(mi.name) in SLOPING_GROUND:
+			mi.lod_bias = 128.0
 		if mi.mesh == null:
 			continue
 		for i in mi.mesh.get_surface_count():
