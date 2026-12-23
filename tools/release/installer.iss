@@ -78,3 +78,28 @@ Type: files; Name: "{app}\*.old"
 Type: files; Name: "{app}\licences\*"
 Type: dirifempty; Name: "{app}\licences"
 Type: dirifempty; Name: "{app}"
+
+[Code]
+// Windows can't delete a program that's running, and Inno Setup would say nothing about what
+// it had to leave. (Installing over a running game is dealt with: it offers to close it.)
+function GameIsOpen: Boolean;
+var
+  F: TFileStream;
+begin
+  Result := False;
+  if not FileExists(ExpandConstant('{app}\{#Exe}')) then
+    Exit;
+  try
+    F := TFileStream.Create(ExpandConstant('{app}\{#Exe}'), fmOpenReadWrite or fmShareExclusive);
+    F.Free;
+  except
+    Result := True;
+  end;
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := True;
+  while Result and GameIsOpen do
+    Result := SuppressibleMsgBox('{#Name} is still open. Close it, then click Retry.', mbError, MB_RETRYCANCEL, IDCANCEL) = IDRETRY;
+end;
