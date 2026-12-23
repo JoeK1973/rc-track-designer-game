@@ -1,5 +1,5 @@
-## Snetterton's oil drums where Joe's photos show them, with the numbers that can
-## be read in them: the marshals' posts. They take the place of the scenery's own.
+## Snetterton's oil drums where Joe's photos show them, numbered 1 to 10 (1, 4, 8 and 10 can't
+## be read there: any would do, he says): the marshals' posts, in place of the scenery's own.
 ## It's here, not in tracks/, so nobody has to download the tracks again.
 ## Only what's seen: the two on the islands stand where the scenery's did, so
 ## track.json's colliders still fit, and the rest are out behind the tyres.
@@ -7,13 +7,13 @@ extends RefCounted
 
 const RED := Color(0.42, 0.035, 0.045)
 const WHITE := Color(0.72, 0.72, 0.7)
-## x, y, number ("" where the photos don't show it, null for a plain red one)
+## x, y, number (null for a plain red one; "" for 2, whose number is among the scenery's signs)
 ## and its radius and height if it's a small one.
 const TRACKS := {
 	"snetterton": [
-		[27.275, 21.105, "2"], [39.005, 27.565, "", 0.2, 0.8],
-		[4.6, 32.1, "3"], [3.15, 18.2, ""], [3.15, 14.9, ""], [8.9, 2.95, "5"],
-		[27.3, 3.0, "6"], [42.35, 3.7, "9"], [49.2, 14.7, "7"], [45.4, 33.0, ""],
+		[27.275, 21.105, ""], [39.005, 27.565, "1", 0.2, 0.8],
+		[4.6, 32.1, "3"], [3.15, 18.2, "10"], [3.15, 14.9, "4"], [8.9, 2.95, "5"],
+		[27.3, 3.0, "6"], [42.35, 3.7, "9"], [49.2, 14.7, "7"], [45.4, 33.0, "8"],
 		[3.15, 10.9, null], [4.25, 5.05, null],
 	],
 }
