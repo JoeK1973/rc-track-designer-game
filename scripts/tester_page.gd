@@ -16,7 +16,7 @@ const TC_CLASSES := ["beginner", "club", "modified"]
 const MOVED := Color(1.0, 0.68, 0.3)
 
 var tester: Tester
-var setup: Dictionary = {}
+var setups: Dictionary = {} # each car's setup sheet
 var online := false
 
 var _lock: VBoxContainer
@@ -192,7 +192,7 @@ func _build_open() -> void:
 		_store_soon())
 	r.add_child(_name)
 	_button("Save", r, func() -> void:
-		var n := tester.save_current(setup)
+		var n := tester.save_current(setups[tester.car])
 		refresh()
 		say("Saved \"%s\"" % n))
 	_load = MenuButton.new()

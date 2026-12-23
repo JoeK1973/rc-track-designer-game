@@ -4,11 +4,16 @@
 ## sim's carSetup.ts by tools/export_setup_fields.mjs.
 ##
 ## Every value has − / + (or ◀ / ▶ for choices) buttons (no typing needed in VR); changes apply to the
-## car straight away. Named setups are kept in user://saved_setups.json and,
+## car straight away. Each car has its own setup; the frontie has no rear diff
+## and can't have a spool (its rules), so it isn't asked. Named setups are kept in user://saved_setups.json and,
 ## when signed in, in your account (Firestore setups/{uid}: one document with
-## the whole list, written only when you save or delete one).
+## the whole list, written only when you save or delete one). Their "car" says
+## which car they're for; those without (saved before that) are offered for both.
+## Names are used once each, whichever the car: accounts and older versions tell
+## setups apart by them.
 extends VBoxContainer
 
+const CarFeel = preload("res://scripts/car_feel.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
@@ -22,13 +27,18 @@ const NORMAL := Color(0.92, 0.92, 0.92)
 const DIM := Color(0.62, 0.64, 0.68)
 
 var data: Dictionary
-var setup: Dictionary = CarSetup.default_setup()
+var car := "tc"
+var setups := {"tc": CarSetup.for_car(null, "tc"), "fwd": CarSetup.for_car(null, "fwd")}
+var setup: Dictionary: # the one shown
+	get:
+		return setups[car]
 var saved: Array = []
 var client # FirebaseClient, set by the menu
 var _synced_uid := ""
 
 var _values := {} # "key|axle" -> Label
 var _rows := {} # key -> row Control
+var _car_pick: PanelContainer
 var _name: LineEdit
 var _load: MenuButton
 var _delete: Button
@@ -48,6 +58,8 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 8)
 
 	var top := UiStyle.header(self, "Setup sheet", "tool")
+	_car_pick = UiStyle.segmented(CarFeel.CARS.map(func(c: String) -> String: return CarFeel.CAR_NAMES[c]), func(i: int) -> void: show_car(CarFeel.CARS[i]))
+	top.add_child(_car_pick)
 	UiStyle.primary(_button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	var tools := _row(self)
@@ -68,7 +80,7 @@ func _ready() -> void:
 	tools.add_child(_load)
 	_delete = _button("Delete", _delete_current, tools)
 	_button("Baseline", func() -> void:
-		_apply(CarSetup.default_setup())
+		_apply(CarSetup.for_car(null, car))
 		_last = {}
 		_flash("Back to the baseline setup"), tools)
 
@@ -105,7 +117,7 @@ func _ready() -> void:
 	_help_button = _button("Handling help", func() -> void:
 		_show_help = not _show_help
 		_refresh_info(), aside)
-	set_setup(setup)
+	show_car(car)
 
 
 func _process(_delta: float) -> void:
@@ -178,7 +190,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 
 func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	var box := HBoxContainer.new()
-	box.custom_minimum_size = Vector2(150, 0)
+	box.custom_minimum_size = Vector2(150 if axle != "" else 308, 0) # (one for both ends spans both)
 	box.add_theme_constant_override("separation", 2)
 	row.add_child(box)
 	var minus := Button.new()
@@ -268,18 +280,40 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 
 
 func _apply(s: Dictionary) -> void:
-	set_setup(s)
+	setups[car] = CarSetup.for_car(s, car)
+	_show()
 	changed.emit(setup)
 
 
-## Shows a setup (called when the menu opens, and after every change).
-func set_setup(s: Dictionary) -> void:
-	setup = CarSetup.normalise(s)
+## Both cars' setups (called when the menu opens).
+func set_setups(both: Dictionary) -> void:
+	for c: String in CarFeel.CARS:
+		setups[c] = CarSetup.for_car(both[c], c)
+	_show()
+
+
+## Turns the sheet to a car.
+func show_car(c: String) -> void:
+	if c != car:
+		_last = {}
+		_selected = {}
+	car = c
+	_show()
+
+
+## Whether the car shown has this setting (the frontie: no rear diff or spool).
+func _has(f: Dictionary) -> bool:
+	return car != "fwd" or not f.get("fourWheel", false)
+
+
+func _show() -> void:
 	if not is_node_ready():
 		return
+	UiStyle.segmented_select(_car_pick, CarFeel.CARS.find(car))
 	var base: Dictionary = data.defaultSetup
 	for section in data.sections:
 		for f in section.fields:
+			_rows[f.key].visible = _has(f)
 			for axle in (["front", "rear"] if f.get("axle", false) else [""]):
 				var label: Label = _values["%s|%s" % [f.key, axle]]
 				var v = _read(setup, f, axle)
@@ -328,7 +362,11 @@ func _refresh_info() -> void:
 		for item in data.handlingHelp:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
-			for fix in item.fixes:
+			for fix: String in item.fixes:
+				if car == "fwd":
+					if fix.contains("rear diff"):
+						continue
+					fix = fix.trim_suffix(", or a gear diff instead of a solid axle")
 				t += "%d. %s\n" % [i, fix]
 				i += 1
 			t += "\n"
@@ -352,7 +390,7 @@ func _refresh_info() -> void:
 				t += "[b]Rear ▲[/b] %s\n[b]Rear ▼[/b] %s\n" % [_effect(f, "rear", "up"), _effect(f, "rear", "down")]
 		else:
 			t += "[b]▲[/b] %s\n[b]▼[/b] %s\n" % [_effect(f, "", "up"), _effect(f, "", "down")]
-		if f.help.has("note"):
+		if f.help.has("note") and not (car == "fwd" and f.key == "frontDiffOil"): # (about the spool)
 			t += "\n[color=#a0a4aa]%s[/color]" % f.help.note
 	_info.text = t
 
@@ -380,20 +418,30 @@ func _store_saved() -> void:
 func _refresh_tools() -> void:
 	var popup := _load.get_popup()
 	popup.clear()
-	for i in saved.size():
-		popup.add_item(str(saved[i].name), i)
-	_load.disabled = saved.is_empty()
-	_load.text = "Load…" if not saved.is_empty() else "No saved setups"
 	var exists := false
-	for item in saved:
-		exists = exists or str(item.name) == str(setup.name)
+	for i in saved.size():
+		if CarSetup.suits(saved[i], car):
+			popup.add_item(str(saved[i].name), i)
+			exists = exists or str(saved[i].name) == str(setup.name)
+	_load.disabled = popup.item_count == 0
+	_load.text = "Load…" if popup.item_count > 0 else "No saved setups"
 	_delete.visible = exists
+
+
+## The name a car's setup is saved under: with the car's added if that name is
+## the other car's (or may be), so neither replaces the other's.
+static func name_for(list: Array, wanted: String, for_which: String) -> String:
+	for item in list:
+		if str(item.name) == wanted and str(item.get("car", "tc")) != for_which:
+			return "%s (%s)" % [wanted.left(45).strip_edges(), CarFeel.CAR_NAMES[for_which]]
+	return wanted
 
 
 func _save_current() -> void:
 	var setup_name := str(setup.name).strip_edges()
 	if setup_name == "":
 		setup_name = "My setup"
+	setup_name = name_for(saved, setup_name, car)
 	var entry := setup.duplicate(true)
 	entry.name = setup_name
 	var list := []
@@ -421,7 +469,7 @@ func _delete_current() -> void:
 	var setup_name := str(setup.name)
 	var list := []
 	for item in saved:
-		if str(item.name) != setup_name:
+		if str(item.name) != setup_name or not CarSetup.suits(item, car):
 			list.append(item)
 	if list.size() == saved.size():
 		return

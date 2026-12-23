@@ -151,8 +151,12 @@ var _hall_sky: Sky
 var _outdoor_sky: Sky
 
 # Simulation ------------------------------------------------------------------
-var setup := CarSetup.default_setup()
-var derived: CarSetup.Derived = CarSetup.derive(setup)
+## Each car's own setup (see CarSetup.for_car), and the one in use.
+var setups := {"tc": CarSetup.for_car(null, "tc"), "fwd": CarSetup.for_car(null, "fwd")}
+var setup: Dictionary:
+	get:
+		return setups[CarFeel.car_of(CarPhysics.is_fwd(speed_class))]
+var derived: CarSetup.Derived = CarSetup.derive_cars(setups)
 ## Test mode: the test driver's own numbers, and your car with them (see _own_car).
 var tester := Tester.new()
 var derived_test: CarSetup.Derived = derived
@@ -285,7 +289,7 @@ var lap_log := LapLog.new() # every session's laps, for the Lap times page
 var current_track: Dictionary = {}
 const SESSION_TRACK_PATH := "user://cache/session_track.json"
 const VOLUMES := [1.0, 0.75, 0.5, 0.25, 0.0]
-const CURRENT_SETUP_PATH := "user://current_setup.json"
+const CURRENT_SETUP_PATHS := {"tc": "user://current_setup.json", "fwd": "user://current_setup_frontie.json"}
 
 # Online rooms (shared with the website).
 var online: OnlineRace = null
@@ -363,11 +367,11 @@ func _ready() -> void:
 	_apply_volume()
 	speed_class = settings.single.speed_class
 	var args := _args()
-	# --setup=file for testing; otherwise the setup last made on the setup sheet.
-	var setup_path: String = args.get("setup", CURRENT_SETUP_PATH)
-	var setup_json = _read_json(setup_path) if FileAccess.file_exists(setup_path) else null
-	setup = CarSetup.normalise(setup_json) if setup_json != null else CarSetup.default_setup()
-	derived = CarSetup.derive(setup)
+	# --setup=file for testing; otherwise the setups last made on the setup sheet.
+	for c: String in setups:
+		var setup_path: String = args.get("setup", CURRENT_SETUP_PATHS[c])
+		setups[c] = CarSetup.for_car(_read_json(setup_path) if FileAccess.file_exists(setup_path) else null, c)
+	derived = CarSetup.derive_cars(setups)
 	tester.load_from_disk()
 	_tester_changed()
 	if args.has("class") and CarPhysics.SPEED_CLASSES.has(args["class"]):
@@ -388,7 +392,10 @@ func _ready() -> void:
 			_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
 		_set_menu(true, "home")
 		if args["menu"] in ["single", "multi", "options", "pause", "setup", "devices", "signin", "tester", "layouts"]:
-			menu.go(args["menu"])
+			if args["menu"] == "setup":
+				menu._go_setup(CarFeel.car_of(CarPhysics.is_fwd(speed_class)))
+			else:
+				menu.go(args["menu"])
 		elif args["menu"] == "wizard" and not Input.get_connected_joypads().is_empty():
 			menu._start_setup(Input.get_connected_joypads()[0])
 	if args.has("quit-in"): # development aid: --quit-in=seconds closes it as the Quit button does
@@ -1299,7 +1306,8 @@ func _menu_state() -> Dictionary:
 		"line_style": RacingLineView.STYLE_LABELS[settings.line_style],
 		"vr_size": _vr_size_text(),
 		"vr_drive": settings.vr_drive,
-		"setup": setup,
+		"setups": setups,
+		"car": CarFeel.car_of(CarPhysics.is_fwd(speed_class)),
 		"prefs": settings.single,
 		"session_text": _session_text(),
 		"online": online != null,
@@ -1537,12 +1545,13 @@ func _on_menu_action(what: String, arg) -> void:
 			settings.vr_drive = bool(arg)
 			_save_settings()
 		"setup":
-			setup = CarSetup.normalise(arg)
-			derived = CarSetup.derive(setup)
+			var c := "fwd" if str(arg.get("car")) == "fwd" else "tc"
+			setups[c] = CarSetup.for_car(arg, c)
+			derived = CarSetup.derive_cars(setups)
 			_tester_changed()
-			var f := FileAccess.open(CURRENT_SETUP_PATH, FileAccess.WRITE)
+			var f := FileAccess.open(CURRENT_SETUP_PATHS[c], FileAccess.WRITE)
 			if f != null:
-				f.store_string(JSON.stringify(setup, "  "))
+				f.store_string(JSON.stringify(setups[c], "  "))
 		"tester_changed":
 			_tester_changed()
 			if car != null and online == null:
@@ -3220,7 +3229,7 @@ func _class_label() -> String:
 
 func _tester_changed() -> void:
 	tester.unlocked_now = tester.unlocked()
-	derived_test = CarSetup.derive(setup, tester.values)
+	derived_test = CarSetup.derive_cars(setups, tester.values)
 
 
 ## Laps with test settings don't set lap records or ghosts, even if the
@@ -3247,7 +3256,7 @@ func _tester_drive(cls: String) -> void:
 
 func _tester_report() -> void:
 	var here: bool = _testing() and speed_class == tester.speed_class() and best_lap != null
-	var text := tester.report(setup, str(CarPhysics.SPEED_CLASSES[tester.speed_class()].label), Version.current(),
+	var text := tester.report(setups[tester.car], str(CarPhysics.SPEED_CLASSES[tester.speed_class()].label), Version.current(),
 		float(best_lap) if here else 0.0, str(current_track.get("name", "")))
 	DisplayServer.clipboard_set(text)
 	var file := Tester.save_report(text, str(tester.names[tester.car]))
@@ -4006,7 +4015,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	abilities.shuffle()
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
-		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.maxSpeedFactor * 0.92
+		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * (derived.fwd if CarPhysics.is_fwd(speed_class) else derived).maxSpeedFactor * 0.92
 		var d := Ai.AiDriver.new(ai_line, skill, abilities[i], top)
 		d.name = AI_NAMES[i]
 		d.livery = AI_LIVERIES[i]

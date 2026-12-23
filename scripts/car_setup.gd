@@ -146,6 +146,23 @@ static func normalise(value) -> Dictionary:
 	return base
 
 
+## A setup as that car ("tc", the 4WD touring car, or "fwd", the frontie) can
+## have it. The frontie has no rear diff, and its rules don't allow a spool.
+static func for_car(value, car: String) -> Dictionary:
+	var s := normalise(value)
+	s.car = car
+	if car == "fwd":
+		s.frontAxle = "gearDiff"
+		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
+	return s
+
+
+## Whether a saved setup can be for that car (those from before each car had
+## its own don't say, so they can be for either).
+static func suits(saved: Dictionary, car: String) -> bool:
+	return str(saved.get("car", car)) == car
+
+
 static func log10(v: float) -> float:
 	return log(v) / log(10.0)
 
@@ -186,6 +203,13 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	out.fwd = _derive(setup, true)
 	CarFeel.apply(out, tuned.get("tc", {}), false)
 	CarFeel.apply(out.fwd, tuned.get("fwd", {}), true)
+	return out
+
+
+## Each car with its own setup: {"tc": setup, "fwd": setup}.
+static func derive_cars(setups: Dictionary, tuned := {}) -> Derived:
+	var out := derive(setups.tc, tuned)
+	out.fwd = derive(setups.fwd, tuned).fwd
 	return out
 
 
@@ -321,9 +345,9 @@ static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 	response -= 0.02 * d_anti_squat
 
 	# Diffs.
-	var front_lock := 1.0 if s.frontAxle == "spool" else diff_lock(float(s.frontDiffOil))
+	var front_lock := 1.0 if s.frontAxle == "spool" and not fwd else diff_lock(float(s.frontDiffOil))
 	var default_front_lock := 1.0 if d.frontAxle == "spool" else diff_lock(float(d.frontDiffOil))
-	var rear_lock := diff_lock(float(s.rearDiffOil))
+	var rear_lock := diff_lock(float(d.rearDiffOil if fwd else s.rearDiffOil)) # (the frontie hasn't got one)
 	var d_lock_f := front_lock - default_front_lock
 	var d_lock_r := rear_lock - diff_lock(float(d.rearDiffOil))
 	f_on.append(0.1 * d_lock_f)

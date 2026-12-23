@@ -5,6 +5,7 @@
 extends PanelContainer
 
 const ControllerConfig = preload("res://scripts/controller_config.gd")
+const CarFeel = preload("res://scripts/car_feel.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
 const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
@@ -212,7 +213,7 @@ func _on_tester_request(what: String, arg) -> void:
 		"back":
 			back()
 		"sheet":
-			go("setup")
+			_go_setup(tester.tester.car)
 		_:
 			action.emit("tester_" + what, arg)
 
@@ -302,6 +303,12 @@ func go(page_name: String) -> void:
 		_options.show_tab(2)
 	_nav.append(current_page())
 	_show_page(page_name)
+
+
+## The setup sheet, turned to a car ("tc" or "fwd").
+func _go_setup(car: String) -> void:
+	_pages.setup.show_car(car)
+	go("setup")
 
 
 func back() -> void:
@@ -589,7 +596,7 @@ func _on_single_request(what: String, arg) -> void:
 		"sign_in":
 			go("signin")
 		"setup":
-			go("setup")
+			_go_setup(CarFeel.car_of(CarPhysics.is_fwd(str(_single.prefs.speed_class))))
 		"lap_times":
 			_go_lap_times()
 		"leaderboard":
@@ -722,7 +729,7 @@ func _build_pause(p: VBoxContainer) -> void:
 	_camera_buttons = _row(p)
 	_spacer(p)
 	r = _row(p)
-	_button("Setup sheet…", func() -> void: go("setup"), r)
+	_button("Setup sheet…", func() -> void: _go_setup(str(state.get("car", "tc"))), r)
 	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
@@ -826,7 +833,7 @@ func refresh(s: Dictionary) -> void:
 		b.visible = not online
 		b.disabled = not s.get("can_replay", false)
 	tester.online = online
-	tester.setup = s.get("setup", {})
+	tester.setups = s.get("setups", {})
 	tester.refresh()
 	_pause_tester.visible = tester.tester != null and tester.tester.unlocked()
 	_pause_main.text = "Leave room" if online else "Main menu"
@@ -839,8 +846,8 @@ func refresh(s: Dictionary) -> void:
 	_fit_home(s.in_vr)
 	_update_panel_style()
 	_options.refresh(s)
-	if s.has("setup"):
-		_pages.setup.set_setup(s.setup)
+	if s.has("setups"):
+		_pages.setup.set_setups(s.setups)
 	_single.local_tracks = s.tracks
 	_single.designs = s.get("designs", [])
 	_lap_times.log_ = s.lap_log
