@@ -4,7 +4,7 @@ const People = preload("res://scripts/people.gd")
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 ## Marshals at each outdoor track, and which sit (from 1).
 const MARSHALS := {"ashby": [10, []], "cmcc": [10, []], "crystal_palace": [10, []], "cotswold": [10, [4, 5, 6, 8]],
-	"snetterton": [10, [1, 2, 3, 4, 5, 6, 7]], "tibshelf": [8, [4, 5]]}
+	"snetterton": [10, [1, 2]], "tibshelf": [8, [4, 5]]}
 var fails := 0
 
 func check(what: String, ok: bool) -> void:

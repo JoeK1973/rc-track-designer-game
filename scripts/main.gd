@@ -1970,6 +1970,9 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	var paint: MeshInstance3D = outdoor.start_marks()
 	if paint != null:
 		world.add_child(paint)
+	var drums: MeshInstance3D = outdoor.drums(scenery)
+	if drums != null:
+		world.add_child(drums)
 	# Kit on the pit tables.
 	var clutter = PitClutter.new()
 	clutter.add_scenery_tables(scenery)

@@ -15,6 +15,7 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const StartMarks = preload("res://scripts/start_marks.gd")
+const TrackDrums = preload("res://scripts/track_drums.gd")
 
 ## Asphalt against the carpet the cars are set up for: 80% grip, enough to
 ## lift into turn 1 and hold full throttle through it. ASPHALT_FRONT shifts the
@@ -206,6 +207,12 @@ func layout_barriers(scenery: Node):
 ## The grid places and start line painted by the game (null: none).
 func start_marks() -> MeshInstance3D:
 	return StartMarks.build(dir.get_file(), terrain)
+
+
+## The marshals' drums, in place of the scenery's (null: none). scenery: scene()'s.
+func drums(scenery: Node) -> MeshInstance3D:
+	var r := rostrum()
+	return TrackDrums.build(dir.get_file(), terrain, scenery, Vector2(r.x, r.y))
 
 
 ## The track's entry for menus and _build_world (TrackLoader's shape, plus
