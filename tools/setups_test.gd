@@ -10,6 +10,11 @@ const SetupSheet = preload("res://scripts/setup_sheet.gd")
 var failed := 0
 
 
+class SignedIn:
+	func is_signed_in() -> bool:
+		return true
+
+
 func _check(ok: bool, what: String) -> void:
 	print(("ok    " if ok else "FAIL  ") + what)
 	if not ok:
@@ -107,6 +112,16 @@ func _run() -> void:
 	sheet._delete_current()
 	_check(sheet.saved.size() == 3 and not _names(sheet).has("Old one (Club)"), "its own can, alone")
 	_check(SetupSheet.name_for([{"name": "A", "car": "club"}, {"name": "A (Frontie)", "car": "club"}], "A", "frontie") == "A (Frontie) 2", "a name is never another class's")
+	# It fits the menu (820 wide, 22 of margin each side), whatever its line says.
+	sheet.client = SignedIn.new()
+	sheet._message = "" # (what was deleted, still showing)
+	for c: String in CarSetup.CLASSES:
+		sheet.show_class(c)
+		await process_frame
+		_check(sheet._hint.text.contains("account") and sheet.get_combined_minimum_size().x <= 776.0, "%s's sheet fits the menu, signed in" % c)
+	sheet._flash('Saved "%s"' % "Long name ".repeat(6))
+	await process_frame
+	_check(sheet.get_combined_minimum_size().x <= 776.0, "and with a long message")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SetupSheet.SAVED_PATH))
 	sheet.queue_free()
 	await process_frame

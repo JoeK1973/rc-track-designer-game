@@ -87,6 +87,9 @@ func _ready() -> void:
 		_flash("Back to the baseline setup"), tools)
 
 	_hint = _label("", 17, DIM)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # (on one line it pushed the sheet wider than the menu)
+	_hint.max_lines_visible = 2
+	_hint.custom_minimum_size = Vector2(0, 48)
 	add_child(_hint)
 
 	var body := HBoxContainer.new()
@@ -345,9 +348,7 @@ func _refresh_hint() -> void:
 	text += "This is the baseline setup." if n == 0 else "%d setting%s changed from baseline (orange)." % [n, "" if n == 1 else "s"]
 	if _signed_in():
 		text += "  Saved setups are kept in your account."
-	if _message != "":
-		text += "   " + _message
-	_hint.text = text
+	_hint.text = _message if _message != "" else text
 
 
 func _effect(f: Dictionary, axle: String, dir: String) -> String:
