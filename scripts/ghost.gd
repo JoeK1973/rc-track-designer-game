@@ -24,6 +24,7 @@ static func key_for(track: Dictionary, speed_class: String) -> String:
 		id = "outdoor-%s-%x" % [track.layout.track, hash(JSON.stringify(track.layout.barriers))]
 	elif id == "":
 		id = "layout-%x" % hash(JSON.stringify([track.get("pieces", []), track.get("trackLength"), track.get("trackWidth")]))
+	id += str(track.get("line_id", "")) # (an outdoor track's line that has moved)
 	return (id + "_" + speed_class).validate_filename()
 
 

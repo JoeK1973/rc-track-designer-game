@@ -462,6 +462,8 @@ class AiDriver:
 	var prev_q := Quaternion.IDENTITY
 	var ctl := [0.0, 0.0, 0.0] # the last control()
 	var start_index := 0 # the line point at the start line
+	var been_round := false # past the far side of the track since its last lap
+	var last_part := 0.0 # how far round the lap it was (0 to 1)
 	var line_offset := 0.0 # m to the side of the line it's aiming for (+ as steer)
 	# How this driver drives (from the level and their ability).
 	var line_noise := 0.0 # m: how far they wander off the line

@@ -1,10 +1,21 @@
 ## Cars wait on the ground for the start, on every outdoor track: yours in
 ## practice and on the grid, and the computer's.
 ##   godot --headless --xr-mode off --path . --script res://tools/start_test.gd -- --desktop --no-update
+## And each track's grid and start line are where they should be. With
+## --race=<track folder> (and Godot's --fixed-fps 60, before the --, to hurry it
+## along) it runs a 2-lap race there instead, to check that laps count.
 ## (Runs the game itself: give config/name a test name first.)
 extends SceneTree
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const StartSpots = preload("res://scripts/start_spots.gd")
+const StartMarks = preload("res://scripts/start_marks.gd")
+## Grid places, whether they're past the timing line, and how far before it
+## (m, along the lane) practice and heats start.
+const STARTS := {
+	"ashby": [20, true, 0.0], "cmcc": [10, false, 0.0], "crystal_palace": [11, true, 10.0],
+	"snetterton": [11, false, 10.2], "tibshelf": [10, true, 0.0], "cotswold": [12, true, 28.9],
+}
 
 var failed := 0
 
@@ -30,6 +41,11 @@ func _run() -> void:
 	root.add_child(main)
 	for i in 5:
 		await process_frame
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--race="):
+			await _race(main, arg.get_slice("=", 1))
+			await _finish(main)
+			return
 	for track: Dictionary in main.outdoor_tracks:
 		for mode: String in ["open", "race"]:
 			main._start_session({"track": track, "mode": mode, "minutes": 5, "speed_class": "club", "ai": 3, "skill": "medium", "race_laps": 3})
@@ -43,6 +59,8 @@ func _run() -> void:
 				worst = maxf(worst, absf(c[1].position.y - main._ground_height(c[0].x, c[0].y)))
 			_check(main.session_state == "countdown" and cars.size() == (4 if mode == "race" else 1) and worst < 0.02,
 				"%s, %s: %d waiting, at most %.1f cm off the ground" % [track.name, mode, cars.size(), worst * 100.0])
+			if mode == "race":
+				_check_starts(main, str(track.outdoor).get_base_dir().get_file())
 			# Let go, it stays down.
 			if mode == "open":
 				var was: Vector3 = CarPhysics.view_origin(main.car)
@@ -66,7 +84,75 @@ func _run() -> void:
 		var up := CarPhysics.view_quat(c) * Vector3.UP
 		var off := rad_to_deg(up.angle_to(Vector3(-Hill.SLOPE.x, 1.0, -Hill.SLOPE.y).normalized()))
 		_check(off < 0.1, "facing %.1f on a hill, it stands at the hill's slope (%.2f° out)" % [facing, off])
+	await _finish(main)
+
+
+func _finish(main) -> void:
 	print("FAILED %d" % failed if failed else "all passed")
 	main._quit()
 	await create_timer(3.0).timeout
 	quit(1 if failed else 0)
+
+
+func _check_starts(main, name: String) -> void:
+	var want: Array = STARTS[name]
+	var b = main.built
+	_check(b.grid_marks.size() == want[0], "%s: %d grid places" % [name, b.grid_marks.size()])
+	var grid: Dictionary = main._start_spots(want[0], false)
+	_check(grid.ahead.all(func(v) -> bool: return v == want[1]), "they're %s the timing line" % ("past" if want[1] else "before"))
+	var line = main.ai_line
+	main.ai_line = null # (as in an online room)
+	_check(main._start_spots(want[0], false).ahead == grid.ahead, "online too")
+	main.ai_line = line
+	var queue: Array = StartSpots.queue_poses(main.field, b, 10)
+	var clear := INF
+	var apart := INF
+	for list: Array in [grid.poses, queue]:
+		for i in list.size():
+			var p := Vector2(list[i].x, list[i].y)
+			clear = minf(clear, main.field.at(p.x, p.y))
+			for j in i:
+				apart = minf(apart, p.distance_to(Vector2(list[j].x, list[j].y)))
+	_check(clear > 0.2 and apart > 0.2, "everyone's on the track (%.2f m from its edge) with room (%.2f m apart)" % [clear, apart])
+	var front := Vector2(queue[1].x, queue[1].y)
+	var start := Vector2(b.start_x, b.start_y)
+	_check(absf(b.release_back - want[2]) < 0.01 and front.distance_to(start) < 1.5, "practice starts where heats do (%.2f m apart)" % front.distance_to(start))
+	for m in StartMarks.marks(name):
+		if main.outdoor.terrain._code(m[0], m[1]) != 1:
+			_check(false, "%s: a mark is off the asphalt at %.1f, %.1f" % [name, m[0], m[1]])
+
+
+func _race(main, name: String) -> void:
+	var track: Dictionary = main.outdoor_tracks.filter(func(t): return str(t.outdoor).get_base_dir().get_file() == name)[0]
+	main._start_session({"track": track, "mode": "race", "minutes": 5, "speed_class": "club", "ai": 5, "skill": "medium", "race_laps": 2})
+	main.countdown = 0.0
+	var parked := OS.get_cmdline_user_args().has("--parked") # (yours stays on the grid, in the way)
+	var places := {}
+	var held := {}
+	var dropped := 0
+	var back := {}
+	var began: float = main.sim_time
+	while main.sim_time - began < 150.0 and not main.ai_cars.all(func(d) -> bool: return d.finished):
+		await process_frame
+		if not parked: # (yours isn't being driven: out of everyone's way)
+			main.car.x = 0.3
+			main.car.y = 0.3
+		for d in main.ai_cars:
+			if absf(d.car.forwardSpeed) < 0.3 and main.sim_time - began > 5.0:
+				held[main.ai_cars.find(d)] = "%.1f,%.1f at %.0f s" % [d.car.x, d.car.y, main.sim_time - began]
+			if d.finished:
+				continue
+			var at: float = main._progress(d.car, d.laps, d.lap_start != null, d.index)
+			# (for more than a moment: at the line the two can be a tick apart)
+			if at < places.get(d, at) - 0.2:
+				back[d] = back.get(d, 0) + 1
+				dropped = maxi(dropped, back[d])
+				continue
+			back[d] = 0
+			places[d] = at
+	print("%s: %s" % [name, main.ai_cars.map(func(d) -> String: return "%d laps in %.1f s, best %.2f" % [d.laps, d.last_cross, d.best_lap if d.best_lap != null else 0.0])])
+	if not held.is_empty():
+		print("  came to a stop: ", held)
+	_check(main.ai_cars.all(func(d) -> bool: return d.finished and d.laps >= 1), "%s: everyone finishes" % name)
+	_check(main.ai_cars.any(func(d) -> bool: return d.laps == 2), "the winner does both laps")
+	_check(dropped < 30, "nobody loses a lap on the way (%d frames at most)" % dropped)

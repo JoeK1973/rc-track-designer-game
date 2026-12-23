@@ -1967,6 +1967,9 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	var laid = outdoor.layout_barriers(scenery)
 	if laid != null:
 		world.add_child(laid)
+	var paint: MeshInstance3D = outdoor.start_marks()
+	if paint != null:
+		world.add_child(paint)
 	# Kit on the pit tables.
 	var clutter = PitClutter.new()
 	clutter.add_scenery_tables(scenery)
@@ -3779,7 +3782,8 @@ var _was_practice := false
 
 ## The host starts a timed practice: everyone to the start, lap times afresh.
 func _on_practice_start(slot: int, count: int) -> void:
-	var pose: Dictionary = _start_spots(maxi(count, slot + 1), false).poses[maxi(0, slot)]
+	# (Outdoors from the start line, where heats start; indoors on the grid.)
+	var pose: Dictionary = _start_spots(maxi(count, slot + 1), outdoor != null).poses[maxi(0, slot)]
 	_reset_car()
 	car = _new_car(pose.x, pose.y, pose.heading)
 	prev_x = car.x
@@ -3925,6 +3929,8 @@ static func _repeat(value: bool, count: int) -> Array:
 func _is_past_line(pose: Dictionary) -> bool:
 	if not built.has_start_line:
 		return false
+	if built.grid_ahead:
+		return true
 	var side := _line_side(pose.x, pose.y)
 	if (_within_line(pose.x, pose.y) and absf(side) < 2.0) or ai_line == null or ai_line_built != built or not ai_line.ok:
 		return side >= 0.0
@@ -4026,7 +4032,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	race_laps = int(cfg.get("race_laps", 5))
 	var skill: Dictionary = Ai.SKILLS.get(str(cfg.get("skill", "medium")), Ai.SKILLS.medium)
 	var count := clampi(int(cfg.get("ai", 3)), 1, 5)
-	var start_index: int = ai_line.nearest(Vector2(built.start_x, built.start_y))
+	var start_index: int = ai_line.nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
 	var spots := _start_spots(count + 1, false)
 	ai_grid_ahead = spots.ahead[count]
 	# A spread of abilities, weakest to best, in a random grid order.
@@ -4118,10 +4124,23 @@ func _step_ai(dt: float) -> void:
 
 func _ai_laps(d) -> void:
 	var side := _line_side(d.car.x, d.car.y)
-	if _within_line(d.car.x, d.car.y) and d.previous_side < 0.0 and side >= 0.0:
+	var within := _within_line(d.car.x, d.car.y)
+	var crossed: bool = within and d.previous_side < 0.0 and side >= 0.0
+	# One that slid off and rejoined past the line without crossing it (the
+	# inside of Tibshelf's hairpin) has still been round; and a lap has to go
+	# round: going back over the line and on again isn't one.
+	var n: int = ai_line.points.size()
+	var part: float = float((maxi(d.index, 0) - d.start_index + n) % n) / n
+	if part > 0.3 and part < 0.7:
+		d.been_round = true
+	if d.last_part > 0.8 and part < 0.2 and d.been_round and not (within and absf(side) < 1.5):
+		crossed = true
+	d.last_part = part
+	if crossed:
 		if d.lap_start == null:
 			d.lap_start = sim_time
-		elif sim_time - d.lap_start > 2.0 and not d.finished:
+		elif d.been_round and not d.finished:
+			d.been_round = false
 			var time: float = sim_time - d.lap_start
 			d.laps += 1
 			d.last_cross = sim_time - go_time
@@ -4143,6 +4162,14 @@ func _progress(c, car_laps: int, started: bool, around := -1) -> float:
 	var n: int = ai_line.points.size()
 	var i: int = ai_line.nearest(Vector2(c.x, c.y), around)
 	var frac := float((i - ai_cars[0].start_index + n) % n) / n
+	# Right by the line, which side it's on decides: the nearest point can be
+	# just over the line before the car is, or just short of it after.
+	var side := _line_side(c.x, c.y)
+	if absf(side) < 1.0 and _within_line(c.x, c.y):
+		if side >= 0.0 and frac > 0.5:
+			frac = 0.0
+		elif side < 0.0 and frac < 0.5:
+			frac = 1.0 - 0.5 / n
 	if not started and frac > 0.5:
 		frac -= 1.0
 	return car_laps + frac

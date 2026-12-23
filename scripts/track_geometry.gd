@@ -58,6 +58,8 @@ class Built:
 	var release_back := -1.0
 	## A track's own painted finals grid, pole first: [x, y, heading] each.
 	var grid_marks: Array = []
+	## That grid is past the start line, too far round for the side of the line to tell.
+	var grid_ahead := false
 	## The wall the crash mats are at, and where (CrashMats.spot; {}: no room).
 	var mats_side := ""
 	var mats := {}

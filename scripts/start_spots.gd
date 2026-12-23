@@ -162,11 +162,8 @@ static func grid_poses(field, built, count: int) -> Array:
 			return placed
 	if not built.own_grid and built.grid_marks.size() >= count:
 		# The track's own painted grid.
-		var marks: Array = []
-		for i in count:
-			var g: Array = built.grid_marks[i]
-			marks.append({"x": float(g[0]), "y": float(g[1]), "heading": float(g[2])})
-		return marks
+		# (a layout's barrier may be on one)
+		return _placed_poses(field, built.grid_marks, count)
 	var fwd := Vector2(built.line_dx, built.line_dy)
 	var path := lane_path(field, _line_centre(built), fwd, 10.0)
 	var usable := _straight_length(path, deg_to_rad(20.0)) - 0.5

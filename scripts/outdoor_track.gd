@@ -14,6 +14,7 @@ extends RefCounted
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
+const StartMarks = preload("res://scripts/start_marks.gd")
 
 ## Asphalt against the carpet the cars are set up for: 80% grip, enough to
 ## lift into turn 1 and hold full throttle through it. ASPHALT_FRONT shifts the
@@ -163,8 +164,8 @@ func _load(path: String) -> bool:
 	if not (data is Dictionary) or not (data.get("outdoor") is Dictionary):
 		push_warning("Not an outdoor track: %s" % path)
 		return false
-	meta = data
 	dir = path.get_base_dir()
+	meta = StartMarks.apply(dir.get_file(), data)
 	var o: Dictionary = data.outdoor
 	terrain = Terrain.new()
 	terrain.cell = float(o.grid)
@@ -202,9 +203,16 @@ func layout_barriers(scenery: Node):
 	return OutdoorLayout.build(_layout.track, _layout.barriers, terrain, scenery) if _layout != null and not _layout.barriers.is_empty() else null
 
 
+## The grid places and start line painted by the game (null: none).
+func start_marks() -> MeshInstance3D:
+	return StartMarks.build(dir.get_file(), terrain)
+
+
 ## The track's entry for menus and _build_world (TrackLoader's shape, plus
 ## "outdoor": the path of its track.json and "outline" for maps).
 static func entry(path: String, data: Dictionary) -> Dictionary:
+	var own := path.get_base_dir().get_file()
+	data = StartMarks.apply(own, data)
 	var outline: Array = []
 	for loop in data.get("outline", []):
 		var pts := PackedVector2Array()
@@ -221,6 +229,7 @@ static func entry(path: String, data: Dictionary) -> Dictionary:
 		"outdoor": path,
 		"outline": outline,
 		"start_line": data.get("start_line"),
+		"line_id": StartMarks.line_id(own),
 		"id": "",
 		"owner": "",
 		"official": true,
@@ -254,6 +263,7 @@ func built() -> TrackGeometry.Built:
 	b.start_heading = float(meta.start.heading)
 	b.release_back = float(meta.get("release_back", -1.0))
 	b.grid_marks = meta.get("grid", [])
+	b.grid_ahead = bool(meta.get("grid_ahead", false))
 	return b
 
 
