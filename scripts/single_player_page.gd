@@ -275,7 +275,7 @@ func _build_steps() -> void:
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
 		var label: String = str(info.label).get_slice(" (", 0)
 		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		_two_lines(b, label, "%s · top %d km/h" % ["17.5T front-wheel" if info.get("fwd", false) else "%dkV" % int(info.kv), roundi(float(info.maxSpeed) * 3.6)])
+		_two_lines(b, label, "%s · top %d km/h" % ["17.5T FWD" if info.get("fwd", false) else "%dkV" % int(info.kv), roundi(float(info.maxSpeed) * 3.6)])
 		col.add_child(b)
 		_class_buttons[c] = b
 
@@ -370,6 +370,7 @@ func _two_lines(b: Button, title: String, sub: String) -> void:
 	box.add_child(t)
 	var l := Label.new()
 	l.text = sub
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # (never out of the button)
 	l.add_theme_font_size_override("font_size", 16)
 	l.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
