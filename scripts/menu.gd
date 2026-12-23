@@ -213,7 +213,7 @@ func _on_tester_request(what: String, arg) -> void:
 		"back":
 			back()
 		"sheet":
-			_go_setup(tester.tester.car)
+			_go_setup(tester.tester.speed_class())
 		_:
 			action.emit("tester_" + what, arg)
 
@@ -305,9 +305,9 @@ func go(page_name: String) -> void:
 	_show_page(page_name)
 
 
-## The setup sheet, turned to a car ("tc" or "fwd").
-func _go_setup(car: String) -> void:
-	_pages.setup.show_car(car)
+## The setup sheet, for a class.
+func _go_setup(cls: String) -> void:
+	_pages.setup.show_class(cls)
 	go("setup")
 
 
@@ -596,7 +596,7 @@ func _on_single_request(what: String, arg) -> void:
 		"sign_in":
 			go("signin")
 		"setup":
-			_go_setup(CarFeel.car_of(CarPhysics.is_fwd(str(_single.prefs.speed_class))))
+			_go_setup(str(_single.prefs.speed_class))
 		"lap_times":
 			_go_lap_times()
 		"leaderboard":
@@ -729,7 +729,7 @@ func _build_pause(p: VBoxContainer) -> void:
 	_camera_buttons = _row(p)
 	_spacer(p)
 	r = _row(p)
-	_button("Setup sheet…", func() -> void: _go_setup(str(state.get("car", "tc"))), r)
+	_button("Setup sheet…", func() -> void: _go_setup(str(state.get("speed_class", "club"))), r)
 	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)

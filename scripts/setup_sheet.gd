@@ -4,16 +4,18 @@
 ## sim's carSetup.ts by tools/export_setup_fields.mjs.
 ##
 ## Every value has − / + (or ◀ / ▶ for choices) buttons (no typing needed in VR); changes apply to the
-## car straight away. Each car has its own setup; the frontie has no rear diff
-## and can't have a spool (its rules), so it isn't asked. Named setups are kept in user://saved_setups.json and,
+## car straight away. Each class (Beginner, Club, Modified, Frontie) has its own
+## setup, and the sheet is only ever for the class selected; the frontie has no
+## rear diff and can't have a spool (its rules), so it isn't asked.
+## Named setups are kept in user://saved_setups.json and,
 ## when signed in, in your account (Firestore setups/{uid}: one document with
 ## the whole list, written only when you save or delete one). Their "car" says
-## which car they're for; those without (saved before that) are offered for both.
-## Names are used once each, whichever the car: accounts and older versions tell
+## which class they're for; those without (saved before that) are offered for
+## them all, until saved for one. Names are used once each, whichever the class: accounts and older versions tell
 ## setups apart by them.
 extends VBoxContainer
 
-const CarFeel = preload("res://scripts/car_feel.gd")
+const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
@@ -27,18 +29,18 @@ const NORMAL := Color(0.92, 0.92, 0.92)
 const DIM := Color(0.62, 0.64, 0.68)
 
 var data: Dictionary
-var car := "tc"
-var setups := {"tc": CarSetup.for_car(null, "tc"), "fwd": CarSetup.for_car(null, "fwd")}
+var cls := "club"
+var setups := CarSetup.baselines()
 var setup: Dictionary: # the one shown
 	get:
-		return setups[car]
+		return setups[cls]
 var saved: Array = []
 var client # FirebaseClient, set by the menu
 var _synced_uid := ""
 
 var _values := {} # "key|axle" -> Label
 var _rows := {} # key -> row Control
-var _car_pick: PanelContainer
+var _class: Label
 var _name: LineEdit
 var _load: MenuButton
 var _delete: Button
@@ -58,8 +60,8 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 8)
 
 	var top := UiStyle.header(self, "Setup sheet", "tool")
-	_car_pick = UiStyle.segmented(CarFeel.CARS.map(func(c: String) -> String: return CarFeel.CAR_NAMES[c]), func(i: int) -> void: show_car(CarFeel.CARS[i]))
-	top.add_child(_car_pick)
+	_class = _label("", 22, UiStyle.ACCENT_TEXT)
+	top.add_child(_class)
 	UiStyle.primary(_button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 	var tools := _row(self)
@@ -80,7 +82,7 @@ func _ready() -> void:
 	tools.add_child(_load)
 	_delete = _button("Delete", _delete_current, tools)
 	_button("Baseline", func() -> void:
-		_apply(CarSetup.for_car(null, car))
+		_apply(CarSetup.for_class(null, cls))
 		_last = {}
 		_flash("Back to the baseline setup"), tools)
 
@@ -117,7 +119,7 @@ func _ready() -> void:
 	_help_button = _button("Handling help", func() -> void:
 		_show_help = not _show_help
 		_refresh_info(), aside)
-	show_car(car)
+	show_class(cls)
 
 
 func _process(_delta: float) -> void:
@@ -280,36 +282,36 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 
 
 func _apply(s: Dictionary) -> void:
-	setups[car] = CarSetup.for_car(s, car)
+	setups[cls] = CarSetup.for_class(s, cls)
 	_show()
 	changed.emit(setup)
 
 
-## Both cars' setups (called when the menu opens).
-func set_setups(both: Dictionary) -> void:
-	for c: String in CarFeel.CARS:
-		setups[c] = CarSetup.for_car(both[c], c)
+## Every class's setup (called when the menu opens).
+func set_setups(all: Dictionary) -> void:
+	for c: String in CarSetup.CLASSES:
+		setups[c] = CarSetup.for_class(all[c], c)
 	_show()
 
 
-## Turns the sheet to a car.
-func show_car(c: String) -> void:
-	if c != car:
+## The class selected: the sheet is for that one.
+func show_class(c: String) -> void:
+	if c != cls:
 		_last = {}
 		_selected = {}
-	car = c
+	cls = c if CarSetup.CLASSES.has(c) else "club"
 	_show()
 
 
-## Whether the car shown has this setting (the frontie: no rear diff or spool).
+## Whether this class's car has this setting (the frontie: no rear diff or spool).
 func _has(f: Dictionary) -> bool:
-	return car != "fwd" or not f.get("fourWheel", false)
+	return cls != "frontie" or not f.get("fourWheel", false)
 
 
 func _show() -> void:
 	if not is_node_ready():
 		return
-	UiStyle.segmented_select(_car_pick, CarFeel.CARS.find(car))
+	_class.text = CarPhysics.SPEED_CLASSES[cls].label
 	var base: Dictionary = data.defaultSetup
 	for section in data.sections:
 		for f in section.fields:
@@ -363,7 +365,7 @@ func _refresh_info() -> void:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
-				if car == "fwd":
+				if cls == "frontie":
 					if fix.contains("rear diff"):
 						continue
 					fix = fix.trim_suffix(", or a gear diff instead of a solid axle")
@@ -390,7 +392,7 @@ func _refresh_info() -> void:
 				t += "[b]Rear ▲[/b] %s\n[b]Rear ▼[/b] %s\n" % [_effect(f, "rear", "up"), _effect(f, "rear", "down")]
 		else:
 			t += "[b]▲[/b] %s\n[b]▼[/b] %s\n" % [_effect(f, "", "up"), _effect(f, "", "down")]
-		if f.help.has("note") and not (car == "fwd" and f.key == "frontDiffOil"): # (about the spool)
+		if f.help.has("note") and not (cls == "frontie" and f.key == "frontDiffOil"): # (about the spool)
 			t += "\n[color=#a0a4aa]%s[/color]" % f.help.note
 	_info.text = t
 
@@ -420,7 +422,7 @@ func _refresh_tools() -> void:
 	popup.clear()
 	var exists := false
 	for i in saved.size():
-		if CarSetup.suits(saved[i], car):
+		if CarSetup.suits(saved[i], cls):
 			popup.add_item(str(saved[i].name), i)
 			exists = exists or str(saved[i].name) == str(setup.name)
 	_load.disabled = popup.item_count == 0
@@ -428,20 +430,23 @@ func _refresh_tools() -> void:
 	_delete.visible = exists
 
 
-## The name a car's setup is saved under: with the car's added if that name is
-## the other car's (or may be), so neither replaces the other's.
+## The name a class's setup is saved under: with the class added if that name
+## is another class's, so none replaces another's.
 static func name_for(list: Array, wanted: String, for_which: String) -> String:
-	for item in list:
-		if str(item.name) == wanted and str(item.get("car", "tc")) != for_which:
-			return "%s (%s)" % [wanted.left(45).strip_edges(), CarFeel.CAR_NAMES[for_which]]
-	return wanted
+	var wide := "%s (%s)" % [wanted.left(45).strip_edges(), CarSetup.CLASSES[for_which]]
+	var name_now := wanted
+	var n := 1
+	while list.any(func(item) -> bool: return str(item.name) == name_now and not CarSetup.suits(item, for_which)):
+		name_now = wide if n == 1 else "%s %d" % [wide, n]
+		n += 1
+	return name_now
 
 
 func _save_current() -> void:
 	var setup_name := str(setup.name).strip_edges()
 	if setup_name == "":
 		setup_name = "My setup"
-	setup_name = name_for(saved, setup_name, car)
+	setup_name = name_for(saved, setup_name, cls)
 	var entry := setup.duplicate(true)
 	entry.name = setup_name
 	var list := []
@@ -469,7 +474,7 @@ func _delete_current() -> void:
 	var setup_name := str(setup.name)
 	var list := []
 	for item in saved:
-		if str(item.name) != setup_name or not CarSetup.suits(item, car):
+		if str(item.name) != setup_name or not CarSetup.suits(item, cls):
 			list.append(item)
 	if list.size() == saved.size():
 		return

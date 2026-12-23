@@ -153,7 +153,7 @@ func use(e: Dictionary) -> Dictionary:
 	notes[car] = e.notes
 	on = true
 	store()
-	return CarSetup.for_car(with_changes(e.setup), car)
+	return CarSetup.for_class(with_changes(e.setup), speed_class())
 
 
 static func clean_entry(e) -> Dictionary:
@@ -162,7 +162,7 @@ static func clean_entry(e) -> Dictionary:
 	var c := "fwd" if str(e.get("car")) == "fwd" else "tc"
 	return {"name": _line(e.get("name"), NAME_MAX), "car": c, "class": "frontie" if c == "fwd" else _tc_class(e.get("class")),
 		"notes": _line(e.get("notes"), NOTES_MAX), "values": CarFeel.clean(e.get("values"), c),
-		"setup": setup_changes(CarSetup.for_car(with_changes(_dict(e.get("setup"))), c))}
+		"setup": setup_changes(CarSetup.for_class(with_changes(_dict(e.get("setup"))), "frontie" if c == "fwd" else _tc_class(e.get("class"))))}
 
 
 static func _line(v, longest: int) -> String:

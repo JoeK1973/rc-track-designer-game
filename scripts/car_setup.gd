@@ -146,21 +146,35 @@ static func normalise(value) -> Dictionary:
 	return base
 
 
-## A setup as that car ("tc", the 4WD touring car, or "fwd", the frontie) can
-## have it. The frontie has no rear diff, and its rules don't allow a spool.
-static func for_car(value, car: String) -> Dictionary:
+## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
+const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified", "frontie": "Frontie"}
+
+
+## A setup as that class can have it; its "car" says which. The frontie has no
+## rear diff, and its rules don't allow a spool.
+static func for_class(value, cls: String) -> Dictionary:
 	var s := normalise(value)
-	s.car = car
-	if car == "fwd":
+	s.car = cls
+	if cls == "frontie":
 		s.frontAxle = "gearDiff"
 		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
 	return s
 
 
-## Whether a saved setup can be for that car (those from before each car had
-## its own don't say, so they can be for either).
-static func suits(saved: Dictionary, car: String) -> bool:
-	return str(saved.get("car", car)) == car
+## Every class at the baseline.
+static func baselines() -> Dictionary:
+	var out := {}
+	for cls: String in CLASSES:
+		out[cls] = for_class(null, cls)
+	return out
+
+
+## Whether a saved setup can be for that class. Those from before each class had
+## its own don't say, so they can be for any (with a spool, not the frontie).
+static func suits(saved: Dictionary, cls: String) -> bool:
+	if CLASSES.has(saved.get("car")):
+		return saved.car == cls
+	return cls != "frontie" or saved.get("frontAxle") != "spool"
 
 
 static func log10(v: float) -> float:
@@ -206,10 +220,11 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	return out
 
 
-## Each car with its own setup: {"tc": setup, "fwd": setup}.
-static func derive_cars(setups: Dictionary, tuned := {}) -> Derived:
-	var out := derive(setups.tc, tuned)
-	out.fwd = derive(setups.fwd, tuned).fwd
+## What each class drives with: {class: Derived}.
+static func derive_all(setups: Dictionary, tuned := {}) -> Dictionary:
+	var out := {}
+	for cls: String in CLASSES:
+		out[cls] = derive(setups[cls], tuned)
 	return out
 
 

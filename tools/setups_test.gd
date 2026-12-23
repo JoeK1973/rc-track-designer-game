@@ -1,8 +1,9 @@
-## Each car's own setup, and the setup sheet that makes them.
+## Each class's own setup, and the setup sheet that makes them.
 ##   godot --headless --path . --script res://tools/setups_test.gd
 ## (Saves in user://: give config/name a test name first.)
 extends SceneTree
 
+const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
 
@@ -30,15 +31,18 @@ func _run() -> void:
 	spool.frontAxle = "spool"
 	spool.rearDiffOil = 20000.0
 	spool.caster = 7.0
-	var f := CarSetup.for_car(spool, "fwd")
+	var f := CarSetup.for_class(spool, "frontie")
 	_check(f.frontAxle == "gearDiff" and f.rearDiffOil == 2000.0 and f.caster == 7.0, "a frontie gets a gear diff and no rear diff, the rest as set")
-	_check(CarSetup.for_car(spool, "tc").frontAxle == "spool", "the touring car keeps its spool")
+	_check(["beginner", "club", "modified"].all(func(c: String) -> bool: return CarSetup.for_class(spool, c).frontAxle == "spool"), "the touring cars keep a spool")
 	var with := CarSetup.derive(spool)
 	var without := CarSetup.derive(f)
 	_check(with.frontLock == 1.0 and with.fwd.frontLock == without.fwd.frontLock and with.fwd.frontLock < 0.9, "whatever the setup says, the physics gives it no spool")
 	_check(with.fwd.gripR.off == without.fwd.gripR.off and with.fwd.yawDamping == without.fwd.yawDamping, "and no rear diff")
-	var both := CarSetup.derive_cars({"tc": spool, "fwd": CarSetup.for_car(null, "fwd")})
-	_check(both.frontLock == 1.0 and both.caster == 7.0 and both.fwd.caster == 4.0, "each car drives with its own setup")
+	_check(CarSetup.CLASSES.keys() == CarPhysics.SPEED_CLASSES.keys(), "every class has a setup")
+	var all := CarSetup.baselines()
+	all.club = CarSetup.for_class(spool, "club")
+	var each := CarSetup.derive_all(all)
+	_check(each.club.caster == 7.0 and each.beginner.caster == 4.0 and each.modified.caster == 4.0 and each.frontie.fwd.caster == 4.0, "each class drives with its own setup")
 
 	# The sheet.
 	if FileAccess.file_exists(SetupSheet.SAVED_PATH) and not str(ProjectSettings.get_setting("application/config/name")).contains("dev"):
@@ -53,12 +57,15 @@ func _run() -> void:
 	sheet.changed.connect(func(s: Dictionary) -> void: last.s = s)
 	var old := CarSetup.default_setup()
 	old.name = "Old one"
-	sheet.saved = [old]
-	sheet.set_setups({"tc": spool, "fwd": CarSetup.default_setup()})
-	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible, "the touring car's sheet has both diffs")
-	sheet.show_car("fwd")
+	var old_spool := spool.duplicate(true)
+	old_spool.name = "Old spool"
+	sheet.saved = [old, old_spool]
+	sheet.set_setups(all)
+	sheet.show_class("club")
+	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible and sheet._class.text == "Club (3450kV)", "a touring car's sheet has both diffs, and says its class")
+	sheet.show_class("frontie")
 	_check(not sheet._rows.frontAxle.visible and not sheet._rows.rearDiffOil.visible and sheet._rows.frontDiffOil.visible, "the frontie's has only the front diff's oil")
-	_check(sheet._changed_count() == 0 and sheet.setups.tc.caster == 7.0, "at its baseline, whatever the touring car has")
+	_check(sheet._changed_count() == 0, "at its baseline, whatever the others have")
 	sheet._show_help = true
 	sheet._refresh_info()
 	_check(not sheet._info.text.contains("rear diff") and not sheet._info.text.contains("solid axle"), "its advice doesn't mention what it hasn't got")
@@ -68,26 +75,38 @@ func _run() -> void:
 			if field.key == "caster":
 				caster = field
 	sheet._step(caster, "", 1)
-	_check(last.s.car == "fwd" and last.s.caster == 5.0 and sheet.setups.tc.caster == 7.0, "a change is for the car shown")
+	_check(last.s.car == "frontie" and last.s.caster == 5.0 and sheet.setups.club.caster == 7.0 and sheet.setups.beginner.caster == 4.0, "a change is for the class shown")
 
 	# Saved ones.
-	_check(_names(sheet) == ["Old one"], "setups from before are offered for the frontie")
+	_check(_names(sheet) == ["Old one"], "older setups are offered for the frontie, but not with a spool")
+	sheet.show_class("modified")
+	_check(_names(sheet) == ["Old one", "Old spool"], "and for the touring cars")
+	sheet._load_index(0)
+	sheet._save_current()
+	_check(sheet.saved.size() == 2 and sheet.saved[0].car == "modified", "saved for one class, an older one is that class's")
+	for c in ["beginner", "club"]:
+		sheet.show_class(c)
+		_check(_names(sheet) == ["Old spool"], "so it isn't offered for %s" % c)
 	sheet.setup.name = "Old one"
 	sheet._save_current()
-	_check(sheet.setup.name == "Old one (Frontie)" and sheet.saved.size() == 2 and not sheet.saved[0].has("car"), "saving doesn't replace one that may be the touring car's")
+	_check(sheet.setup.name == "Old one (Club)" and sheet.saved.size() == 3 and sheet.saved[0].caster == 4.0, "saving doesn't replace another class's")
 	sheet._save_current()
-	_check(sheet.saved.size() == 2, "saving again replaces its own")
-	sheet.show_car("tc")
-	_check(_names(sheet) == ["Old one"], "the touring car isn't offered the frontie's")
-	sheet.setup.name = "Old one"
+	_check(sheet.saved.size() == 3, "saving again replaces its own")
+	sheet.show_class("frontie")
+	sheet.setup.name = "Old spool"
 	sheet._save_current()
-	_check(sheet.saved.size() == 2 and sheet.saved[0].car == "tc" and sheet.saved[0].frontAxle == "spool", "its own older one is replaced, and is now its own")
-	sheet.show_car("fwd")
-	_check(_names(sheet) == ["Old one (Frontie)"], "so the frontie isn't offered it")
+	_check(sheet.setup.name == "Old spool (Frontie)" and _names(sheet) == ["Old spool (Frontie)"], "the frontie can't replace one it can't have")
+	sheet.show_class("club")
+	_check(_names(sheet) == ["Old one (Club)", "Old spool"], "a touring car isn't offered the frontie's")
 	sheet._load_index(sheet._load.get_popup().get_item_id(0))
-	_check(last.s.name == "Old one (Frontie)" and last.s.caster == 5.0, "the right one loads")
+	_check(last.s.name == "Old one (Club)" and last.s.car == "club" and last.s.caster == 7.0, "the right one loads")
+	sheet.setup.name = "Old one"
 	sheet._delete_current()
-	_check(sheet.saved.size() == 1 and sheet.saved[0].name == "Old one", "and is deleted alone")
+	_check(sheet.saved.size() == 4, "another class's can't be deleted")
+	sheet.setup.name = "Old one (Club)"
+	sheet._delete_current()
+	_check(sheet.saved.size() == 3 and not _names(sheet).has("Old one (Club)"), "its own can, alone")
+	_check(SetupSheet.name_for([{"name": "A", "car": "club"}, {"name": "A (Frontie)", "car": "club"}], "A", "frontie") == "A (Frontie) 2", "a name is never another class's")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SetupSheet.SAVED_PATH))
 	sheet.queue_free()
 	await process_frame
