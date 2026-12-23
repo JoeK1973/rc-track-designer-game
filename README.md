@@ -10,10 +10,13 @@ It goes with the web app RC Track Designer: https://rc-track-sim.vercel.app
 
 You need a 64-bit Windows PC.
 
-1. Download **RC-Track-Sim-windows.zip** from the
+1. Download the file ending in **-Setup.exe** from the
    [latest release](https://github.com/JoeK1973/rc-track-sim-godot/releases/latest).
-2. Unzip it (right-click → Extract All). Keep all the files together.
-3. Run **RC Track Sim.exe**.
+2. Run it and follow the steps. It needs no administrator password.
+3. Start the game from the desktop or the Start menu.
+
+Prefer not to install it? Download **RC-Track-Sim-windows.zip** instead, unzip it
+(right-click → Extract All), keep all the files together and run **RC Track Sim.exe**.
 
 If Windows says it "protected your PC", that's because the game isn't signed:
 click **More info**, then **Run anyway**.

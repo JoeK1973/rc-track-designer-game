@@ -29,11 +29,16 @@ env:
   # The last release for the first program ("exe" 1), which can replace itself:
   # it carries older versions over to newer ones (tools/release/build_release.py).
   BRIDGE: "v0.9.1"
+  # Makes the installer (tools/release/installer.iss). The checksum is the file's.
+  INNO_VERSION: "6.7.3"
+  INNO_SHA256: "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -98,15 +103,69 @@ jobs:
           fi
           xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ steps.v.outputs.version }}" --out build/release "$@"
 
+      - name: Pass the build on
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: build/release
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  # The installer needs Windows. Nothing is published unless it was made and works.
+  installer:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/release
+          # (the files at the top come with it: export_presets.cfg, project.godot)
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: build/release
+
+      - name: Install Inno Setup
+        run: |
+          exe="$(cygpath -u "$RUNNER_TEMP")/innosetup.exe"
+          curl -sSfL --retry 3 -o "$exe" "https://github.com/jrsoftware/issrc/releases/download/is-${INNO_VERSION//./_}/innosetup-$INNO_VERSION.exe"
+          echo "$INNO_SHA256 *$exe" | sha256sum -c
+          MSYS_NO_PATHCONV=1 "$exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER "/DIR=$RUNNER_TEMP\\inno"
+
+      - name: Make the installer
+        run: |
+          unzip -q build/release/RC-Track-Sim-windows.zip -d build/unzipped
+          MSYS_NO_PATHCONV=1 "$(cygpath -u "$RUNNER_TEMP")/inno/ISCC.exe" /Qp "/DVersion=${{ needs.build.outputs.version }}" \
+            "/DGame=$(cygpath -w "$PWD/build/unzipped/RC-Track-Sim")" "/O$(cygpath -w "$PWD/build/release")" 'tools\release\installer.iss'
+
+      - name: Try the installer
+        timeout-minutes: 5
+        run: |
+          to="$(cygpath -u "$RUNNER_TEMP")/game"
+          MSYS_NO_PATHCONV=1 build/release/*-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$(cygpath -w "$to")"
+          diff -rq build/unzipped/RC-Track-Sim "$to" | grep -v ': unins000' && exit 1
+          echo "Every file arrived."
+          MSYS_NO_PATHCONV=1 "$to/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          for i in $(seq 30); do [ -e "$to" ] || break; sleep 1; done
+          [ ! -e "$to" ]
+          ls -l build/release
+
       - name: Publish the release
         if: github.event_name == 'push' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v${{ steps.v.outputs.version }}"
+          tag="v${{ needs.build.outputs.version }}"
           # 0.10.0-rc1: a trial, which players aren't offered. To try updating to
           # it: "RC Track Sim.exe" -- --update-url=<its download address>
           case "$tag" in *-*) set -- --prerelease ;; esac
-          gh release create "$tag" "$@" build/release/*.json build/release/*.pck \
+          gh release create "$tag" "$@" build/release/*-Setup.exe build/release/*.json build/release/*.pck \
             build/release/RC-Track-Sim-windows.zip \
             --title "RC Track Sim $tag" --generate-notes --target "$GITHUB_SHA"
