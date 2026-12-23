@@ -2026,6 +2026,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 			var bf := float(spot.facing)
 			b.position = Vector3(float(spot.pos[0]), float(spot.height), float(spot.pos[1]))
 			b.rotation.y = atan2(cos(bf), sin(bf))
+			b.scale = Vector3.ONE * float(spot.get("scale", 1.0)) # (a bigger one, to read from further off)
 		boards_timer = 0.0
 	var lt = outdoor.meta.get("lights")
 	if lt is Dictionary:
