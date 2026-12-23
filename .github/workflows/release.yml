@@ -104,7 +104,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ steps.v.outputs.version }}" --out build/release "$@"
 
       - name: Pass the build on
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release
           path: build/release
@@ -127,7 +127,7 @@ jobs:
             tools/release
           # (the files at the top come with it: export_presets.cfg, project.godot)
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release
           path: build/release
@@ -141,7 +141,8 @@ jobs:
 
       - name: Make the installer
         run: |
-          unzip -q build/release/RC-Track-Sim-windows.zip -d build/unzipped
+          mkdir -p build/unzipped
+          /c/Windows/System32/tar.exe -xf build/release/RC-Track-Sim-windows.zip -C build/unzipped
           MSYS_NO_PATHCONV=1 "$(cygpath -u "$RUNNER_TEMP")/inno/ISCC.exe" /Qp "/DVersion=${{ needs.build.outputs.version }}" \
             "/DGame=$(cygpath -w "$PWD/build/unzipped/RC-Track-Sim")" "/O$(cygpath -w "$PWD/build/release")" 'tools\release\installer.iss'
 
