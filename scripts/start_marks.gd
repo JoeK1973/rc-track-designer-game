@@ -13,8 +13,9 @@
 extends RefCounted
 
 const TRACKS := {
-	# The club's grid from the satellite picture: ten rows of two, side by
-	# side, pole furthest down the straight on the inside. (The straight is
+	# The club's grid from the satellite picture: ten rows of two marks, with
+	# one car to a row, on alternate sides (Joe): pole furthest down the
+	# straight on the inside, second on the next row on the outside, and so on. (The straight is
 	# wider here than theirs: the marks are as far across it as theirs are.)
 	"ashby": {
 		"start": {"pos": [27.63, 13.08], "heading": PI / 2.0},
@@ -71,14 +72,26 @@ static func apply(name: String, data: Dictionary) -> Dictionary:
 			out[key] = t[key]
 	for key in t.get("drop", []):
 		out.erase(key)
-	var bars := marks(name)
+	var bars := places(name)
 	if not bars.is_empty():
 		out["grid"] = bars.map(func(m: Array) -> Array:
 			return [m[0] - cos(m[2]) * BEHIND, m[1] - sin(m[2]) * BEHIND, m[2]])
 	return out
 
 
-## The painted grid places, pole first (none: the track's own, or none).
+## The painted marks cars start from, pole first: all of them, but one a row,
+## on alternate sides, where they're painted in rows of two.
+static func places(name: String) -> Array:
+	var all := marks(name)
+	if not TRACKS.get(name, {}).has("rows"):
+		return all
+	var out: Array = []
+	for row in all.size() / 2:
+		out.append(all[row * 2 + row % 2])
+	return out
+
+
+## The painted grid marks, front first (none: the track's own, or none).
 static func marks(name: String) -> Array:
 	var t: Dictionary = TRACKS.get(name, {})
 	if t.has("marks"):

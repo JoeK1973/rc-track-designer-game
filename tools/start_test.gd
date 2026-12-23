@@ -13,7 +13,7 @@ const StartMarks = preload("res://scripts/start_marks.gd")
 ## Grid places, whether they're past the timing line, and how far before it
 ## (m, along the lane) practice and heats start.
 const STARTS := {
-	"ashby": [20, true, 0.0], "cmcc": [10, false, 0.0], "crystal_palace": [11, true, 10.0],
+	"ashby": [10, true, 0.0], "cmcc": [10, false, 0.0], "crystal_palace": [11, true, 10.0],
 	"snetterton": [11, false, 10.2], "tibshelf": [10, true, 0.0], "cotswold": [12, true, 28.9],
 }
 
@@ -100,6 +100,13 @@ func _check_starts(main, name: String) -> void:
 	_check(b.grid_marks.size() == want[0], "%s: %d grid places" % [name, b.grid_marks.size()])
 	var grid: Dictionary = main._start_spots(want[0], false)
 	_check(grid.ahead.all(func(v) -> bool: return v == want[1]), "they're %s the timing line" % ("past" if want[1] else "before"))
+	if name == "ashby": # (one a row, on alternate sides, pole on the inside)
+		var zigzag := true
+		for i in range(1, grid.poses.size()):
+			var gap: float = grid.poses[i - 1].y - grid.poses[i].y
+			var out: float = grid.poses[i].x - grid.poses[i - 1].x
+			zigzag = zigzag and absf(gap - 2.467) < 0.05 and (out > 2.5 if i % 2 == 1 else out < -2.5)
+		_check(zigzag and StartMarks.marks(name).size() == 20, "staggered, one to a row, with all 20 marks painted")
 	var line = main.ai_line
 	main.ai_line = null # (as in an online room)
 	_check(main._start_spots(want[0], false).ahead == grid.ahead, "online too")
