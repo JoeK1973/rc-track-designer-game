@@ -25,6 +25,6 @@ void fragment() {
 	// (the picture's tread is its middle 0.58, between plain shoulders)
 	float mark = texture(tread, vec2(UV.x * around, 0.79 - 0.58 * across)).r;
 	float on = step(-0.001, across) * step(across, 1.001);
-	ALBEDO = tint * mix(1.0, mark, on);
+	ALBEDO = tint * COLOR.rgb * mix(1.0, mark, on); // (COLOR: the hollow ones' shading)
 	ROUGHNESS = rough;
 }
