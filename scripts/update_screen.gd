@@ -3,6 +3,7 @@
 extends Control
 
 const ProgramUpdate = preload("res://scripts/program_update.gd")
+const Version = preload("res://scripts/version.gd")
 
 var _label: Label
 var _bar: ProgressBar
@@ -54,7 +55,7 @@ func _build_ui() -> void:
 	box.add_theme_constant_override("separation", 14)
 	centre.add_child(box)
 	var title := Label.new()
-	title.text = "RC TRACK SIM"
+	title.text = Version.NAME.to_upper()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 40)
 	box.add_child(title)

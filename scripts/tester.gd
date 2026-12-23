@@ -232,7 +232,7 @@ static func number(f: Dictionary, v: float) -> String:
 ## The settings now in plain words, with a line the game can read back.
 func report(setup: Dictionary, label: String, version: String, best := 0.0, track := "") -> String:
 	var e := entry(setup)
-	var out: Array[String] = ["RC Track Sim test report"]
+	var out: Array[String] = ["RC Track Designer test report"]
 	out.append("Settings: %s" % (e.name if e.name != "" else "(no name)"))
 	out.append("Car: %s, %s" % [CarFeel.CAR_NAMES[car], label])
 	if best > 0.0:

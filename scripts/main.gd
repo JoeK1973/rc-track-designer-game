@@ -338,6 +338,7 @@ var _was_waiting := false
 
 
 func _ready() -> void:
+	get_window().title = Version.NAME
 	if ProgramUpdate.should_look(): # a new engine? (before VR starts)
 		set_process(false)
 		set_process_input(false)

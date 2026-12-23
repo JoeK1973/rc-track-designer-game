@@ -31,6 +31,7 @@ var _bar: ProgressBar
 
 
 func _ready() -> void:
+	get_window().title = Version.NAME
 	_build_ui()
 	_run.call_deferred()
 
@@ -45,7 +46,7 @@ func _run() -> void:
 	if ProgramUpdate.should_check():
 		state = await _update(base, state)
 	_load_packs(state)
-	print("RC Track Sim version %s" % Version.current())
+	print("RC Track Designer version %s" % Version.current())
 	if OS.get_name() == "Windows": # see addons/shader_crash_fix
 		print("Shader crash fix: %s" % ("on" if OS.get_environment("RC_SIM_C_LOCALE") == "C" else "NOT RUNNING"))
 	get_tree().change_scene_to_file("res://main.tscn")
@@ -198,7 +199,7 @@ func _build_ui() -> void:
 	box.add_theme_constant_override("separation", 14)
 	add_child(box)
 	var title := Label.new()
-	title.text = "RC TRACK SIM"
+	title.text = Version.NAME.to_upper()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 40)
 	box.add_child(title)

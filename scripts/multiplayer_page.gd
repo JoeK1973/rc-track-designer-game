@@ -65,7 +65,7 @@ func _ready() -> void:
 	_out.add_theme_constant_override("separation", 14)
 	add_child(_out)
 	_out.add_child(_label("Race friends in a private room, on the desktop, in VR or on the website. The host picks the track; everyone else joins with the room code (or the website's invite link).", 19, DIM))
-	_signed_out = _label("Sign in with your rc-track-sim account to host or join a room. Each driver needs their own account.", 19)
+	_signed_out = _label("Sign in with your RC Track Designer account to host or join a room. Each driver needs their own account.", 19)
 	_out.add_child(_signed_out)
 	_sign_in = UiStyle.primary(_button("Sign in…", func() -> void: request.emit("sign_in", null), _row(_out)), "login")
 	_sign_in.custom_minimum_size = Vector2(220, 52)

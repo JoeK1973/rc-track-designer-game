@@ -1,4 +1,4 @@
-RC Track Sim - livery template (frontie)
+RC Track Designer - livery template (frontie)
 
 This is the front-wheel drive hatchback's body, laid out flat: left side, right
 side, top, front, back, roof wing and the wing's two ends, each as you see it on the car and all at

@@ -109,4 +109,4 @@ jobs:
           case "$tag" in *-*) set -- --prerelease ;; esac
           gh release create "$tag" "$@" build/release/*.json build/release/*.pck \
             build/release/RC-Track-Sim-windows.zip \
-            --title "RC Track Sim $tag" --generate-notes --target "$GITHUB_SHA"
+            --title "RC Track Designer $tag" --generate-notes --target "$GITHUB_SHA"

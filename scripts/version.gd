@@ -4,6 +4,10 @@
 extends RefCounted
 
 const PATH := "res://version.json"
+## The game's name, as players see it. config/name (the settings folder), the exe,
+## the zip and the Documents folder keep the old "RC Track Sim": players' files and
+## updates depend on them.
+const NAME := "RC Track Designer"
 
 
 ## {"version": "0.2.0", "exe": 1, "tracks_id": "…"} (tracks_id: the git hash of

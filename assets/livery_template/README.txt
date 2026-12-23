@@ -1,4 +1,4 @@
-RC Track Sim - livery template (touring car)
+RC Track Designer - livery template (touring car)
 
 An RC touring car body is a clear moulding that you paint. This template is the
 same body cut into panels, the way a full-size racing sim's skin is, and each

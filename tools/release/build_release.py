@@ -1,4 +1,4 @@
-"""Builds a release of RC Track Sim: the files the in-game updater
+"""Builds a release of RC Track Designer: the files the in-game updater
 (scripts/boot.gd) downloads, and the zip for a fresh install.
 
     python tools/release/build_release.py --godot PATH_TO_GODOT --version 0.2.0 [--out build/release]

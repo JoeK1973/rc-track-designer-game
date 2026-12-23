@@ -273,9 +273,9 @@ func _read_redirect(peer: StreamPeerTCP, state: String) -> Dictionary:
 	else:
 		result.error = "The sign-in reply didn't match: try again."
 	var ok: bool = result.code != ""
-	var page := "<!doctype html><meta charset=utf-8><title>RC Track Sim</title><body style=\"font-family:sans-serif;background:#16181d;color:#eee;text-align:center;padding-top:15vh\"><h1>%s</h1><p>%s</p>" % [
+	var page := "<!doctype html><meta charset=utf-8><title>RC Track Designer</title><body style=\"font-family:sans-serif;background:#16181d;color:#eee;text-align:center;padding-top:15vh\"><h1>%s</h1><p>%s</p>" % [
 		"Signed in" if ok else "Sign-in didn't finish",
-		"You can close this tab and go back to RC Track Sim." if ok else "Go back to RC Track Sim and try again."]
+		"You can close this tab and go back to RC Track Designer." if ok else "Go back to RC Track Designer and try again."]
 	var response := "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % [page.to_utf8_buffer().size(), page]
 	peer.put_data(response.to_utf8_buffer())
 	peer.disconnect_from_host()

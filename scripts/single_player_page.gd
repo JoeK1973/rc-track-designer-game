@@ -647,7 +647,7 @@ func _fill_list() -> void:
 		if _layouts_loading == _layouts_key():
 			text = "Loading…"
 		elif _layouts_public and not signed_in:
-			text = "Sign in with your rc-track-sim account to drive the layouts other players have shared."
+			text = "Sign in with your RC Track Designer account to drive the layouts other players have shared."
 		elif _layouts_error != "":
 			text = _layouts_error
 		elif all != null and not all.is_empty():
@@ -660,7 +660,7 @@ func _fill_list() -> void:
 		_shown = designs
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
 	elif not signed_in:
-		text = "Sign in with your rc-track-sim account (the website's) to drive your own tracks and everyone's public ones."
+		text = "Sign in with your RC Track Designer account (the website's) to drive your own tracks and everyone's public ones."
 	elif _loading == prefs.source:
 		text = "Loading…"
 	else:
