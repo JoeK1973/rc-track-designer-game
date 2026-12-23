@@ -33,11 +33,15 @@ const APART := 0.715
 const TOO_CLOSE := 0.5
 ## How far outside the track's edge the marshals stand in the hall.
 const MARSHAL_OUT := 0.48
-## Where they stand at the outdoor tracks (metres, as in track.json).
+## How far a seated person's hips come down (their height to their knees').
+const HIPS_DOWN := 0.43
+## Where they stand at the outdoor tracks (metres, as in track.json), and if
+## they need them the way they face and whether they sit.
 const OUTDOOR_MARSHALS := {
 	"ashby": [[24.2, 14.5], [17.3, 22.0], [15.0, 42.2], [21.0, 50.8]],
 	"cmcc": [[10.0, 8.7], [24.0, 9.0], [8.5, 24.5], [9.0, 33.5]],
-	"cotswold": [[24.2, 24.2], [40.5, 8.6], [47.0, 26.0], [64.5, 11.5], [68.2, 32.6]],
+	# (points 1 to 10: behind their fencing, 4, 5, 6 and 8 on chairs so the drivers see over them)
+	"cotswold": [[4.5, 36.6, 0.0], [68.27, 9.21, 2.281], [7.83, 7.86, 0.94], [43.44, 34.93, 2.131, true], [25.08, 26.41, 1.071, true], [26.91, 25.13, 0.845, true], [39.75, 5.61, 1.66], [48.13, 26.93, 2.119, true], [70.1, 30.25, 2.697], [26.38, 45.46, -1.726]],
 	"crystal_palace": [[16.0, 9.5], [13.9, 34.0], [17.5, 41.0], [9.0, 58.0]],
 	"snetterton": [[29.0, 20.0], [11.0, 9.0], [42.0, 26.0], [16.0, 24.0]],
 	"tibshelf": [[14.5, 10.0], [15.0, 27.5], [26.5, 24.0], [21.0, 45.0]],
@@ -45,6 +49,7 @@ const OUTDOOR_MARSHALS := {
 
 static var _scene: PackedScene
 static var _shadow_mat: StandardMaterial3D
+static var _chair: ArrayMesh
 
 class Person:
 	var node: Node3D
@@ -95,6 +100,8 @@ func setup(placement: Dictionary, deck: float, outside: bool, spots: Array) -> v
 			return
 		p.node.position = Vector3(s.x, s.height, s.y)
 		p.node.rotation.y = -float(s.facing)
+		if s.get("seated", false):
+			_sit(p, s)
 		marshals.append(p)
 		marshal_spots.append(s)
 
@@ -187,6 +194,49 @@ static func places(count: int, mine, limit: float) -> Array:
 	out = out.slice(0, count)
 	out.sort()
 	return out
+
+
+## Sits someone on a folding chair: the body's shader bends the legs, so all
+## of them comes down by as much as their hips do.
+func _sit(p: Person, s: Dictionary) -> void:
+	var tall := p.node.scale.x
+	p.node.position.y -= HIPS_DOWN * tall
+	var body := p.node.get_child(0) as MeshInstance3D
+	(body.material_override as ShaderMaterial).set_shader_parameter("seated", true)
+	body.extra_cull_margin = 0.6
+	if _chair == null:
+		_chair = _make_chair()
+	var chair := MeshInstance3D.new()
+	chair.mesh = _chair
+	chair.scale = Vector3.ONE * tall
+	chair.position = Vector3(s.x, s.height, s.y)
+	chair.rotation.y = -float(s.facing)
+	add_child(chair)
+
+
+## One mesh: a canvas seat and back on a black steel frame, facing +X.
+static func _make_chair() -> ArrayMesh:
+	var canvas := StandardMaterial3D.new()
+	canvas.albedo_color = Color(0.035, 0.07, 0.16)
+	canvas.roughness = 0.9
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.03, 0.03, 0.035)
+	steel.roughness = 0.5
+	var mesh := ArrayMesh.new()
+	# each: size, middle, tilt
+	for part in [[canvas, [[Vector3(0.44, 0.025, 0.46), Vector3(0.05, 0.37, 0), 0.0], [Vector3(0.025, 0.34, 0.46), Vector3(-0.215, 0.7, 0), 0.12]]],
+			[steel, [[Vector3(0.025, 0.9, 0.025), Vector3(-0.19, 0.445, 0.24), 0.12], [Vector3(0.025, 0.9, 0.025), Vector3(-0.19, 0.445, -0.24), 0.12],
+				[Vector3(0.025, 0.37, 0.025), Vector3(0.25, 0.185, 0.24), 0.0], [Vector3(0.025, 0.37, 0.025), Vector3(0.25, 0.185, -0.24), 0.0],
+				[Vector3(0.46, 0.022, 0.022), Vector3(0.04, 0.35, 0.24), 0.0], [Vector3(0.46, 0.022, 0.022), Vector3(0.04, 0.35, -0.24), 0.0]]]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for b in part[1]:
+			var box := BoxMesh.new()
+			box.size = b[0]
+			st.append_from(box, 0, Transform3D(Basis(Vector3(0, 0, 1), b[2]), b[1]))
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, part[0])
+	return mesh
 
 
 ## The colour a car's driver wears.
@@ -320,4 +370,4 @@ static func _room(at: Vector2, hall: Dictionary, rostrum: Dictionary, builder) -
 static func outdoor_spots(dir: String, field, terrain) -> Array:
 	return OUTDOOR_MARSHALS.get(dir.get_file(), []).map(func(p) -> Dictionary:
 		var uphill := Vector2(field.at(p[0] + 0.5, p[1]) - field.at(p[0] - 0.5, p[1]), field.at(p[0], p[1] + 0.5) - field.at(p[0], p[1] - 0.5))
-		return {"x": p[0], "y": p[1], "height": terrain.height_at(p[0], p[1]) - 0.01, "facing": float(p[2]) if p.size() > 2 else uphill.angle()})
+		return {"x": p[0], "y": p[1], "height": terrain.height_at(p[0], p[1]) - 0.01, "facing": float(p[2]) if p.size() > 2 else uphill.angle(), "seated": p.size() > 3 and bool(p[3])})
