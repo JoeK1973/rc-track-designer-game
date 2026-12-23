@@ -15,6 +15,7 @@ const StartMarks = preload("res://scripts/start_marks.gd")
 const STARTS := {
 	"ashby": [10, true, 0.0], "cmcc": [10, false, 0.0], "crystal_palace": [11, true, 10.0],
 	"snetterton": [11, false, 10.2], "tibshelf": [10, true, 0.0], "cotswold": [12, true, 28.9],
+	"aldershot": [9, true, 34.95],
 }
 
 var failed := 0

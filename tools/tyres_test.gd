@@ -3,7 +3,7 @@
 extends SceneTree
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 ## How many kinds of tyre each has (mesh and colour), and hollow ones laid by the game.
-const TYRES := {"ashby": 4, "cmcc": 0, "crystal_palace": 1, "snetterton": 3, "tibshelf": 2, "cotswold": 2}
+const TYRES := {"aldershot": 1, "ashby": 4, "cmcc": 0, "crystal_palace": 1, "snetterton": 3, "tibshelf": 2, "cotswold": 2}
 const HOLLOW := {"crystal_palace": 66, "cotswold": 2}
 
 
