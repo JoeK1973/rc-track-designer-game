@@ -162,6 +162,8 @@ class State:
 	var placed := false
 	var rest_h := 0.02175 # centre of mass height on its wheels at rest
 	var base_z := 0.0 # the ground's height where it was last set on its wheels (outdoor tracks)
+	var base_roll := 0.0 # and its slope there
+	var base_pitch := 0.0
 	var tipped := 0.0 # seconds on its side or roof
 	## Collision spheres in the body frame: x, y, z (down), radius.
 	var sph := PackedFloat64Array()
@@ -211,6 +213,21 @@ static func create_state(x: float, y: float, heading: float) -> State:
 	return c
 
 
+## Finds the ground under the car, for place(): its height, and its slope from
+## where the wheels stand (pitch is nose up, roll right side down).
+static func find_ground(car: State, terrain) -> void:
+	var fx := cos(car.heading) * CAR_A
+	var fy := sin(car.heading) * CAR_A
+	var sx := -sin(car.heading) * WIDTH / 2.0
+	var sy := cos(car.heading) * WIDTH / 2.0
+	var front: float = (terrain.height_at(car.x + fx + sx, car.y + fy + sy) + terrain.height_at(car.x + fx - sx, car.y + fy - sy)) / 2.0
+	var back: float = (terrain.height_at(car.x - fx + sx, car.y - fy + sy) + terrain.height_at(car.x - fx - sx, car.y - fy - sy)) / 2.0
+	var side: float = (terrain.height_at(car.x + fx + sx, car.y + fy + sy) + terrain.height_at(car.x - fx + sx, car.y - fy + sy)) / 2.0
+	car.base_z = (front + back) / 2.0
+	car.base_pitch = atan((front - back) / (2.0 * CAR_A))
+	car.base_roll = -atan((side - car.base_z) / (WIDTH / 2.0))
+
+
 ## Puts the car on its wheels at its ride height (the first step does this).
 static func place(car: State, s: CarSetup.Derived) -> void:
 	car.z = s.h + car.base_z
@@ -218,7 +235,7 @@ static func place(car: State, s: CarSetup.Derived) -> void:
 	car.vz = 0.0
 	car.wx = 0.0
 	car.wy = 0.0
-	set_orientation(car, car.heading, 0.0, 0.0)
+	set_orientation(car, car.heading, car.base_roll, car.base_pitch)
 	car.sph = _spheres(s.shift, s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
 	car.placed = true
 
@@ -499,7 +516,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	car.feel = feel
 	if not car.placed:
 		if terrain != null:
-			car.base_z = terrain.height_at(car.x, car.y)
+			find_ground(car, terrain)
 		place(car, s)
 	var mu := s.mu
 	var mu_r := s.mu

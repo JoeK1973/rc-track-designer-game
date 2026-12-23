@@ -2150,12 +2150,24 @@ static func _rect_vec(r: Rect2) -> Vector4:
 
 # --- Car ------------------------------------------------------------------------
 
+## A car standing on the ground there. The first physics step sets it down too,
+## but until then (on the grid, or with the menu open) it's drawn where it is now,
+## and the ground isn't at height 0 everywhere (Cotswold's start is 40 cm down).
+func _new_car(x: float, y: float, heading: float) -> CarPhysics.State:
+	var c := CarPhysics.create_state(x, y, heading)
+	if outdoor != null:
+		CarPhysics.find_ground(c, outdoor.terrain)
+	CarPhysics.place(c, _own_part())
+	c.placed = false # (its setup may change before the start)
+	return c
+
+
 func _reset_car() -> void:
-	car = CarPhysics.create_state(built.start_x, built.start_y, built.start_heading)
+	car = _new_car(built.start_x, built.start_y, built.start_heading)
 	# Outdoors, practice starts in the pit lane (races from the grid).
 	if outdoor != null and session_mode != "race" and outdoor.meta.get("pit_start") is Dictionary:
 		var ps: Dictionary = outdoor.meta.pit_start
-		car = CarPhysics.create_state(float(ps.pos[0]), float(ps.pos[1]), float(ps.heading))
+		car = _new_car(float(ps.pos[0]), float(ps.pos[1]), float(ps.heading))
 	prev_x = car.x
 	prev_y = car.y
 	prev_heading = car.heading
@@ -2194,7 +2206,7 @@ func _marshal() -> void:
 	# Facing the way the track goes, towards the racing line.
 	var line = ai_line if ai_line != null and ai_line_built == built and ai_line.ok else null
 	var pose := field.marshal_pose(car.x, car.y, car.heading, travel) if line == null else field.marshal_to_line(car.x, car.y, car.heading, line.points, outdoor == null)
-	car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
+	car = _new_car(pose.x, pose.y, pose.heading)
 	trail.clear()
 	# Being put back on the track doesn't count as crossing the line.
 	if built.has_start_line:
@@ -3741,7 +3753,7 @@ func _on_race_start(slot: int, start_at_local: float, race_laps: int, race_minut
 		return
 	var spots := _start_spots(maxi(online.grid_size, slot + 1), online.rolling)
 	var pose: Dictionary = spots.poses[slot]
-	car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
+	car = _new_car(pose.x, pose.y, pose.heading)
 	prev_x = car.x
 	prev_y = car.y
 	prev_heading = car.heading
@@ -3769,7 +3781,7 @@ var _was_practice := false
 func _on_practice_start(slot: int, count: int) -> void:
 	var pose: Dictionary = _start_spots(maxi(count, slot + 1), false).poses[maxi(0, slot)]
 	_reset_car()
-	car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
+	car = _new_car(pose.x, pose.y, pose.heading)
 	prev_x = car.x
 	prev_y = car.y
 	prev_heading = car.heading
@@ -3878,7 +3890,7 @@ func _follow_leader() -> void:
 			lead = found[0]
 			break
 	var p: Dictionary = lead.pose
-	car = CarPhysics.create_state(p.x, p.y, p.heading)
+	car = _new_car(p.x, p.y, p.heading)
 	prev_x = car.x
 	prev_y = car.y
 	prev_heading = car.heading
@@ -4031,7 +4043,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		d.start_index = start_index
 		var pose: Dictionary = spots.poses[i]
 		d.grid_ahead = spots.ahead[i]
-		d.car = CarPhysics.create_state(pose.x, pose.y, pose.heading)
+		d.car = _new_car(pose.x, pose.y, pose.heading)
 		d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
 		# (drawn in its place on the grid until the start)
 		d.prev_o = CarPhysics.view_origin(d.car)
@@ -4054,7 +4066,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		ai_cars.append(d)
 	# The player starts at the back of the grid.
 	var mine: Dictionary = spots.poses[count]
-	car = CarPhysics.create_state(mine.x, mine.y, mine.heading)
+	car = _new_car(mine.x, mine.y, mine.heading)
 	prev_x = car.x
 	prev_y = car.y
 	prev_heading = car.heading
