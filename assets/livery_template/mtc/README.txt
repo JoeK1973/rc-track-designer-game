@@ -1,4 +1,4 @@
-RC Track Sim - livery template (MTC)
+RC Track Designer - livery template (MTC)
 
 This is the small front-wheel drive MTC's body, laid out flat: left side, right
 side, top, front, back, wing and small parts, each as you see it on the car and
