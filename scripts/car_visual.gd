@@ -23,7 +23,12 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	"orange": Color("#ff6a00"), "lime": Color("#9be000"), "teal": Color("#00a596"), "sky": Color("#12a5ea"),
 	"purple": Color("#6a22c9"), "pink": Color("#ff2f92"), "white": Color("#f1f3f5"),
 	"riptide": Color("#0a2c9c"), "magma": Color("#e02a10"), "venom_pro": Color("#e2f500"), "nebula": Color("#ff45b4"),
-	"tiki": Color("#ff7f11"), "glacier": Color("#00a79a"), "sunset": Color("#ff3f7a"), "midas": Color("#d39a26")}
+	"tiki": Color("#ff7f11"), "glacier": Color("#00a79a"), "sunset": Color("#ff3f7a"), "midas": Color("#d39a26"),
+	# Its second shell's (Liveries.MTC_B).
+	"b_splash": Color("#007f7a"), "b_blaze": Color("#1f56d1"), "b_venom": Color("#2bbd3e"), "b_scarlet": Color("#d91f26"),
+	"b_sunburst": Color("#ffc412"), "b_silver": Color("#aeb4bb"),
+	# The frontie's (Liveries.FWD_OWN).
+	"penlines": Color("#f3f4f5")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -36,10 +41,13 @@ var hi_detail := false
 ## car; "fwd", the "frontie" hatchback (frontie_car.glb, made by tools/frontie/);
 ## or "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/).
 var car := "tc"
-## Their body models, their chassis and their stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car"}
+## The body it has: the car's, or the MTC's second shell when it wears a livery
+## painted for that ("mtc_b", Liveries.body_for).
+var _shell := "tc"
+## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car"}
 const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis"}
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc"}
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -66,8 +74,11 @@ func set_car(id: String) -> void:
 	if id == car:
 		return
 	car = id
-	if _body == null: # not built yet
-		return
+	if _body != null: # (built already)
+		_rebuild()
+
+
+func _rebuild() -> void:
 	for n in _parts + _chassis:
 		if is_instance_valid(n) and not n.is_queued_for_deletion():
 			n.get_parent().remove_child(n)
@@ -79,13 +90,15 @@ func set_car(id: String) -> void:
 	pivots.clear()
 	pivot_heights.clear()
 	spinners.clear()
+	_body = null
+	_body_material = null
 	livery = _asked
 	_ready()
 
 
 ## The body model: the game's, or the detailed one.
 func _model(hi: bool) -> Node3D:
-	var model := Assets.scene("res://assets/models/%s%s.glb" % [MODELS[car], "_hi" if hi else ""])
+	var model := Assets.scene("res://assets/models/%s%s.glb" % [MODELS[_shell], "_hi" if hi else ""])
 	if car != "tc" and model != null:
 		# Its posts, clips and underside: black plastic that hardly shines (the
 		# import leaves the model's own setting for that out).
@@ -99,6 +112,7 @@ func _model(hi: bool) -> Node3D:
 
 func _ready() -> void:
 	var before := get_children()
+	_shell = Liveries.body_for(livery, car)
 	_build()
 	for n in get_children():
 		if not before.has(n):
@@ -408,7 +422,7 @@ const MODEL_RIM_DIAMETER := 0.0472
 
 
 ## The touring body's surfaces no livery paints over.
-const UNPAINTED := ["Underside", "Glass"]
+const UNPAINTED := ["Underside", "Glass", "Clip", "Bolt", "ClearWing"]
 
 
 func _real_rims(model: Node3D) -> void:
@@ -505,6 +519,9 @@ func set_livery(id: String) -> void:
 	livery = id if (LIVERY_BASES.has(id) and Liveries.fits(id, car)) or Liveries.is_custom(id) else "blaze"
 	if _body_material == null:
 		return
+	if Liveries.body_for(livery, car) != _shell: # painted for the MTC's other shell
+		_rebuild()
+		return
 	if Liveries.is_custom(livery):
 		# The player's own design, if it's painted for this car's layout.
 		var custom := Liveries.texture(livery, Liveries.MAX_SIZE if hi_detail else Liveries.TRACK_SIZE) if _touring and Liveries.fits(livery, car) else null
@@ -512,11 +529,11 @@ func set_livery(id: String) -> void:
 			_body_material.albedo_texture = custom
 			_body_material.metallic = 0.05
 			return
-		livery = "blaze"
+		livery = Liveries.plain(_shell)
 	if _touring:
-		var tex: Texture2D = Assets.texture("res://assets/textures/livery/%s_%s.jpg" % [PAINTS[car], livery])
+		var tex: Texture2D = Assets.texture("res://assets/textures/livery/%s.jpg" % ("mtc_b_splash" if livery == "b_splash" else "%s_%s" % [PAINTS[_shell], livery.trim_prefix("b_")]))
 		_body_material.albedo_texture = tex if tex != null else _touring_blaze
-		_body_material.metallic = 0.55 if livery == "silver" else 0.05
+		_body_material.metallic = 0.55 if livery in ["silver", "b_silver"] else 0.05
 		return
 	var file := ("body_atlas_%s.png" if _body_atlas else "body_livery_%s.png") % livery
 	var tex := Assets.texture("res://assets/textures/livery/" + file)

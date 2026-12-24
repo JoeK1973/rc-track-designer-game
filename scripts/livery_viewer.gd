@@ -24,6 +24,8 @@ var current: String: # the shown car's
 	set(id): currents[car] = id
 var _shown := "" # the livery on the turntable
 var car := "tc" # the one showing (CarVisual.car)
+var _body := "tc" # and its body: the MTC has two shells (Liveries.SHELLS)
+var _shells: HBoxContainer
 var _car: CarVisual
 var _cam: Camera3D
 var _yaw := deg_to_rad(-35.0)
@@ -38,7 +40,7 @@ var _status: Label
 var _folder_label: Label
 var _poll := 0.0
 var _seen := "" # the folder's files and times, to notice changes
-var _guides := {} # frontie? -> Texture2D
+var _guides := {} # body -> Texture2D
 
 
 func _ready() -> void:
@@ -58,7 +60,9 @@ func _ready() -> void:
 	view.add_child(vp)
 	_build_studio(vp)
 
+	_body = Liveries.body_for(current, car)
 	_build_panel()
+	_show_shells()
 	_refresh_list()
 	_select(current)
 
@@ -170,14 +174,19 @@ func _build_panel() -> void:
 			car = f
 			_car.set_car(f)
 			_shown = ""
+			_body = Liveries.body_for(current, car)
+			_show_shells()
 			_refresh_list()
-			_folder_label.text = Liveries.folder_for(car)
+			_folder_label.text = Liveries.folder_for(_body)
 			_select(current))
 		cars.add_child(b)
+	_shells = HBoxContainer.new()
+	_shells.add_theme_constant_override("separation", 10)
+	col.add_child(_shells)
 
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.custom_minimum_size = Vector2(0, 290)
+	_list.custom_minimum_size = Vector2(0, 190)
 	_list.add_theme_font_size_override("font_size", 22)
 	_list.item_selected.connect(func(i: int) -> void:
 		if _ids[i] != "": # (a heading)
@@ -213,7 +222,7 @@ func _build_panel() -> void:
 	tmpl.text = "Get the template"
 	tmpl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tmpl.pressed.connect(func() -> void:
-		var dir := Liveries.install_template(car)
+		var dir := Liveries.install_template(_body)
 		OS.shell_open(dir)
 		_status.text = "Template copied to " + dir)
 	row.add_child(tmpl)
@@ -221,10 +230,10 @@ func _build_panel() -> void:
 	open.text = "Open folder"
 	open.icon = UiStyle.icon("list")
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	open.pressed.connect(func() -> void: OS.shell_open(Liveries.folder_for(car)))
+	open.pressed.connect(func() -> void: OS.shell_open(Liveries.folder_for(_body)))
 	row.add_child(open)
 	_folder_label = Label.new()
-	_folder_label.text = Liveries.folder_for(car)
+	_folder_label.text = Liveries.folder_for(_body)
 	_folder_label.add_theme_font_size_override("font_size", 15)
 	_folder_label.add_theme_color_override("font_color", UiStyle.DIM)
 	_folder_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -243,11 +252,37 @@ func _build_panel() -> void:
 	add_child(hint)
 
 
+## The two buttons for a car with more than one shell.
+func _show_shells() -> void:
+	for n in _shells.get_children():
+		_shells.remove_child(n)
+		n.queue_free()
+	var group := ButtonGroup.new()
+	var shells: Dictionary = Liveries.SHELLS.get(car, {})
+	_shells.visible = not shells.is_empty()
+	for id: String in shells:
+		var b := Button.new()
+		b.text = shells[id]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = id == _body
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			if _body == id:
+				return
+			_body = id
+			_shown = ""
+			_refresh_list()
+			_folder_label.text = Liveries.folder_for(_body)
+			_select(current))
+		_shells.add_child(b)
+
+
 func _refresh_list() -> void:
 	var keep := _shown
 	_list.clear()
 	_ids.clear()
-	for part: Array in Liveries.stock_for(car):
+	for part: Array in Liveries.stock_for(_body):
 		if part[0] != "":
 			_add_heading(part[0])
 		for id: String in part[1]:
@@ -255,7 +290,7 @@ func _refresh_list() -> void:
 	_add_item(TEMPLATE_ID, "Template guide (what goes where)")
 	var custom := _customs()
 	for c in custom:
-		_add_item(c.id, "★ " + (c.name.substr(str(Liveries.FOLDERS[car]).length() + 3) if Liveries.FOLDERS.has(car) else c.name))
+		_add_item(c.id, "★ " + (c.name.substr(str(Liveries.FOLDERS[_body]).length() + 3) if Liveries.FOLDERS.has(_body) else c.name))
 	_seen = _folder_state(custom)
 	if keep != "":
 		var i := _ids.find(keep)
@@ -263,9 +298,9 @@ func _refresh_list() -> void:
 			_list.select(i)
 
 
-## The player's designs for the car on show.
+## The player's designs for the body on show.
 func _customs() -> Array:
-	return Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car))
+	return Liveries.list_custom().filter(func(c) -> bool: return Liveries.car_for(c.id) == _body)
 
 
 func _add_heading(text: String) -> void:
@@ -288,7 +323,7 @@ func _folder_state(custom: Array) -> String:
 func _select(id: String) -> void:
 	var i := _ids.find(id)
 	if i < 0:
-		i = _ids.find("blaze")
+		i = _ids.find("b_splash" if _body == "mtc_b" else "blaze")
 	_list.select(i)
 	_list.ensure_current_is_visible()
 	_show(_ids[i])
@@ -297,10 +332,10 @@ func _select(id: String) -> void:
 func _show(id: String) -> void:
 	_shown = id
 	if id == TEMPLATE_ID:
-		if not _guides.has(car):
-			_guides[car] = Liveries.guide_texture(car)
-		var guide: Texture2D = _guides[car]
-		_car.set_livery("blaze")
+		if not _guides.has(_body):
+			_guides[_body] = Liveries.guide_texture(_body)
+		var guide: Texture2D = _guides[_body]
+		_car.set_livery(Liveries.plain(_body))
 		if guide != null and _car._body_material != null:
 			_car._body_material.albedo_texture = guide
 		_status.text = "The template guide on the car: each labelled panel on the template is that part of the body."
