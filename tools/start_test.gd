@@ -21,6 +21,7 @@ const STARTS := {
 	"aldershot": [9, true, 42.15],
 	"mendip": [10, true, 1.6],
 	"wlrc": [10, false, 9.15],
+	"adur": [10, true, 0.0],
 }
 
 var failed := 0
