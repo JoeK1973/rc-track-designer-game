@@ -10,6 +10,7 @@ frontie's is, so the frontie's liveries fit it.
 """
 import os, sys
 import numpy as np, shapely
+from scipy.interpolate import PchipInterpolator
 from shapely.geometry import Polygon
 HERE = os.path.dirname(os.path.abspath(__file__))
 code = open(os.path.join(HERE, "to_game.py"), encoding="utf-8").read(); keep = sys.argv; sys.argv = ["", "", "", "", ""]
@@ -186,19 +187,19 @@ def wing_height(body): return np.nanmax([ground_at(body, MOUNT[0]+dx, s*(MOUNT[1
 
 
 def rear_wing(y0, detailed):
-    """a bent sheet of clear plastic on two round black mounts, as on the real car"""
-    W, thick = .0905, .0008; cols, rows = (72, 14) if detailed else (28, 6)
-    z = np.linspace(-W, W, cols+1);
-    front = np.where(np.abs(z) < .038, .0165*np.clip(1-(z/.038)**2, 0, 1)**.6, 0)+.006*np.clip((np.abs(z)-.058)/.006, 0, 1); s = front+(.050-front)*np.linspace(0, 1, rows+1)[:, None]
-    rise = lambda s: .30*.004*np.logaddexp(0, (s-.0155)/.004)+.30*.003*np.logaddexp(0, (s-.040)/.003)
-    at = lambda s, z, up=0.: np.stack(np.broadcast_arrays(MOUNT[0]+.0075-s, y0+rise(s)+up, z), -1)
-    top = at(s, z, thick); low = at(s, z); sheets = [quads(top)[:, ::-1], quads(low)]
-    rim = lambda a, b: sheets.append(quads(np.array([a, b])))
+    """the frontie's wing in clear plastic, measured from the moulded one: a level blade that curls
+    up to a lip at the back, scooped out at the front between its two round mounts, with upright ends"""
+    W, thick = .0766, .0009; cols, rows = (72, 20) if detailed else (28, 9)
+    curl = PchipInterpolator(np.array([0, 2, 4.5, 8, 12, 16, 20, 60])*1e-3, np.array([15.0, 13.0, 9.6, 5.4, 2.3, .7, 0, 0])*1e-3)
+    z = np.linspace(-W, W, cols+1); mid = np.clip(1-(z/.039)**2, 0, 1); back = -.1845+.0050*(z/W)**2; front = -.1545-.0110*mid**.6
+    along = np.linspace(0, 1, rows+1)[:, None]**.8; x = front+(back-front)*along; up = curl(x-back); up = up+(.0150-up)*.33*mid**1.5*np.clip((x-back)/.004, 0, 1)
+    at = lambda lift: np.stack([x, y0+up+lift, np.broadcast_to(z, x.shape)], -1); top, low = at(thick), at(0.)
+    sheets = [quads(top)[:, ::-1], quads(low)]; rim = lambda a, b: sheets.append(quads(np.array([a, b])))
     rim(low[0], top[0]); rim(top[-1], low[-1])
-    e = np.linspace(.004, .050, rows+1)                        # the ends, bent up
+    e = np.linspace(-.1478, back[0], rows+3)                   # the ends: from ahead of the blade to its lip, level on top
     for sg in (1, -1):
-        foot = at(e, np.full(len(e), sg*W)); h = np.interp(e, (.004, .012, .050), (.004, .0125, .0145)); lean = sg*.0015
-        head = foot+np.c_[np.zeros(len(e)), h, np.full(len(e), lean)]; inn = np.array([0, 0, -sg*thick]); parts = [np.array([foot, head]), np.array([head, head+inn]), np.array([head+inn, foot+inn])]
+        foot = np.c_[e, y0+curl(e-back[0])+.0012*np.clip((e+.1545)/.0067, 0, 1)-.0004, np.full(len(e), sg*W)]
+        head = foot.copy(); head[:, 1] = y0+.0160; head[0, 0] += .0008; inn = np.array([0, 0, -sg*thick]); parts = [np.array([foot, head]), np.array([head, head+inn]), np.array([head+inn, foot+inn])]
         for g in parts: sheets.append(quads(g if sg > 0 else g[::-1]))
         for k in (0, -1): q = np.array([[foot[k], head[k]], [foot[k]+inn, head[k]+inn]]); sheets.append(quads(q if (k == 0) == (sg > 0) else q[::-1]))
     n = 28 if detailed else 12; mounts, bolts = [], []
@@ -238,7 +239,7 @@ def write_car(name, out, detailed):
     else: under.append(floor())
     mats = [(g.material("MtcLivery", (1, 1, 1), .3), [bit(game[p], n[p], uv[p])]), (g.material("Underside", (.012, .012, .0135), .7), under),
         (g.material("Clip", (.90, .16, .012), .35), [whole(clips, 70)]), (g.material("Bolt", (.55, .55, .57), .3, .9), [whole(bolts)]),
-        (g.material("Glass", (.012, .016, .02, .38 if detailed else .80), .04), [bit(game[kind == CLEAR], n[kind == CLEAR])]), (g.material("ClearWing", (.80, .88, .92, .14), .04), [whole(clear, 30)])]
+        (g.material("Glass", (.012, .016, .02, .38 if detailed else .80), .04), [bit(game[kind == CLEAR], n[kind == CLEAR])]), (g.material("ClearWing", (.80, .88, .92, .30), .04), [whole(clear, 30)])]
     g.node("Body", parts=mats)
     if detailed: g.node("Floor", parts=[(mats[1][0], [floor()])])
     d, binary = read(os.path.join(OUT, "mtc_car.glb")); w = next(x for x in d["nodes"] if x["name"] == "Wheel"); parts = []
