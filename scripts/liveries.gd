@@ -10,11 +10,18 @@
 ## The frontie's and the MTC's bodies are laid out differently (tools/frontie/,
 ## tools/mtc/), so designs for them go in folders of their own, Liveries/Frontie
 ## and Liveries/MTC: which folder a design is in says which car it's for.
+##
+## The MTC has two shells, and a livery is painted for one of them, so the livery
+## says which shell the car wears: the second one's ids start with "b_", and its
+## designs go in Liveries/MTC 2. It's the frontie's shape (tools/mtc/), laid out
+## like it, so the frontie's stock liveries and template do for it too.
 extends RefCounted
 
 const STOCK := ["blaze", "venom", "scarlet", "sunburst", "silver"]
 const STOCK_NAMES := {"blaze": "Blue blaze", "venom": "Venom green", "scarlet": "Scarlet",
 	"sunburst": "Sunburst", "silver": "Silver"}
+## The frontie's own (assets/textures/livery/frontie_<id>.jpg, tools/frontie/paint_pen.py).
+const FWD_OWN := {"penlines": "Pen lines"}
 ## The MTC's own: the stock five by their colours, more colours, and the paint jobs
 ## (assets/textures/livery/mtc_<id>.jpg). Add new ones to LIVERY_IDS in
 ## online_race.gd, LIVERY_BASES in car_visual.gd and the website's carModel.ts.
@@ -23,6 +30,10 @@ const MTC_COLOURS := {"blaze": "Blue", "sky": "Sky blue", "teal": "Teal", "venom
 	"silver": "Silver", "white": "White"}
 const MTC_PAINT_JOBS := {"riptide": "Riptide", "magma": "Magma", "venom_pro": "Venom", "nebula": "Nebula",
 	"tiki": "Tiki", "glacier": "Glacier", "sunset": "Sunset", "midas": "Midas"}
+const MTC_B := {"b_splash": "Splash", "b_blaze": "Blue blaze", "b_venom": "Venom green", "b_scarlet": "Scarlet",
+	"b_sunburst": "Sunburst", "b_silver": "Silver"}
+## The bodies a car can have, and what the Livery Viewer calls them.
+const SHELLS := {"mtc": {"mtc": "Shell 1", "mtc_b": "Shell 2"}}
 const CUSTOM := "custom:"
 const TEMPLATE_DIR := "res://assets/livery_template/"
 const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted example.psd", "Painted example.png",
@@ -30,10 +41,11 @@ const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted 
 const TEMPLATE_GUIDE := "Livery template.png"
 ## The other cars' folders, templates (in TEMPLATE_DIR, the guide first; the
 ## layered ones are packed, and unpacked into the player's folder).
-const FOLDERS := {"fwd": "Frontie", "mtc": "MTC"}
+const FOLDERS := {"fwd": "Frontie", "mtc": "MTC", "mtc_b": "MTC 2"}
 const FILES := {
 	"fwd": ["Frontie template.png", "Frontie template.psd.gz", "Painted frontie.psd.gz", "Painted frontie.png", "README.txt"],
 	"mtc": ["MTC template.png", "MTC template.psd.gz", "Painted MTC.psd.gz", "Painted MTC.png", "README.txt"],
+	"mtc_b": ["Frontie template.png", "Frontie template.psd.gz", "Painted frontie.psd.gz", "Painted frontie.png", "README.txt"],
 }
 ## The pack before the body was remade: a different layout, so it is taken away.
 const OLD_TEMPLATE_FILES := ["1 Guide.png", "2 Wireframe overlay.png", "3 Stock blaze.jpg"]
@@ -63,11 +75,27 @@ static func folder() -> String:
 
 ## True if it comes with the game, for one of the cars or all of them.
 static func is_stock(id: String) -> bool:
-	return id in STOCK or MTC_COLOURS.has(id) or MTC_PAINT_JOBS.has(id)
+	return id in STOCK or MTC_COLOURS.has(id) or MTC_PAINT_JOBS.has(id) or MTC_B.has(id) or FWD_OWN.has(id)
 
 
-## The ones that come with the game for a car: [[heading or "", {id: name}]].
+## Which body a car has with this livery on: the car's own id, or "mtc_b".
+static func body_for(id: String, car: String) -> String:
+	if car == "mtc" and (MTC_B.has(id) or (is_custom(id) and car_for(id) == "mtc_b")):
+		return "mtc_b"
+	return car
+
+
+## The plain blue one, for each body.
+static func plain(body: String) -> String:
+	return "b_blaze" if body == "mtc_b" else "blaze"
+
+
+## The ones that come with the game for a body: [[heading or "", {id: name}]].
 static func stock_for(car: String) -> Array:
+	if car == "mtc_b":
+		return [["", MTC_B]]
+	if car == "fwd":
+		return [["", STOCK_NAMES.merged(FWD_OWN)]]
 	return [["Colours", MTC_COLOURS], ["Paint jobs", MTC_PAINT_JOBS]] if car == "mtc" else [["", STOCK_NAMES]]
 
 
@@ -75,7 +103,7 @@ static func is_custom(id: String) -> bool:
 	return id.begins_with(CUSTOM)
 
 
-## Which car a custom livery is painted for ("tc", "fwd" or "mtc").
+## Which body a custom livery is painted for ("tc", "fwd", "mtc" or "mtc_b").
 static func car_for(id: String) -> String:
 	for car: String in FOLDERS:
 		if id.substr(CUSTOM.length()).to_lower().begins_with(str(FOLDERS[car]).to_lower() + "/"):
@@ -86,7 +114,9 @@ static func car_for(id: String) -> String:
 ## True if a car can wear this livery.
 static func fits(id: String, car: String) -> bool:
 	if is_custom(id):
-		return car_for(id) == car
+		return car_for(id) == body_for(id, car)
+	if FWD_OWN.has(id):
+		return car == "fwd"
 	return id in STOCK or (car == "mtc" and is_stock(id))
 
 
@@ -102,7 +132,7 @@ static func folder_for(car: String) -> String:
 static func display_name(id: String) -> String:
 	if is_custom(id):
 		return id.substr(CUSTOM.length()).get_basename().replace("/", " / ")
-	return STOCK_NAMES.get(id, id)
+	return STOCK_NAMES.get(id, MTC_B.get(id, FWD_OWN.get(id, id)))
 
 
 ## The custom liveries in the folder: [{id, name, path, modified}], by name.
@@ -207,7 +237,9 @@ static func install_template(car := "tc") -> String:
 
 
 static func _template_path(car: String, file: String) -> String:
-	return TEMPLATE_DIR + str(FOLDERS[car]).to_lower() + "/" + file
+	if car == "mtc_b" and file != "README.txt": # (the frontie's own)
+		car = "fwd"
+	return TEMPLATE_DIR + ("mtc_b" if car == "mtc_b" else str(FOLDERS[car]).to_lower()) + "/" + file
 
 
 ## The template guide as a texture (the viewer can show it on the car).

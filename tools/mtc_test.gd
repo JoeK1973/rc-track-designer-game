@@ -99,8 +99,29 @@ func _run() -> void:
 			tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
 		_check(absf(tyre.size.y / 2.0 - m.wheel) < 0.0005, "which are the right size")
 		for id: String in OnlineRace.LIVERY_IDS:
+			if Liveries.FWD_OWN.has(id):
+				continue
 			car.set_livery(id)
-			_check(car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("mtc_%s.jpg" % id), "it has %s paint" % id)
+			var file := "mtc_%s.jpg" % id if not id.begins_with("b_") or id == "b_splash" else "frontie_%s.jpg" % id.substr(2)
+			_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with(file), "it has %s paint" % id)
+			_check(car._shell == ("mtc_b" if id.begins_with("b_") else "mtc"), "on the shell that's painted for")
+		# its second shell, in place of the first
+		await process_frame
+		var kids := car.get_child_count()
+		car.set_livery("b_splash")
+		await process_frame
+		var names := []
+		var painted := 0
+		for mi: MeshInstance3D in Assets.meshes(car._body):
+			for i in mi.mesh.get_surface_count():
+				names.append(Assets.surface_material(mi, i).resource_name)
+				painted += int(mi.get_surface_override_material(i) == car._body_material)
+		_check(painted == 1 and "ClearWing" in names and "Glass" in names and "Clip" in names, "the second shell has its clear wing, windows and clips, and one painted part")
+		_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - m.a) < 0.0005 and absf(car.pivots[2].position.x + m.b) < 0.0005 and absf(car.pivot_heights[0] - m.wheel) < 0.0001, "on the same wheels")
+		_check(car._chassis.size() == (6 if hi else 0), "and the same chassis" if hi else "with no chassis under the game's body")
+		car.set_livery("b_silver")
+		await process_frame
+		_check(car.get_child_count() == kids, "nothing's left over from the first")
 		car.set_livery("midas")
 		car.set_car("fwd")
 		await process_frame
@@ -121,10 +142,14 @@ func _run() -> void:
 		_check(car.get_child_count() == count and car.livery == "scarlet", "back to the touring car, with nothing left over")
 	car.set_car("mtc")
 	var listed := []
-	for part: Array in Liveries.stock_for("mtc"):
-		listed.append_array(part[1].keys())
+	for body: String in Liveries.SHELLS.mtc:
+		for part: Array in Liveries.stock_for(body):
+			listed.append_array(part[1].keys())
+	listed.append_array(Liveries.FWD_OWN.keys())
 	_check(listed.size() == OnlineRace.LIVERY_IDS.size() and listed.all(func(id: String) -> bool: return id in OnlineRace.LIVERY_IDS and CarVisual.LIVERY_BASES.has(id)), "all %d on the list go online too" % listed.size())
 	_check(not Liveries.fits("riptide", "tc") and Liveries.fits("riptide", "mtc") and Liveries.is_stock("riptide"), "the paint jobs are the MTC's")
+	_check(Liveries.fits("b_splash", "mtc") and not Liveries.fits("b_splash", "fwd") and not Liveries.fits("b_blaze", "tc"), "and so is the second shell")
+	_check(OnlineRace.LIVERY_IDS.find("midas") == 19 and OnlineRace.LIVERY_IDS.find("b_splash") == 20 and OnlineRace.LIVERY_IDS.find("penlines") == 26, "the older ones keep their places online")
 
 	_check(Liveries.folder().ends_with("mtc_test_liveries"), "(run with -- --liveries-dir=<somewhere>/mtc_test_liveries)")
 	if Liveries.folder().ends_with("mtc_test_liveries"):
@@ -138,6 +163,17 @@ func _run() -> void:
 		car.set_livery(id)
 		_check(car.livery == id and car._body_material.albedo_texture == Liveries.texture(id), "the MTC wears one")
 		_check(Liveries.guide_texture("mtc") != null, "the guide's there")
+		to = Liveries.install_template("mtc_b")
+		_check(to.ends_with("MTC 2/Template") and FileAccess.get_file_as_bytes(to.path_join("Frontie template.psd")).size() > 1000000 and FileAccess.get_file_as_string(to.path_join("README.txt")).contains("shell 2"), "the second shell's template goes in its own folder")
+		var second := "custom:MTC 2/Template/Painted frontie.png"
+		_check(Liveries.fits(second, "mtc") and not Liveries.fits(second, "fwd") and Liveries.body_for(second, "mtc") == "mtc_b" and Liveries.body_for(id, "mtc") == "mtc", "designs go on the shell whose folder they're in")
+		car.set_livery(second)
+		_check(car.livery == second and car._shell == "mtc_b" and car._body_material.albedo_texture == Liveries.texture(second), "the MTC changes shell for one")
+		car.set_livery("custom:MTC 2/not there.png")
+		_check(car.livery == "b_blaze" and car._shell == "mtc_b", "a missing design is blue on the shell it was for")
+		car.set_livery(id)
+		_check(car.livery == id and car._shell == "mtc", "and back")
+		_check(Liveries.guide_texture("mtc_b") != null, "its guide's there")
 	car.queue_free()
 	await process_frame
 	print("FAILED %d" % failed if failed else "all passed")
