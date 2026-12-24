@@ -56,6 +56,7 @@ func check(what: String, ok: bool, detail = "") -> void:
 func _run() -> void:
 	for name in OutdoorLayout.TRACKS:
 		_track(name)
+	_built_in()
 	_cleaning()
 	await _editor()
 	await _saving()
@@ -67,10 +68,19 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
+## The club's other layouts, listed with the tracks: Mendip's shorter one.
+func _built_in() -> void:
+	var list := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return t.has("layout"))
+	check("Mendip's Standard is built in", list.size() == 1 and list[0].name == "Mendip Raceway: Standard" and list[0].layout.barriers.size() == 3 and list[0].official, list)
+	var t = OutdoorTrack.open(str(list[0].outdoor))
+	var lap := LayoutEditor.find_lap(t, "mendip", list[0].layout.barriers)
+	check("round the shorter way (%.1f m)" % lap.length, not lap.blocked and lap.length > 190.0 and lap.length < 230.0, lap.length)
+
+
 func _track(name: String) -> void:
 	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	var own := OutdoorLayout.standard(name)
-	check(name + ": its own barriers", own.size() == (10 if name == "cmcc" else 17), own.size())
+	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3}[name], own.size())
 	# Laid as a layout, they give the track as it came.
 	var t0 := Time.get_ticks_msec()
 	var same = t.with_layout({"track": name, "barriers": own})
@@ -116,7 +126,7 @@ func _track(name: String) -> void:
 		check(name + ": its own %s hidden" % n, node != null and not node.visible)
 	var mi: MeshInstance3D = same.layout_barriers(scenery)
 	var box: AABB = mi.mesh.get_aabb()
-	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (1 if name == "cmcc" else 2) and box.position.y > -0.05 and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
+	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (2 if name == "snetterton" else 1) and box.position.y > (-0.35 if name == "mendip" else -0.05) and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
 	check(name + ": and only on this copy", t.layout_barriers(scenery) == null)
 	mi.free()
 	scenery.free()
@@ -132,7 +142,7 @@ func _track(name: String) -> void:
 		tried += 1
 		if base.at(OutdoorLayout.snap_end(q, base, [], t).x, OutdoorLayout.snap_end(q, base, [], t).y) < 0.0:
 			on += 1
-	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > 3 and on == tried)
+	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > (0 if name == "mendip" else 3) and on == tried)
 	var far := OutdoorLayout.snap_end(mid, base, [], t)
 	check(name + ": far from one, they stay", far == mid, [far, mid])
 
@@ -311,7 +321,7 @@ func _browser() -> void:
 		page._list.select(i)
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway": false}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame

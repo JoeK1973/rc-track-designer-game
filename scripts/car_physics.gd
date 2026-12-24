@@ -104,6 +104,7 @@ const SHELL_FRICTION := 0.4
 const TYRE_SIDE_FRICTION := 0.9
 const SLIDE_EPS := 0.05 # m/s: below this, friction fades to stop jitter
 ## Barriers: low beams and the taller fence (r 0.05), and posts/markers.
+const STEP_RADIUS := 0.045 # outdoors: a step up, as high as the ground behind it
 const BEAM_HEIGHT := 0.066
 const FENCE_HEIGHT := 0.1
 ## The hall's walls, and outdoor tracks' fences, hoardings and water barriers: too tall to climb.
@@ -904,6 +905,8 @@ static func resolve_collisions(car: State, colliders) -> void:
 		var ddy: float = car.y - q[1]
 		if ddx * ddx + ddy * ddy > (CAR_REACH + rb) * (CAR_REACH + rb):
 			continue
+		if colliders.terrain != null and absf(rb - STEP_RADIUS) < 1e-6:
+			top = colliders.terrain.height_at(q[0], q[1])
 		if R.is_empty():
 			R = _rot(car)
 		var w := 0.0

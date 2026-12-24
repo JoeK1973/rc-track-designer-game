@@ -588,7 +588,7 @@ func show_layout(id: String) -> void:
 ## Layouts as tracks to list and drive.
 static func _as_tracks(layouts: Array) -> Array:
 	var bases := {}
-	for t in TrackLoader.outdoor_tracks():
+	for t in TrackLoader.outdoor_tracks().filter(func(b) -> bool: return not b.has("layout")):
 		bases[OutdoorLayout.track_of(t)] = t
 	return layouts.filter(func(l) -> bool: return bases.has(l.track)).map(func(l) -> Dictionary: return OutdoorLayout.entry(bases[l.track], l))
 
@@ -661,7 +661,7 @@ func _fill_list() -> void:
 		elif all != null and not all.is_empty():
 			text = "%d layout%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
 		else:
-			text = "Nobody has shared a layout yet." if _layouts_public else "None yet: pick Snetterton or Colchester under Outdoor tracks, then press Make a layout."
+			text = "Nobody has shared a layout yet." if _layouts_public else "None yet: pick Snetterton, Colchester or Mendip under Outdoor tracks, then press Make a layout."
 		if host_mode:
 			text += "   They can't be raced online yet."
 	elif prefs.source == "files":

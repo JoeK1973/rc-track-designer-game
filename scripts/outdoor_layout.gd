@@ -18,6 +18,12 @@ const DIR := "res://assets/layouts"
 const TRACKS := {
 	"cmcc": {"piece": "hose", "nodes": ["Hoses"], "width": 0.12, "height": 0.075, "smooth": true},
 	"snetterton": {"piece": "pipe", "nodes": ["Lane_pipes", "Rubber"], "width": 0.09, "height": 0.09, "smooth": false},
+	"mendip": {"piece": "hose", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true},
+}
+## The clubs' other layouts, listed with the tracks. (Mendip's track.json has
+## the long one; the barriers here come from its build's log.)
+const BUILT_IN := {
+	"mendip": [{"name": "Standard", "barriers": [{"pts": [34.8824, 4.8891, 35.8813, 5.7769, 37.0959, 7.014, 38.0356, 8.3643, 38.8219, 9.8085, 39.395, 11.2539, 39.8082, 12.6852, 40.0934, 14.2064, 40.2553, 15.3679]}, {"pts": [40.2236, 18.8761, 40.2124, 20.719, 40.137, 23.2056, 39.874, 26.0514, 39.6219, 28.356]}, {"pts": [27.8909, 21.7087, 24.849, 26.1821]}]}],
 }
 const RADIUS := 0.06 # to the cars (CarPhysics.barrier_height: a low beam)
 const LOW := 0.39 # a "low" one's height, against the others'
@@ -36,6 +42,15 @@ static func track_of(track) -> String:
 		return ""
 	var name := str(track.get("outdoor", "")).get_base_dir().get_file()
 	return name if TRACKS.has(name) else ""
+
+
+## The track's menu entries for its club's other layouts.
+static func built_in(track: Dictionary) -> Array:
+	var name := track_of(track)
+	return BUILT_IN.get(name, []).map(func(b: Dictionary) -> Dictionary:
+		var t := entry(track, clean({"track": name, "name": b.name, "barriers": b.barriers}))
+		t["official"] = true
+		return t)
 
 
 static func path_of(name: String) -> String:

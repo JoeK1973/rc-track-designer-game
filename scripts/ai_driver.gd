@@ -242,6 +242,17 @@ class RacingLine:
 		ok = points.size() > 20
 		return ok
 
+	## Keeps the line for load_ready.
+	func save(file: String, field, b) -> void:
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		if f == null:
+			return
+		var out := []
+		for p in points:
+			out.append([snappedf(p.x, 0.0001), snappedf(p.y, 0.0001)])
+		f.store_string(JSON.stringify({"made_for": made_for(field, b), "points": out}))
+		f.close()
+
 	static func made_for(field, b) -> int:
 		return hash([hash(field.grid), "%.3f %.3f %.3f %.3f %.3f %.3f" % [b.line_ax, b.line_ay, b.line_bx, b.line_by, b.line_dx, b.line_dy]])
 

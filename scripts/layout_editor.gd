@@ -35,6 +35,7 @@ var _save: Button
 var _drive: Button
 var _undo: Button
 var _redo: Button
+var _standard: Button
 var _delete: Button
 var _straighten: Button
 var _count: Label
@@ -147,7 +148,8 @@ func _build_side(work: HBoxContainer) -> void:
 	all.add_theme_constant_override("separation", 8)
 	picked.add_child(all)
 	_button("Clear them all", func() -> void: canvas.replace([]), all)
-	_button("Standard", func() -> void: canvas.replace(OutdoorLayout.standard(layout.track)), all).tooltip_text = "Put the barriers back where the track has them"
+	_standard = _button("Standard", func() -> void: canvas.replace(OutdoorLayout.standard(layout.track)), all)
+	_standard.tooltip_text = "Put the barriers back where the track has them"
 	_how = _wrapped("", 15, DIM, _card(side, "How to"))
 	var share := _card(side, "Public Layouts")
 	var line := HBoxContainer.new()
@@ -194,6 +196,8 @@ func open(track: Dictionary, mine := false) -> void:
 		return
 	_outdoor = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	_base_track = TrackLoader.load_file(OutdoorLayout.path_of(name))[0]
+	# (Mendip as it comes is its club's Long, and Standard is another layout.)
+	_standard.text = str(_base_track.name).get_slice(": ", 1) if str(_base_track.name).contains(": ") else "Standard"
 	var l = OutdoorLayout.clean(track.get("layout"))
 	dirty = false
 	if l == null:

@@ -29,18 +29,25 @@ func _ready() -> void:
 	UiStyle.header(self, "Layout editor", "road", func() -> void: request.emit("back", null))
 	add_child(UiStyle.section("Start a new layout", 16))
 	var tracks := GridContainer.new()
-	tracks.columns = 3
 	tracks.add_theme_constant_override("h_separation", 14)
 	tracks.add_theme_constant_override("v_separation", 14)
 	add_child(tracks)
-	for t in TrackLoader.outdoor_tracks():
+	var all := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return OutdoorLayout.track_of(t) != "")
+	tracks.columns = maxi(3, all.size())
+	var wide := 246.0 if all.size() <= 3 else (766.0 - 14.0 * (all.size() - 1)) / all.size()
+	for t in all:
 		var name := OutdoorLayout.track_of(t)
-		if name == "":
-			continue
-		_bases[name] = t
-		var b := UiStyle.tile(tracks, str(t.name), "Move the %s" % OutdoorLayout.piece(name, 2), "road",
-			"res://assets/layouts/%s.png" % name, func() -> void: request.emit("edit", {"track": t, "mine": false}), Vector2(246, 180))
-		b.name = name
+		var own: bool = not t.has("layout") # (else one of its club's other layouts, to copy)
+		if own:
+			_bases[name] = t
+		var title := str(t.name)
+		var what := "Move the %s" % OutdoorLayout.piece(name, 2)
+		if title.contains(": "): # ("Mendip Raceway: Standard" is too long for a tile)
+			what = "%s layout" % title.get_slice(": ", 1)
+			title = title.get_slice(" ", 0)
+		var b := UiStyle.tile(tracks, title, what, "road",
+			"res://assets/layouts/%s.png" % name, func() -> void: request.emit("edit", {"track": t, "mine": false}), Vector2(wide, 180))
+		b.name = name if own else "%s %s" % [name, t.layout.name]
 	var row := HBoxContainer.new()
 	add_child(row)
 	var title := UiStyle.section("Or open one", 16)
@@ -138,7 +145,7 @@ func _add_row(l: Dictionary) -> void:
 	row.add_theme_constant_override("separation", 8)
 	_list.add_child(row)
 	var name := Label.new()
-	name.text = "%s   ·   %s" % [l.name if str(l.name) != "" else "(no name)", _bases[l.track].name]
+	name.text = "%s   ·   %s" % [l.name if str(l.name) != "" else "(no name)", str(_bases[l.track].name).get_slice(": ", 0)]
 	if _public and str(l.owner) != "":
 		name.text += "   ·   by " + str(l.owner)
 	elif not _public and l.public:

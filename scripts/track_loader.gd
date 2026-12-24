@@ -20,12 +20,15 @@ const ArcPiece = preload("res://scripts/arc_piece.gd")
 const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json", "res://tracks/snetterton/track.json", "res://tracks/cotswold/track.json", "res://tracks/aldershot/track.json", "res://tracks/mendip/track.json"]
 
 
-## The built-in outdoor tracks, as track entries (missing ones left out).
+## The built-in outdoor tracks, as track entries (missing ones left out),
+## each followed by its club's other layouts.
 static func outdoor_tracks() -> Array:
 	var out: Array = []
 	for path in BUILT_IN_OUTDOOR:
 		if FileAccess.file_exists(path):
-			out.append_array(load_file(path))
+			for t in load_file(path):
+				out.append(t)
+				out.append_array(OutdoorLayout.built_in(t))
 	return out
 
 

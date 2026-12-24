@@ -1282,8 +1282,8 @@ func _host_menu() -> void:
 func _menu_outdoor_tracks() -> Array:
 	var loaded := {}
 	for t in tracks:
-		loaded[str(t.get("outdoor", ""))] = true
-	return outdoor_tracks.filter(func(t): return not loaded.has(str(t.outdoor)))
+		loaded[[str(t.get("outdoor", "")), str(t.name)]] = true
+	return outdoor_tracks.filter(func(t): return not loaded.has([str(t.outdoor), str(t.name)]))
 
 
 func _menu_state() -> Dictionary:
@@ -2088,8 +2088,17 @@ func _build_outdoor_world(track: Dictionary) -> void:
 func _build_outdoor_line(b) -> void:
 	var line := Ai.RacingLine.new()
 	var t0 := Time.get_ticks_msec()
-	if not line.load_ready(outdoor.dir.path_join("racing_line.json"), field, b):
+	# Worked out beforehand for the track and its club's other layouts; for a
+	# player's own layout, kept from last time (a long lap takes 15 s).
+	var file: String = outdoor.dir.path_join("racing_line.json")
+	var kept := ""
+	if outdoor._layout != null:
+		file = outdoor.dir.path_join("racing_line_%s.json" % str(outdoor._layout.name).to_lower().validate_filename())
+		kept = "user://racing_line_%s.json" % outdoor._layout.track
+	if not line.load_ready(file, field, b) and not (kept != "" and line.load_ready(kept, field, b)):
 		line.build(field, b)
+		if line.ok and kept != "":
+			line.save(kept, field, b)
 	if line.ok:
 		line.set_terrain(outdoor.terrain)
 	print("Racing line: %s, %d points in %d ms" % ["ok" if line.ok else "none", line.points.size(), Time.get_ticks_msec() - t0])

@@ -133,7 +133,7 @@ func _check_starts(main, name: String) -> void:
 
 
 func _race(main, name: String) -> void:
-	var track: Dictionary = main.outdoor_tracks.filter(func(t): return str(t.outdoor).get_base_dir().get_file() == name)[0]
+	var track: Dictionary = main.outdoor_tracks.filter(func(t): return str(t.outdoor).get_base_dir().get_file() == name.get_slice(":", 0) and (not name.contains(":") or str(t.name).ends_with(name.get_slice(":", 1))))[0] # ("mendip:Standard" for a club's other layout)
 	var cls := "club"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--car-class="):
