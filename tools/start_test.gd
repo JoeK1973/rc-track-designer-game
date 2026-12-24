@@ -23,6 +23,7 @@ const STARTS := {
 	"wlrc": [10, false, 9.15],
 	"adur": [10, true, 0.0],
 	"stafford": [10, 7, 13.95],
+	"eastbourne": [10, false, 3.47],
 }
 
 var failed := 0

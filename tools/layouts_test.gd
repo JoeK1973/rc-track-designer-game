@@ -69,9 +69,14 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-## The club's other layouts, listed with the tracks: Mendip's shorter one.
+## The club's other layouts, listed with the tracks: Mendip's shorter one, and Eastbourne's.
 func _built_in() -> void:
-	var list := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return t.has("layout"))
+	var every := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return t.has("layout"))
+	var club := every.filter(func(t) -> bool: return t.name == "Eastbourne: Club")
+	check("Eastbourne's Club is built in", every.size() == 2 and club.size() == 1 and club[0].layout.barriers.size() == 4 and club[0].official, every.size())
+	var short := LayoutEditor.find_lap(OutdoorTrack.open(str(club[0].outdoor)), "eastbourne", club[0].layout.barriers)
+	check("round the shorter way (%.1f m)" % short.length, not short.blocked and short.length > 120.0 and short.length < 137.0, short.length)
+	var list := every.filter(func(t) -> bool: return not club.has(t))
 	check("Mendip's Standard is built in", list.size() == 1 and list[0].name == "Mendip Raceway: Standard" and list[0].layout.barriers.size() == 3 and list[0].official, list)
 	var t = OutdoorTrack.open(str(list[0].outdoor))
 	var lap := LayoutEditor.find_lap(t, "mendip", list[0].layout.barriers)
@@ -81,7 +86,7 @@ func _built_in() -> void:
 func _track(name: String) -> void:
 	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	var own := OutdoorLayout.standard(name)
-	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5}[name], own.size())
+	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5, "eastbourne": 4}[name], own.size())
 	# Laid as a layout, they give the track as it came.
 	var t0 := Time.get_ticks_msec()
 	var same = t.with_layout({"track": name, "barriers": own})
@@ -156,7 +161,7 @@ func _track(name: String) -> void:
 		tried += 1
 		if base.at(OutdoorLayout.snap_end(q, base, [], t).x, OutdoorLayout.snap_end(q, base, [], t).y) < 0.0:
 			on += 1
-	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > (0 if name == "mendip" else 3) and on == tried)
+	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > {"mendip": 0, "eastbourne": 2}.get(name, 3) and on == tried)
 	var far := OutdoorLayout.snap_end(mid, base, [], t)
 	check(name + ": far from one, they stay", far == mid, [far, mid])
 
@@ -347,7 +352,7 @@ func _browser() -> void:
 		page._list.select(i)
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame

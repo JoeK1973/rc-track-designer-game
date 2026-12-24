@@ -19,11 +19,13 @@ const TRACKS := {
 	"cmcc": {"piece": "hose", "nodes": ["Hoses"], "width": 0.12, "height": 0.075, "smooth": true},
 	"snetterton": {"piece": "pipe", "nodes": ["Lane_pipes", "Rubber"], "width": 0.09, "height": 0.09, "smooth": false},
 	"wlrc": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true, "bands": 0.33},
+	"eastbourne": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.11, "height": 0.1, "smooth": true},
 	"mendip": {"piece": "hose", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true},
 }
 ## The clubs' other layouts, listed with the tracks. (Mendip's track.json has
 ## the long one; the barriers here come from its build's log.)
 const BUILT_IN := {
+	"eastbourne": [{"name": "Club", "barriers": [{"pts": [30.75, 24.08, 29.6, 24.16, 28.4, 23.98, 27.2, 24.12, 26.05, 24.03]}, {"pts": [36.62, 14.02, 36.6, 12.25, 36.58, 10.38]}, {"pts": [19.3636, 19.7441, 18.6175, 20.5878, 17.6191, 21.2557, 16.8576, 22.0322]}, {"pts": [27.3994, 11.095, 27.2844, 10.0219, 27.4697, 8.8852, 27.4145, 7.8449]}]}],
 	"mendip": [{"name": "Standard", "barriers": [{"pts": [34.8824, 4.8891, 35.8813, 5.7769, 37.0959, 7.014, 38.0356, 8.3643, 38.8219, 9.8085, 39.395, 11.2539, 39.8082, 12.6852, 40.0934, 14.2064, 40.2553, 15.3679]}, {"pts": [40.2236, 18.8761, 40.2124, 20.719, 40.137, 23.2056, 39.874, 26.0514, 39.6219, 28.356]}, {"pts": [27.8909, 21.7087, 24.849, 26.1821]}]}],
 }
 const RADIUS := 0.06 # to the cars (CarPhysics.barrier_height: a low beam)
