@@ -58,6 +58,17 @@ func _initialize() -> void:
 		CarPhysics.step_car(car4, 1.0 if fmod(s, 2.5) < 1.6 else 0.0, 0.5 if fmod(s, 5.0) > 4.6 else 0.0, sin(s * 1.3) * (1.0 if s > 1.5 else 0.2), "mtc", dt, colliders, derived)
 		if i % 500 == 0:
 			print(_fmt(["step4", i, car4.x, car4.y, car4.heading, car4.vx, car4.vy, car4.yawRate, car4.roll, car4.pitch]))
+	for motor in [["17.5T", 40.0], ["21.5T", 55.0]]:
+		var set5 := CarSetup.default_setup()
+		set5.motor = motor[0]
+		set5.motorTiming = motor[1]
+		var derived5 := CarSetup.derive(set5)
+		var car5 := CarPhysics.create_state(built.start_x, built.start_y, built.start_heading)
+		for i in range(1, 3001):
+			var s := i * dt
+			CarPhysics.step_car(car5, 1.0 if fmod(s, 2.5) < 1.6 else 0.0, 0.5 if fmod(s, 5.0) > 4.6 else 0.0, sin(s * 1.3) * (1.0 if s > 1.5 else 0.2), "mtc", dt, colliders, derived5)
+			if i % 500 == 0:
+				print(_fmt(["step5", i, car5.x, car5.y, car5.heading, car5.vx, car5.vy, car5.yawRate, car5.roll, car5.pitch]))
 	var t1 := Time.get_ticks_usec()
 	var field := LaneLine.new()
 	field.build(built.segments, built.circles, t.trackLength, t.trackWidth)

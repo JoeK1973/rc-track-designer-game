@@ -3258,7 +3258,8 @@ func _own_part() -> CarSetup.Derived:
 
 
 func _class_label() -> String:
-	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label)
+	# (the MTC's says which motor it has)
+	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor))
 
 
 func _tester_changed() -> void:

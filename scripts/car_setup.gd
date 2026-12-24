@@ -45,6 +45,8 @@ const DEFAULT_SETUP := {
 	"tyre": "medium",
 	"trackGrip": "medium",
 	"fdr": 5.5,
+	"motor": "21.5T", # the MTC's (MOTORS); other classes keep these two
+	"motorTiming": 40.0,
 	"punch": 6.0,
 	"brakeStrength": 85.0,
 	"dragBrake": 18.0,
@@ -164,6 +166,23 @@ const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified"
 const FRONT_DRIVE := ["frontie", "mtc"]
 
 
+## The MTC's motors: revs and pull against the 21.5T at 40° (which the class's
+## numbers in car_physics.gd are for). The 21.5T at its best timing is meant to
+## be very nearly as quick as the 17.5T, never quicker, as they share a class.
+## Keep the same as MOTORS in the website's carSetup.ts.
+const MOTORS := {
+	"21.5T": {"revs": 1.0, "pull": 1.0, "fixed": false},
+	"17.5T": {"revs": 1.14, "pull": 0.95, "fixed": true},
+}
+
+
+## [revs, pull]. Timing gives revs for pull, and past about 55° costs more than it gives.
+static func motor_of(setup: Dictionary) -> Array:
+	var motor: Dictionary = MOTORS.get(setup.motor, MOTORS["21.5T"])
+	var more: float = 0.0 if motor.fixed else (float(setup.motorTiming) - float(DEFAULT_SETUP.motorTiming)) / 10.0
+	return [motor.revs * (1.0 + 0.08 * more), motor.pull * (1.0 - 0.02 * more - 0.015 * pow(maxf(0.0, more), 2.0))]
+
+
 ## A setup as that class can have it; its "car" says which. The front-wheel drive
 ## cars have no rear diff, and their rules don't allow a spool.
 static func for_class(value, cls: String) -> Dictionary:
@@ -172,6 +191,10 @@ static func for_class(value, cls: String) -> Dictionary:
 	if cls in FRONT_DRIVE:
 		s.frontAxle = "gearDiff"
 		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
+	if cls != "mtc" or not MOTORS.has(s.motor):
+		s.motor = DEFAULT_SETUP.motor
+	var own_timing: bool = cls == "mtc" and not MOTORS[s.motor].fixed and (s.motorTiming is float or s.motorTiming is int)
+	s.motorTiming = clampf(float(s.motorTiming), 0.0, 60.0) if own_timing else DEFAULT_SETUP.motorTiming
 	return s
 
 
@@ -417,8 +440,9 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	out.cornerR = 100.0 * float(size.bite)
 	out.frontLock = front_lock
 	out.rearLock = rear_lock
-	out.maxSpeedFactor = speed_factor
-	out.driveFactor = 1.0 / speed_factor
+	var motor := motor_of(s) if car == "mtc" else [1.0, 1.0]
+	out.maxSpeedFactor = speed_factor * motor[0]
+	out.driveFactor = motor[1] / speed_factor
 	out.punchRate = 2.0 + float(s.punch) * 1.6
 	out.brakeDecel = 12.0 * (float(s.brakeStrength) / 100.0)
 	out.dragDecel = 12.0 * (float(s.dragBrake) / 100.0)

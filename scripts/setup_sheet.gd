@@ -308,9 +308,12 @@ func show_class(c: String) -> void:
 	_show()
 
 
-## Whether this class's car has this setting (the front-wheel drive ones: no rear diff or spool).
+## Whether this class's car has this setting, as it's set now (the front-wheel drive
+## ones: no rear diff or spool; only the MTC has a choice of motor). Keep the same as hasField on the website.
 func _has(f: Dictionary) -> bool:
-	return not cls in CarSetup.FRONT_DRIVE or not f.get("fourWheel", false)
+	if f.get("fourWheel", false) and cls in CarSetup.FRONT_DRIVE:
+		return false
+	return f.get("onlyClass", cls) == cls and f.get("onlyMotor", setup.motor) == setup.motor
 
 
 func _show() -> void:

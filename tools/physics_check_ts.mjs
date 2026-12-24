@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import { buildTrack } from "./trackGeometry.mjs";
 import { createCarState, stepCar } from "./carPhysics.mjs";
+import { DEFAULT_SETUP, deriveSetup } from "./carSetup.mjs";
 import { buildDistanceField, marshalPose } from "./laneLine.mjs";
 const t = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const track = buildTrack(t.placedPieces, t.trackLength, t.trackWidth, t.directionArrow);
@@ -35,6 +36,15 @@ for (let i = 1; i <= 6000; i += 1) {
   const s = i * DT;
   stepCar(car4, { throttle: s % 2.5 < 1.6 ? 1 : 0, brake: s % 5 > 4.6 ? 0.5 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) }, "mtc", DT, track.segments, track.circles, undefined, track.bumps);
   if (i % 500 === 0) out.push(["step4", i, car4.x, car4.y, car4.heading, car4.vx, car4.vy, car4.yawRate, car4.roll, car4.pitch]);
+}
+for (const [motor, motorTiming] of [["17.5T", 40], ["21.5T", 55]]) {
+  const derived5 = deriveSetup({ ...DEFAULT_SETUP, motor, motorTiming });
+  const car5 = createCarState(track.start.x, track.start.y, track.start.heading);
+  for (let i = 1; i <= 3000; i += 1) {
+    const s = i * DT;
+    stepCar(car5, { throttle: s % 2.5 < 1.6 ? 1 : 0, brake: s % 5 > 4.6 ? 0.5 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) }, "mtc", DT, track.segments, track.circles, derived5, track.bumps);
+    if (i % 500 === 0) out.push(["step5", i, car5.x, car5.y, car5.heading, car5.vx, car5.vy, car5.yawRate, car5.roll, car5.pitch]);
+  }
 }
 const field = buildDistanceField(track, t.trackLength, t.trackWidth);
 for (const p of [[3, 3, 0.4], [6, 5.3, 2], [10.5, 4, -1], [car.x, car.y, car.heading]]) {

@@ -44,7 +44,7 @@ func _ready() -> void:
 	row.add_child(cap)
 	for c in CarPhysics.SPEED_CLASSES:
 		var b := Button.new()
-		b.text = CarPhysics.SPEED_CLASSES[c].label
+		b.text = str(CarPhysics.SPEED_CLASSES[c].label).get_slice(" (", 0) # (just the name: with the motors too they ran off the side)
 		b.toggle_mode = true
 		b.pressed.connect(func() -> void:
 			speed_class = c

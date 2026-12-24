@@ -1,6 +1,6 @@
 # The small front-wheel drive car ("MTC")
 
-A 1:10 M-chassis hatchback for the "MTC" class (21.5T, 225 mm wheelbase): our own
+A 1:10 M-chassis hatchback for the "MTC" class (225 mm wheelbase; a 21.5T motor with open timing or a 17.5T, chosen on the setup sheet): our own
 generic shell and chassis. The full models, paint schemes and their sources are
 in Downloads/RC-Sim (the shell's own folder) on Joe's PC, not in the repo.
 

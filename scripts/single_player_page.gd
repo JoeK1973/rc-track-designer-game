@@ -151,7 +151,7 @@ func _build_hero() -> void:
 	well.custom_minimum_size = Vector2(390, 0)
 	hero.add_child(well)
 	_map = TrackMap.new()
-	_map.custom_minimum_size = Vector2(390, 250)
+	_map.custom_minimum_size = Vector2(390, 232)
 	well.add_child(_map)
 
 
@@ -275,7 +275,15 @@ func _build_steps() -> void:
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
 		var label: String = str(info.label).get_slice(" (", 0)
 		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		_two_lines(b, label, "%s · top %d km/h" % [str(info.label).get_slice("(", 1).trim_suffix(")") + " FWD" if info.get("fwd", false) else "%dkV" % int(info.kv), roundi(float(info.maxSpeed) * 3.6)])
+		b.custom_minimum_size.y = 48 # (all five have to fit the menu)
+		var motor := "%dkV" % int(info.kv)
+		if info.get("fwd", false): # (with two motors to choose from, there's only room for the FWD beside the name)
+			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
+			if motor.contains("/"):
+				label += " FWD"
+			else:
+				motor += " FWD"
+		_two_lines(b, label, ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, roundi(float(info.maxSpeed) * 3.6)])
 		col.add_child(b)
 		_class_buttons[c] = b
 
