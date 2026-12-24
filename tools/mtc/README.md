@@ -24,3 +24,18 @@ The nodes `WheelFR/FL/RR/RL` mark the axles, which must match
 checks them. The car's sizes and handling are `CARS` in `car_setup.gd` and
 `STANDARD_MTC` in `car_feel.gd`, and `CARS` in the website's `carSetup.ts` and
 `BODIES` in its `carPhysics.ts`: keep them the same.
+
+## Its second shell
+
+The frontie's body brought to the MTC's size: same chassis, wheels and handling, only
+the look differs. A livery says which shell the car wears: the second one's ids start
+with `b_` (`MTC_B` in `scripts/liveries.gd`), and a player's own designs for it go in
+`Liveries/MTC 2`. It's laid out like the frontie, so it uses the frontie's stock
+liveries and template.
+
+1. `shell2_cut.py` (Blender 5.3) makes the frontie's cleaned shape (`shell.blend`, in
+   `Downloads/RC-Sim/frontie-shell` on Joe's PC) lighter and sorts it into its parts.
+2. `shell2_build.py` (Python: numpy, scipy, shapely) resizes it, cuts the windows out as
+   glass, trims the wheel arches, and adds the clear wing, posts and clips. It makes
+   `mtc_b_car.glb` (the website's too) and `mtc_b_car_hi.glb`.
+3. `paint_shell2.py` paints the "Splash" livery, `mtc_b_splash.jpg` (the website's too).
