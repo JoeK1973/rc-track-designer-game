@@ -52,8 +52,8 @@ func _init() -> void:
 
 	# Each slider set to its standard number is the standard car, and moving it changes the drive.
 	for car: String in CarFeel.CARS:
-		var cls := "frontie" if car == "fwd" else "club"
-		var part: CarSetup.Derived = standard.fwd if car == "fwd" else standard
+		var cls := Tester._class_for(car, "club")
+		var part := standard.of(car)
 		var plain: CarPhysics.State = _drive(cls, standard, 1500)[0]
 		var off := []
 		var dead := []
@@ -61,8 +61,8 @@ func _init() -> void:
 			if not CarFeel.has_car(d, car):
 				continue
 			var fresh := CarSetup.derive(base)
-			var p: CarSetup.Derived = fresh.fwd if car == "fwd" else fresh
-			CarFeel.apply(p, {d.key: d[car]}, car == "fwd")
+			var p := fresh.of(car)
+			CarFeel.apply(p, {d.key: d[car]}, car)
 			var got: CarPhysics.State = _drive(cls, fresh, 500)[0]
 			var want: CarPhysics.State = _drive(cls, standard, 500)[0]
 			if absf(got.x - want.x) + absf(got.y - want.y) + absf(got.heading - want.heading) > 1e-6:
@@ -80,6 +80,10 @@ func _init() -> void:
 		_check(is_equal_approx(part.h * 1000.0, CarFeel.field("cg_height")[car]) and absf((1.0 - part.a / part.L) * 100.0 - CarFeel.field("front_weight")[car]) < 0.01
 			and absf(part.gripF.on * 100.0 - CarFeel.field("front_on")[car]) < 1e-6 and absf(part.gripF.off * 100.0 - CarFeel.field("front_off")[car]) < 1e-6
 			and absf(part.gripR.on * 100.0 - CarFeel.field("rear_on")[car]) < 1e-6 and absf(part.gripR.off * 100.0 - CarFeel.field("rear_off")[car]) < 1e-6, "%s: the numbers shown are the car's real ones" % car)
+
+	var small := CarFeel.STANDARD_MTC
+	_check(small.mass == CarFeel.field("mass").mtc and is_equal_approx(small.inertia * 1000.0, CarFeel.field("inertia_yaw").mtc) and is_equal_approx(small.roll_inertia * 1000.0, CarFeel.field("inertia_roll").mtc)
+		and is_equal_approx(small.pitch_inertia * 1000.0, CarFeel.field("inertia_pitch").mtc) and small.share_front == CarPhysics.FWD_SHARE, "the MTC's start from its own weight")
 
 	# One car's sliders leave the other alone, and other cars on the track too.
 	var tuned := CarSetup.derive(base, {"fwd": {"mass": 2.0, "grip": 60.0}})
@@ -101,23 +105,23 @@ func _init() -> void:
 	var worst := 0.0
 	var broke := 0
 	var fields := Tester._setup_fields()
-	for n in 40:
-		var car: String = CarFeel.CARS[n % 2]
+	for n in 60:
+		var car: String = CarFeel.CARS[n % 3]
 		var v := {}
 		for d: Dictionary in CarFeel.FIELDS:
 			if CarFeel.has_car(d, car):
-				v[d.key] = [d.min, d.max][randi() % 2] if n < 30 else randf_range(d.min, d.max)
+				v[d.key] = [d.min, d.max][randi() % 2] if n < 45 else randf_range(d.min, d.max)
 		var sheet := {}
 		for d in fields:
 			for axle: String in (["front.", "rear."] if d.get("axle", false) else [""]):
 				sheet[axle + d.key] = d.options[randi() % d.options.size()].value if d.has("options") else [d.min, d.max][randi() % 2]
-		var r := _drive("frontie" if car == "fwd" else "modified", CarSetup.derive(Tester.with_changes(sheet), {car: CarFeel.clean(v, car)}), 1500)
+		var r := _drive(Tester._class_for(car, "modified"), CarSetup.derive(Tester.with_changes(sheet), {car: CarFeel.clean(v, car)}), 1500)
 		if r[1] > 60.0:
 			broke += 1
 			print("      wild: ", car, " ", r[1], " ", v)
 		else:
 			worst = maxf(worst, r[1])
-	_check(broke == 0, "40 cars at the ends of the sliders all stay in one piece (wildest %.0f)" % worst)
+	_check(broke == 0, "60 cars at the ends of the sliders all stay in one piece (wildest %.0f)" % worst)
 
 	# The lock.
 	var t := Tester.new()

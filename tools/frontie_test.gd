@@ -69,7 +69,7 @@ func _run() -> void:
 	car.add_child(tag)
 	for hi: bool in [false, true]:
 		car.set_detail(hi)
-		car.set_fwd(true)
+		car.set_car("fwd")
 		await process_frame
 		_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - front - s.fwd.shift) < 0.003, "its wheels have moved to its own axles")
 		_check(absf(car.pivots[0].position.x - s.fwd.a) < 0.003, "which are where the physics has them")
@@ -77,11 +77,11 @@ func _run() -> void:
 		_check(car._body_material.albedo_texture != null, "it has paint, even for a design made for the touring car")
 		car.set_livery("scarlet")
 		car.pose_wheels(0.2, 1.0, [0.0, 0.0, 0.0, 0.0])
-		car.set_fwd(false)
+		car.set_car("tc")
 		car.set_detail(false)
 		await process_frame
 		_check(car.get_child_count() == count + 1 and is_instance_valid(tag) and car.livery == "scarlet", "back to the touring car, with nothing left over")
-	car.set_fwd(true)
+	car.set_car("fwd")
 	car.set_detail(true)
 	await process_frame
 	_check(car._chassis.size() == 7 and car._steer_link != null, "it has its own chassis under the detailed body (%d parts)" % car._chassis.size())
@@ -109,19 +109,19 @@ func _run() -> void:
 	# Painted designs: each car's own.
 	_check(Liveries.folder().ends_with("frontie_test_liveries"), "(run with -- --liveries-dir=<somewhere>/frontie_test_liveries)")
 	if Liveries.folder().ends_with("frontie_test_liveries"):
-		var to := Liveries.install_template(true)
+		var to := Liveries.install_template("fwd")
 		_check(to.ends_with("Frontie/Template"), "the template goes in its folder")
 		var psd := FileAccess.get_file_as_bytes(to.path_join("Frontie template.psd"))
 		_check(psd.size() > 1000000 and psd.slice(0, 4).get_string_from_ascii() == "8BPS", "unpacked, a Photoshop file (%d MB)" % (psd.size() / 1000000))
 		var id := "custom:Frontie/Template/Painted frontie.png"
 		_check(Liveries.list_custom().any(func(c) -> bool: return c.id == id), "the painted example is listed")
-		_check(Liveries.fits(id, true) and not Liveries.fits(id, false) and Liveries.fits("custom:mine.png", false) and not Liveries.fits("custom:mine.png", true), "and fits only the frontie")
+		_check(Liveries.fits(id, "fwd") and not Liveries.fits(id, "tc") and not Liveries.fits(id, "mtc") and Liveries.fits("custom:mine.png", "tc") and not Liveries.fits("custom:mine.png", "fwd"), "and fits only the frontie")
 		car.set_livery(id)
 		_check(car.livery == id and car._body_material.albedo_texture == Liveries.texture(id), "the frontie wears it")
-		car.set_fwd(false)
+		car.set_car("tc")
 		await process_frame
 		_check(car.livery == "blaze", "the touring car doesn't")
-		_check(Liveries.guide_texture(true) != null and Liveries.guide_texture(true).get_width() == 4096, "the guide's there")
+		_check(Liveries.guide_texture("fwd") != null and Liveries.guide_texture("fwd").get_width() == 4096, "the guide's there")
 	car.queue_free()
 	await process_frame
 	print("FAILED %d" % failed if failed else "all passed")

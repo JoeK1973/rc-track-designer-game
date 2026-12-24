@@ -30,6 +30,12 @@ for (let i = 1; i <= 6000; i += 1) {
   stepCar(car3, { throttle: s % 2.5 < 1.6 ? 1 : 0, brake: s % 5 > 4.6 ? 0.5 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) }, "frontie", DT, track.segments, track.circles, undefined, track.bumps);
   if (i % 500 === 0) out.push(["step3", i, car3.x, car3.y, car3.heading, car3.vx, car3.vy, car3.yawRate, car3.roll, car3.pitch]);
 }
+const car4 = createCarState(track.start.x, track.start.y, track.start.heading);
+for (let i = 1; i <= 6000; i += 1) {
+  const s = i * DT;
+  stepCar(car4, { throttle: s % 2.5 < 1.6 ? 1 : 0, brake: s % 5 > 4.6 ? 0.5 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) }, "mtc", DT, track.segments, track.circles, undefined, track.bumps);
+  if (i % 500 === 0) out.push(["step4", i, car4.x, car4.y, car4.heading, car4.vx, car4.vy, car4.yawRate, car4.roll, car4.pitch]);
+}
 const field = buildDistanceField(track, t.trackLength, t.trackWidth);
 for (const p of [[3, 3, 0.4], [6, 5.3, 2], [10.5, 4, -1], [car.x, car.y, car.heading]]) {
   const m = marshalPose(field, { x: p[0], y: p[1], heading: p[2] }, null);

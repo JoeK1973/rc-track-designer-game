@@ -38,6 +38,7 @@ func _run() -> void:
 	spool.caster = 7.0
 	var f := CarSetup.for_class(spool, "frontie")
 	_check(f.frontAxle == "gearDiff" and f.rearDiffOil == 2000.0 and f.caster == 7.0, "a frontie gets a gear diff and no rear diff, the rest as set")
+	_check(CarSetup.for_class(spool, "mtc").frontAxle == "gearDiff" and CarSetup.for_class(spool, "mtc").rearDiffOil == 2000.0 and not CarSetup.suits(spool, "mtc"), "nor has the MTC")
 	_check(["beginner", "club", "modified"].all(func(c: String) -> bool: return CarSetup.for_class(spool, c).frontAxle == "spool"), "the touring cars keep a spool")
 	var with := CarSetup.derive(spool)
 	var without := CarSetup.derive(f)
@@ -47,7 +48,7 @@ func _run() -> void:
 	var all := CarSetup.baselines()
 	all.club = CarSetup.for_class(spool, "club")
 	var each := CarSetup.derive_all(all)
-	_check(each.club.caster == 7.0 and each.beginner.caster == 4.0 and each.modified.caster == 4.0 and each.frontie.fwd.caster == 4.0, "each class drives with its own setup")
+	_check(each.club.caster == 7.0 and each.beginner.caster == 4.0 and each.modified.caster == 4.0 and each.frontie.fwd.caster == 4.0 and each.mtc.mtc.caster == 4.0, "each class drives with its own setup")
 
 	# The sheet.
 	if FileAccess.file_exists(SetupSheet.SAVED_PATH) and not str(ProjectSettings.get_setting("application/config/name")).contains("dev"):
@@ -71,6 +72,10 @@ func _run() -> void:
 	sheet.show_class("frontie")
 	_check(not sheet._rows.frontAxle.visible and not sheet._rows.rearDiffOil.visible and sheet._rows.frontDiffOil.visible, "the frontie's has only the front diff's oil")
 	_check(sheet._changed_count() == 0, "at its baseline, whatever the others have")
+	sheet.show_class("mtc")
+	_check(not sheet._rows.frontAxle.visible and not sheet._rows.rearDiffOil.visible and sheet._class.text == "MTC (21.5T)", "nor the MTC's")
+	_check(sheet._format({"key": "trackWidth", "step": 0.5}, 188.0).begins_with("163"), "which shows how wide it really is")
+	sheet.show_class("frontie")
 	sheet._show_help = true
 	sheet._refresh_info()
 	_check(not sheet._info.text.contains("rear diff") and not sheet._info.text.contains("solid axle"), "its advice doesn't mention what it hasn't got")

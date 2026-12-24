@@ -4,9 +4,9 @@
 ## sim's carSetup.ts by tools/export_setup_fields.mjs.
 ##
 ## Every value has − / + (or ◀ / ▶ for choices) buttons (no typing needed in VR); changes apply to the
-## car straight away. Each class (Beginner, Club, Modified, Frontie) has its own
-## setup, and the sheet is only ever for the class selected; the frontie has no
-## rear diff and can't have a spool (its rules), so it isn't asked.
+## car straight away. Each class (Beginner, Club, Modified, Frontie, MTC) has its own
+## setup, and the sheet is only ever for the class selected; the front-wheel drive
+## ones have no rear diff and can't have a spool (their rules), so it isn't asked.
 ## Named setups are kept in user://saved_setups.json and,
 ## when signed in, in your account (Firestore setups/{uid}: one document with
 ## the whole list, written only when you save or delete one). Their "car" says
@@ -239,6 +239,8 @@ func _format(f: Dictionary, v) -> String:
 			if _same(o.value, v):
 				return str(o.label)
 		return str(v)
+	if f.key == "trackWidth": # (kept as the touring car's: the MTC is this much narrower)
+		v = float(v) - float(CarSetup.CARS[CarPhysics.car_of(cls)].narrower)
 	return String.num(float(v), _decimals(float(f.get("step", 1.0))))
 
 
@@ -306,9 +308,9 @@ func show_class(c: String) -> void:
 	_show()
 
 
-## Whether this class's car has this setting (the frontie: no rear diff or spool).
+## Whether this class's car has this setting (the front-wheel drive ones: no rear diff or spool).
 func _has(f: Dictionary) -> bool:
-	return cls != "frontie" or not f.get("fourWheel", false)
+	return not cls in CarSetup.FRONT_DRIVE or not f.get("fourWheel", false)
 
 
 func _show() -> void:
@@ -366,7 +368,7 @@ func _refresh_info() -> void:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
-				if cls == "frontie":
+				if cls in CarSetup.FRONT_DRIVE:
 					if fix.contains("rear diff"):
 						continue
 					fix = fix.trim_suffix(", or a gear diff instead of a solid axle")
@@ -393,7 +395,7 @@ func _refresh_info() -> void:
 				t += "[b]Rear ▲[/b] %s\n[b]Rear ▼[/b] %s\n" % [_effect(f, "rear", "up"), _effect(f, "rear", "down")]
 		else:
 			t += "[b]▲[/b] %s\n[b]▼[/b] %s\n" % [_effect(f, "", "up"), _effect(f, "", "down")]
-		if f.help.has("note") and not (cls == "frontie" and f.key == "frontDiffOil"): # (about the spool)
+		if f.help.has("note") and not (cls in CarSetup.FRONT_DRIVE and f.key == "frontDiffOil"): # (about the spool)
 			t += "\n[color=#a0a4aa]%s[/color]" % f.help.note
 	_info.text = t
 

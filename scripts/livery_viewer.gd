@@ -7,22 +7,23 @@
 ## livery in the game.
 extends Control
 
+const CarFeel = preload("res://scripts/car_feel.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 ## The player chose a livery (stock id or "custom:<file>") for one of the cars.
-signal chosen(id: String, fwd: bool)
+signal chosen(id: String, car: String)
 signal closed
 
 const TEMPLATE_ID := "template"
 
-var currents := {false: "blaze", true: "blaze"} # each car's livery in the game (frontie: true)
+var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze"} # each car's livery in the game
 var current: String: # the shown car's
-	get: return currents[fwd]
-	set(id): currents[fwd] = id
+	get: return currents[car]
+	set(id): currents[car] = id
 var _shown := "" # the livery on the turntable
-var fwd := false # showing the front-wheel drive car
+var car := "tc" # the one showing (CarVisual.car)
 var _car: CarVisual
 var _cam: Camera3D
 var _yaw := deg_to_rad(-35.0)
@@ -124,7 +125,7 @@ func _build_studio(vp: SubViewport) -> void:
 
 	_car = CarVisual.new()
 	_car.hi_detail = true
-	_car.fwd = fwd
+	_car.car = car
 	_car.livery = current
 	vp.add_child(_car)
 
@@ -156,21 +157,21 @@ func _build_panel() -> void:
 	cars.add_theme_constant_override("separation", 10)
 	col.add_child(cars)
 	var group := ButtonGroup.new()
-	for f in [false, true]:
+	for f: String in CarFeel.CARS:
 		var b := Button.new()
-		b.text = "Frontie" if f else "Touring car"
+		b.text = CarFeel.CAR_NAMES[f]
 		b.toggle_mode = true
 		b.button_group = group
-		b.button_pressed = f == fwd
+		b.button_pressed = f == car
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func() -> void:
-			if fwd == f:
+			if car == f:
 				return
-			fwd = f
-			_car.set_fwd(f)
+			car = f
+			_car.set_car(f)
 			_shown = ""
 			_refresh_list()
-			_folder_label.text = Liveries.folder_for(fwd)
+			_folder_label.text = Liveries.folder_for(car)
 			_select(current))
 		cars.add_child(b)
 
@@ -185,7 +186,7 @@ func _build_panel() -> void:
 	_use.text = "Use this livery"
 	_use.pressed.connect(func() -> void:
 		current = _shown
-		chosen.emit(_shown, fwd)
+		chosen.emit(_shown, car)
 		_update_use())
 	col.add_child(_use)
 
@@ -210,7 +211,7 @@ func _build_panel() -> void:
 	tmpl.text = "Get the template"
 	tmpl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tmpl.pressed.connect(func() -> void:
-		var dir := Liveries.install_template(fwd)
+		var dir := Liveries.install_template(car)
 		OS.shell_open(dir)
 		_status.text = "Template copied to " + dir)
 	row.add_child(tmpl)
@@ -218,10 +219,10 @@ func _build_panel() -> void:
 	open.text = "Open folder"
 	open.icon = UiStyle.icon("list")
 	open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	open.pressed.connect(func() -> void: OS.shell_open(Liveries.folder_for(fwd)))
+	open.pressed.connect(func() -> void: OS.shell_open(Liveries.folder_for(car)))
 	row.add_child(open)
 	_folder_label = Label.new()
-	_folder_label.text = Liveries.folder_for(fwd)
+	_folder_label.text = Liveries.folder_for(car)
 	_folder_label.add_theme_font_size_override("font_size", 15)
 	_folder_label.add_theme_color_override("font_color", UiStyle.DIM)
 	_folder_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
@@ -249,7 +250,7 @@ func _refresh_list() -> void:
 	_add_item(TEMPLATE_ID, "Template guide (what goes where)")
 	var custom := _customs()
 	for c in custom:
-		_add_item(c.id, "★ " + (c.name.substr(Liveries.FRONTIE_FOLDER.length() + 3) if fwd else c.name))
+		_add_item(c.id, "★ " + (c.name.substr(str(Liveries.FOLDERS[car]).length() + 3) if Liveries.FOLDERS.has(car) else c.name))
 	_seen = _folder_state(custom)
 	if keep != "":
 		var i := _ids.find(keep)
@@ -259,7 +260,7 @@ func _refresh_list() -> void:
 
 ## The player's designs for the car on show.
 func _customs() -> Array:
-	return Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, fwd))
+	return Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car))
 
 
 func _add_item(id: String, text: String) -> void:
@@ -283,9 +284,9 @@ func _select(id: String) -> void:
 func _show(id: String) -> void:
 	_shown = id
 	if id == TEMPLATE_ID:
-		if not _guides.has(fwd):
-			_guides[fwd] = Liveries.guide_texture(fwd)
-		var guide: Texture2D = _guides[fwd]
+		if not _guides.has(car):
+			_guides[car] = Liveries.guide_texture(car)
+		var guide: Texture2D = _guides[car]
 		_car.set_livery("blaze")
 		if guide != null and _car._body_material != null:
 			_car._body_material.albedo_texture = guide

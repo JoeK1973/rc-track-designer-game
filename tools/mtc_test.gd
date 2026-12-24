@@ -1,0 +1,131 @@
+## The MTC, the small front-wheel drive car: how it handles, and its shell.
+##   godot --headless --path . --script res://tools/mtc_test.gd
+extends SceneTree
+
+const Assets = preload("res://scripts/assets.gd")
+const Liveries = preload("res://scripts/liveries.gd")
+const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
+const CarVisual = preload("res://scripts/car_visual.gd")
+const TrackColliders = preload("res://scripts/track_colliders.gd")
+const DT := 1.0 / 500.0
+
+var failed := 0
+var open := TrackColliders.new([], []) # nothing to hit
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "FAIL  ") + what)
+	if not ok:
+		failed += 1
+
+
+## How much tighter (+) or wider (-) the bend gets 0.1 s after the throttle
+## changes, and the biggest slide angle (degrees) in the 0.8 s after.
+func _bend(cls: String, speed: float, steer: float, throttle: float, brake: float, s: CarSetup.Derived) -> Array:
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	while c.forwardSpeed < speed:
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
+	var sum := 0.0
+	for i in 500:
+		var e := speed - Vector2(c.vx, c.vy).length()
+		sum += e * DT
+		CarPhysics.step_car(c, clampf(e * 0.8 + sum * 2.0 + 0.2, 0.0, 1.0), 0.0, steer, cls, DT, open, s)
+	var before := c.yawRate / Vector2(c.vx, c.vy).length()
+	var after := 0.0
+	var slide := 0.0
+	for i in 400:
+		CarPhysics.step_car(c, throttle, brake, steer, cls, DT, open, s)
+		var v := Vector2(c.vx, c.vy)
+		if i == 49:
+			after = c.yawRate / v.length()
+		if v.length() > 1.0:
+			slide = maxf(slide, rad_to_deg(absf(angle_difference(v.angle(), c.heading))))
+	return [after / before - 1.0, slide]
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var s := CarSetup.derive(CarSetup.default_setup())
+	for at: Array in [[4.5, 0.8], [6.0, 0.5]]:
+		var on := _bend("mtc", at[0], at[1], 1.0, 0.0, s)
+		var off := _bend("mtc", at[0], at[1], 0.0, 0.0, s)
+		var brake := _bend("mtc", at[0], at[1], 0.0, 0.6, s)
+		_check(on[0] < -0.2, "at %.0f m/s it pushes wide on power (%d%%)" % [at[0], roundi(on[0] * 100)])
+		_check(off[0] > 0.2, "and tucks in off it (%d%%)" % roundi(off[0] * 100))
+		_check(maxf(maxf(on[1], off[1]), brake[1]) < 20.0, "without spinning, brakes included (%d°)" % roundi(maxf(maxf(on[1], off[1]), brake[1])))
+	var m := s.mtc
+	_check(absf(m.a + m.b - 0.225) < 1e-6 and m.shift < 0.0 and m.wheel < s.wheel and m.tf < s.tf and m.feel.mass < s.feel.mass, "it's shorter, narrower and lighter than the others, with its weight in its nose")
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	for i in 1500:
+		CarPhysics.step_car(c, 0.0, 0.0, 0.0, "mtc", DT, open, s)
+	_check(c.wheels_down == 4 and absf(c.z - m.h) < 0.0006 and absf(c.pitch) < 0.01, "it sits level on its wheels at its ride height (%.1f mm out)" % ((c.z - m.h) * 1000.0))
+	var top := {}
+	for cls: String in ["beginner", "mtc", "frontie", "club"]:
+		c = CarPhysics.create_state(0.0, 0.0, 0.0)
+		for i in 5000:
+			CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
+		top[cls] = c.forwardSpeed
+	_check(top.beginner < top.mtc and top.mtc < top.frontie, "quicker than Beginner, slower than the Frontie (%.0f, %.0f, %.0f km/h)" % [top.beginner * 3.6, top.mtc * 3.6, top.frontie * 3.6])
+	var most := 0.0
+	for speed: float in [4.0, 6.0, 8.5]:
+		for steer: float in [-1.0, 1.0]:
+			c = CarPhysics.create_state(0.0, 0.0, 0.0)
+			while c.forwardSpeed < speed:
+				CarPhysics.step_car(c, 1.0, 0.0, 0.0, "mtc", DT, open, s)
+			for i in 1000:
+				CarPhysics.step_car(c, 0.4, 0.0, steer * (1.0 if i % 300 < 150 else -1.0), "mtc", DT, open, s)
+				most = maxf(most, absf(c.roll))
+	_check(rad_to_deg(most) < 25.0, "it doesn't roll over when thrown from side to side (leans %.0f°)" % rad_to_deg(most))
+	_check(c.sph.size() == 11 * 4, "and it has its own bumpers and wheels to hit things with")
+
+	var car := CarVisual.new()
+	car.livery = "scarlet"
+	root.add_child(car)
+	await process_frame
+	var count := car.get_child_count()
+	for hi: bool in [false, true]:
+		car.set_detail(hi)
+		car.set_car("mtc")
+		await process_frame
+		_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - m.a) < 0.0005 and absf(car.pivots[2].position.x + m.b) < 0.0005, "its wheels are where the physics has them")
+		_check(absf(car.pivot_heights[0] - m.wheel) < 0.0001, "on its own small wheels")
+		var tyre := AABB()
+		for mi: MeshInstance3D in Assets.meshes(car.spinners[0]):
+			tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
+		_check(absf(tyre.size.y / 2.0 - m.wheel) < 0.0005, "which are the right size")
+		for id: String in Liveries.STOCK:
+			car.set_livery(id)
+			_check(car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("mtc_%s.jpg" % id), "it has %s paint" % id)
+		car.set_livery("scarlet")
+		car.pose_wheels(0.2, 1.0, [0.0, 0.0, 0.0, 0.0])
+		if hi:
+			_check(car._chassis.size() == 6 and absf(car._steer_link.position.z) > 0.003, "it has its own chassis, whose steering follows the wheels")
+		car.set_car("fwd")
+		await process_frame
+		_check(absf(car.pivots[0].position.x - s.fwd.a) < 0.003, "straight to the frontie")
+		car.set_car("tc")
+		car.set_detail(false)
+		await process_frame
+		_check(car.get_child_count() == count and car.livery == "scarlet", "back to the touring car, with nothing left over")
+	car.set_car("mtc")
+
+	_check(Liveries.folder().ends_with("mtc_test_liveries"), "(run with -- --liveries-dir=<somewhere>/mtc_test_liveries)")
+	if Liveries.folder().ends_with("mtc_test_liveries"):
+		var to := Liveries.install_template("mtc")
+		_check(to.ends_with("MTC/Template"), "the template goes in its folder")
+		var psd := FileAccess.get_file_as_bytes(to.path_join("MTC template.psd"))
+		_check(psd.size() > 1000000 and psd.slice(0, 4).get_string_from_ascii() == "8BPS", "unpacked, a Photoshop file")
+		var id := "custom:MTC/Template/Painted MTC.png"
+		_check(Liveries.fits(id, "mtc") and not Liveries.fits(id, "fwd") and not Liveries.fits(id, "tc"), "its designs fit only it")
+		car.set_detail(true)
+		car.set_livery(id)
+		_check(car.livery == id and car._body_material.albedo_texture == Liveries.texture(id), "the MTC wears one")
+		_check(Liveries.guide_texture("mtc") != null, "the guide's there")
+	car.queue_free()
+	await process_frame
+	print("FAILED %d" % failed if failed else "all passed")
+	quit(1 if failed else 0)

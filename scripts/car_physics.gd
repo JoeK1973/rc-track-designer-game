@@ -36,11 +36,27 @@ const SPEED_CLASSES := {
 	"club": {"label": "Club (3450kV)", "kv": 3450.0, "maxSpeed": 3450.0 * SPEED_PER_KV, "drive": 16.0, "steer": 1.0, "front": 1.0},
 	"modified": {"label": "Modified (5000kV)", "kv": 5000.0, "maxSpeed": 5000.0 * SPEED_PER_KV, "drive": 19.0, "steer": 1.0, "front": 1.0},
 	# The front-wheel drive "frontie": a 17.5 turn motor on taller gearing (4.1:1).
-	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true},
+	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
+	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.3:1).
+	"mtc": {"label": "MTC (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.42, "drive": 9.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
 }
 
 
-## Is this class the front-wheel drive car (its own shell, wheels and weight)?
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie) or "mtc".
+static func car_of(speed_class: String) -> String:
+	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
+
+
+## Where the tyres touch, for the marks and dust, in the car's own frame (nose
+## along +x, right +z): rear right, rear left, front right, front left.
+static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
+	var front := s.a if car == "mtc" else CAR_A + s.shift
+	var rear := -s.b if car == "mtc" else -CAR_B + s.shift
+	var half := s.tf / 2.0 if car == "mtc" else 0.082
+	return [Vector3(rear, 0.0, half), Vector3(rear, 0.0, -half), Vector3(front, 0.0, half), Vector3(front, 0.0, -half)]
+
+
+## Is this class front-wheel drive?
 static func is_fwd(speed_class: String) -> bool:
 	return SPEED_CLASSES.has(speed_class) and SPEED_CLASSES[speed_class].get("fwd", false)
 
@@ -209,7 +225,7 @@ class Acc:
 static func create_state(x: float, y: float, heading: float) -> State:
 	var c := State.new(x, y, heading)
 	set_orientation(c, heading, 0.0, 0.0)
-	c.sph = _spheres(0.0, 0.1285, 0.1285, 0.162, 0.162, 0.02175, 0.00525, 0.005, 0.0055)
+	c.sph = _spheres(null, 0.0, 0.1285, 0.1285, 0.162, 0.162, 0.02175, 0.00525, 0.005, 0.0055)
 	return c
 
 
@@ -236,7 +252,7 @@ static func place(car: State, s: CarSetup.Derived) -> void:
 	car.wx = 0.0
 	car.wy = 0.0
 	set_orientation(car, car.heading, car.base_roll, car.base_pitch)
-	car.sph = _spheres(s.shift, s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
+	car.sph = _spheres(s, s.shift + s.ahead, s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
 	car.placed = true
 
 
@@ -304,20 +320,25 @@ static func view_origin(car: State) -> Vector3:
 	return Vector3(car.x + R[2] * h, car.z - R[8] * h, car.y + R[5] * h)
 
 
-static func _spheres(shift: float, a: float, b: float, tf: float, tr: float, h: float, ride: float, ride_f: float, ride_r: float) -> PackedFloat64Array:
+## s: the car (null: a standard touring car, until it is placed).
+static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: float, tr: float, h: float, ride: float, ride_f: float, ride_r: float) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
+	var long := s.long if s != null else 1.0
+	var wide := s.wide if s != null else 1.0
+	var wheel := s.wheel if s != null else WHEEL_RADIUS
+	var tyre := s.tyre if s != null else TYRE_WIDTH
 	# The shell: two rows of three along the car, and the front bumper.
 	for sx: float in [0.15, 0.0, -0.15]:
 		for sy: float in [-0.045, 0.045]:
-			out.append_array([sx + shift, sy, h - 0.055, 0.045])
-	out.append_array([0.17 + shift, 0.0, h - 0.025, 0.035])
+			out.append_array([sx * long + at, sy * wide, h - 0.055, 0.045])
+	out.append_array([0.17 * long + at, 0.0, h - 0.025, 0.035])
 	# The wheels, touching the outside of each tyre.
-	var hub_f := h - ride - WHEEL_RADIUS + ride_f
-	var hub_r := h - ride - WHEEL_RADIUS + ride_r
-	var yf := tf / 2.0 + TYRE_WIDTH / 2.0 - WHEEL_RADIUS
-	var yr := tr / 2.0 + TYRE_WIDTH / 2.0 - WHEEL_RADIUS
-	out.append_array([a, -yf, hub_f, WHEEL_RADIUS, a, yf, hub_f, WHEEL_RADIUS])
-	out.append_array([-b, -yr, hub_r, WHEEL_RADIUS, -b, yr, hub_r, WHEEL_RADIUS])
+	var hub_f := h - ride - wheel + ride_f
+	var hub_r := h - ride - wheel + ride_r
+	var yf := tf / 2.0 + tyre / 2.0 - wheel
+	var yr := tr / 2.0 + tyre / 2.0 - wheel
+	out.append_array([a, -yf, hub_f, wheel, a, yf, hub_f, wheel])
+	out.append_array([-b, -yr, hub_r, wheel, -b, yr, hub_r, wheel])
 	return out
 
 
@@ -510,8 +531,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var terrain = colliders.terrain if colliders != null else null
 	var cls: Dictionary = SPEED_CLASSES[speed_class]
 	var fwd: bool = cls.get("fwd", false)
-	if fwd:
-		s = s.fwd
+	s = s.of(cls.get("car", "tc"))
 	var feel := s.feel
 	car.feel = feel
 	if not car.placed:
@@ -576,7 +596,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		var bx := s.a if is_front else -s.b
 		var t := s.tf if is_front else s.tr
 		var by := -t / 2.0 if i % 2 == 0 else t / 2.0
-		var bz := s.h - ride - WHEEL_RADIUS + (s.rideF if is_front else s.rideR) + (s.droopF if is_front else s.droopR)
+		var bz := s.h - ride - s.wheel + (s.rideF if is_front else s.rideR) + (s.droopF if is_front else s.droopR)
 		var ax := R[0] * bx + R[1] * by + R[2] * bz
 		var ay := R[3] * bx + R[4] * by + R[5] * bz
 		var az := R[6] * bx + R[7] * by + R[8] * bz
@@ -591,7 +611,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				slope[i * 2 + 1] = ground[3]
 			elif not bumps.is_empty():
 				ground = ground_at(bumps, car.x + ax, car.y + ay, car.vx - car.yawRate * ay, car.vy + car.yawRate * ax)
-			comp[i] = (WHEEL_RADIUS + az - car.z + ground[0]) / dZ
+			comp[i] = (s.wheel + az - car.z + ground[0]) / dZ
 			rate[i] = (-car.vz + car.wx * ay - car.wy * ax + ground[1]) / dZ
 		else:
 			comp[i] = -1.0
@@ -766,14 +786,15 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 
 	# Chassis, shell and tyre sidewalls on the carpet ---------------------------
 	var plate := s.h - ride
+	var at := s.shift + s.ahead # the middle of the body
 	for px: float in [0.15, -0.15]:
 		for py: float in [-0.07, 0.07]:
-			_ground_point(car, R, acc, px + s.shift, py, plate, 1.0, SHELL_FRICTION, bumps, terrain)
+			_ground_point(car, R, acc, px * s.long + at, py * s.wide, plate, 1.0, SHELL_FRICTION, bumps, terrain)
 	for p: Array in BODY_POINTS:
-		_ground_point(car, R, acc, float(p[0]) + s.shift, p[1], s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
+		_ground_point(car, R, acc, float(p[0]) * s.long + at, float(p[1]) * s.wide, s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
 	if dZ < 0.9:
 		for p: Array in SHELL_POINTS:
-			_ground_point(car, R, acc, float(p[0]) + s.shift, p[1], s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
+			_ground_point(car, R, acc, float(p[0]) * s.long + at, float(p[1]) * s.wide, s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
 	if blend < 1.0:
 		# The lowest point of each tyre's outer face.
 		var len := sqrt(R[6] * R[6] + R[8] * R[8])
@@ -782,9 +803,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		for i in 4:
 			var is_front := i < 2
 			var t := s.tf if is_front else s.tr
-			var by := (t / 2.0 + TYRE_WIDTH / 2.0) * (-1.0 if i % 2 == 0 else 1.0)
-			var hub := s.h - ride - WHEEL_RADIUS + (s.rideF if is_front else s.rideR)
-			_ground_point(car, R, acc, (s.a if is_front else -s.b) + WHEEL_RADIUS * dx, by, hub + WHEEL_RADIUS * dz, 1.0 - blend, TYRE_SIDE_FRICTION, bumps, terrain)
+			var by := (t / 2.0 + s.tyre / 2.0) * (-1.0 if i % 2 == 0 else 1.0)
+			var hub := s.h - ride - s.wheel + (s.rideF if is_front else s.rideR)
+			_ground_point(car, R, acc, (s.a if is_front else -s.b) + s.wheel * dx, by, hub + s.wheel * dz, 1.0 - blend, TYRE_SIDE_FRICTION, bumps, terrain)
 
 	acc.fz += m * G
 
@@ -825,7 +846,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	resolve_collisions(car, colliders)
 
 	car.forwardSpeed = car.vx * cos(car.heading) + car.vy * sin(car.heading)
-	car.wheelSpin += (car.forwardSpeed / WHEEL_RADIUS) * dt
+	car.wheelSpin += (car.forwardSpeed / s.wheel) * dt
 
 
 static func _integrate_orientation(car: State, dt: float) -> void:

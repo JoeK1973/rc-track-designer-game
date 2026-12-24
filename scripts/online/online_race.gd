@@ -40,6 +40,8 @@ signal event_save
 ## Guest: the host has moved the room to another track (as the room holds it).
 signal track_changed(room_track: Dictionary)
 
+## The car byte: older versions know only the frontie, and draw the rest as touring cars.
+const CAR_IDS := ["tc", "fwd", "mtc"]
 const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 ## Remote cars are drawn this far in the past, so there's a packet either side.
@@ -71,7 +73,7 @@ var self_id := ""
 var self_name := ""
 var livery := "blaze"
 ## Driving the front-wheel drive car (sent with each packet, so others see its shell).
-var fwd := false
+var car := "tc"
 var track: Dictionary = {}
 
 ## id -> {id, name, livery, index, ready (null: their version can't say), out
@@ -370,7 +372,7 @@ func _on_state(from_id: String, packet: PackedByteArray) -> void:
 	if player != null and li < LIVERY_IDS.size():
 		player.livery = LIVERY_IDS[li]
 	if player != null:
-		player.fwd = packet[2] == 1
+		player.car = CAR_IDS[packet[2]] if packet[2] < CAR_IDS.size() else "tc"
 	var list: Array = _samples.get(from_id, [])
 	list.append(s)
 	while list.size() > 12:
@@ -989,7 +991,7 @@ func update(pose: Dictionary, race: Dictionary) -> void:
 		var floats := PackedFloat32Array([pose.x, pose.y, pose.heading, pose.vx, pose.vy, pose.yawRate,
 			pose.steer, pose.wheelSpin, race.laps, race.lastCross, _finish_times.get(self_id, -1.0),
 			pose.z, pose.roll, pose.pitch])
-		var packet := PackedByteArray([maxi(0, connection.index_for(self_id)), maxi(0, LIVERY_IDS.find(livery)), 1 if fwd else 0, 0])
+		var packet := PackedByteArray([maxi(0, connection.index_for(self_id)), maxi(0, LIVERY_IDS.find(livery)), maxi(0, CAR_IDS.find(car)), 0])
 		packet.append_array(floats.to_byte_array())
 		connection.send_state(packet)
 		_self_race = race
@@ -1115,7 +1117,7 @@ func remote_cars() -> Array:
 			pose.x = last.x + last.vx * ahead
 			pose.y = last.y + last.vy * ahead
 			pose.heading = last.heading + last.yawRate * ahead
-		out.append({"id": id, "name": player.name, "livery": player.livery, "fwd": player.get("fwd", false), "pose": pose})
+		out.append({"id": id, "name": player.name, "livery": player.livery, "car": player.get("car", "tc"), "pose": pose})
 	return out
 
 

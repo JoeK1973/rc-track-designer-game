@@ -274,6 +274,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"auto_update": true, # check GitHub for a new version at start-up (scripts/boot.gd)
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
 	"frontie_livery": "blaze", # and the same for the front-wheel drive car, which has a different layout
+	"mtc_livery": "blaze", # and the MTC's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -377,7 +378,7 @@ func _ready() -> void:
 	# --setup=file for testing; otherwise the setups last made on the setup sheet.
 	for c: String in setups:
 		var setup_path: String = args.get("setup", CURRENT_SETUP_PATH % c)
-		if not FileAccess.file_exists(setup_path) and c != "frontie":
+		if not FileAccess.file_exists(setup_path) and not c in CarSetup.FRONT_DRIVE:
 			setup_path = OLD_SETUP_PATH
 		setups[c] = CarSetup.for_class(_read_json(setup_path) if FileAccess.file_exists(setup_path) else null, c)
 	_derived = CarSetup.derive_all(setups)
@@ -559,8 +560,10 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		if data.get("frontie_livery") is String and Liveries.fits(data.frontie_livery, true):
-			settings.frontie_livery = data.frontie_livery
+		for car_id: String in ["fwd", "mtc"]:
+			var lk: String = LIVERY_KEYS[car_id]
+			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
+				settings[lk] = data[lk]
 		if data.get("triple_rostrum") in ["follow", "track"]:
 			settings.triple_rostrum = data.triple_rostrum
 		for k in TRIPLE_LIMITS:
@@ -1364,9 +1367,12 @@ func _place_vr_panel() -> void:
 
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
-## The livery of the car you're driving: each of the two has its own.
+## The livery of the car you're driving: each of the three has its own.
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery"}
+
+
 func _my_livery() -> String:
-	return settings.frontie_livery if CarPhysics.is_fwd(speed_class) else settings.livery
+	return settings[LIVERY_KEYS[CarPhysics.car_of(speed_class)]]
 
 
 func _open_livery_viewer() -> void:
@@ -1376,9 +1382,10 @@ func _open_livery_viewer() -> void:
 	layer.layer = 60
 	add_child(layer)
 	livery_viewer = LiveryViewer.new()
-	livery_viewer.fwd = CarPhysics.is_fwd(speed_class)
-	livery_viewer.currents = {false: settings.livery, true: settings.frontie_livery}
-	livery_viewer.chosen.connect(func(id: String, frontie: bool) -> void: _on_menu_action("frontie_livery" if frontie else "livery", id))
+	livery_viewer.car = CarPhysics.car_of(speed_class)
+	for car_id: String in LIVERY_KEYS:
+		livery_viewer.currents[car_id] = settings[LIVERY_KEYS[car_id]]
+	livery_viewer.chosen.connect(func(id: String, for_car: String) -> void: _on_menu_action(LIVERY_KEYS[for_car], id))
 	livery_viewer.closed.connect(func() -> void:
 		layer.queue_free()
 		livery_viewer = null
@@ -1475,7 +1482,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery":
+		"livery", "frontie_livery", "mtc_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -1862,7 +1869,7 @@ func _build_world(track: Dictionary) -> void:
 	car_visual = CarVisual.new()
 	car_visual.hi_detail = _own_car_detailed()
 	car_visual.livery = _my_livery()
-	car_visual.fwd = CarPhysics.is_fwd(speed_class)
+	car_visual.car = CarPhysics.car_of(speed_class)
 	world.add_child(car_visual)
 
 	# The race information board and the TV, on the walls the track wants them.
@@ -2001,7 +2008,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	car_visual = CarVisual.new()
 	car_visual.hi_detail = _own_car_detailed()
 	car_visual.livery = _my_livery()
-	car_visual.fwd = CarPhysics.is_fwd(speed_class)
+	car_visual.car = CarPhysics.car_of(speed_class)
 	world.add_child(car_visual)
 
 	placement = outdoor.rostrum()
@@ -2318,7 +2325,7 @@ func _process(delta: float) -> void:
 		trail.pop_front()
 	if online != null:
 		online.update_event()
-		online.fwd = CarPhysics.is_fwd(speed_class)
+		online.car = CarPhysics.car_of(speed_class)
 		online.update({"x": car.x, "y": car.y, "heading": car.heading, "vx": car.vx, "vy": car.vy,
 			"yawRate": car.yawRate, "steer": car.steer, "wheelSpin": car.wheelSpin, "z": car.z, "roll": car.roll, "pitch": car.pitch},
 			{"laps": laps if race.active else 0, "lastCross": race.last_cross if race.active else -1.0})
@@ -2342,7 +2349,7 @@ func _process(delta: float) -> void:
 	view_y = car.y if jumped else prev_y + (car.y - prev_y) * alpha
 	view_heading = car.heading if jumped else prev_heading + (car.heading - prev_heading) * alpha
 	if car_visual != null:
-		car_visual.set_fwd(CarPhysics.is_fwd(speed_class))
+		car_visual.set_car(CarPhysics.car_of(speed_class))
 		if car_visual.asked_livery() != _my_livery():
 			car_visual.set_livery(_my_livery())
 		car_visual.visible = not watching
@@ -2354,8 +2361,8 @@ func _process(delta: float) -> void:
 		car_visual.position = origin if snap else prev_origin.lerp(origin, alpha)
 		car_visual.quaternion = quat if snap else prev_quat.slerp(quat, alpha)
 		if own != derived: # (its weight may have moved along it)
-			var fwd := CarPhysics.is_fwd(speed_class)
-			car_visual.position += car_visual.basis.x * ((own.fwd.shift - derived.fwd.shift) if fwd else (own.shift - derived.shift))
+			var which := CarPhysics.car_of(speed_class)
+			car_visual.position += car_visual.basis.x * (own.of(which).shift - derived.of(which).shift)
 		car_visual.pose_wheels(car.steer, car.wheelSpin, car.travel)
 	_draw_ghost_and_ai(alpha)
 	_update_racing_line()
@@ -2374,6 +2381,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 		_replay_sound(dt)
 	elif audio != null:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
+		audio.wheel_radius = _own_part().wheel
 		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, float(setup.fdr), brake, dt)
 	if info_board != null or race_tv != null:
 		boards_timer -= dt
@@ -3237,7 +3245,7 @@ func _toast(message: String) -> void:
 ## Is your car using a test driver's settings? Never online: everyone there
 ## drives the standard cars.
 func _testing() -> bool:
-	return online == null and tester.unlocked_now and tester.changes(CarFeel.car_of(CarPhysics.is_fwd(speed_class)))
+	return online == null and tester.unlocked_now and tester.changes(CarPhysics.car_of(speed_class))
 
 
 ## The numbers your own car drives with (the computer's cars use `derived`).
@@ -3246,8 +3254,7 @@ func _own_car() -> CarSetup.Derived:
 
 
 func _own_part() -> CarSetup.Derived:
-	var s := _own_car()
-	return s.fwd if CarPhysics.is_fwd(speed_class) else s
+	return _own_car().of(CarPhysics.car_of(speed_class))
 
 
 func _class_label() -> String:
@@ -3313,7 +3320,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line
 	if ghost_on:
 		ghost.open(Ghost.key_for(current_track, speed_class))
-		ghost.make_visual(world).set_fwd(CarPhysics.is_fwd(speed_class))
+		ghost.make_visual(world).set_car(CarPhysics.car_of(speed_class))
 	if session_mode == "race" and not _start_ai_race(cfg):
 		session_mode = "open"
 		session.mode = "open"
@@ -3972,7 +3979,7 @@ func _update_remotes() -> void:
 			if r == null:
 				var visual := CarVisual.new()
 				visual.livery = other.livery
-				visual.fwd = other.fwd
+				visual.car = other.car
 				world.add_child(visual)
 				var tag := Label3D.new()
 				tag.text = other.name
@@ -3985,7 +3992,7 @@ func _update_remotes() -> void:
 				visual.add_child(tag)
 				r = {"visual": visual, "tag": tag, "seen": now, "livery": other.livery, "wheels": [0.0, 0.0]}
 				remotes[other.id] = r
-			r.visual.set_fwd(other.fwd)
+			r.visual.set_car(other.car)
 			if r.livery != other.livery:
 				r.visual.set_livery(other.livery)
 				r.livery = other.livery
@@ -4045,8 +4052,8 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	abilities.shuffle()
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
-		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * (derived.fwd if CarPhysics.is_fwd(speed_class) else derived).maxSpeedFactor * 0.92
-		var d := Ai.AiDriver.new(ai_line, skill, abilities[i], top)
+		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.car_of(speed_class)).maxSpeedFactor * 0.92
+		var d := Ai.AiDriver.new(ai_line, skill, abilities[i], top, CarSetup.CARS[CarPhysics.car_of(speed_class)])
 		d.name = AI_NAMES[i]
 		d.livery = AI_LIVERIES[i]
 		d.start_index = start_index
@@ -4060,7 +4067,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		d.previous_side = _line_side(d.car.x, d.car.y)
 		var visual := CarVisual.new()
 		visual.livery = d.livery
-		visual.fwd = CarPhysics.is_fwd(speed_class)
+		visual.car = CarPhysics.car_of(speed_class)
 		world.add_child(visual)
 		var tag := Label3D.new()
 		tag.text = d.name
@@ -4317,13 +4324,15 @@ func _update_dust(dt: float) -> void:
 	dust.update(_session_cars(), dt)
 
 
-## The frontie's wheels sit further back from its centre of mass: its marks and dust follow.
+## Where each car's wheels sit from its centre of mass: its marks and dust follow.
 func _shift_wheels(cls: String) -> void:
-	var shift := Vector3(derived.fwd.shift if CarPhysics.is_fwd(cls) else 0.0, 0.0, 0.0)
+	var which := CarPhysics.car_of(cls)
+	var wheels := CarPhysics.wheel_places(derived.of(which), which)
 	if marks != null and is_instance_valid(marks):
-		marks.shift = shift
+		marks.wheels = wheels
 	if dust != null and is_instance_valid(dust):
-		dust.shift = shift
+		dust.wheels = wheels
+		dust.front_drive = which != "tc"
 
 
 ## The session's cars as drawn: yours, the computer's and other people's.
@@ -4694,7 +4703,7 @@ func _start_replay(r: Dictionary, back: String) -> void:
 			replay_follow = i
 		var visual := CarVisual.new()
 		visual.livery = str(c.livery)
-		visual.fwd = CarPhysics.is_fwd(str(r.speedClass))
+		visual.car = CarPhysics.car_of(str(r.speedClass))
 		world.add_child(visual)
 		if r.cars.size() > 1:
 			var tag := Label3D.new()

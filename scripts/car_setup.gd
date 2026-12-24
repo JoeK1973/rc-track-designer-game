@@ -64,12 +64,21 @@ class PhaseGrip:
 
 
 class Derived:
-	## The same setup on the front-wheel drive car (null on that one itself).
+	## The same setup on the two front-wheel drive cars, the frontie and the MTC
+	## (null on those themselves). of() picks a car's.
 	var fwd: Derived
+	var mtc: Derived
 	## The test drivers' numbers (standard unless Test mode changed them).
 	var feel: CarFeel.Feel = CarFeel.STANDARD
 	## How far the body sits ahead of where the 4WD car's does, from the centre of mass (m).
 	var shift := 0.0
+	## Its size (CARS): wheels (m), and its body against the touring car's, which
+	## sits this far ahead of half way between its axles.
+	var wheel := 0.032
+	var tyre := 0.026
+	var long := 1.0
+	var wide := 1.0
+	var ahead := 0.0
 	var a := 0.0
 	var b := 0.0
 	var L := 0.0
@@ -119,6 +128,9 @@ class Derived:
 	var rideF := 0.005
 	var rideR := 0.0055
 
+	func of(car: String) -> Derived:
+		return fwd if car == "fwd" else (mtc if car == "mtc" else self)
+
 
 const NOMINAL_LENGTH := 0.257
 const TYRE_WIDTH := 0.026
@@ -147,15 +159,17 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified", "frontie": "Frontie"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC"}
+## Those whose car has no rear diff, and no spool.
+const FRONT_DRIVE := ["frontie", "mtc"]
 
 
-## A setup as that class can have it; its "car" says which. The frontie has no
-## rear diff, and its rules don't allow a spool.
+## A setup as that class can have it; its "car" says which. The front-wheel drive
+## cars have no rear diff, and their rules don't allow a spool.
 static func for_class(value, cls: String) -> Dictionary:
 	var s := normalise(value)
 	s.car = cls
-	if cls == "frontie":
+	if cls in FRONT_DRIVE:
 		s.frontAxle = "gearDiff"
 		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
 	return s
@@ -170,11 +184,11 @@ static func baselines() -> Dictionary:
 
 
 ## Whether a saved setup can be for that class. Those from before each class had
-## its own don't say, so they can be for any (with a spool, not the frontie).
+## its own don't say, so they can be for any (with a spool, not the front-wheel drive ones).
 static func suits(saved: Dictionary, cls: String) -> bool:
 	if CLASSES.has(saved.get("car")):
 		return saved.car == cls
-	return cls != "frontie" or saved.get("frontAxle") != "spool"
+	return not cls in FRONT_DRIVE or saved.get("frontAxle") != "spool"
 
 
 static func log10(v: float) -> float:
@@ -208,15 +222,25 @@ static func _clamp_grip(v: float) -> float:
 ## The front-wheel drive car carries its motor and gearbox in the nose: this
 ## much more of its weight (%) is on the front wheels.
 const FWD_FRONT_WEIGHT := 11.0
+## How the cars differ. length: wheelbase (m); nose: extra weight on the front
+## (%); narrower: than the setup sheet's touring car (mm); wheel and tyre: the
+## wheels' radius and width (m); long, wide and ahead: see Derived; grip, bite
+## and yaw: its tyres and how it settles, against the touring car's.
+const CARS := {
+	"tc": {"length": NOMINAL_LENGTH, "nose": 0.0, "narrower": 0.0, "wheel": 0.032, "tyre": TYRE_WIDTH, "long": 1.0, "wide": 1.0, "ahead": 0.0, "grip": 1.0, "bite": 1.0, "yaw": 1.0},
+	"fwd": {"length": NOMINAL_LENGTH, "nose": FWD_FRONT_WEIGHT, "narrower": 0.0, "wheel": 0.032, "tyre": TYRE_WIDTH, "long": 1.0, "wide": 1.0, "ahead": 0.0, "grip": 1.0, "bite": 1.0, "yaw": 1.0},
+	"mtc": {"length": 0.225, "nose": FWD_FRONT_WEIGHT, "narrower": 25.0, "wheel": 0.0273, "tyre": 0.0242, "long": 0.88, "wide": 0.91, "ahead": 0.0215, "grip": 0.94, "bite": 0.92, "yaw": 0.75},
+}
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 
 
-## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}} (see CarFeel).
+## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}} (see CarFeel).
 static func derive(setup: Dictionary, tuned := {}) -> Derived:
-	var out := _derive(setup, false)
-	out.fwd = _derive(setup, true)
-	CarFeel.apply(out, tuned.get("tc", {}), false)
-	CarFeel.apply(out.fwd, tuned.get("fwd", {}), true)
+	var out := _derive(setup, "tc")
+	out.fwd = _derive(setup, "fwd")
+	out.mtc = _derive(setup, "mtc")
+	for car: String in CARS:
+		CarFeel.apply(out.of(car), tuned.get(car, {}), car)
 	return out
 
 
@@ -228,7 +252,9 @@ static func derive_all(setups: Dictionary, tuned := {}) -> Dictionary:
 	return out
 
 
-static func _derive(setup: Dictionary, fwd: bool) -> Derived:
+static func _derive(setup: Dictionary, car: String) -> Derived:
+	var fwd := car != "tc"
+	var size: Dictionary = CARS[car]
 	var s := setup
 	var d := DEFAULT_SETUP
 	var out := Derived.new()
@@ -236,15 +262,15 @@ static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 	var rear: Dictionary = s.rear
 
 	# --- Physical core -------------------------------------------------------
-	var L := NOMINAL_LENGTH + (float(front.axleShim) + float(rear.axleShim)) / 1000.0
+	var L := float(size.length) + (float(front.axleShim) + float(rear.axleShim)) / 1000.0
 	# The CG stays put in the chassis; ballast sets where it is.
-	var front_weight := float(s.frontWeight) + (FWD_FRONT_WEIGHT if fwd else 0.0)
-	var a := NOMINAL_LENGTH * (1.0 - front_weight / 100.0) + float(front.axleShim) / 1000.0
+	var front_weight := float(s.frontWeight) + float(size.nose)
+	var a := float(size.length) * (1.0 - front_weight / 100.0) + float(front.axleShim) / 1000.0
 	var b := L - a
 	var ride_avg := (float(front.rideHeight) + float(rear.rideHeight)) / 2.0
 	var h := 0.0165 + ride_avg / 1000.0
-	var tf := float(front.trackWidth) / 1000.0 - TYRE_WIDTH
-	var tr := float(rear.trackWidth) / 1000.0 - TYRE_WIDTH
+	var tf := (float(front.trackWidth) - float(size.narrower)) / 1000.0 - float(size.tyre)
+	var tr := (float(rear.trackWidth) - float(size.narrower)) / 1000.0 - float(size.tyre)
 	var hrf := 0.004 + (float(front.rollCentre) - 1.0) * 0.0025 + (float(front.rideHeight) - 5.0) / 1000.0
 	var hrr := 0.006 + (float(rear.rollCentre) - 1.0) * 0.0025 + (float(rear.rideHeight) - 5.0) / 1000.0
 	var spring_roll := func(axle: Dictionary, t: float) -> float:
@@ -264,7 +290,12 @@ static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 	# rear droop and front bottoming.
 	out.pitchUpMax = minf(droop_f / 1000.0 / a, maxf(0.5, float(rear.rideHeight) - 1.5) / 1000.0 / b)
 	out.pitchDownMax = minf(droop_r / 1000.0 / b, maxf(0.5, float(front.rideHeight) - 1.5) / 1000.0 / a)
-	out.shift = -NOMINAL_LENGTH * FWD_FRONT_WEIGHT / 100.0 if fwd else 0.0
+	out.shift = -float(size.length) * float(size.nose) / 100.0 if fwd else 0.0
+	out.wheel = size.wheel
+	out.tyre = size.tyre
+	out.long = size.long
+	out.wide = size.wide
+	out.ahead = size.ahead
 	out.L = L
 	out.a = a
 	out.b = b
@@ -362,7 +393,7 @@ static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 	# Diffs.
 	var front_lock := 1.0 if s.frontAxle == "spool" and not fwd else diff_lock(float(s.frontDiffOil))
 	var default_front_lock := 1.0 if d.frontAxle == "spool" else diff_lock(float(d.frontDiffOil))
-	var rear_lock := diff_lock(float(d.rearDiffOil if fwd else s.rearDiffOil)) # (the frontie hasn't got one)
+	var rear_lock := diff_lock(float(d.rearDiffOil if fwd else s.rearDiffOil)) # (front-wheel drive cars haven't got one)
 	var d_lock_f := front_lock - default_front_lock
 	var d_lock_r := rear_lock - diff_lock(float(d.rearDiffOil))
 	f_on.append(0.1 * d_lock_f)
@@ -374,7 +405,7 @@ static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 
 	# Club carpet grip: a touring car corners at about 2.1 g (with club
 	# punch, an expert's 8.7 s on Frome Track 4 needs about that).
-	var mu := 2.5 * float(TYRE_GRIP[s.tyre]) * float(TRACK_GRIP[s.trackGrip])
+	var mu := 2.5 * float(TYRE_GRIP[s.tyre]) * float(TRACK_GRIP[s.trackGrip]) * float(size.grip)
 	var speed_factor := float(d.fdr) / float(s.fdr)
 
 	out.antiDiveFactor = maxf(0.5, 1.0 - 0.08 * float(front.antiGeometry))
@@ -382,8 +413,8 @@ static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 	out.camberF = float(front.camber)
 	out.camberR = float(rear.camber)
 	out.caster = float(s.caster)
-	out.cornerF = 112.0 * minf(1.4, maxf(0.65, 1.0 + response))
-	out.cornerR = 100.0
+	out.cornerF = 112.0 * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
+	out.cornerR = 100.0 * float(size.bite)
 	out.frontLock = front_lock
 	out.rearLock = rear_lock
 	out.maxSpeedFactor = speed_factor
@@ -405,7 +436,7 @@ static func _derive(setup: Dictionary, fwd: bool) -> Derived:
 		out.gripF = PhaseGrip.new(_clamp_grip(FWD_GRIP.front + _sum(f_mid)), FWD_GRIP.front_on + _sum(f_on), FWD_GRIP.front_off + _sum(f_off))
 		out.gripR = PhaseGrip.new(_clamp_grip(FWD_GRIP.rear + _sum(r_mid)), FWD_GRIP.rear_on + _sum(r_on), FWD_GRIP.rear_off + _sum(r_off))
 	out.rearBrakeGrip = rear_brake_grip
-	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw))
+	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	out.toeDrag = 0.035 * maxf(0.0, float(rear.toe))
 	var wheel_rate := func(axle: Dictionary) -> float:
 		return 450.0 * (float(axle.spring) / 2.6) * float(SHOCK_POSITION_RATE[axle.shockPosition])

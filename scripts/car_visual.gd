@@ -27,14 +27,19 @@ var livery := "blaze"
 ## (touring_car_hi.glb, as in the Livery Viewer) in place of the game's. Godot
 ## simplifies it with distance, so it costs most close up.
 var hi_detail := false
-## Set before adding to the scene, or later with set_fwd(): the front-wheel drive
-## "frontie" hatchback (frontie_car.glb, made by tools/frontie/).
-var fwd := false
+## Set before adding to the scene, or later with set_car(): "tc", the touring
+## car; "fwd", the "frontie" hatchback (frontie_car.glb, made by tools/frontie/);
+## or "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/).
+var car := "tc"
+## Their body models, their chassis and their stock liveries' names.
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car"}
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis"}
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
 ## Under the detailed body: the 4WD TC chassis (4wd_tc_car.glb), or the
-## frontie's own (frontie_chassis.glb; tools/4wd_tc/ makes both), in place of
+## other cars' own (tools/4wd_tc/ makes them all), in place of
 ## the body's flat floor. Its hubs ride on the
 ## wheels' pivots, and its steering link slides as they turn.
 var _chassis: Array[Node3D] = []
@@ -51,11 +56,11 @@ const TRAVEL_INDEX := [1, 0, 3, 2]
 var spinners: Array[Node3D] = []
 
 
-## Swaps between the touring car and the front-wheel drive hatchback.
-func set_fwd(on: bool) -> void:
-	if on == fwd:
+## Swaps to another of the cars.
+func set_car(id: String) -> void:
+	if id == car:
 		return
-	fwd = on
+	car = id
 	if _body == null: # not built yet
 		return
 	for n in _parts + _chassis:
@@ -75,8 +80,8 @@ func set_fwd(on: bool) -> void:
 
 ## The body model: the game's, or the detailed one.
 func _model(hi: bool) -> Node3D:
-	var model := Assets.scene("res://assets/models/%s%s.glb" % ["frontie_car" if fwd else "touring_car", "_hi" if hi else ""])
-	if fwd and model != null:
+	var model := Assets.scene("res://assets/models/%s%s.glb" % [MODELS[car], "_hi" if hi else ""])
+	if car != "tc" and model != null:
 		# Its posts, clips and underside: black plastic that hardly shines (the
 		# import leaves the model's own setting for that out).
 		for mi: MeshInstance3D in Assets.meshes(model):
@@ -115,17 +120,17 @@ func _build() -> void:
 	wing_lexan.cull_mode = BaseMaterial3D.CULL_DISABLED
 	wing_lexan.render_priority = 2
 
-	var car := Assets.scene("res://assets/models/car.glb")
+	var kit := Assets.scene("res://assets/models/car.glb")
 	# The touring car (website tools/blender/convert_touring_car.py) is
 	# preferred: body only, plus the wheel pivots WheelFR/FL/RR/RL.
 	var touring: Node3D = _model(true) if hi_detail else null
 	if touring == null:
 		touring = _model(false)
 	var converted := Assets.scene("res://assets/models/car_body.glb") if touring == null else null
-	if car == null:
+	if kit == null:
 		push_error("car.glb missing")
 		return
-	_vertex_colours(car)
+	_vertex_colours(kit)
 
 	# Body: the converted body (car_body.glb) with the livery atlas is
 	# preferred; the Blender-built body (car.glb) stands in if it's missing.
@@ -171,7 +176,7 @@ func _build() -> void:
 			_body_material = m
 			_set_all(body, m)
 	if body == null:
-		body = car.find_child("Body", true, false) as Node3D
+		body = kit.find_child("Body", true, false) as Node3D
 		var m := paint.duplicate() as StandardMaterial3D
 		m.cull_mode = BaseMaterial3D.CULL_BACK
 		_body_material = m
@@ -182,7 +187,7 @@ func _build() -> void:
 	_body = body
 
 	for part_name in ([] if _touring else ["Chassis", "Wing"]):
-		var part := car.find_child(part_name, true, false) as Node3D
+		var part := kit.find_child(part_name, true, false) as Node3D
 		if part == null:
 			continue
 		if part_name == "Wing":
@@ -198,8 +203,11 @@ func _build() -> void:
 		_adopt(part)
 
 	# Wheels.
-	var wheel_model := car.find_child("Wheel", true, false) as Node3D
-	_real_rims(wheel_model)
+	# (the MTC's model has its own, smaller)
+	var wheel_model := touring.find_child("Wheel", true, false) as Node3D if touring != null else null
+	if wheel_model == null:
+		wheel_model = kit.find_child("Wheel", true, false) as Node3D
+		_real_rims(wheel_model)
 	var places := [
 		[CarPhysics.CAR_A, WHEEL_TRACK, true],
 		[CarPhysics.CAR_A, -WHEEL_TRACK, true],
@@ -233,7 +241,7 @@ func _build() -> void:
 	if _touring:
 		_fit_chassis(touring if hi_detail else null)
 
-	car.free()
+	kit.free()
 	if converted != null:
 		converted.free()
 	if touring != null:
@@ -272,14 +280,14 @@ func _fit_chassis(model: Node3D) -> void:
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
-	var chassis_model := Assets.scene("res://assets/models/%s.glb" % ("frontie_chassis" if fwd else "4wd_tc_car"))
+	var chassis_model := Assets.scene("res://assets/models/%s.glb" % CHASSIS[car])
 	if chassis_model == null:
 		var under := model.find_child("Floor", true, false) as Node3D
 		if under != null:
 			_adopt(under)
 			_own_layer(under)
 			_chassis.append(under)
-		if fwd:
+		if car != "tc":
 			_line()
 		return
 	_vertex_colours(chassis_model)
@@ -300,7 +308,10 @@ func _fit_chassis(model: Node3D) -> void:
 		_own_layer(part)
 		_chassis.append(part)
 	chassis_model.free()
-	_line()
+	if car == "mtc": # (its shell has an inside of its own)
+		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
+	else:
+		_line()
 
 
 func _line() -> void:
@@ -317,13 +328,13 @@ func _line() -> void:
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 
 
-static var _lining_meshes := {} # frontie? -> ArrayMesh
+static var _lining_meshes := {} # car -> ArrayMesh
 
 
 ## The game's body's painted surface, only its inside showing, dark.
 func _lining() -> ArrayMesh:
-	if _lining_meshes.has(fwd):
-		return _lining_meshes[fwd]
+	if _lining_meshes.has(car):
+		return _lining_meshes[car]
 	var made: ArrayMesh = null
 	var model := _model(false)
 	if model == null:
@@ -350,7 +361,7 @@ func _lining() -> ArrayMesh:
 		if made != null:
 			break
 	model.free()
-	_lining_meshes[fwd] = made
+	_lining_meshes[car] = made
 	return made
 
 
@@ -491,14 +502,14 @@ func set_livery(id: String) -> void:
 		return
 	if Liveries.is_custom(livery):
 		# The player's own design, if it's painted for this car's layout.
-		var custom := Liveries.texture(livery, Liveries.MAX_SIZE if hi_detail else Liveries.TRACK_SIZE) if _touring and Liveries.fits(livery, fwd) else null
+		var custom := Liveries.texture(livery, Liveries.MAX_SIZE if hi_detail else Liveries.TRACK_SIZE) if _touring and Liveries.fits(livery, car) else null
 		if custom != null:
 			_body_material.albedo_texture = custom
 			_body_material.metallic = 0.05
 			return
 		livery = "blaze"
 	if _touring:
-		var tex: Texture2D = Assets.texture("res://assets/textures/livery/%s_%s.jpg" % ["frontie" if fwd else "touring", livery])
+		var tex: Texture2D = Assets.texture("res://assets/textures/livery/%s_%s.jpg" % [PAINTS[car], livery])
 		_body_material.albedo_texture = tex if tex != null else _touring_blaze
 		_body_material.metallic = 0.55 if livery == "silver" else 0.05
 		return

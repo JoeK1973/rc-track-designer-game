@@ -29,10 +29,10 @@ const CELL := 0.02
 const LOW_CELL := 0.04
 
 ## Where the tyres touch, in the car's own frame (nose along +x), rear first.
-## Where the wheels sit from the 4WD car's (the frontie's: CarSetup shift).
-var shift := Vector3.ZERO
 const WHEELS := [Vector3(-CarPhysics.CAR_B, 0.0, 0.082), Vector3(-CarPhysics.CAR_B, 0.0, -0.082),
 	Vector3(CarPhysics.CAR_A, 0.0, 0.082), Vector3(CarPhysics.CAR_A, 0.0, -0.082)]
+## This session's car's (CarPhysics.wheel_places).
+var wheels: Array = WHEELS
 
 ## Rubber from a tyre sliding sideways on a hard surface: none below
 ## SLIDE_FROM m/s, RUBBER a sample by SLIDE_FULL.
@@ -196,10 +196,10 @@ func _marks_between(p0: Vector3, q0: Quaternion, p1: Vector3, q1: Quaternion, dt
 	var nose := q1 * Vector3.RIGHT
 	var side := Vector3(-nose.z, 0.0, nose.x).normalized()
 	for w in WHEELS.size():
-		var b: Vector3 = p1 + q1 * ((WHEELS[w] as Vector3) + shift)
+		var b: Vector3 = p1 + q1 * (wheels[w] as Vector3)
 		if b.y - _ground(b.x, b.z) > AIRBORNE:
 			continue
-		var a: Vector3 = p0 + q0 * ((WHEELS[w] as Vector3) + shift)
+		var a: Vector3 = p0 + q0 * (wheels[w] as Vector3)
 		var v := (b - a) / dt
 		v.y = 0.0
 		var lat := absf(v.dot(side))

@@ -24,9 +24,9 @@ var path := PATH
 var on := true
 var car := "tc"
 var tc_class := "club"
-var values := {"tc": {}, "fwd": {}}
-var names := {"tc": "", "fwd": ""}
-var notes := {"tc": "", "fwd": ""}
+var values := {"tc": {}, "fwd": {}, "mtc": {}}
+var names := {"tc": "", "fwd": "", "mtc": ""}
+var notes := {"tc": "", "fwd": "", "mtc": ""}
 var saved: Array = [] # {name, car, class, notes, values, setup}
 ## unlocked(), kept by the main scene so it needn't read the lock every frame.
 var unlocked_now := false
@@ -41,7 +41,7 @@ func load_from_disk() -> void:
 		return
 	_opened_with = str(d.get("opened", ""))
 	on = str(d.get("on", true)) == "true"
-	car = "fwd" if str(d.get("car")) == "fwd" else "tc"
+	car = _car(d.get("car"))
 	tc_class = _tc_class(d.get("class"))
 	for c: String in CarFeel.CARS:
 		values[c] = CarFeel.clean(_dict(d.get("values")).get(c), c)
@@ -64,6 +64,14 @@ func store() -> void:
 
 static func _dict(v) -> Dictionary:
 	return v if v is Dictionary else {}
+
+
+static func _car(v) -> String:
+	return v if v is String and v in CarFeel.CARS else "tc"
+
+
+static func _class_for(which: String, tc) -> String:
+	return "frontie" if which == "fwd" else ("mtc" if which == "mtc" else _tc_class(tc))
 
 
 static func _tc_class(v) -> String:
@@ -99,7 +107,7 @@ func unlock(password: String) -> bool:
 # --- The settings now ---------------------------------------------------------------
 
 func speed_class() -> String:
-	return "frontie" if car == "fwd" else tc_class
+	return _class_for(car, tc_class)
 
 
 func set_value(key: String, v: float) -> void:
@@ -159,10 +167,11 @@ func use(e: Dictionary) -> Dictionary:
 static func clean_entry(e) -> Dictionary:
 	if not (e is Dictionary):
 		return {}
-	var c := "fwd" if str(e.get("car")) == "fwd" else "tc"
-	return {"name": _line(e.get("name"), NAME_MAX), "car": c, "class": "frontie" if c == "fwd" else _tc_class(e.get("class")),
+	var c := _car(e.get("car"))
+	var cls := _class_for(c, e.get("class"))
+	return {"name": _line(e.get("name"), NAME_MAX), "car": c, "class": cls,
 		"notes": _line(e.get("notes"), NOTES_MAX), "values": CarFeel.clean(e.get("values"), c),
-		"setup": setup_changes(CarSetup.for_class(with_changes(_dict(e.get("setup"))), "frontie" if c == "fwd" else _tc_class(e.get("class"))))}
+		"setup": setup_changes(CarSetup.for_class(with_changes(_dict(e.get("setup"))), cls))}
 
 
 static func _line(v, longest: int) -> String:

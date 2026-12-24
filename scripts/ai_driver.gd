@@ -8,6 +8,7 @@
 extends RefCounted
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
 const OutdoorTrackGrip = preload("res://scripts/outdoor_track.gd")
 
 const GRID := 0.1 # m, the route search's grid
@@ -26,7 +27,9 @@ const OPT_MARGIN := 0.23
 const STEER_FEED := 0.5
 const STEER_OFF := 8.0
 const STEER_COURSE := 3.5
-const WHEELBASE := 0.257
+## However far off the line, come back at no more than this angle to it (rad): any
+## more and a car that turns tightly goes round and round instead of rejoining.
+const STEER_REJOIN := 1.0
 ## Cornering (g) past which the car starts to run wide or spin.
 const LIMIT_G := 1.92
 
@@ -478,17 +481,20 @@ class AiDriver:
 	var miss := 0.0 # a missed apex: m to the side, fading
 	var hesitate := 0.0 # s left of a lift
 	var rng := RandomNumberGenerator.new()
+	var wheelbase := 0.257
 	var pace_cap := 1.0 # the fastest an ordinary corner gets (speed factor)
 
 	## top_speed: the fastest the car gets on a straight (m/s). driver_ability:
-	## 0 to 1, the weakest to the best at this level.
-	func _init(racing_line: RacingLine, skill_level: Dictionary, driver_ability := 0.5, top_speed := 12.0) -> void:
+	## 0 to 1, the weakest to the best at this level. car_size: its car (CarSetup.CARS).
+	func _init(racing_line: RacingLine, skill_level: Dictionary, driver_ability := 0.5, top_speed := 12.0, car_size: Dictionary = CarSetup.CARS.tc) -> void:
 		line = racing_line
 		skill = skill_level
 		ability = clampf(driver_ability, 0.0, 1.0)
 		rng.randomize()
 		var grip: float = _level("grip")
 		pace_cap = sqrt(LIMIT_G / grip)
+		grip *= float(car_size.grip)
+		wheelbase = car_size.length
 		var brake: float = _level("brake")
 		line_noise = _level("line_noise")
 		pace_noise = _level("pace_noise")
@@ -590,10 +596,11 @@ class AiDriver:
 		# Steering: the line's bend, plus corrections for being off it and
 		# travelling across it (gentler the faster the car goes).
 		var au := absf(u)
-		var feed := atan(WHEELBASE * k) / CarPhysics.MAX_STEER
+		var feed := atan(wheelbase * k) / CarPhysics.MAX_STEER
 		var g_off := STEER_OFF / (1.0 + au * 0.25)
 		var g_course := STEER_COURSE / (1.0 + au * 0.15)
-		var steer := clampf(STEER_FEED * feed - g_off * off - g_course * course_err, -1.0, 1.0)
+		var back := clampf(g_off * off, -g_course * STEER_REJOIN, g_course * STEER_REJOIN)
+		var steer := clampf(STEER_FEED * feed - back - g_course * course_err, -1.0, 1.0)
 		# Speed: what the line allows a little ahead (time to react), at this
 		# corner's pace.
 		var v_target: float = speeds[(index + int(maxf(2.0, au * 0.8))) % n] * corner_pace

@@ -133,7 +133,7 @@ func _unlock() -> void:
 
 func _build_open() -> void:
 	var top := _row(_open)
-	_car = UiStyle.segmented(["Touring car", "Frontie"], func(i: int) -> void:
+	_car = UiStyle.segmented(CarFeel.CARS.map(func(c: String) -> String: return CarFeel.CAR_NAMES[c]), func(i: int) -> void:
 		tester.car = CarFeel.CARS[i]
 		_changed()
 		refresh())

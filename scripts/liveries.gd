@@ -7,9 +7,9 @@
 ## painted on the template goes straight onto the body. A custom livery's id is
 ## "custom:" + its file name.
 ##
-## The frontie's body is laid out differently (tools/frontie/make_template.py),
-## so designs for it go in a folder of their own, Liveries/Frontie: which folder
-## a design is in says which car it's for.
+## The frontie's and the MTC's bodies are laid out differently (tools/frontie/,
+## tools/mtc/), so designs for them go in folders of their own, Liveries/Frontie
+## and Liveries/MTC: which folder a design is in says which car it's for.
 extends RefCounted
 
 const STOCK := ["blaze", "venom", "scarlet", "sunburst", "silver"]
@@ -20,10 +20,13 @@ const TEMPLATE_DIR := "res://assets/livery_template/"
 const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted example.psd", "Painted example.png",
 	"Sticker sheet.png", "README.txt"]
 const TEMPLATE_GUIDE := "Livery template.png"
-const FRONTIE_FOLDER := "Frontie"
-## (the layered ones are packed, and unpacked into the player's folder)
-const FRONTIE_FILES := ["Frontie template.psd.gz", "Frontie template.png", "Painted frontie.psd.gz", "Painted frontie.png", "README.txt"]
-const FRONTIE_GUIDE := "Frontie template.png"
+## The other cars' folders, templates (in TEMPLATE_DIR, the guide first; the
+## layered ones are packed, and unpacked into the player's folder).
+const FOLDERS := {"fwd": "Frontie", "mtc": "MTC"}
+const FILES := {
+	"fwd": ["Frontie template.png", "Frontie template.psd.gz", "Painted frontie.psd.gz", "Painted frontie.png", "README.txt"],
+	"mtc": ["MTC template.png", "MTC template.psd.gz", "Painted MTC.psd.gz", "Painted MTC.png", "README.txt"],
+}
 ## The pack before the body was remade: a different layout, so it is taken away.
 const OLD_TEMPLATE_FILES := ["1 Guide.png", "2 Wireframe overlay.png", "3 Stock blaze.jpg"]
 ## Pictures in the Liveries folder that aren't liveries.
@@ -54,21 +57,24 @@ static func is_custom(id: String) -> bool:
 	return id.begins_with(CUSTOM)
 
 
-## True if a custom livery is painted for the frontie, not the touring car.
-static func for_frontie(id: String) -> bool:
-	return is_custom(id) and id.substr(CUSTOM.length()).to_lower().begins_with(FRONTIE_FOLDER.to_lower() + "/")
+## Which car a custom livery is painted for ("tc", "fwd" or "mtc").
+static func car_for(id: String) -> String:
+	for car: String in FOLDERS:
+		if id.substr(CUSTOM.length()).to_lower().begins_with(str(FOLDERS[car]).to_lower() + "/"):
+			return car
+	return "tc"
 
 
 ## True if a car can wear this livery.
-static func fits(id: String, fwd: bool) -> bool:
-	return id in STOCK or (is_custom(id) and for_frontie(id) == fwd)
+static func fits(id: String, car: String) -> bool:
+	return id in STOCK or (is_custom(id) and car_for(id) == car)
 
 
 ## Where one of the cars' designs go (made if missing).
-static func folder_for(fwd: bool) -> String:
-	if not fwd:
+static func folder_for(car: String) -> String:
+	if not FOLDERS.has(car):
 		return folder()
-	var dir := folder().path_join(FRONTIE_FOLDER)
+	var dir := folder().path_join(FOLDERS[car])
 	DirAccess.make_dir_recursive_absolute(dir)
 	return dir
 
@@ -149,14 +155,14 @@ static func texture_at(path: String, max_size := MAX_SIZE) -> Texture2D:
 	return tex
 
 
-## Copies a car's template into Liveries/Template, or Liveries/Frontie/Template;
+## Copies a car's template into Liveries/Template, or Liveries/Frontie/Template and so on;
 ## returns that folder.
-static func install_template(fwd := false) -> String:
-	var dir := folder_for(fwd).path_join("Template")
+static func install_template(car := "tc") -> String:
+	var dir := folder_for(car).path_join("Template")
 	DirAccess.make_dir_recursive_absolute(dir)
-	if fwd:
-		for f in FRONTIE_FILES:
-			var bytes := FileAccess.get_file_as_bytes(TEMPLATE_DIR + "frontie/" + f)
+	if FILES.has(car):
+		for f: String in FILES[car]:
+			var bytes := FileAccess.get_file_as_bytes(_template_path(car, f))
 			if f.ends_with(".gz"):
 				bytes = bytes.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 			if bytes.is_empty():
@@ -180,9 +186,13 @@ static func install_template(fwd := false) -> String:
 	return dir
 
 
+static func _template_path(car: String, file: String) -> String:
+	return TEMPLATE_DIR + str(FOLDERS[car]).to_lower() + "/" + file
+
+
 ## The template guide as a texture (the viewer can show it on the car).
-static func guide_texture(fwd := false) -> Texture2D:
-	var bytes := FileAccess.get_file_as_bytes(TEMPLATE_DIR + ("frontie/" + FRONTIE_GUIDE if fwd else TEMPLATE_GUIDE))
+static func guide_texture(car := "tc") -> Texture2D:
+	var bytes := FileAccess.get_file_as_bytes(_template_path(car, FILES[car][0]) if FILES.has(car) else TEMPLATE_DIR + TEMPLATE_GUIDE)
 	if bytes.is_empty():
 		return null
 	var img := Image.new()

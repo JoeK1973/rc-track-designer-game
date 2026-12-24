@@ -39,7 +39,7 @@ const PINION_TEETH := 34.0
 const PULLEY_TEETH := 38.0
 const SPUR_TEETH := 80.0
 const PWM_HZ := 8000.0
-const WHEEL_RADIUS := 0.032
+var wheel_radius := 0.032 # the car's wheels (CarSetup.Derived.wheel)
 
 var volume := 1.0 # 0..1, from the options
 
@@ -262,7 +262,7 @@ func update(car, at: Vector3, top_speed: float, fdr: float, brake: float, dt: fl
 	var steer := float(car.steer)
 	var servo := absf(steer - _prev_steer) / maxf(dt, 0.001)
 	_prev_steer = steer
-	var wheel := speed / (TAU * WHEEL_RADIUS)
+	var wheel := speed / (TAU * wheel_radius)
 	_mutex.lock()
 	_in_wheel = wheel
 	_in_rev = wheel * fdr

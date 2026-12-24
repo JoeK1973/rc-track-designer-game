@@ -3,7 +3,8 @@
 ##   godot --headless --xr-mode off --path . --script res://tools/start_test.gd -- --desktop --no-update
 ## And each track's grid and start line are where they should be. With
 ## --race=<track folder> (and Godot's --fixed-fps 60, before the --, to hurry it
-## along) it runs a 2-lap race there instead, to check that laps count.
+## along) it runs a 2-lap race there instead, to check that laps count (club cars;
+## --car-class=mtc and so on for another class).
 ## (Runs the game itself: give config/name a test name first.)
 extends SceneTree
 
@@ -132,7 +133,11 @@ func _check_starts(main, name: String) -> void:
 
 func _race(main, name: String) -> void:
 	var track: Dictionary = main.outdoor_tracks.filter(func(t): return str(t.outdoor).get_base_dir().get_file() == name)[0]
-	main._start_session({"track": track, "mode": "race", "minutes": 5, "speed_class": "club", "ai": 5, "skill": "medium", "race_laps": 2})
+	var cls := "club"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--car-class="):
+			cls = arg.get_slice("=", 1)
+	main._start_session({"track": track, "mode": "race", "minutes": 5, "speed_class": cls, "ai": 5, "skill": "medium", "race_laps": 2})
 	main.countdown = 0.0
 	var parked := OS.get_cmdline_user_args().has("--parked") # (yours stays on the grid, in the way)
 	var places := {}
