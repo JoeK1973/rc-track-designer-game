@@ -76,6 +76,14 @@ func _run() -> void:
 		car.set_livery("custom:not there.png")
 		_check(car._body_material.albedo_texture != null, "it has paint, even for a design made for the touring car")
 		car.set_livery("scarlet")
+		car.set_livery("penlines")
+		_check(car.livery == "penlines" and car._body_material.albedo_texture.resource_path.ends_with("frontie_penlines.jpg"), "it has its own paint job")
+		car.set_car("tc")
+		await process_frame
+		_check(car.livery == "blaze" and not Liveries.fits("penlines", "mtc") and Liveries.stock_for("fwd")[0][1].has("penlines"), "which only it can wear")
+		car.set_car("fwd")
+		await process_frame
+		car.set_livery("scarlet")
 		car.pose_wheels(0.2, 1.0, [0.0, 0.0, 0.0, 0.0])
 		car.set_car("tc")
 		car.set_detail(false)

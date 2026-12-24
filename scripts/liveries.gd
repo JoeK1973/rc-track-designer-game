@@ -20,6 +20,8 @@ extends RefCounted
 const STOCK := ["blaze", "venom", "scarlet", "sunburst", "silver"]
 const STOCK_NAMES := {"blaze": "Blue blaze", "venom": "Venom green", "scarlet": "Scarlet",
 	"sunburst": "Sunburst", "silver": "Silver"}
+## The frontie's own (assets/textures/livery/frontie_<id>.jpg, tools/frontie/paint_pen.py).
+const FWD_OWN := {"penlines": "Pen lines"}
 ## The MTC's own: the stock five by their colours, more colours, and the paint jobs
 ## (assets/textures/livery/mtc_<id>.jpg). Add new ones to LIVERY_IDS in
 ## online_race.gd, LIVERY_BASES in car_visual.gd and the website's carModel.ts.
@@ -73,7 +75,7 @@ static func folder() -> String:
 
 ## True if it comes with the game, for one of the cars or all of them.
 static func is_stock(id: String) -> bool:
-	return id in STOCK or MTC_COLOURS.has(id) or MTC_PAINT_JOBS.has(id) or MTC_B.has(id)
+	return id in STOCK or MTC_COLOURS.has(id) or MTC_PAINT_JOBS.has(id) or MTC_B.has(id) or FWD_OWN.has(id)
 
 
 ## Which body a car has with this livery on: the car's own id, or "mtc_b".
@@ -92,6 +94,8 @@ static func plain(body: String) -> String:
 static func stock_for(car: String) -> Array:
 	if car == "mtc_b":
 		return [["", MTC_B]]
+	if car == "fwd":
+		return [["", STOCK_NAMES.merged(FWD_OWN)]]
 	return [["Colours", MTC_COLOURS], ["Paint jobs", MTC_PAINT_JOBS]] if car == "mtc" else [["", STOCK_NAMES]]
 
 
@@ -111,6 +115,8 @@ static func car_for(id: String) -> String:
 static func fits(id: String, car: String) -> bool:
 	if is_custom(id):
 		return car_for(id) == body_for(id, car)
+	if FWD_OWN.has(id):
+		return car == "fwd"
 	return id in STOCK or (car == "mtc" and is_stock(id))
 
 
@@ -126,7 +132,7 @@ static func folder_for(car: String) -> String:
 static func display_name(id: String) -> String:
 	if is_custom(id):
 		return id.substr(CUSTOM.length()).get_basename().replace("/", " / ")
-	return STOCK_NAMES.get(id, MTC_B.get(id, id))
+	return STOCK_NAMES.get(id, MTC_B.get(id, FWD_OWN.get(id, id)))
 
 
 ## The custom liveries in the folder: [{id, name, path, modified}], by name.

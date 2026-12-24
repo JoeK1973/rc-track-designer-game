@@ -10,7 +10,8 @@ A 17.5T hatchback body for the "Frontie" class, made from a shape-only model
    clips and the torn scraps under the back bumper aren't on the sheet: they're
    the plain black `Underside` material (`fittings`). `again` lays out and
    bakes the cleaned shape (`shell.blend`) without needing the source.
-2. `paint_frontie.py` (numpy, Pillow, scipy) paints the five stock liveries.
+2. `paint_frontie.py` (numpy, Pillow, scipy) paints the five stock liveries. `paint_pen.py`
+   (opencv and shapely too) paints "Pen lines", from photos of a real one.
 3. `make_template.py` (the same, with opencv and psd-tools) makes the painting
    template and the painted example in `assets/livery_template/frontie/`. Run
    it again if the shell's layout changes. The `.psd` files are gzipped: the

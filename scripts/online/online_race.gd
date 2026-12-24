@@ -46,7 +46,7 @@ const CAR_IDS := ["tc", "fwd", "mtc"]
 ## the end, the same as LIVERIES in the website's carModel.ts.)
 const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange", "lime", "teal", "sky", "purple", "pink", "white",
 	"riptide", "magma", "venom_pro", "nebula", "tiki", "glacier", "sunset", "midas",
-	"b_splash", "b_blaze", "b_venom", "b_scarlet", "b_sunburst", "b_silver"]
+	"b_splash", "b_blaze", "b_venom", "b_scarlet", "b_sunburst", "b_silver", "penlines"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 ## Remote cars are drawn this far in the past, so there's a packet either side.
 const INTERPOLATION_DELAY_MS := 100.0

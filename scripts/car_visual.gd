@@ -26,7 +26,9 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	"tiki": Color("#ff7f11"), "glacier": Color("#00a79a"), "sunset": Color("#ff3f7a"), "midas": Color("#d39a26"),
 	# Its second shell's (Liveries.MTC_B).
 	"b_splash": Color("#007f7a"), "b_blaze": Color("#1f56d1"), "b_venom": Color("#2bbd3e"), "b_scarlet": Color("#d91f26"),
-	"b_sunburst": Color("#ffc412"), "b_silver": Color("#aeb4bb")}
+	"b_sunburst": Color("#ffc412"), "b_silver": Color("#aeb4bb"),
+	# The frontie's (Liveries.FWD_OWN).
+	"penlines": Color("#f3f4f5")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).

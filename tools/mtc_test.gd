@@ -99,6 +99,8 @@ func _run() -> void:
 			tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
 		_check(absf(tyre.size.y / 2.0 - m.wheel) < 0.0005, "which are the right size")
 		for id: String in OnlineRace.LIVERY_IDS:
+			if Liveries.FWD_OWN.has(id):
+				continue
 			car.set_livery(id)
 			var file := "mtc_%s.jpg" % id if not id.begins_with("b_") or id == "b_splash" else "frontie_%s.jpg" % id.substr(2)
 			_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with(file), "it has %s paint" % id)
@@ -143,10 +145,11 @@ func _run() -> void:
 	for body: String in Liveries.SHELLS.mtc:
 		for part: Array in Liveries.stock_for(body):
 			listed.append_array(part[1].keys())
+	listed.append_array(Liveries.FWD_OWN.keys())
 	_check(listed.size() == OnlineRace.LIVERY_IDS.size() and listed.all(func(id: String) -> bool: return id in OnlineRace.LIVERY_IDS and CarVisual.LIVERY_BASES.has(id)), "all %d on the list go online too" % listed.size())
 	_check(not Liveries.fits("riptide", "tc") and Liveries.fits("riptide", "mtc") and Liveries.is_stock("riptide"), "the paint jobs are the MTC's")
 	_check(Liveries.fits("b_splash", "mtc") and not Liveries.fits("b_splash", "fwd") and not Liveries.fits("b_blaze", "tc"), "and so is the second shell")
-	_check(OnlineRace.LIVERY_IDS.find("midas") == 19 and OnlineRace.LIVERY_IDS.find("b_splash") == 20, "the older ones keep their places online")
+	_check(OnlineRace.LIVERY_IDS.find("midas") == 19 and OnlineRace.LIVERY_IDS.find("b_splash") == 20 and OnlineRace.LIVERY_IDS.find("penlines") == 26, "the older ones keep their places online")
 
 	_check(Liveries.folder().ends_with("mtc_test_liveries"), "(run with -- --liveries-dir=<somewhere>/mtc_test_liveries)")
 	if Liveries.folder().ends_with("mtc_test_liveries"):
