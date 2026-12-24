@@ -172,7 +172,7 @@ const FRONT_DRIVE := ["frontie", "mtc"]
 ## Keep the same as MOTORS in the website's carSetup.ts.
 const MOTORS := {
 	"21.5T": {"revs": 1.0, "pull": 1.0, "fixed": false},
-	"17.5T": {"revs": 1.14, "pull": 0.95, "fixed": true},
+	"17.5T": {"revs": 1.14, "pull": 0.93, "fixed": true},
 }
 
 

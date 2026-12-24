@@ -37,8 +37,8 @@ const SPEED_CLASSES := {
 	"modified": {"label": "Modified (5000kV)", "kv": 5000.0, "maxSpeed": 5000.0 * SPEED_PER_KV, "drive": 19.0, "steer": 1.0, "front": 1.0},
 	# The front-wheel drive "frontie": a 17.5 turn motor on taller gearing (4.1:1).
 	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
-	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.3:1).
-	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.42, "drive": 9.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
+	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.1:1).
+	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.5, "drive": 10.0, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
 }
 
 

@@ -464,11 +464,11 @@
             },
             {
               "value": "17.5T",
-              "label": "17.5T (40°)"
+              "label": "17.5T (45°)"
             }
           ],
           "help": {
-            "up": "17.5T: a little more power and top speed, with its timing fixed at 40°.",
+            "up": "17.5T: a little more power and top speed, with its timing fixed at 45°.",
             "down": "21.5T: pulls well from low speed, and you set its timing yourself.",
             "note": "Both race in the same class. Suit the final drive ratio to the motor and the track."
           }
@@ -482,7 +482,7 @@
           "onlyMotor": "21.5T",
           "min": 0,
           "max": 60,
-          "step": 5,
+          "step": 1,
           "help": {
             "up": "More timing: more revs and top speed, less pull out of slow corners.",
             "down": "Less timing: more pull from low speed, lower top speed.",

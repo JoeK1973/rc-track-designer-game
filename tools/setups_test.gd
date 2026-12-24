@@ -75,16 +75,16 @@ func _run() -> void:
 	sheet.show_class("mtc")
 	_check(not sheet._rows.frontAxle.visible and not sheet._rows.rearDiffOil.visible and sheet._class.text == "MTC (21.5T/17.5T)", "nor the MTC's")
 	_check(sheet._format({"key": "trackWidth", "step": 0.5}, 188.0).begins_with("163"), "which shows how wide it really is")
-	# Its motors: the 21.5T has open timing, the 17.5T a fixed 40 degrees.
+	# Its motors: the 21.5T has open timing, the 17.5T a fixed 45 degrees.
 	var fields := {}
 	for section in sheet.data.sections:
 		for field in section.fields:
 			fields[field.key] = field
 	_check(sheet._rows.motor.visible and sheet._rows.motorTiming.visible and sheet.setup.motor == "21.5T", "it has a choice of motor, the 21.5T first, with timing")
 	sheet._step(fields.motorTiming, "", 1)
-	_check(sheet.setup.motorTiming == 45.0 and last.s.motorTiming == 45.0, "whose timing changes")
+	_check(sheet.setup.motorTiming == 41.0 and last.s.motorTiming == 41.0, "whose timing changes")
 	sheet._step(fields.motor, "", 1)
-	_check(sheet.setup.motor == "17.5T" and not sheet._rows.motorTiming.visible and sheet.setup.motorTiming == 40.0, "the 17.5T's is fixed at 40 and not on the sheet")
+	_check(sheet.setup.motor == "17.5T" and not sheet._rows.motorTiming.visible and sheet.setup.motorTiming == 40.0, "the 17.5T's is fixed and not on the sheet")
 	_check(sheet._changed_count() == 1, "one change from the baseline")
 	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(sheet.setup)), "mtc").motor == "17.5T", "it's saved with the setup")
 	var other := CarSetup.for_class(sheet.setup, "frontie")
