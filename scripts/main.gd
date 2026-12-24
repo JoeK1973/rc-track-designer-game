@@ -30,6 +30,7 @@ const RaceLights = preload("res://scripts/race_lights.gd")
 const GroundBake = preload("res://scripts/ground_bake.gd")
 const FirebaseClient = preload("res://scripts/firebase_client.gd")
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
+const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const OnlineRace = preload("res://scripts/online/online_race.gd")
 const RaceEvent = preload("res://scripts/online/race_event.gd")
 const Designer = preload("res://scripts/designer/designer.gd")
@@ -3585,6 +3586,8 @@ func _driver_name() -> String:
 
 ## The website's RoomTrack: the track as a room carries it.
 static func _room_track(t: Dictionary) -> Dictionary:
+	if OutdoorRooms.id_of(t) != "":
+		return OutdoorRooms.to_room(t)
 	var arrow = t.directionArrow
 	return {
 		"name": str(t.name).strip_edges() if str(t.name).strip_edges() != "" else "RC track",
@@ -3607,12 +3610,12 @@ static func _room_track(t: Dictionary) -> Dictionary:
 func _host_room(cfg: Dictionary) -> void:
 	if online_busy or online != null:
 		return
-	if str(cfg.track.get("outdoor", "")) != "":
-		_toast("Outdoor tracks can't be raced online yet")
-		return
 	online_busy = true
 	menu.back() # from the track list to the multiplayer page
 	menu.set_online_busy(true)
+	OutdoorRooms.prepare()
+	while not OutdoorRooms.ready():
+		await get_tree().process_frame
 	var conn := RoomConnection.new()
 	add_child(conn)
 	var my_name := _driver_name()
@@ -3638,20 +3641,28 @@ func _join_room(raw: String) -> void:
 		return
 	online_busy = true
 	menu.set_online_busy(true)
+	OutdoorRooms.prepare()
+	while not OutdoorRooms.ready():
+		await get_tree().process_frame
 	var conn := RoomConnection.new()
 	add_child(conn)
 	var my_name := _driver_name()
-	var err: String = await conn.join(client, room_code, my_name)
+	var err: String = await conn.join(client, room_code, my_name, func(raw) -> String: return _read_room_track(raw).error)
 	online_busy = false
-	var track = TrackLoader.normalise(conn.room_info.get("track", {})) if err == "" else null
-	if err == "" and track == null:
-		err = "That room's track couldn't be read."
 	if err != "":
 		await conn.leave()
 		conn.queue_free()
 		menu.set_online_busy(false, err)
 		return
-	_enter_room(conn, my_name, track)
+	_enter_room(conn, my_name, _read_room_track(conn.room_info.track).track)
+
+
+## The track a room is on, ready to build: {track, error (why it can't be)}.
+static func _read_room_track(raw) -> Dictionary:
+	if OutdoorRooms.is_outdoor_room(raw):
+		return OutdoorRooms.from_room(raw)
+	var track = TrackLoader.normalise(raw) if raw is Dictionary else null
+	return {"track": track, "error": "" if track != null else "That room's track couldn't be read."}
 
 
 ## In the room: drive its track freely until the host starts a race.
@@ -3672,11 +3683,11 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	online.changed.connect(_on_online_changed)
 	online.event_save.connect(_save_event)
 	online.track_changed.connect(func(raw: Dictionary) -> void:
-		var moved = TrackLoader.normalise(raw)
-		if moved == null:
-			online.message = "The new track couldn't be read. Leave the room and join it again."
+		var moved := _read_room_track(raw)
+		if moved.track == null:
+			online.message = moved.error + " Leave the room and join it again."
 			return
-		_move_room(moved))
+		_move_room(moved.track))
 	_last_phase = online.phase
 	menu.set_online_busy(false)
 	menu.set_online(online)
@@ -3699,16 +3710,13 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 func _change_room_track(cfg: Dictionary) -> void:
 	if online == null or not online.is_host():
 		return
-	if str(cfg.track.get("outdoor", "")) != "":
-		_toast("Outdoor tracks can't be raced online yet")
-		return
 	menu.back() # from the track list to the room
 	var room := online
 	var err: String = await room.change_track(_room_track(cfg.track))
 	if online != room: # (left it meanwhile)
 		return
 	if err != "":
-		_toast(err)
+		room.say(err)
 		return
 	speed_class = cfg.speed_class
 	session.speed_class = speed_class
@@ -4013,6 +4021,8 @@ func _update_remotes() -> void:
 			var other_car := CarPhysics.create_state(p.x, p.y, p.heading)
 			CarPhysics.set_orientation(other_car, p.heading, float(p.get("roll", 0.0)), float(p.get("pitch", 0.0)))
 			other_car.z = float(p.get("z", other_car.rest_h))
+			if outdoor != null and p.has("from"): # (carried on past its last packet: over the hills, not through them)
+				other_car.z += _ground_height(p.x, p.y) - _ground_height(p.from.x, p.from.y)
 			other_car.vx = float(p.get("vx", 0.0))
 			other_car.vy = float(p.get("vy", 0.0))
 			other_car.yawRate = float(p.get("yawRate", 0.0))
