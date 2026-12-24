@@ -80,7 +80,7 @@ func _built_in() -> void:
 func _track(name: String) -> void:
 	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	var own := OutdoorLayout.standard(name)
-	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3}[name], own.size())
+	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 6}[name], own.size())
 	# Laid as a layout, they give the track as it came.
 	var t0 := Time.get_ticks_msec()
 	var same = t.with_layout({"track": name, "barriers": own})
@@ -126,7 +126,7 @@ func _track(name: String) -> void:
 		check(name + ": its own %s hidden" % n, node != null and not node.visible)
 	var mi: MeshInstance3D = same.layout_barriers(scenery)
 	var box: AABB = mi.mesh.get_aabb()
-	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (2 if name == "snetterton" else 1) and box.position.y > (-0.35 if name == "mendip" else -0.05) and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
+	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (2 if name in ["snetterton", "wlrc"] else 1) and box.position.y > (-0.35 if name in ["mendip", "wlrc"] else -0.05) and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
 	check(name + ": and only on this copy", t.layout_barriers(scenery) == null)
 	mi.free()
 	scenery.free()
@@ -321,7 +321,7 @@ func _browser() -> void:
 		page._list.select(i)
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame

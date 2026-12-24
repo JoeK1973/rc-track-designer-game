@@ -18,6 +18,7 @@ const DIR := "res://assets/layouts"
 const TRACKS := {
 	"cmcc": {"piece": "hose", "nodes": ["Hoses"], "width": 0.12, "height": 0.075, "smooth": true},
 	"snetterton": {"piece": "pipe", "nodes": ["Lane_pipes", "Rubber"], "width": 0.09, "height": 0.09, "smooth": false},
+	"wlrc": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true, "bands": 0.33},
 	"mendip": {"piece": "hose", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true},
 }
 ## The clubs' other layouts, listed with the tracks. (Mendip's track.json has
@@ -357,6 +358,23 @@ static func piece(name: String, count := 1) -> String:
 	return str(TRACKS[name].piece) + ("" if count == 1 else "s")
 
 
+## The same line in equal steps of about this many metres.
+static func _evenly(line: PackedVector2Array, step: float) -> PackedVector2Array:
+	var total := 0.0
+	for i in line.size() - 1:
+		total += line[i].distance_to(line[i + 1])
+	var n := maxi(1, roundi(total / step))
+	var out := PackedVector2Array([line[0]])
+	var gone := 0.0
+	for i in line.size() - 1:
+		var d := line[i].distance_to(line[i + 1])
+		while out.size() < n and gone + d >= total * out.size() / n:
+			out.append(line[i].lerp(line[i + 1], (total * out.size() / n - gone) / maxf(d, 1e-6)))
+		gone += d
+	out.append(line[-1])
+	return out
+
+
 ## The barriers as a mesh, lying on the ground, in the scenery's own materials.
 static func build(name: String, barriers: Array, terrain, scenery: Node) -> MeshInstance3D:
 	var kind: Dictionary = TRACKS[name]
@@ -373,6 +391,8 @@ static func build(name: String, barriers: Array, terrain, scenery: Node) -> Mesh
 	const SIDES := 10
 	for b in barriers:
 		var line := run_of(b, name)
+		if kind.has("bands"): # (even bands of colour, round its bends too)
+			line = _evenly(line, kind.bands)
 		if not kind.smooth: # (coloured blocks along a pipe)
 			var blocks := PackedVector2Array()
 			for i in line.size() - 1:

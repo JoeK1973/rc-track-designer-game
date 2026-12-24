@@ -18,6 +18,7 @@ const STARTS := {
 	"snetterton": [11, false, 10.2], "tibshelf": [10, true, 0.0], "cotswold": [12, true, 28.9],
 	"aldershot": [9, true, 42.15],
 	"mendip": [10, true, 1.6],
+	"wlrc": [10, false, 9.15],
 }
 
 var failed := 0

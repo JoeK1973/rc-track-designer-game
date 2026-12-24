@@ -2037,7 +2037,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	if sb is Dictionary:
 		club_board = TibshelfBoard.new()
 		world.add_child(club_board)
-		club_board.build(Vector2(float(sb.size[0]), float(sb.size[1])), sb.get("club_lines", []))
+		club_board.build(Vector2(float(sb.size[0]), float(sb.size[1])), sb.get("club_lines", []), str(sb.get("style", "")))
 		var sf := float(sb.facing)
 		club_board.position = Vector3(float(sb.pos[0]), _ground_height(float(sb.pos[0]), float(sb.pos[1])) + float(sb.height), float(sb.pos[1]))
 		club_board.rotation.y = atan2(cos(sf), sin(sf))
