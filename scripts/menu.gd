@@ -485,7 +485,7 @@ func _account_pressed() -> void:
 
 func refresh_account() -> void:
 	var signed_in: bool = client != null and client.is_signed_in()
-	_account_label.text = ("Signed in as " + client.display_name()) if signed_in else "Not signed in to rc-track-sim"
+	_account_label.text = ("Signed in as " + client.display_name()) if signed_in else "Not signed in to RC Track Designer"
 	var dot := StyleBoxFlat.new()
 	dot.bg_color = Color(0.23, 0.82, 0.42) if signed_in else Color(0.45, 0.47, 0.5)
 	dot.set_corner_radius_all(5)
@@ -513,7 +513,7 @@ func refresh_account() -> void:
 
 func _build_signin(p: VBoxContainer) -> void:
 	UiStyle.header(p, "Sign in", "user")
-	p.add_child(_label("Use your rc-track-sim website account to drive your own tracks and everyone's public tracks. The game keeps you signed in; your password isn't stored.", 18, Color(0.75, 0.77, 0.8)))
+	p.add_child(_label("Use your RC Track Designer website account to drive your own tracks and everyone's public tracks. The game keeps you signed in; your password isn't stored.", 18, Color(0.75, 0.77, 0.8)))
 	var g := _row(p)
 	_google_button = _button("Sign in with Google", _do_google, g)
 	_google_cancel = _button("Cancel", func() -> void: client.cancel_google(), g)

@@ -1310,7 +1310,7 @@ func _fill_open_tab(page: Control) -> void:
 				(d.data.get("placedPieces", []) as Array).size(), Time.get_datetime_string_from_unix_time(d.modified, true).substr(0, 16)])
 		status.text = "%d design%s saved on this computer." % [items.size(), "" if items.size() == 1 else "s"] if not items.is_empty() else "No designs saved on this computer yet."
 	elif client == null or not client.is_signed_in():
-		status.text = "Sign in with your rc-track-sim account (in the main menu) to open your website tracks and public tracks."
+		status.text = "Sign in with your RC Track Designer account (in the main menu) to open your website tracks and public tracks."
 	elif _website_lists[source] == null:
 		status.text = "Loading…"
 		var r: Dictionary = await client.fetch_tracks(source)

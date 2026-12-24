@@ -1,6 +1,6 @@
 # Third-party notices
 
-RC Track Sim's own code is under the MIT licence (see `LICENSE`). It also
+RC Track Designer's own code is under the MIT licence (see `LICENSE`). It also
 uses the third-party parts below, each under its own licence. Their licence
 texts are in this repository where noted, and must be kept with any copy of
 the game (source or exported build).

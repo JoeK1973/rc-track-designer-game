@@ -81,7 +81,7 @@ for v, (u0, v0, w, h) in pf.VIEWS.items():
     # just above the panel, or in the first clear strip near its top
     if v == "top": x0, y0, xs, ys = int(1.01*K), int(.95*K), xs*0, ys*0      # (no room above it: beside it)
     D.text((x0+xs.min()+6, max(4, y0+ys.min()-66)), LABELS[v], font=small, fill=ORANGE)
-for k, t in enumerate(["RC TRACK SIM", "FRONTIE LIVERY", "", "Paint on the layers between", "'Body' and 'Windows, lights", "and grilles'.", "", "Each piece is a side of the", "body, as you see it on the car.", "",
+for k, t in enumerate(["RC TRACK DESIGNER", "FRONTIE LIVERY", "", "Paint on the layers between", "'Body' and 'Windows, lights", "and grilles'.", "", "Each piece is a side of the", "body, as you see it on the car.", "",
         "Red = windows, lights and", "grilles.", "", "The body posts and clips are", "always black: they're not here.", "", "Hide the GUIDES group before", "you save your PNG or JPG."]):
     D.text((int(1.01*K), 60+k*56), t, font=big if k < 2 else small, fill=ORANGE if k < 2 else (220, 224, 232, 255))
 labels = np.array(L)
@@ -134,7 +134,7 @@ blank = flat([white, fittings]+GUIDES, SHEET); Image.fromarray(blank).save(os.pa
 psd("Frontie template.psd", [("Paint (yours)", empty)], empty, blank)
 cols = [q for _, q in paint]; done = flat([white]+cols+[stickers, fittings], (255, 255, 255)); Image.fromarray(done).save(os.path.join(DST, "Painted frontie.png"), optimize=True)
 psd("Painted frontie.psd", paint, stickers, flat([white]+cols+[stickers, fittings]+GUIDES, SHEET))
-open(os.path.join(DST, "README.txt"), "w", encoding="utf-8", newline="\r\n").write("""RC Track Sim - livery template (frontie)
+open(os.path.join(DST, "README.txt"), "w", encoding="utf-8", newline="\r\n").write("""RC Track Designer - livery template (frontie)
 
 This is the front-wheel drive hatchback's body, laid out flat: left side, right
 side, top, front, back, roof wing and the wing's two ends, each as you see it on the car and all at

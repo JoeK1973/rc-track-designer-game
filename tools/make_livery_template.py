@@ -197,7 +197,7 @@ def px_of(view, x, y, z):
     return (vx + i) * _sub, (vy + j) * _sub
 
 notes_x, notes_y = int(layout["notes"][0]) + 10, int(layout["notes"][1]) + 20
-notes = ["RC TRACK SIM", "TOURING CAR LIVERY", "", "Paint on the layers", "between 'Body' and", "'Lights and grilles'.", "",
+notes = ["RC TRACK DESIGNER", "TOURING CAR LIVERY", "", "Paint on the layers", "between 'Body' and", "'Lights and grilles'.", "",
          "Each piece is a panel", "of the body, drawn as", "you see it on the car.", "",
          "Red = windows and", "lights. The windows", "are always clear.", "", "Hide the GUIDES group", "before you save",
          "your PNG or JPG."]
@@ -398,7 +398,7 @@ if "--liveries-only" not in sys.argv:
         yy += 165
     sh.save(os.path.join(dst, "Sticker sheet.png"), optimize=True)
 
-    open(os.path.join(dst, "README.txt"), "w", encoding="utf-8", newline="\r\n").write("""RC Track Sim - livery template (touring car)
+    open(os.path.join(dst, "README.txt"), "w", encoding="utf-8", newline="\r\n").write("""RC Track Designer - livery template (touring car)
 
 An RC touring car body is a clear moulding that you paint. This template is the
 same body cut into panels, the way a full-size racing sim's skin is, and each
