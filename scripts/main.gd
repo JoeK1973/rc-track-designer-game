@@ -2095,7 +2095,7 @@ func _build_outdoor_line(b) -> void:
 	var kept := ""
 	if outdoor._layout != null:
 		file = outdoor.dir.path_join("racing_line_%s.json" % str(outdoor._layout.name).to_lower().validate_filename())
-		kept = "user://racing_line_%s.json" % outdoor._layout.track
+		kept = "user://racing_line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
 	if not line.load_ready(file, field, b) and not (kept != "" and line.load_ready(kept, field, b)):
 		line.build(field, b)
 		if line.ok and kept != "":

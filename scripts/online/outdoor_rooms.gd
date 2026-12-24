@@ -22,6 +22,8 @@ const TrackLoader = preload("res://scripts/track_loader.gd")
 ## Add one when a change to the scripts makes outdoor tracks drive differently
 ## for others (how hills are read, say), as the tracks' own files don't show it.
 const RULES := 1
+## With the versions in a hello: this copy can race a layout in reverse.
+const REVERSE := "reverse"
 
 static var _versions := {}
 static var _task := -1
@@ -61,6 +63,7 @@ static func _work_out() -> void:
 		var v := _version_of(path)
 		if v != "":
 			out[path.get_base_dir().get_file()] = v
+	out[REVERSE] = "1"
 	_versions = out
 
 
@@ -85,7 +88,7 @@ static func to_room(t: Dictionary) -> Dictionary:
 	var name := id_of(t)
 	var o := {"track": name, "version": versions().get(name, "")}
 	if t.get("layout") is Dictionary:
-		o["layout"] = {"name": str(t.layout.name), "barriers": t.layout.barriers}
+		o["layout"] = {"name": str(t.layout.name), "barriers": OutdoorLayout.packed(t.layout)}
 	return {"name": str(t.name), "trackLength": float(t.trackLength), "trackWidth": float(t.trackWidth), "outdoor": o, "pieces": null}
 
 
@@ -108,7 +111,7 @@ static func from_room(room_track: Dictionary) -> Dictionary:
 	var l = o.layout
 	var layout = OutdoorLayout.clean({"track": name, "name": l.get("name", ""), "barriers": l.get("barriers")}) if l is Dictionary else null
 	# (a barrier left out would be there for the host and not for us)
-	if layout == null or layout.barriers.size() != l.barriers.size():
+	if layout == null or layout.barriers.size() != OutdoorLayout.count_packed(l.barriers):
 		return {"track": null, "error": "The layout this room is on couldn't be read. You both need the latest version of the game."}
 	return {"track": OutdoorLayout.entry(list[0], layout), "error": ""}
 
@@ -124,4 +127,7 @@ static func cant_race(room_track, can: Dictionary, name: String) -> String:
 		return "%s has an older version of the game, or is on the website, and can't race outdoors." % name
 	if str(can.outdoor.get(room_track.outdoor.track, "")) != str(room_track.outdoor.version):
 		return "%s doesn't have the same version of this track. Everyone needs the latest version of the game." % name
+	var l = room_track.outdoor.get("layout")
+	if l is Dictionary and l.get("barriers") is Array and OutdoorLayout.count_packed(l.barriers) < l.barriers.size() and not can.outdoor.has(REVERSE):
+		return "%s needs the latest version of the game to race a layout in reverse." % name
 	return ""

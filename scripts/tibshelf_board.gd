@@ -49,8 +49,8 @@ const REST_H := 50.0
 ## first to tenth place on black. The round is left unlit (the game has none).
 const WLRC_SIZE := Vector2(550, 990)
 const WLRC_FIELDS := {
-	"time": [152, 104, 66, "88:88", "TIME", 38], "rnd": [42, 190, 70, "8", "RND", 28],
-	"heat": [432, 176, 52, "88", "HEAT", 28], "laps": [182, 312, 78, "888", "LAPS", 36],
+	"time": [127, 92, 78, "88:88", "TIME", 38], "rnd": [34, 186, 84, "8", "RND", 28],
+	"heat": [441, 180, 60, "88", "HEAT", 28], "laps": [172, 322, 84, "888", "LAPS", 36],
 }
 const WLRC_PLACES := ["p1", "p2", "p3", "r0", "r1", "r2", "r3", "r4", "r5", "r6"]
 

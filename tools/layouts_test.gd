@@ -8,6 +8,7 @@ const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
+const StartSpots = preload("res://scripts/start_spots.gd")
 const LayoutEditor = preload("res://scripts/layout_editor.gd")
 const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
 const LayoutsPage = preload("res://scripts/layouts_page.gd")
@@ -80,7 +81,7 @@ func _built_in() -> void:
 func _track(name: String) -> void:
 	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	var own := OutdoorLayout.standard(name)
-	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 6}[name], own.size())
+	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5}[name], own.size())
 	# Laid as a layout, they give the track as it came.
 	var t0 := Time.get_ticks_msec()
 	var same = t.with_layout({"track": name, "barriers": own})
@@ -104,6 +105,19 @@ func _track(name: String) -> void:
 	std.build(t.lane_field(), t.built(), true)
 	var lap := LayoutEditor.find_lap(t, name, own)
 	check(name + ": the same lap (%.1f m, %.1f m)" % [std.length, lap.length], absf(std.length - lap.length) < 2.0)
+	# The other way round.
+	var back := LayoutEditor.find_lap(t, name, own, true)
+	var turned = t.with_layout({"track": name, "barriers": own, "reverse": true})
+	var b1 = same.built()
+	var b2 = turned.built()
+	var way := Vector2(b2.line_dx, b2.line_dy)
+	check(name + ": in reverse, the same lap the other way (%.1f m)" % back.length, absf(back.length - lap.length) < 4.0 and (lap.points[5] - lap.points[0]).normalized().dot((back.points[5] - back.points[0]).normalized()) < -0.8, back.length)
+	check(name + ": over the same line, facing back", absf(b1.line_cx - b2.line_cx) < 0.001 and Vector2(b1.line_dx, b1.line_dy).dot(way) < -0.999 and (t.meta.start_line.dir as float) == same.meta.start_line.dir)
+	var stand := Vector2(b2.start_x, b2.start_y)
+	check(name + ": practice starts behind it", (stand - Vector2(b2.line_cx, b2.line_cy)).dot(way) < -0.8 and Vector2.from_angle(b2.start_heading).dot(way) > 0.8 and turned.lane_field().at(stand.x, stand.y) > 0.12)
+	var grid := StartSpots.grid_poses(turned.lane_field(), b2, 10)
+	var queue := StartSpots.queue_poses(turned.lane_field(), b2, 6)
+	check(name + ": room for ten on the grid, and a heat of six", grid.size() == 10 and grid.all(func(g) -> bool: return (Vector2(g.x - b2.line_cx, g.y - b2.line_cy).dot(way) > 0.4) == b2.grid_marks.is_empty() and Vector2.from_angle(g.heading).dot(way) > 0.8 and turned.lane_field().at(g.x, g.y) > 0.1) and queue.all(func(q) -> bool: return Vector2(q.x - b2.line_cx, q.y - b2.line_cy).dot(way) < -0.4 and turned.lane_field().at(q.x, q.y) > 0.1), [grid, queue])
 	# With none, the way round is short; one across the line closes it.
 	var open := LayoutEditor.find_lap(t, name, [])
 	check(name + ": no barriers, a shorter lap (%.1f m)" % open.length, open.length > 20.0 and open.length < lap.length - 20.0, open.length)
@@ -173,6 +187,14 @@ func _cleaning() -> void:
 	again = TrackLoader.load_file("user://layouts_test.json")
 	check("and to a track without one", again.size() == 1 and again[0].get("outdoor") == base.outdoor and not again[0].has("layout"))
 	DirAccess.remove_absolute("user://layouts_test.json")
+	# Run in reverse.
+	var r = OutdoorLayout.clean(back[0].merged({"reverse": true}, true))
+	fields = FirebaseClient.to_firestore({"track": "cmcc", "name": "Club", "barriers": OutdoorLayout.packed(r), "ownerUsername": "Sam", "visibility": "public"}).mapValue.fields
+	var online := FirebaseClient.layouts_from([{"document": {"name": "a/b/c123", "fields": JSON.parse_string(JSON.stringify(fields))}}])
+	check("in reverse, through the database", online.size() == 1 and online[0].reverse and online[0].barriers == r.barriers and not back[0].reverse, online)
+	var er := OutdoorLayout.entry(base, r)
+	check("named so, its arrow turned", er.name == "Colchester: Club (reverse)" and absf(absf(er.start_line.dir - base.start_line.dir) - PI) < 0.001, er.name)
+	check("a ghost of its own, and saved again when turned", Ghost.key_for(er, "club") != Ghost.key_for(e, "club") and LayoutStore.stamp(r) != LayoutStore.stamp(back[0]))
 	var moved := e.duplicate(true)
 	moved.layout.barriers[0].pts[0] += 1.0
 	check("a ghost of its own", Ghost.key_for(e, "club") != Ghost.key_for(base, "club") and Ghost.key_for(e, "club") != Ghost.key_for(moved, "club"))
@@ -233,6 +255,10 @@ func _editor() -> void:
 	c.zoom(0.1)
 	var out := OutdoorLayout.snap_end(Vector2(4.95, 12.0), OutdoorLayout.base_field("snetterton"), [], ed._outdoor)
 	check("an end runs on to the tyre wall", out.x < 4.6 and out.x > 3.5, out)
+	ed._reverse.button_pressed = true
+	check("turned round", ed.layout.reverse and ed.as_track().layout.reverse and absf(absf(c.start_line.dir - ed._outdoor.meta.start_line.dir) - PI) < 0.001)
+	ed._reverse.button_pressed = false
+	check("and back", not ed.layout.reverse and c.start_line == ed._outdoor.meta.start_line)
 	var laid := ed.as_track()
 	check("drives what's on the screen", laid.layout.barriers.is_empty() and laid.layout.track == "snetterton")
 	# Someone else's opens as a copy.

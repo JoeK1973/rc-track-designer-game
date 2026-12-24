@@ -252,7 +252,7 @@ func press(px: Vector2) -> void:
 			_drag = {"what": "move", "from": to_m(px), "pts": barriers[i].pts.duplicate(), "was": was, "moved": false, "px": px}
 		return
 	_pick(-1)
-	if can_edit and barriers.size() < OutdoorLayout.MOST_BARRIERS:
+	if can_edit and barriers.size() < OutdoorLayout.MOST_LAID:
 		_drag = {"what": "new", "a": _snapped(_inside(to_m(px)), -1), "b": to_m(px), "px": px}
 
 

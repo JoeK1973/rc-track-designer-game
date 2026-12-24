@@ -3,7 +3,7 @@
 ## only its barriers; everything else (islands, kerbs, start line, rostrum)
 ## stays the track's own.
 ##   {id, name, track: "cmcc", barriers: [{pts: [x, y, x, y, ...], low?}],
-##    owner?, public?}      (pts in metres, in the track's frame)
+##    reverse?, owner?, public?}      (reverse: the lap is run the other way; pts in metres, in the track's frame)
 ## tools/make_layout_maps.gd makes what this needs in assets/layouts:
 ##   <track>.bin   the driving surface's field without any loose barrier (mm)
 ##   <track>.json  its outline, and the barriers the track comes with
@@ -29,6 +29,9 @@ const BUILT_IN := {
 const RADIUS := 0.06 # to the cars (CarPhysics.barrier_height: a low beam)
 const LOW := 0.39 # a "low" one's height, against the others'
 const MOST_BARRIERS := 40
+const MOST_LAID := 39 # in the editor (the database takes 40 entries, one of which can be REVERSED)
+## Goes with the barriers of a layout run in reverse, online and in rooms.
+const REVERSED := {"reverse": true}
 const MOST_POINTS := 12
 const SHORTEST := 0.3 # m
 const SNAP := 0.7 # m: an end this near an edge is put on it
@@ -98,9 +101,32 @@ static func clean(data):
 		"name": str(data.get("name", "")).strip_edges().left(60),
 		"track": str(data.track),
 		"barriers": barriers,
+		"reverse": data.get("reverse") == true or data.barriers.any(_is_reversed),
 		"owner": str(data.get("owner", data.get("ownerUsername", ""))).left(40),
 		"public": data.get("public", data.get("visibility") == "public") == true,
 	}
+
+
+static func _is_reversed(b) -> bool:
+	return b is Dictionary and b.get("reverse") == true
+
+
+## A layout's barriers as the database and rooms have them. Versions from
+## before layouts could be reversed won't open a room with REVERSED in it.
+static func packed(l: Dictionary) -> Array:
+	return l.barriers + [REVERSED] if l.get("reverse", false) else l.barriers
+
+
+## How many of packed()'s are barriers.
+static func count_packed(barriers: Array) -> int:
+	return barriers.filter(func(b) -> bool: return not _is_reversed(b)).size()
+
+
+## track.json's start line, crossed the other way.
+static func turned(start_line: Dictionary) -> Dictionary:
+	var l := start_line.duplicate()
+	l["dir"] = wrapf(float(l.dir) + PI, -PI, PI)
+	return l
 
 
 static func size_of(name: String) -> Vector2:
@@ -346,6 +372,9 @@ static func entry(track: Dictionary, layout: Dictionary) -> Dictionary:
 	var t := track.duplicate()
 	var title: String = layout.name if layout.name != "" else "Untitled layout"
 	t["name"] = "%s: %s" % [str(track.name).get_slice(": ", 0), title]
+	if layout.get("reverse", false):
+		t["name"] += " (reverse)"
+		t["start_line"] = turned(track.start_line)
 	t["layout"] = layout
 	t["outline"] = outline(layout.track)
 	t["owner"] = layout.owner

@@ -16,7 +16,7 @@ static func _path(id: String) -> String:
 
 ## What of a layout is saved: the same means there is nothing to write.
 static func stamp(l: Dictionary) -> String:
-	return JSON.stringify([l.name, l.track, l.barriers, l.public]).md5_text()
+	return JSON.stringify([l.name, l.track, OutdoorLayout.packed(l), l.public]).md5_text()
 
 
 static func _read(id: String):

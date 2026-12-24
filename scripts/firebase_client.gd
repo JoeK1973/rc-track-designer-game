@@ -494,7 +494,7 @@ func save_layout(l: Dictionary, first: bool) -> int:
 	if username == "":
 		await fetch_profile()
 	var fields := {
-		"track": l.track, "name": str(l.name).left(60), "barriers": l.barriers, "ownerId": uid,
+		"track": l.track, "name": str(l.name).left(60), "barriers": OutdoorLayout.packed(l), "ownerId": uid,
 		"ownerUsername": username, "visibility": "public" if l.public else "private",
 	}
 	if not first:
