@@ -28,7 +28,7 @@ func tufts(name: String, field) -> Array:
 
 
 func _init() -> void:
-	for name in ["aldershot", "ashby", "cmcc", "cotswold", "snetterton", "tibshelf"]:
+	for name in ["aldershot", "ashby", "cmcc", "cotswold", "mendip", "snetterton", "tibshelf"]:
 		var t = OutdoorTrack.open("res://tracks/%s/track.json" % name)
 		var field = t.lane_field()
 		var a := tufts(name, field)
