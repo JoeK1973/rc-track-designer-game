@@ -13,7 +13,7 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
 const StartMarks = preload("res://scripts/start_marks.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
-## Grid places, whether they're past the timing line, and how far before it
+## Grid places, whether they're past the timing line (or how many of them are), and how far before it
 ## (m, along the lane) practice and heats start.
 const STARTS := {
 	"ashby": [10, true, 0.0], "cmcc": [10, false, 0.0], "crystal_palace": [11, true, 10.0],
@@ -22,6 +22,7 @@ const STARTS := {
 	"mendip": [10, true, 1.6],
 	"wlrc": [10, false, 9.15],
 	"adur": [10, true, 0.0],
+	"stafford": [10, 7, 13.95],
 }
 
 var failed := 0
@@ -106,7 +107,11 @@ func _check_starts(main, name: String) -> void:
 	var b = main.built
 	_check(b.grid_marks.size() == want[0], "%s: %d grid places" % [name, b.grid_marks.size()])
 	var grid: Dictionary = main._start_spots(want[0], false)
-	_check(grid.ahead.all(func(v) -> bool: return v == want[1]), "they're %s the timing line" % ("past" if want[1] else "before"))
+	if want[1] is int: # (the grid's painted across the line)
+		var over := range(want[0]).map(func(i: int) -> bool: return i < want[1])
+		_check(grid.ahead == over, "the first %d are past the timing line, the rest before it" % want[1])
+	else:
+		_check(grid.ahead.all(func(v) -> bool: return v == want[1]), "they're %s the timing line" % ("past" if want[1] else "before"))
 	if name == "ashby": # (one a row, on alternate sides, pole on the inside)
 		var zigzag := true
 		for i in range(1, grid.poses.size()):
