@@ -15,6 +15,7 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const StartMarks = preload("res://scripts/start_marks.gd")
+const StartSpots = preload("res://scripts/start_spots.gd")
 const TrackDrums = preload("res://scripts/track_drums.gd")
 const TyreTreads = preload("res://scripts/tyre_treads.gd")
 
@@ -197,7 +198,27 @@ func with_layout(layout):
 	t.terrain = terrain
 	t._field_grid = OutdoorLayout.field(l.track, l.barriers).grid
 	t._layout = l
+	if l.reverse:
+		t._turn_round()
 	return t
+
+
+## The lap the other way: over the same start line, heats behind it. A grid
+## painted past the line is before it now, so it's used from the other end;
+## one before it faces the wrong way, and races start on StartSpots' own.
+func _turn_round() -> void:
+	meta["start_line"] = OutdoorLayout.turned(meta.start_line)
+	var painted: Array = meta.get("grid", []) if meta.get("grid_ahead", false) else []
+	for key in ["grid", "grid_ahead", "release_back"]:
+		meta.erase(key)
+	if not painted.is_empty():
+		painted = painted.map(func(g: Array) -> Array: return [g[0], g[1], wrapf(g[2] + PI, -PI, PI)])
+		painted.reverse()
+		meta["grid"] = painted
+	var sl: Dictionary = meta.start_line
+	var mid := Vector2(sl.a[0] + sl.b[0], sl.a[1] + sl.b[1]) / 2.0
+	var back: Array = StartSpots.lane_path(lane_field(), mid, -Vector2.from_angle(sl.dir), 1.0)[-1]
+	meta["start"] = {"pos": [back[0].x, back[0].y], "heading": (-back[1]).angle()}
 
 
 ## The layout's barriers, for the world (null without one). scenery: scene()'s.

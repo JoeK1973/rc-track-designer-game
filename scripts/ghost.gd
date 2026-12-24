@@ -22,6 +22,8 @@ static func key_for(track: Dictionary, speed_class: String) -> String:
 	var id := str(track.get("id", ""))
 	if track.get("layout") is Dictionary: # (its own as soon as a barrier moves)
 		id = "outdoor-%s-%x" % [track.layout.track, hash(JSON.stringify(track.layout.barriers))]
+		if track.layout.get("reverse", false):
+			id += "-reverse"
 	elif id == "":
 		id = "layout-%x" % hash(JSON.stringify([track.get("pieces", []), track.get("trackLength"), track.get("trackWidth")]))
 	id += str(track.get("line_id", "")) # (an outdoor track's line that has moved)

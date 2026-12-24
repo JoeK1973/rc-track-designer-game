@@ -5,12 +5,14 @@
 ## --race=<track folder> (and Godot's --fixed-fps 60, before the --, to hurry it
 ## along) it runs a 2-lap race there instead, to check that laps count (club cars;
 ## --car-class=mtc and so on for another class).
+## With --reverse as well, the other way round, as a layout (tracks with loose barriers).
 ## (Runs the game itself: give config/name a test name first.)
 extends SceneTree
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
 const StartMarks = preload("res://scripts/start_marks.gd")
+const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 ## Grid places, whether they're past the timing line, and how far before it
 ## (m, along the lane) practice and heats start.
 const STARTS := {
@@ -18,6 +20,7 @@ const STARTS := {
 	"snetterton": [11, false, 10.2], "tibshelf": [10, true, 0.0], "cotswold": [12, true, 28.9],
 	"aldershot": [9, true, 42.15],
 	"mendip": [10, true, 1.6],
+	"wlrc": [10, false, 9.15],
 }
 
 var failed := 0
@@ -138,6 +141,9 @@ func _race(main, name: String) -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--car-class="):
 			cls = arg.get_slice("=", 1)
+	if OS.get_cmdline_user_args().has("--reverse"):
+		var laid: Array = track.layout.barriers if track.has("layout") else OutdoorLayout.standard(name)
+		track = OutdoorLayout.entry(track, OutdoorLayout.clean({"track": name.get_slice(":", 0), "name": "Turned", "barriers": laid, "reverse": true}))
 	main._start_session({"track": track, "mode": "race", "minutes": 5, "speed_class": cls, "ai": 5, "skill": "medium", "race_laps": 2})
 	main.countdown = 0.0
 	var parked := OS.get_cmdline_user_args().has("--parked") # (yours stays on the grid, in the way)

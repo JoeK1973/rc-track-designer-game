@@ -86,7 +86,7 @@ func _run() -> void:
 	var versions := OutdoorRooms.versions()
 	print("      versions worked out in %d ms: %s" % [Time.get_ticks_msec() - began, versions])
 	var tracks := TrackLoader.outdoor_tracks()
-	check("every track has a version of its own", versions.size() == TrackLoader.BUILT_IN_OUTDOOR.size() and versions.values().all(func(v) -> bool: return versions.values().count(v) == 1))
+	check("every track has a version of its own", versions.size() == TrackLoader.BUILT_IN_OUTDOOR.size() + 1 and versions.has(OutdoorRooms.REVERSE) and versions.values().all(func(v) -> bool: return versions.values().count(v) == 1))
 
 	# What a room carries.
 	var made = OutdoorLayout.clean({"track": "cmcc", "name": "Friday night", "barriers": [{"pts": [10.0, 10.0, 12.5, 11.123, 14.0, 13.0]}, {"pts": [20.0, 20.0, 22.0, 20.0], "low": true}]})
@@ -110,6 +110,13 @@ func _run() -> void:
 	odd = odd.duplicate(true)
 	odd.outdoor.layout.barriers.append({"pts": "no"})
 	check("nor a layout with something missing", OutdoorRooms.from_room(odd).track == null)
+	var turned := OutdoorLayout.entry(cmcc, OutdoorLayout.clean(made.merged({"reverse": true}, true)))
+	var there := OutdoorRooms.to_room(turned)
+	var came := OutdoorRooms.from_room(FakeClient.through(there))
+	check("a layout in reverse comes back in reverse", came.error == "" and came.track.layout.reverse and came.track.name == turned.name and came.track.layout.barriers.size() == made.barriers.size(), came)
+	var older := versions.duplicate()
+	older.erase(OutdoorRooms.REVERSE)
+	check("only for those who can race it", OutdoorRooms.cant_race(there, {"outdoor": versions}, "Olga") == "" and OutdoorRooms.cant_race(there, {"outdoor": older}, "Olga").contains("reverse") and OutdoorRooms.cant_race(OutdoorRooms.to_room(mine), {"outdoor": older}, "Olga") == "")
 	odd.outdoor.layout.barriers = null
 	check("or with nothing in it", OutdoorRooms.from_room(odd).track == null)
 	check("an indoor room is as it always was", not OutdoorRooms.is_outdoor_room({"name": "Hall", "pieces": []}) and OutdoorRooms.cant_race({"name": "Hall", "pieces": []}, {}, "Olga") == "")

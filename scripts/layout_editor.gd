@@ -36,6 +36,7 @@ var _drive: Button
 var _undo: Button
 var _redo: Button
 var _standard: Button
+var _reverse: TextureButton
 var _delete: Button
 var _straighten: Button
 var _count: Label
@@ -130,13 +131,32 @@ func _build_bar(root: VBoxContainer) -> void:
 
 
 func _build_side(work: HBoxContainer) -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	work.add_child(column)
+	var scroll := ScrollContainer.new() # (a small window hasn't room for it all)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(330, 0)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 12)
-	work.add_child(side)
+	scroll.add_child(side)
 	var check := _card(side, "The way round")
 	_lap = _wrapped("", 18, GOOD, check)
 	_wrapped("The blue line is the shortest way round. If it cuts through somewhere, close that gap.", 15, DIM, check)
+	var way := HBoxContainer.new()
+	way.add_theme_constant_override("separation", 10)
+	check.add_child(way)
+	_reverse = UiStyle.switch(func(on: bool) -> void:
+		layout.reverse = on
+		_face()
+		_touched()
+		_check_soon(0.0))
+	_reverse.name = "reverse"
+	way.add_child(_reverse)
+	_label("Run it in reverse", 17, Color.WHITE, way)
 	var picked := _card(side, "Barriers")
 	_count = _wrapped("", 16, Color.WHITE, picked)
 	var row := HBoxContainer.new()
@@ -161,7 +181,7 @@ func _build_side(work: HBoxContainer) -> void:
 	line.add_child(_public)
 	_label("Share this layout", 17, Color.WHITE, line)
 	_public_note = _wrapped("", 15, DIM, share)
-	_message = _wrapped("", 17, GOOD, side)
+	_message = _wrapped("", 17, GOOD, column) # (always in sight)
 
 
 func _card(parent: Control, title: String) -> VBoxContainer:
@@ -201,7 +221,7 @@ func open(track: Dictionary, mine := false) -> void:
 	var l = OutdoorLayout.clean(track.get("layout"))
 	dirty = false
 	if l == null:
-		l = {"id": "", "name": "", "track": name, "barriers": OutdoorLayout.standard(name), "owner": "", "public": false}
+		l = {"id": "", "name": "", "track": name, "barriers": OutdoorLayout.standard(name), "reverse": false, "owner": "", "public": false}
 	elif not mine:
 		l.id = ""
 		l.name = ("%s (copy)" % l.name).left(60)
@@ -212,8 +232,18 @@ func open(track: Dictionary, mine := false) -> void:
 	_public.set_pressed_no_signal(l.public)
 	_say("")
 	canvas.open(name, _outdoor, l.barriers)
+	_reverse.set_pressed_no_signal(l.reverse)
+	_face()
 	_check_soon(0.0)
 	_refresh()
+
+
+## The start line's arrow, the way the lap is run.
+func _face() -> void:
+	var sl: Dictionary = _outdoor.meta.start_line
+	canvas.start_line = OutdoorLayout.turned(sl) if layout.reverse else sl
+	canvas.lap = PackedVector2Array() # (until it's been worked out again)
+	canvas.queue_redraw()
 
 
 ## The layout being worked on, as a track to drive.
@@ -246,7 +276,7 @@ func save() -> void:
 		return
 	if r.ok:
 		layout.id = l.id
-		if OutdoorLayout.clean(layout.merged({"barriers": canvas.barriers}, true)).barriers == l.barriers and str(layout.name).strip_edges() == l.name and layout.public == l.public:
+		if OutdoorLayout.clean(layout.merged({"barriers": canvas.barriers}, true)).barriers == l.barriers and str(layout.name).strip_edges() == l.name and layout.public == l.public and layout.reverse == l.reverse:
 			dirty = false
 	if not r.ok:
 		_say(r.error, BAD)
@@ -354,12 +384,12 @@ func _process(delta: float) -> void:
 		if _wait <= 0.0:
 			_stale = false
 			_thread = Thread.new()
-			_thread.start(find_lap.bind(_outdoor, layout.track, canvas.barriers.duplicate(true)))
+			_thread.start(find_lap.bind(_outdoor, layout.track, canvas.barriers.duplicate(true), layout.reverse))
 
 
 ## {points, length, blocked: a barrier lies on the start line}. (On a thread.)
-static func find_lap(outdoor, name: String, barriers: Array) -> Dictionary:
-	var t = outdoor.with_layout({"track": name, "barriers": barriers})
+static func find_lap(outdoor, name: String, barriers: Array, reverse := false) -> Dictionary:
+	var t = outdoor.with_layout({"track": name, "barriers": barriers, "reverse": reverse})
 	var b = t.built()
 	# (Not its very ends: Snetterton's own pipe starts at one.)
 	var la := Vector2(b.line_ax, b.line_ay)

@@ -3,7 +3,7 @@
 ## only its barriers; everything else (islands, kerbs, start line, rostrum)
 ## stays the track's own.
 ##   {id, name, track: "cmcc", barriers: [{pts: [x, y, x, y, ...], low?}],
-##    owner?, public?}      (pts in metres, in the track's frame)
+##    reverse?, owner?, public?}      (reverse: the lap is run the other way; pts in metres, in the track's frame)
 ## tools/make_layout_maps.gd makes what this needs in assets/layouts:
 ##   <track>.bin   the driving surface's field without any loose barrier (mm)
 ##   <track>.json  its outline, and the barriers the track comes with
@@ -18,6 +18,7 @@ const DIR := "res://assets/layouts"
 const TRACKS := {
 	"cmcc": {"piece": "hose", "nodes": ["Hoses"], "width": 0.12, "height": 0.075, "smooth": true},
 	"snetterton": {"piece": "pipe", "nodes": ["Lane_pipes", "Rubber"], "width": 0.09, "height": 0.09, "smooth": false},
+	"wlrc": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true, "bands": 0.33},
 	"mendip": {"piece": "hose", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true},
 }
 ## The clubs' other layouts, listed with the tracks. (Mendip's track.json has
@@ -28,6 +29,9 @@ const BUILT_IN := {
 const RADIUS := 0.06 # to the cars (CarPhysics.barrier_height: a low beam)
 const LOW := 0.39 # a "low" one's height, against the others'
 const MOST_BARRIERS := 40
+const MOST_LAID := 39 # in the editor (the database takes 40 entries, one of which can be REVERSED)
+## Goes with the barriers of a layout run in reverse, online and in rooms.
+const REVERSED := {"reverse": true}
 const MOST_POINTS := 12
 const SHORTEST := 0.3 # m
 const SNAP := 0.7 # m: an end this near an edge is put on it
@@ -97,9 +101,32 @@ static func clean(data):
 		"name": str(data.get("name", "")).strip_edges().left(60),
 		"track": str(data.track),
 		"barriers": barriers,
+		"reverse": data.get("reverse") == true or data.barriers.any(_is_reversed),
 		"owner": str(data.get("owner", data.get("ownerUsername", ""))).left(40),
 		"public": data.get("public", data.get("visibility") == "public") == true,
 	}
+
+
+static func _is_reversed(b) -> bool:
+	return b is Dictionary and b.get("reverse") == true
+
+
+## A layout's barriers as the database and rooms have them. Versions from
+## before layouts could be reversed won't open a room with REVERSED in it.
+static func packed(l: Dictionary) -> Array:
+	return l.barriers + [REVERSED] if l.get("reverse", false) else l.barriers
+
+
+## How many of packed()'s are barriers.
+static func count_packed(barriers: Array) -> int:
+	return barriers.filter(func(b) -> bool: return not _is_reversed(b)).size()
+
+
+## track.json's start line, crossed the other way.
+static func turned(start_line: Dictionary) -> Dictionary:
+	var l := start_line.duplicate()
+	l["dir"] = wrapf(float(l.dir) + PI, -PI, PI)
+	return l
 
 
 static func size_of(name: String) -> Vector2:
@@ -345,6 +372,9 @@ static func entry(track: Dictionary, layout: Dictionary) -> Dictionary:
 	var t := track.duplicate()
 	var title: String = layout.name if layout.name != "" else "Untitled layout"
 	t["name"] = "%s: %s" % [str(track.name).get_slice(": ", 0), title]
+	if layout.get("reverse", false):
+		t["name"] += " (reverse)"
+		t["start_line"] = turned(track.start_line)
 	t["layout"] = layout
 	t["outline"] = outline(layout.track)
 	t["owner"] = layout.owner
@@ -355,6 +385,23 @@ static func entry(track: Dictionary, layout: Dictionary) -> Dictionary:
 ## A word for a player: "hose" or "pipe".
 static func piece(name: String, count := 1) -> String:
 	return str(TRACKS[name].piece) + ("" if count == 1 else "s")
+
+
+## The same line in equal steps of about this many metres.
+static func _evenly(line: PackedVector2Array, step: float) -> PackedVector2Array:
+	var total := 0.0
+	for i in line.size() - 1:
+		total += line[i].distance_to(line[i + 1])
+	var n := maxi(1, roundi(total / step))
+	var out := PackedVector2Array([line[0]])
+	var gone := 0.0
+	for i in line.size() - 1:
+		var d := line[i].distance_to(line[i + 1])
+		while out.size() < n and gone + d >= total * out.size() / n:
+			out.append(line[i].lerp(line[i + 1], (total * out.size() / n - gone) / maxf(d, 1e-6)))
+		gone += d
+	out.append(line[-1])
+	return out
 
 
 ## The barriers as a mesh, lying on the ground, in the scenery's own materials.
@@ -373,6 +420,8 @@ static func build(name: String, barriers: Array, terrain, scenery: Node) -> Mesh
 	const SIDES := 10
 	for b in barriers:
 		var line := run_of(b, name)
+		if kind.has("bands"): # (even bands of colour, round its bends too)
+			line = _evenly(line, kind.bands)
 		if not kind.smooth: # (coloured blocks along a pipe)
 			var blocks := PackedVector2Array()
 			for i in line.size() - 1:

@@ -2037,7 +2037,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	if sb is Dictionary:
 		club_board = TibshelfBoard.new()
 		world.add_child(club_board)
-		club_board.build(Vector2(float(sb.size[0]), float(sb.size[1])), sb.get("club_lines", []))
+		club_board.build(Vector2(float(sb.size[0]), float(sb.size[1])), sb.get("club_lines", []), str(sb.get("style", "")))
 		var sf := float(sb.facing)
 		club_board.position = Vector3(float(sb.pos[0]), _ground_height(float(sb.pos[0]), float(sb.pos[1])) + float(sb.height), float(sb.pos[1]))
 		club_board.rotation.y = atan2(cos(sf), sin(sf))
@@ -2095,7 +2095,7 @@ func _build_outdoor_line(b) -> void:
 	var kept := ""
 	if outdoor._layout != null:
 		file = outdoor.dir.path_join("racing_line_%s.json" % str(outdoor._layout.name).to_lower().validate_filename())
-		kept = "user://racing_line_%s.json" % outdoor._layout.track
+		kept = "user://racing_line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
 	if not line.load_ready(file, field, b) and not (kept != "" and line.load_ready(kept, field, b)):
 		line.build(field, b)
 		if line.ok and kept != "":

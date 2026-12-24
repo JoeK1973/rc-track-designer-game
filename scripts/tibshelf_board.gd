@@ -44,15 +44,28 @@ const REST_LABEL_Y := 446
 const REST_Y := 486
 const REST_H := 50.0
 
+## West London's board, from Joe's photo of it: white labels, each over a thin
+## white box: the time, round, heat and laps on dark blue, then the cars in
+## first to tenth place on black. The round is left unlit (the game has none).
+const WLRC_SIZE := Vector2(550, 990)
+const WLRC_FIELDS := {
+	"time": [127, 92, 78, "88:88", "TIME", 38], "rnd": [34, 186, 84, "8", "RND", 28],
+	"heat": [441, 180, 60, "88", "HEAT", 28], "laps": [172, 322, 84, "888", "LAPS", 36],
+}
+const WLRC_PLACES := ["p1", "p2", "p3", "r0", "r1", "r2", "r3", "r4", "r5", "r6"]
+
 var _s := 0.0
+var _size := Vector2(W, H)
 var _lit: StandardMaterial3D
 var _unlit: StandardMaterial3D
 var _fields := {}
 
 
 ## club: the club's name, one line each, beside the time (Tibshelf's by default).
-func build(size: Vector2, club: Array = []) -> void:
-	_s = minf(size.x / W, size.y / H)
+## style: "wlrc" for West London's board.
+func build(size: Vector2, club: Array = [], style := "") -> void:
+	_size = WLRC_SIZE if style == "wlrc" else Vector2(W, H)
+	_s = minf(size.x / _size.x, size.y / _size.y)
 	var amber := Color(1.0, 0.72, 0.12)
 	_lit = _flat(amber)
 	_lit.emission_enabled = true
@@ -63,14 +76,18 @@ func build(size: Vector2, club: Array = []) -> void:
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED # segments wind either way
 	var panel := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(W * _s, H * _s)
+	quad.size = _size * _s
 	panel.mesh = quad
 	panel.material_override = _flat(Color(0.035, 0.035, 0.04))
 	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(panel)
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Arial", "Liberation Sans", "sans-serif"])
-	font.font_weight = 500
+	font.font_weight = 800 if style == "wlrc" else 500
+	if style == "wlrc":
+		_build_wlrc(font)
+		show_board([], 0, [], 0, -1.0)
+		return
 	for l in LABELS:
 		_label(font, l[0], l[3], amber, Vector2(l[1], l[2]))
 	var white := Color(0.9, 0.9, 0.88)
@@ -88,6 +105,42 @@ func build(size: Vector2, club: Array = []) -> void:
 	show_board([], 0, [], 0, -1.0)
 
 
+func _build_wlrc(font: Font) -> void:
+	var white := Color(0.92, 0.92, 0.92)
+	var ink := _flat(white)
+	var window := _flat(Color(0.03, 0.032, 0.04))
+	_rect(Rect2(0, 0, 550, 505), _flat(Color(0.03, 0.055, 0.13)), 0.001)
+	_rect(Rect2(0, 502, 550, 6), ink, 0.0015)
+	for key in WLRC_FIELDS:
+		var f: Array = WLRC_FIELDS[key]
+		_fields[key] = _make_field(Vector2(f[0], f[1]), f[2], f[3], window)
+		_boxed(font, f[4], f[5], Vector2(f[0], f[1]), f[2], f[3], ink, white)
+	_label(font, "POSITION", 38, white, Vector2(275, 520), HORIZONTAL_ALIGNMENT_CENTER)
+	for i in 10:
+		var at := Vector2(38 + 104 * (i % 5), 622 + 190 * (i / 5))
+		_fields[WLRC_PLACES[i]] = _make_field(at, 92, "8", window)
+		_boxed(font, str(i + 1), 34, at, 92, "8", ink, white)
+
+
+## A thin box round a field, its label standing on the top edge.
+func _boxed(font: Font, text: String, size: int, at: Vector2, h: float, pattern: String, ink: Material, white: Color) -> void:
+	var wide := 0.0
+	for c in pattern:
+		wide += h * 0.3 if c == ":" else h * (0.56 + SPACING + 0.2)
+	wide -= h * (SPACING + 0.2)
+	var r := Rect2(at - Vector2(h * 0.1 + 9, h * 0.1 + 9), Vector2(wide + h * 0.2 + 18, h * 1.2 + 18))
+	var gap := minf(size * (0.40 * text.length() + 0.1), r.size.x / 2.0) # (the top edge stops either side of the label)
+	var mid := r.get_center().x
+	for e in [Rect2(r.position.x, r.position.y, mid - gap - r.position.x, 3), Rect2(mid + gap, r.position.y, r.end.x - mid - gap, 3), Rect2(r.position.x, r.end.y - 3, r.size.x, 3), Rect2(r.position, Vector2(3, r.size.y)), Rect2(r.end.x - 3, r.position.y, 3, r.size.y)]:
+		_rect(e, ink, 0.003)
+	_label(font, text, size, white, Vector2(mid, r.position.y - size * 0.92), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _rect(r: Rect2, mat: Material, z: float) -> void:
+	if r.size.x > 0.5:
+		_poly([_local(r.position, z), _local(Vector2(r.end.x, r.position.y), z), _local(r.end, z), _local(Vector2(r.position.x, r.end.y), z)], mat)
+
+
 func _flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -96,7 +149,7 @@ func _flat(c: Color) -> StandardMaterial3D:
 
 
 func _local(p: Vector2, z: float) -> Vector3:
-	return Vector3((p.x - W / 2.0) * _s, -(p.y - H / 2.0) * _s, z)
+	return Vector3((p.x - _size.x / 2.0) * _s, -(p.y - _size.y / 2.0) * _s, z)
 
 
 func _label(font: Font, text: String, size: int, color: Color, top_left: Vector2,
@@ -199,6 +252,8 @@ func _poly(points: Array, mat: Material) -> MeshInstance3D:
 
 
 func _put(key: String, value: String) -> void:
+	if not _fields.has(key):
+		return # (West London's has no gaps)
 	var f: Dictionary = _fields[key]
 	if f.value == value:
 		return

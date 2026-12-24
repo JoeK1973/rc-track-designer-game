@@ -362,7 +362,12 @@ static func tile(parent: Control, title: String, sub: String, icon_name: String,
 	var t := Label.new()
 	t.text = title.to_upper()
 	t.add_theme_font_override("font", FONT_BOLD)
-	t.add_theme_font_size_override("font_size", 25)
+	var fits := 25 # (smaller, for a long name on a narrow tile)
+	while fits > 15 and FONT_BOLD.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > tile_size.x - 28.0:
+		fits -= 1
+	t.add_theme_font_size_override("font_size", fits)
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.set_meta("title", t)
 	t.add_theme_color_override("font_color", Color.WHITE)
 	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	t.add_theme_constant_override("shadow_offset_y", 2)
@@ -372,6 +377,7 @@ static func tile(parent: Control, title: String, sub: String, icon_name: String,
 	sl.add_theme_font_override("font", FONT_SEMIBOLD)
 	sl.add_theme_font_size_override("font_size", 17)
 	sl.add_theme_color_override("font_color", DIM)
+	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	caption.add_child(sl)
 	b.set_meta("sub", sl)
 

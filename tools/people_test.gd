@@ -3,7 +3,7 @@ extends SceneTree
 const People = preload("res://scripts/people.gd")
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 ## Marshals at each outdoor track, and which sit (from 1).
-const MARSHALS := {"aldershot": [10, [7, 8, 9, 10]], "mendip": [10, [10]], "ashby": [10, []], "cmcc": [10, []], "crystal_palace": [10, []], "cotswold": [10, [4, 5, 6, 8]],
+const MARSHALS := {"aldershot": [10, [7, 8, 9, 10]], "mendip": [10, [10]], "wlrc": [9, [9]], "ashby": [10, []], "cmcc": [10, []], "crystal_palace": [10, []], "cotswold": [10, [4, 5, 6, 8]],
 	"snetterton": [10, [1, 2]], "tibshelf": [8, [4, 5]]}
 var fails := 0
 
@@ -62,7 +62,8 @@ func _init() -> void:
 				sitting.append(i + 1)
 			for a in 16: # (nobody on the racing surface)
 				var q := at + Vector2.from_angle(TAU * a / 16) * 0.3
-				if t.terrain._code(q.x, q.y) != 0 and t.terrain._code(at.x, at.y) != 0:
+				# (West London's islands are tarmac too, painted green: the field knows)
+				if t.terrain._code(q.x, q.y) != 0 and t.terrain._code(at.x, at.y) != 0 and t.lane_field().at(q.x, q.y) > 0.0:
 					off = 0.0
 			for c in t.meta.colliders:
 				clear = minf(clear, Geometry2D.get_closest_point_to_segment(at, Vector2(c[0], c[1]), Vector2(c[2], c[3])).distance_to(at) - c[4])
