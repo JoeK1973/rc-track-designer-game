@@ -4,6 +4,7 @@
 ## start, standings and results. A page of the in-app menu (desktop and VR).
 extends VBoxContainer
 
+const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const ReadyPanel = preload("res://scripts/ready_panel.gd")
 const HostPanel = preload("res://scripts/host_panel.gd")
@@ -64,7 +65,7 @@ func _ready() -> void:
 	_out = VBoxContainer.new()
 	_out.add_theme_constant_override("separation", 14)
 	add_child(_out)
-	_out.add_child(_label("Race friends in a private room, on the desktop, in VR or on the website. The host picks the track; everyone else joins with the room code (or the website's invite link).", 19, DIM))
+	_out.add_child(_label("Race friends in a private room, on the desktop, in VR or on the website. The host picks the track; everyone else joins with the room code (or the website's invite link). Outdoor tracks are only for drivers with the game.", 19, DIM))
 	_signed_out = _label("Sign in with your RC Track Designer account to host or join a room. Each driver needs their own account.", 19)
 	_out.add_child(_signed_out)
 	_sign_in = UiStyle.primary(_button("Sign in…", func() -> void: request.emit("sign_in", null), _row(_out)), "login")
@@ -124,7 +125,7 @@ func _ready() -> void:
 	_invite.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	inv.add_child(_invite)
 	_copy = _button("Copy invite link", func() -> void:
-		DisplayServer.clipboard_set(INVITE_URL % race.connection.code)
+		DisplayServer.clipboard_set(race.connection.code if _outdoors() else INVITE_URL % race.connection.code)
 		_copy.text = "Copied ✓", inv)
 	_phase = _label("", 22, Color.WHITE)
 	_in.add_child(_phase)
@@ -200,6 +201,10 @@ func _process(_delta: float) -> void:
 		_phase.text = _lobby_text()
 
 
+func _outdoors() -> bool:
+	return race != null and OutdoorRooms.is_outdoor_room(race.track)
+
+
 func _lobby_text() -> String:
 	if not race.connected:
 		return "Connecting to the host…"
@@ -246,9 +251,12 @@ func refresh() -> void:
 	var host: bool = race.is_host()
 	_room_code.text = "Room " + race.connection.code
 	_room_track.text = "on " + (str(race.track.get("name", "")) if str(race.track.get("name", "")).strip_edges() != "" else "an unnamed track")
-	_invite.text = "Website invite: " + INVITE_URL % race.connection.code
-	if not _copy.text.begins_with("Copy"):
-		get_tree().create_timer(2.0).timeout.connect(func() -> void: _copy.text = "Copy invite link")
+	_invite.text = "Outdoor track: drivers need the game, not the website. They join with this code." if _outdoors() else "Website invite: " + INVITE_URL % race.connection.code
+	var copy_text := "Copy room code" if _outdoors() else "Copy invite link"
+	if _copy.text.begins_with("Copy "):
+		_copy.text = copy_text
+	else:
+		get_tree().create_timer(2.0).timeout.connect(func() -> void: _copy.text = copy_text)
 	match race.phase:
 		"lobby":
 			_phase.text = _lobby_text()

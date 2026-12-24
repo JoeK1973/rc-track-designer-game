@@ -154,8 +154,9 @@ func change_track(track: Dictionary) -> bool:
 	return await client.firestore_write("rooms/" + code, {"track": track}, ["track"]) == 200
 
 
-## Joins a room as a guest. "" or an error.
-func join(firebase, room_code: String, my_name: String) -> String:
+## Joins a room as a guest. "" or an error. cant_race: given the room's track,
+## why we can't race on it ("" when we can), asked before the host hears of us.
+func join(firebase, room_code: String, my_name: String, cant_race := Callable()) -> String:
 	client = firebase
 	role = "guest"
 	self_id = client.uid
@@ -165,6 +166,9 @@ func join(firebase, room_code: String, my_name: String) -> String:
 		return "That room doesn't exist or has closed."
 	if room.hostUid == self_id:
 		return "You're signed in as this room's host. Each driver needs their own account: sign in with a different one to join."
+	var why: String = cant_race.call(room.track) if cant_race.is_valid() else ""
+	if why != "":
+		return why
 	host_id = room.hostUid
 	room_info = room
 	var link = _new_link(host_id, await _ice_servers())

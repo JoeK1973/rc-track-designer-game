@@ -13,7 +13,7 @@
 ##
 ## A race waits for its drivers: each says when they're ready ({"t": "ready"}),
 ## everyone sees who is (in the roster), and the host can leave out whoever
-## isn't, or take them out of the room ({"t": "removed"}). Drivers on versions
+## isn't, or take them out of the room ({"t": "removed"}, with "why" if there's a reason). Drivers on versions
 ## from before that (no "ready" in their hello) aren't waited for.
 ##
 ## Outside a race event the host can also run a timed practice ({"t":
@@ -26,6 +26,7 @@ const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const RaceEvent = preload("res://scripts/online/race_event.gd")
 const RaceBoard = preload("res://scripts/online/race_board.gd")
 const RaceEnd = preload("res://scripts/race_end.gd")
+const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 
 ## A race is starting: grid slot (-1: you're watching), local start time
 ## (RoomConnection.now_ms()), laps (0 for a timed race), minutes (0 for laps).
@@ -132,7 +133,9 @@ var _rng := RandomNumberGenerator.new()
 var _self_race := {"laps": 0, "lastCross": -1.0}
 var _lap_log := {} # id -> {laps, cross, best}: each car's best lap this race
 var _standings_key := ""
-var _removed := false
+var _removed := "" # why the host took us out of the room
+## Host: who can race outdoors, from their hello: id -> {outdoor, web} (outdoor_rooms.gd).
+var _abilities := {}
 var _practice_order: Array = [] # host: the last practice's drivers, fastest first
 var _result_order: Array = [] # host: the last race's, in finishing order
 var _last_grid: Array = [] # host: the race being run
@@ -203,7 +206,7 @@ func _on_open(_peer_id: String) -> void:
 	if not is_host():
 		connected = true
 		message = ""
-		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true})
+		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "outdoor": OutdoorRooms.versions()})
 		_ping()
 		changed.emit()
 
@@ -211,10 +214,11 @@ func _on_open(_peer_id: String) -> void:
 func _on_close(peer_id: String) -> void:
 	if not is_host():
 		connected = false
-		message = "The host took you out of the room." if _removed else "The host has left the room."
+		message = _removed if _removed != "" else "The host has left the room."
 		changed.emit()
 		return
 	players.erase(peer_id)
+	_abilities.erase(peer_id)
 	_samples.erase(peer_id)
 	_publish_roster()
 	if event != null:
@@ -241,6 +245,12 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 	match str(msg.get("t", "")):
 		"hello":
 			if not host:
+				return
+			_abilities[from_id] = {"outdoor": msg.get("outdoor"), "web": msg.get("web") == true}
+			# (they're told before they join; this is for versions that don't
+			# look, and for someone joining just as the room moves)
+			if OutdoorRooms.cant_race(track, _abilities[from_id], "") != "":
+				_turn_away(from_id, str(msg.get("name", "A driver")).left(24))
 				return
 			var lv := str(msg.get("livery", "blaze"))
 			players[from_id] = {"id": from_id, "name": str(msg.get("name", "Driver")).substr(0, 24),
@@ -295,7 +305,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				_record_practice(from_id, msg.time)
 		"removed":
 			if not host:
-				_removed = true
+				_removed = str(msg.why).left(300) if msg.get("why") is String and msg.why != "" else "The host took you out of the room."
 		"ping":
 			if host:
 				connection.send_control({"t": "pong", "t0": msg.get("t0"), "host": RoomConnection.now_ms()}, from_id)
@@ -412,10 +422,24 @@ func cant_change_track() -> String:
 	return ""
 
 
+## Host: who in the room can't go to this track (as a room carries it), and
+## why ("" when everyone can).
+func who_cant_race(to: Dictionary) -> String:
+	var why: PackedStringArray = []
+	for p in sorted_players():
+		if p.id != self_id:
+			var reason := OutdoorRooms.cant_race(to, _abilities.get(p.id, {}), str(p.name))
+			if reason != "":
+				why.append(reason)
+	return " ".join(why)
+
+
 ## Host: moves everyone to another track. Returns "" or what went wrong; our own
 ## car is for the caller to move.
 func change_track(to: Dictionary) -> String:
 	var why := cant_change_track()
+	if why == "":
+		why = who_cant_race(to)
 	if why != "":
 		return why
 	changing_track = true
@@ -439,6 +463,9 @@ func change_track(to: Dictionary) -> String:
 			p.ready = false
 		p.out = false
 	players[self_id].at = track_no
+	for p in sorted_players(): # (someone who joined while it was being saved)
+		if p.id != self_id and OutdoorRooms.cant_race(to, _abilities.get(p.id, {}), "") != "":
+			_turn_away(p.id, str(p.name))
 	connection.send_control({"t": "track", "n": room_track_no})
 	_publish_roster()
 	return ""
@@ -756,7 +783,27 @@ func leave_out_not_ready() -> void:
 func remove_player(id: String) -> void:
 	if not is_host() or id == self_id:
 		return
-	connection.send_control({"t": "removed"}, id)
+	_drop(id, {"t": "removed"})
+
+
+## Something for the room's page, for a while.
+func say(text: String) -> void:
+	message = text
+	changed.emit()
+	await get_tree().create_timer(20.0).timeout
+	if message == text:
+		message = ""
+		changed.emit()
+
+
+## Host: someone who can't race on the room's track.
+func _turn_away(id: String, called: String) -> void:
+	say("%s couldn't join: outdoor tracks need the latest version of the game." % called)
+	_drop(id, {"t": "removed", "why": "This room is on %s, an outdoor track. Outdoor tracks need the latest version of the RC Track Designer game." % str(track.get("name", ""))})
+
+
+func _drop(id: String, last_words: Dictionary) -> void:
+	connection.send_control(last_words, id)
 	await get_tree().create_timer(0.3).timeout # (time for that to arrive)
 	connection.drop(id)
 
@@ -1118,6 +1165,7 @@ func remote_cars() -> Array:
 			var last: Dictionary = list[list.size() - 1]
 			var ahead := clampf((render_at - float(last.at)) / 1000.0, 0.0, 0.25)
 			pose = last.duplicate()
+			pose["from"] = Vector2(last.x, last.y) # (its height is the one it had there)
 			pose.x = last.x + last.vx * ahead
 			pose.y = last.y + last.vy * ahead
 			pose.heading = last.heading + last.yawRate * ahead

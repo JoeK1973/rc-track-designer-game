@@ -645,7 +645,7 @@ func _fill_list() -> void:
 	var text := ""
 	if prefs.source == "local":
 		_shown = local_tracks
-		text = "Real outdoor circuits that come with the game. They can't be raced online yet." if host_mode else "Real outdoor circuits that come with the game."
+		text = "Real outdoor circuits that come with the game. Only drivers with the game can join: the website doesn't have them." if host_mode else "Real outdoor circuits that come with the game."
 	elif prefs.source == "layouts":
 		var all = _layouts[_layouts_key()]
 		var q := _search.text.strip_edges().to_lower()
@@ -663,7 +663,7 @@ func _fill_list() -> void:
 		else:
 			text = "Nobody has shared a layout yet." if _layouts_public else "None yet: pick Snetterton, Colchester or Mendip under Outdoor tracks, then press Make a layout."
 		if host_mode:
-			text += "   They can't be raced online yet."
+			text += "   Only drivers with the game can join."
 	elif prefs.source == "files":
 		_shown = designs
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
