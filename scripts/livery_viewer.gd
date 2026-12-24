@@ -179,7 +179,9 @@ func _build_panel() -> void:
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.custom_minimum_size = Vector2(0, 290)
 	_list.add_theme_font_size_override("font_size", 22)
-	_list.item_selected.connect(func(i: int) -> void: _show(_ids[i]))
+	_list.item_selected.connect(func(i: int) -> void:
+		if _ids[i] != "": # (a heading)
+			_show(_ids[i]))
 	col.add_child(_list)
 
 	_use = UiStyle.primary(Button.new(), "steering-wheel")
@@ -245,8 +247,11 @@ func _refresh_list() -> void:
 	var keep := _shown
 	_list.clear()
 	_ids.clear()
-	for id in Liveries.STOCK:
-		_add_item(id, Liveries.STOCK_NAMES[id])
+	for part: Array in Liveries.stock_for(car):
+		if part[0] != "":
+			_add_heading(part[0])
+		for id: String in part[1]:
+			_add_item(id, part[1][id])
 	_add_item(TEMPLATE_ID, "Template guide (what goes where)")
 	var custom := _customs()
 	for c in custom:
@@ -263,6 +268,13 @@ func _customs() -> Array:
 	return Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car))
 
 
+func _add_heading(text: String) -> void:
+	var i := _list.add_item(text.to_upper(), null, false)
+	_list.set_item_disabled(i, true)
+	_list.set_item_custom_fg_color(i, UiStyle.DIM)
+	_ids.append("")
+
+
 func _add_item(id: String, text: String) -> void:
 	var tag := "  (your car)" if id == current else ""
 	_list.add_item(text + tag)
@@ -276,8 +288,9 @@ func _folder_state(custom: Array) -> String:
 func _select(id: String) -> void:
 	var i := _ids.find(id)
 	if i < 0:
-		i = 0
+		i = _ids.find("blaze")
 	_list.select(i)
+	_list.ensure_current_is_visible()
 	_show(_ids[i])
 
 

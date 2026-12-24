@@ -15,7 +15,8 @@ What they make:
   and the website's (`public/models/`).
 - `assets/models/mtc_car_hi.glb` and `mtc_chassis.glb`: your own car on a monitor
   at High and Ultra, and the Livery Viewer.
-- `assets/textures/livery/mtc_<livery>.jpg`, and the painting template in
+- `assets/textures/livery/mtc_<livery>.jpg` (the MTC has 20, listed in
+  `scripts/liveries.gd`; the website has them too), and the painting template in
   `assets/livery_template/mtc/` (its `.psd` files are gzipped).
 
 The nodes `WheelFR/FL/RR/RL` mark the axles, which must match

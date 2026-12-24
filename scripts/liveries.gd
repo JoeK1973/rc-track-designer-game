@@ -1,4 +1,4 @@
-## Car liveries: the stock five and the player's own designs.
+## Car liveries: the stock five, the MTC's extra ones and the player's own designs.
 ##
 ## Custom liveries are PNG or JPG images in Documents/RC Track Sim/Liveries,
 ## painted over the template (res://assets/livery_template/, copied into that
@@ -15,6 +15,14 @@ extends RefCounted
 const STOCK := ["blaze", "venom", "scarlet", "sunburst", "silver"]
 const STOCK_NAMES := {"blaze": "Blue blaze", "venom": "Venom green", "scarlet": "Scarlet",
 	"sunburst": "Sunburst", "silver": "Silver"}
+## The MTC's own: the stock five by their colours, more colours, and the paint jobs
+## (assets/textures/livery/mtc_<id>.jpg). Add new ones to LIVERY_IDS in
+## online_race.gd, LIVERY_BASES in car_visual.gd and the website's carModel.ts.
+const MTC_COLOURS := {"blaze": "Blue", "sky": "Sky blue", "teal": "Teal", "venom": "Green", "lime": "Lime",
+	"sunburst": "Yellow", "orange": "Orange", "scarlet": "Red", "pink": "Pink", "purple": "Purple",
+	"silver": "Silver", "white": "White"}
+const MTC_PAINT_JOBS := {"riptide": "Riptide", "magma": "Magma", "venom_pro": "Venom", "nebula": "Nebula",
+	"tiki": "Tiki", "glacier": "Glacier", "sunset": "Sunset", "midas": "Midas"}
 const CUSTOM := "custom:"
 const TEMPLATE_DIR := "res://assets/livery_template/"
 const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted example.psd", "Painted example.png",
@@ -53,6 +61,16 @@ static func folder() -> String:
 	return dir
 
 
+## True if it comes with the game, for one of the cars or all of them.
+static func is_stock(id: String) -> bool:
+	return id in STOCK or MTC_COLOURS.has(id) or MTC_PAINT_JOBS.has(id)
+
+
+## The ones that come with the game for a car: [[heading or "", {id: name}]].
+static func stock_for(car: String) -> Array:
+	return [["Colours", MTC_COLOURS], ["Paint jobs", MTC_PAINT_JOBS]] if car == "mtc" else [["", STOCK_NAMES]]
+
+
 static func is_custom(id: String) -> bool:
 	return id.begins_with(CUSTOM)
 
@@ -67,7 +85,9 @@ static func car_for(id: String) -> String:
 
 ## True if a car can wear this livery.
 static func fits(id: String, car: String) -> bool:
-	return id in STOCK or (is_custom(id) and car_for(id) == car)
+	if is_custom(id):
+		return car_for(id) == car
+	return id in STOCK or (car == "mtc" and is_stock(id))
 
 
 ## Where one of the cars' designs go (made if missing).

@@ -18,7 +18,12 @@ const LAYER := 1 << 19
 ## Base colours of the website's liveries (carModel.ts LIVERIES), used when a
 ## livery's baked texture is missing.
 const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "silver": Color("#c3c8ce"),
-	"scarlet": Color("#d91f26"), "sunburst": Color("#ffcc12")}
+	"scarlet": Color("#d91f26"), "sunburst": Color("#ffcc12"),
+	# The MTC's own (Liveries.MTC_COLOURS and MTC_PAINT_JOBS).
+	"orange": Color("#ff6a00"), "lime": Color("#9be000"), "teal": Color("#00a596"), "sky": Color("#12a5ea"),
+	"purple": Color("#6a22c9"), "pink": Color("#ff2f92"), "white": Color("#f1f3f5"),
+	"riptide": Color("#0a2c9c"), "magma": Color("#e02a10"), "venom_pro": Color("#e2f500"), "nebula": Color("#ff45b4"),
+	"tiki": Color("#ff7f11"), "glacier": Color("#00a79a"), "sunset": Color("#ff3f7a"), "midas": Color("#d39a26")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -494,10 +499,10 @@ func asked_livery() -> String:
 
 ## Positive Ackermann: the inside wheel turns more than the outside one (25°
 ## and 18° at full lock). front_pivots[0] is the right wheel, [1] the left.
-## One of the website's liveries: blaze, venom, silver, scarlet, sunburst.
+## One of the stock liveries, or the player's own; blaze if it isn't for this car.
 func set_livery(id: String) -> void:
 	_asked = id
-	livery = id if LIVERY_BASES.has(id) or Liveries.is_custom(id) else "blaze"
+	livery = id if (LIVERY_BASES.has(id) and Liveries.fits(id, car)) or Liveries.is_custom(id) else "blaze"
 	if _body_material == null:
 		return
 	if Liveries.is_custom(livery):

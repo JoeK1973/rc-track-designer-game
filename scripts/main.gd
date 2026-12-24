@@ -3649,7 +3649,7 @@ func _join_room(raw: String) -> void:
 func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> void:
 	online = OnlineRace.new()
 	# Other players see a custom livery as the stock blue one (for now).
-	online.livery = _my_livery() if _my_livery() in Liveries.STOCK else "blaze"
+	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
 	add_child(online)
 	online.setup(conn, client.uid, my_name, _room_track(track))
 	online.race_start.connect(_on_race_start)
@@ -3709,7 +3709,7 @@ func _change_room_track(cfg: Dictionary) -> void:
 ## The room we're in is on this track now.
 func _move_room(track: Dictionary) -> void:
 	online.track = _room_track(track)
-	online.livery = _my_livery() if _my_livery() in Liveries.STOCK else "blaze"
+	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
 	_end_recording()
 	last_replay = {}
 	race.active = false

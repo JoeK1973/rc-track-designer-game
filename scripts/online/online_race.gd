@@ -42,7 +42,10 @@ signal track_changed(room_track: Dictionary)
 
 ## The car byte: older versions know only the frontie, and draw the rest as touring cars.
 const CAR_IDS := ["tc", "fwd", "mtc"]
-const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst"]
+## (After the first five, the MTC's: older versions show those blue. Only ever add to
+## the end, the same as LIVERIES in the website's carModel.ts.)
+const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange", "lime", "teal", "sky", "purple", "pink", "white",
+	"riptide", "magma", "venom_pro", "nebula", "tiki", "glacier", "sunset", "midas"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 ## Remote cars are drawn this far in the past, so there's a packet either side.
 const INTERPOLATION_DELAY_MS := 100.0

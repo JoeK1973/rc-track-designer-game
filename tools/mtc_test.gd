@@ -4,6 +4,7 @@ extends SceneTree
 
 const Assets = preload("res://scripts/assets.gd")
 const Liveries = preload("res://scripts/liveries.gd")
+const OnlineRace = preload("res://scripts/online/online_race.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
@@ -97,9 +98,16 @@ func _run() -> void:
 		for mi: MeshInstance3D in Assets.meshes(car.spinners[0]):
 			tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
 		_check(absf(tyre.size.y / 2.0 - m.wheel) < 0.0005, "which are the right size")
-		for id: String in Liveries.STOCK:
+		for id: String in OnlineRace.LIVERY_IDS:
 			car.set_livery(id)
 			_check(car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("mtc_%s.jpg" % id), "it has %s paint" % id)
+		car.set_livery("midas")
+		car.set_car("fwd")
+		await process_frame
+		_check(car.livery == "blaze", "the frontie can't wear the MTC's own")
+		car.set_car("mtc")
+		await process_frame
+		_check(car.livery == "midas", "which it has back afterwards")
 		car.set_livery("scarlet")
 		car.pose_wheels(0.2, 1.0, [0.0, 0.0, 0.0, 0.0])
 		if hi:
@@ -112,6 +120,11 @@ func _run() -> void:
 		await process_frame
 		_check(car.get_child_count() == count and car.livery == "scarlet", "back to the touring car, with nothing left over")
 	car.set_car("mtc")
+	var listed := []
+	for part: Array in Liveries.stock_for("mtc"):
+		listed.append_array(part[1].keys())
+	_check(listed.size() == OnlineRace.LIVERY_IDS.size() and listed.all(func(id: String) -> bool: return id in OnlineRace.LIVERY_IDS and CarVisual.LIVERY_BASES.has(id)), "all %d on the list go online too" % listed.size())
+	_check(not Liveries.fits("riptide", "tc") and Liveries.fits("riptide", "mtc") and Liveries.is_stock("riptide"), "the paint jobs are the MTC's")
 
 	_check(Liveries.folder().ends_with("mtc_test_liveries"), "(run with -- --liveries-dir=<somewhere>/mtc_test_liveries)")
 	if Liveries.folder().ends_with("mtc_test_liveries"):
