@@ -4194,12 +4194,13 @@ func _progress(c, car_laps: int, started: bool, around := -1) -> float:
 	var i: int = ai_line.nearest(Vector2(c.x, c.y), around)
 	var frac := float((i - ai_cars[0].start_index + n) % n) / n
 	# Right by the line, which side it's on decides: the nearest point can be
-	# just over the line before the car is, or just short of it after.
+	# just over the line before the car is, or just short of it after. (Only at
+	# a lap's ends: another lane can run right beside the line, as at Eastbourne.)
 	var side := _line_side(c.x, c.y)
 	if absf(side) < 1.0 and _within_line(c.x, c.y):
-		if side >= 0.0 and frac > 0.5:
+		if side >= 0.0 and frac > 0.9:
 			frac = 0.0
-		elif side < 0.0 and frac < 0.5:
+		elif side < 0.0 and frac < 0.1:
 			frac = 1.0 - 0.5 / n
 	if not started and frac > 0.5:
 		frac -= 1.0
