@@ -239,7 +239,7 @@ func _format(f: Dictionary, v) -> String:
 			if _same(o.value, v):
 				return str(o.label)
 		return str(v)
-	if f.key == "trackWidth": # (kept as the touring car's: the MTC is this much narrower)
+	if f.key == "trackWidth": # (kept as the touring car's: the MTC is this much narrower, the F1 car wider)
 		v = float(v) - float(CarSetup.CARS[CarPhysics.car_of(cls)].narrower)
 	return String.num(float(v), _decimals(float(f.get("step", 1.0))))
 
@@ -309,9 +309,11 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; only the MTC has a choice of motor). Keep the same as hasField on the website.
+## ones: no rear diff or spool; the F1 car: no front diff; only the MTC has a choice of motor). Keep the same as hasField on the website.
 func _has(f: Dictionary) -> bool:
 	if f.get("fourWheel", false) and cls in CarSetup.FRONT_DRIVE:
+		return false
+	if f.get("frontDiff", false) and cls in CarSetup.REAR_DRIVE:
 		return false
 	return f.get("onlyClass", cls) == cls and f.get("onlyMotor", setup.motor) == setup.motor
 
@@ -371,6 +373,8 @@ func _refresh_info() -> void:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
+				if cls in CarSetup.REAR_DRIVE and fix.to_lower().contains("front diff"):
+					continue
 				if cls in CarSetup.FRONT_DRIVE:
 					if fix.contains("rear diff"):
 						continue

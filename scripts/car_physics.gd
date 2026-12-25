@@ -39,10 +39,12 @@ const SPEED_CLASSES := {
 	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
 	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.1:1).
 	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.5, "drive": 10.0, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
+	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
+	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.62, "drive": 10.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
 }
 
 
-## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie) or "mtc".
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc" or "f1".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
 
@@ -50,9 +52,10 @@ static func car_of(speed_class: String) -> String:
 ## Where the tyres touch, for the marks and dust, in the car's own frame (nose
 ## along +x, right +z): rear right, rear left, front right, front left.
 static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
-	var front := s.a if car == "mtc" else CAR_A + s.shift
-	var rear := -s.b if car == "mtc" else -CAR_B + s.shift
-	var half := s.tf / 2.0 if car == "mtc" else 0.082
+	var own := car in ["mtc", "f1"]
+	var front := s.a if own else CAR_A + s.shift
+	var rear := -s.b if own else -CAR_B + s.shift
+	var half := s.tf / 2.0 if own else 0.082
 	return [Vector3(rear, 0.0, half), Vector3(rear, 0.0, -half), Vector3(front, 0.0, half), Vector3(front, 0.0, -half)]
 
 
@@ -532,6 +535,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var terrain = colliders.terrain if colliders != null else null
 	var cls: Dictionary = SPEED_CLASSES[speed_class]
 	var fwd: bool = cls.get("fwd", false)
+	var rwd: bool = cls.get("rwd", false)
 	s = s.of(cls.get("car", "tc"))
 	var feel := s.feel
 	car.feel = feel
@@ -714,11 +718,11 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			brake_force = brake * s.brakeDecel * m
 		elif throttle == 0.0:
 			brake_force = s.dragDecel * m # ESC drag brake
-	brake_force = minf(brake_force, 0.98 * (front.peak + (0.0 if fwd else rear.peak)))
+	brake_force = minf(brake_force, 0.98 * ((0.0 if rwd else front.peak) + (0.0 if fwd else rear.peak)))
 	var brake_sign := _sign(u)
 	# Brakes on all four wheels, shared by axle load (the motor does the
-	# braking, so a front-wheel drive car's are on the front only).
-	var brake_front := brake_force * (1.0 if fwd else clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0))
+	# braking, so a front-wheel drive car's are on the front only, a rear-wheel drive one's on the back).
+	var brake_front := brake_force * (1.0 if fwd else (0.0 if rwd else clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0)))
 	var brake_rear := brake_force - brake_front
 	var rolling := ((feel.rolling + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
 	var long_front := drive_front - brake_front * brake_sign - rolling / 2.0

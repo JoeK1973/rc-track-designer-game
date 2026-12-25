@@ -26,7 +26,7 @@ const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
-const CLASSES := ["beginner", "club", "modified", "frontie", "mtc"]
+const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1"]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
@@ -271,11 +271,12 @@ func _build_steps() -> void:
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
 	col = cls.get_meta("body")
+	col.add_theme_constant_override("separation", 4)
 	for c in CLASSES:
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
 		var label: String = str(info.label).get_slice(" (", 0)
 		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		b.custom_minimum_size.y = 48 # (all five have to fit the menu)
+		b.custom_minimum_size.y = 42 # (all six have to fit the menu)
 		var motor := "%dkV" % int(info.kv)
 		if info.get("fwd", false): # (with two motors to choose from, there's only room for the FWD beside the name)
 			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
@@ -283,6 +284,8 @@ func _build_steps() -> void:
 				label += " FWD"
 			else:
 				motor += " FWD"
+		elif info.get("rwd", false):
+			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
 		_two_lines(b, label, ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, roundi(float(info.maxSpeed) * 3.6)])
 		col.add_child(b)
 		_class_buttons[c] = b
@@ -363,7 +366,7 @@ func _choice(text: String, icon_name: String, on_press: Callable) -> Button:
 ## A bold name over a small orange line, inside a _choice() with no text.
 func _two_lines(b: Button, title: String, sub: String) -> void:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", -4)
+	box.add_theme_constant_override("separation", -7)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = 12
 	box.offset_right = -12
@@ -373,13 +376,13 @@ func _two_lines(b: Button, title: String, sub: String) -> void:
 	var t := Label.new()
 	t.text = title
 	t.add_theme_font_override("font", UiStyle.FONT_BOLD)
-	t.add_theme_font_size_override("font_size", 20)
+	t.add_theme_font_size_override("font_size", 18)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(t)
 	var l := Label.new()
 	l.text = sub
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # (never out of the button)
-	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)

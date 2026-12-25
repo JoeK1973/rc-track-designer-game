@@ -276,6 +276,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
 	"frontie_livery": "blaze", # and the same for the front-wheel drive car, which has a different layout
 	"mtc_livery": "blaze", # and the MTC's
+	"f1_livery": "speckle", # and the F1 car's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -562,7 +563,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc"]:
+		for car_id: String in ["fwd", "mtc", "f1"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1369,8 +1370,8 @@ func _place_vr_panel() -> void:
 
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
-## The livery of the car you're driving: each of the three has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery"}
+## The livery of the car you're driving: each of them has its own.
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery"}
 
 
 func _my_livery() -> String:
@@ -1484,7 +1485,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -4354,7 +4355,7 @@ func _shift_wheels(cls: String) -> void:
 		marks.wheels = wheels
 	if dust != null and is_instance_valid(dust):
 		dust.wheels = wheels
-		dust.front_drive = which != "tc"
+		dust.front_drive = which in ["fwd", "mtc"]
 
 
 ## The session's cars as drawn: yours, the computer's and other people's.

@@ -260,6 +260,7 @@
           "label": "Front axle",
           "axle": false,
           "fourWheel": true,
+          "frontDiff": true,
           "options": [
             {
               "value": "gearDiff",
@@ -280,6 +281,7 @@
           "label": "Front diff oil",
           "unit": "cSt",
           "axle": false,
+          "frontDiff": true,
           "options": [
             {
               "value": 1000,

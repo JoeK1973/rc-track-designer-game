@@ -37,6 +37,12 @@ for (let i = 1; i <= 6000; i += 1) {
   stepCar(car4, { throttle: s % 2.5 < 1.6 ? 1 : 0, brake: s % 5 > 4.6 ? 0.5 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) }, "mtc", DT, track.segments, track.circles, undefined, track.bumps);
   if (i % 500 === 0) out.push(["step4", i, car4.x, car4.y, car4.heading, car4.vx, car4.vy, car4.yawRate, car4.roll, car4.pitch]);
 }
+const car6 = createCarState(track.start.x, track.start.y, track.start.heading);
+for (let i = 1; i <= 6000; i += 1) {
+  const s = i * DT;
+  stepCar(car6, { throttle: s % 2.5 < 1.6 ? 1 : 0, brake: s % 5 > 4.6 ? 0.5 : 0, steer: Math.sin(s * 1.3) * (s > 1.5 ? 1 : 0.2) }, "f1", DT, track.segments, track.circles, undefined, track.bumps);
+  if (i % 500 === 0) out.push(["step6", i, car6.x, car6.y, car6.heading, car6.vx, car6.vy, car6.yawRate, car6.roll, car6.pitch]);
+}
 for (const [motor, motorTiming] of [["17.5T", 40], ["21.5T", 55]]) {
   const derived5 = deriveSetup({ ...DEFAULT_SETUP, motor, motorTiming });
   const car5 = createCarState(track.start.x, track.start.y, track.start.heading);
