@@ -293,6 +293,7 @@ func built() -> TrackGeometry.Built:
 	b.release_back = float(meta.get("release_back", -1.0))
 	b.grid_marks = meta.get("grid", [])
 	b.grid_ahead = bool(meta.get("grid_ahead", false))
+	b.grid_behind = meta.has("grid_ahead") and not b.grid_ahead
 	return b
 
 

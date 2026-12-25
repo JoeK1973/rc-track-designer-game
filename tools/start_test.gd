@@ -25,6 +25,7 @@ const STARTS := {
 	"stafford": [10, 7, 13.95],
 	"eastbourne": [10, false, 3.47],
 	"ulster": [8, false, 0.0],
+	"bedworth": [10, false, 3.43],
 }
 
 var failed := 0

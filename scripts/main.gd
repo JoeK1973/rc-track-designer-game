@@ -3956,7 +3956,7 @@ static func _repeat(value: bool, count: int) -> Array:
 ## completes lap 1) or still has to reach it: near the line by which side
 ## it's on, further off by which half of the lap it's in.
 func _is_past_line(pose: Dictionary) -> bool:
-	if not built.has_start_line:
+	if not built.has_start_line or built.grid_behind:
 		return false
 	if built.grid_ahead:
 		return true
