@@ -33,8 +33,9 @@ func _ready() -> void:
 	tracks.add_theme_constant_override("v_separation", 14)
 	add_child(tracks)
 	var all := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return OutdoorLayout.track_of(t) != "")
-	tracks.columns = maxi(3, all.size())
-	var wide := 246.0 if all.size() <= 3 else (766.0 - 14.0 * (all.size() - 1)) / all.size()
+	# In rows of up to four, so that the names can be read.
+	tracks.columns = clampi(all.size(), 3, 4)
+	var wide := 246.0 if tracks.columns == 3 else 181.0
 	var titles: Array = []
 	for t in all:
 		var name := OutdoorLayout.track_of(t)
@@ -45,10 +46,10 @@ func _ready() -> void:
 		var what := "Move the %s" % OutdoorLayout.piece(name, 2)
 		if title.contains(": "): # ("Mendip Raceway: Standard" is too long for a tile)
 			what = "%s layout" % title.get_slice(": ", 1)
-			title = title.get_slice(" ", 0)
+			title = title.get_slice(" ", 0).trim_suffix(":")
 		title = title.trim_suffix(" Racing Centre")
 		var b := UiStyle.tile(tracks, title, what, "road",
-			"res://assets/layouts/%s.png" % name, func() -> void: request.emit("edit", {"track": t, "mine": false}), Vector2(wide, 180))
+			"res://assets/layouts/%s.png" % name, func() -> void: request.emit("edit", {"track": t, "mine": false}), Vector2(wide, 180 if all.size() <= 4 else 128))
 		b.name = name if own else "%s %s" % [name, t.layout.name]
 		titles.append(b.get_meta("title"))
 	var smallest: int = titles.map(func(l: Label) -> int: return l.get_theme_font_size("font_size")).min()

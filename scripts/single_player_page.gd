@@ -585,6 +585,17 @@ func show_layout(id: String) -> void:
 	_set_pref("source", "layouts")
 
 
+## Somebody's shared layout, picked and ready to race (from the Public Layouts page, which has them all).
+func show_public_layout(layouts: Array, id: String) -> void:
+	_layouts_public = true
+	_layouts.public = _as_tracks(layouts)
+	_layouts_error = ""
+	_browsing = false
+	_search.text = ""
+	_pick_layout = id
+	_set_pref("source", "layouts")
+
+
 ## Layouts as tracks to list and drive.
 static func _as_tracks(layouts: Array) -> Array:
 	var bases := {}
@@ -661,7 +672,7 @@ func _fill_list() -> void:
 		elif all != null and not all.is_empty():
 			text = "%d layout%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
 		else:
-			text = "Nobody has shared a layout yet." if _layouts_public else "None yet: pick Snetterton, Colchester or Mendip under Outdoor tracks, then press Make a layout."
+			text = "Nobody has shared a layout yet." if _layouts_public else "None yet: under Outdoor tracks, pick one that offers Make a layout, such as Colchester."
 		if host_mode:
 			text += "   Only drivers with the game can join."
 	elif prefs.source == "files":

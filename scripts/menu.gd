@@ -10,6 +10,7 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
 const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
 const LayoutsPage = preload("res://scripts/layouts_page.gd")
+const PublicLayoutsPage = preload("res://scripts/public_layouts_page.gd")
 const MultiplayerPage = preload("res://scripts/multiplayer_page.gd")
 const EventPage = preload("res://scripts/event_page.gd")
 const ResultsPage = preload("res://scripts/results_page.gd")
@@ -84,6 +85,8 @@ var _liveries_button: Button
 var _designer_sub: Label
 var _layouts_button: Button
 var _layouts: LayoutsPage
+var _public_layouts: PublicLayoutsPage
+var _public_button: Button
 var _home_tiles: Array = []
 var _home_buttons: Array = []
 var _account_dot: Panel
@@ -177,6 +180,9 @@ func _ready() -> void:
 	_layouts = LayoutsPage.new()
 	_layouts.request.connect(_on_layouts_request)
 	_add_page(stack, "layouts", _layouts)
+	_public_layouts = PublicLayoutsPage.new()
+	_public_layouts.request.connect(_on_public_layouts_request)
+	_add_page(stack, "public_layouts", _public_layouts)
 	_multi = MultiplayerPage.new()
 	_multi.request.connect(_on_multi_request)
 	_add_page(stack, "multi", _multi)
@@ -275,6 +281,8 @@ func _show_page(page_name: String) -> void:
 	_update_panel_style()
 	if page_name == "layouts":
 		_layouts.refresh()
+	if page_name == "public_layouts":
+		_public_layouts.refresh()
 	if page_name == "wizard" or page_name == "test":
 		# Controller buttons pressed during setup mustn't click a focused button.
 		get_viewport().gui_release_focus()
@@ -366,6 +374,13 @@ func _build_home(p: VBoxContainer) -> void:
 		func() -> void: go("layouts"))
 	_home_tiles = tiles.get_children()
 	_gap(p, 20)
+	# The layouts players have shared: in VR as well, so it isn't a tile.
+	_public_button = _button("PUBLIC LAYOUTS  ·  race outdoor layouts made by other players", func() -> void: go("public_layouts"), p)
+	_public_button.icon = UiStyle.icon("users")
+	_public_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_public_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_public_button.add_theme_font_override("font", FONT_BOLD)
+	_gap(p, 14)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 19)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -446,6 +461,7 @@ func _fit_home(in_vr: bool) -> void:
 	_pages.home.offset_right = wide
 	for t: Button in _home_tiles:
 		t.custom_minimum_size.x = 246 if in_vr else 232
+	_public_button.custom_minimum_size = Vector2(776 if in_vr else 985, 54)
 	for b: Button in _home_buttons:
 		b.custom_minimum_size.x = 142 if in_vr else 181
 
@@ -458,12 +474,30 @@ func _on_layouts_request(what: String, arg) -> void:
 			action.emit("layout", arg.merged({"from_page": true}))
 		"deleted":
 			_single.layouts_changed()
+			_public_layouts.layouts_changed()
+
+
+func _on_public_layouts_request(what: String, arg) -> void:
+	match what:
+		"back":
+			back()
+		"sign_in":
+			go("signin")
+		"race": # chosen in Single player, to pick the session and the car
+			_single.host_mode = false
+			_single.changing = false
+			_single.meeting = false
+			_single.show_public_layout(arg.layouts, arg.id)
+			go("single")
+		"edit":
+			action.emit("layout", arg.merged({"from_page": true}))
 
 
 ## A layout was saved.
 func layouts_changed() -> void:
 	_single.layouts_changed()
 	_layouts.layouts_changed()
+	_public_layouts.layouts_changed()
 
 
 func _gap(p: Control, height: int) -> void:
@@ -497,6 +531,8 @@ func refresh_account() -> void:
 	_single.client = client
 	_layouts.client = client
 	_layouts.clear_online()
+	_public_layouts.client = client
+	_public_layouts.clear_online()
 	_single.clear_online()
 	_single.refresh()
 	_multi.client = client
@@ -844,6 +880,9 @@ func refresh(s: Dictionary) -> void:
 	_designer_sub.text = "Desktop only" if s.in_vr else "Build your club's layout"
 	_designer_button.get_meta("update").call()
 	_fit_home(s.in_vr)
+	if _public_layouts.can_copy == bool(s.in_vr):
+		_public_layouts.can_copy = not s.in_vr
+		_public_layouts.refresh()
 	_update_panel_style()
 	_options.refresh(s)
 	if s.has("setups"):

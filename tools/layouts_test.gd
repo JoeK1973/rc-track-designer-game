@@ -12,6 +12,7 @@ const StartSpots = preload("res://scripts/start_spots.gd")
 const LayoutEditor = preload("res://scripts/layout_editor.gd")
 const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
 const LayoutsPage = preload("res://scripts/layouts_page.gd")
+const PublicLayoutsPage = preload("res://scripts/public_layouts_page.gd")
 const FirebaseClient = preload("res://scripts/firebase_client.gd")
 const Ghost = preload("res://scripts/ghost.gd")
 const Ai = preload("res://scripts/ai_driver.gd")
@@ -63,6 +64,7 @@ func _run() -> void:
 	await _saving()
 	await _browser()
 	await _page()
+	await _public_page()
 	for id in made:
 		LayoutStore.remove(id)
 	print("%d failures" % failures)
@@ -433,6 +435,69 @@ func _page() -> void:
 	while ed.checking():
 		await process_frame
 	ed.queue_free()
+	acc.queue_free()
+
+
+## The main menu's Public Layouts page.
+func _public_page() -> void:
+	var acc := Account.new()
+	root.add_child(acc)
+	for i in 15:
+		var on: String = ["cmcc", "ulster", "snetterton"][i % 3]
+		acc.shared.append(OutdoorLayout.clean({"id": "p%d" % i, "name": "Layout %d" % i, "track": on, "barriers": OutdoorLayout.standard(on), "owner": "Alex" if i < 9 else "Priya", "public": true}))
+	var page := PublicLayoutsPage.new()
+	page.client = acc
+	root.add_child(page)
+	var asked := []
+	page.request.connect(func(what: String, arg) -> void: asked.append([what, arg]))
+	page.refresh()
+	page.refresh() # (while it's loading)
+	for i in 4:
+		await process_frame
+	page.refresh()
+	check("shared layouts are asked for once", acc.asked == ["public"], acc.asked)
+	check("a card each, some at a time", page._grid.get_child_count() == 12 and page._more.visible, page._grid.get_child_count())
+	page._more.pressed.emit()
+	check("then the rest", page._grid.get_child_count() == 15 and not page._more.visible)
+	check("only tracks with some are offered", page._tracks.item_count == 4 and page._tracks.get_item_text(0) == "All tracks (15)")
+	for i in page._tracks.item_count:
+		if page._tracks.get_item_metadata(i) == "ulster":
+			page._tracks.select(i)
+			page._tracks.item_selected.emit(i)
+	check("one track's", page._grid.get_children().map(func(c) -> String: return c.get_meta("id")) == ["p1", "p4", "p7", "p10", "p13"])
+	page._search.text = "priya"
+	page._search.text_changed.emit("priya")
+	check("and by who made it", page._grid.get_children().map(func(c) -> String: return c.get_meta("id")) == ["p10", "p13"])
+	var buttons := page._grid.get_child(0).find_children("*", "Button", true, false)
+	(buttons[0] as Button).pressed.emit()
+	check("race it", asked[-1][0] == "race" and asked[-1][1].id == "p10")
+	var single := SinglePlayerPage.new()
+	single.client = acc
+	single.local_tracks = TrackLoader.outdoor_tracks()
+	root.add_child(single)
+	await process_frame
+	single.show_public_layout(asked[-1][1].layouts, asked[-1][1].id)
+	for i in 4:
+		await process_frame
+	var picked = single._selected_track()
+	check("it's picked in Single player, ready to start", picked != null and picked.layout.id == "p10" and not single._start.disabled and single._steps.visible)
+	check("without asking for them again", acc.asked == ["public"], acc.asked)
+	single.queue_free()
+	(buttons[1] as Button).pressed.emit()
+	check("copy it", asked[-1][0] == "edit" and asked[-1][1].track.layout.id == "p10" and not asked[-1][1].mine)
+	page.can_copy = false
+	page.refresh()
+	check("no copying in VR", page._grid.get_child(0).find_children("*", "Button", true, false).size() == 1)
+	acc.uid = ""
+	page.clear_online()
+	check("signed out: none, and a way to sign in", page._grid.get_child_count() == 0 and page._sign_in.visible and page._status.text.begins_with("Sign in"))
+	acc.uid = "me"
+	acc.shared = []
+	page.clear_online()
+	for i in 4:
+		await process_frame
+	check("nobody's shared one", page._status.text.begins_with("Nobody") and page._grid.get_child_count() == 0)
+	page.queue_free()
 	acc.queue_free()
 
 
