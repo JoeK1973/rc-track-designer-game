@@ -60,6 +60,8 @@ class Built:
 	var grid_marks: Array = []
 	## That grid is past the start line, too far round for the side of the line to tell.
 	var grid_ahead := false
+	## Or it's before the line, though on its far side as the crow flies.
+	var grid_behind := false
 	## The wall the crash mats are at, and where (CrashMats.spot; {}: no room).
 	var mats_side := ""
 	var mats := {}
