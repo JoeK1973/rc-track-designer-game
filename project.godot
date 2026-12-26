@@ -28,6 +28,7 @@ general/text_to_speech=true
 window/size/viewport_width=1600
 window/size/viewport_height=900
 window/size/enable_toggle_fullscreen_shortcut=false
+window/dpi/allow_hidpi.macos=false
 
 [physics]
 

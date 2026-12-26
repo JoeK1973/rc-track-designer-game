@@ -125,10 +125,18 @@ jobs:
             else wait $pid && echo "$name: closed properly" || echo "$name: EXIT $?"; fi
             tail -25 "shots/$name.log"
           }
-          ( sleep 60; screencapture -x shots/menu.png ) &
-          run menu 200 --quit-in=80
-          run hall 400 "--screenshot=$PWD/shots/hall.png" --drive=3 --camera=chase
-          for t in carlisle bedworth ashby; do
+          # The first start builds shaders, so the menu's picture is from the second.
+          run first 200 --quit-in=5
+          ( for i in 1 2 3; do sleep 15; screencapture -x "shots/menu$i.png"; done ) &
+          run menu 200 --quit-in=45
+          user="$HOME/Library/Application Support/Godot/app_userdata/$APP"
+          ls "$user"
+          run hall 300 "--screenshot=$PWD/shots/hall.png" --drive=3 --camera=chase
+          echo '{"quality":"high","upscaling":"off","welcome":2}' > "$user/settings.json"
+          run high 300 "--track=res://tracks/carlisle/track.json" "--screenshot=$PWD/shots/high.png" --drive=2 --camera=rostrum
+          ( for i in 1 2; do sleep 15; screencapture -x "shots/home$i.png"; done ) &
+          run home 200 --quit-in=30
+          for t in bedworth ashby; do
             run "$t" 500 "--track=res://tracks/$t/track.json" "--screenshot=$PWD/shots/$t.png" --drive=3 --camera=chase
           done
           ls -l shots
