@@ -15,7 +15,13 @@ the repo.
 3. `shell/paint.py <detailed.glb> <folder> [liveries|template]` paints the stock liveries and
    the template (its `.psd` files are gzipped for the game).
 4. `build_f1_chassis.py` (Blender) builds the chassis with the MTC builder's parts:
-   `blender -b --factory-startup -P build_f1_chassis.py -- <chassis.glb>`.
+   `blender -b --factory-startup -P build_f1_chassis.py -- <chassis.glb>`. It works as a real
+   one does, in our own design: kingpins with a spring under each hub, two threaded links a side;
+   a pod on a ball and two side links, a centre spring ahead of the ball (so squat squeezes it),
+   a side spring each side level with it, one centre tube and two side tubes. `Pod` (the motor and
+   the back axle) turns about that ball as the back wheels move (`pose_wheels`).
+   Joe's rules (26 Dec 2026): a battery's terminals are both at one short end; a brushless motor's
+   leads and sensor plug are at the endbell, the opposite end to its shaft.
 5. `shell/shot.py` takes pictures of the lot.
 
 What they make:

@@ -188,9 +188,17 @@ func _run() -> void:
 		_check(car.livery == "retro", "which it has back afterwards")
 		car.set_livery("scarlet")
 		car.pose_wheels(0.2, 1.0, [0.0, 0.0, 0.0, 0.0])
-		_check(car._chassis.size() == (6 if hi else 0), "its own chassis is there" if hi else "with no chassis under the game's body")
+		_check(car._chassis.size() == (7 if hi else 0), "its own chassis is there" if hi else "with no chassis under the game's body")
 		if hi:
 			_check(absf(car._steer_link.position.z) > 0.003, "whose steering follows the wheels")
+			# (its pod turns about its ball: each end of the axle must stay level with its wheel)
+			var pod := car._pod
+			var ends := [pod.transform.affine_inverse() * car.pivots[2].position, pod.transform.affine_inverse() * car.pivots[3].position]
+			for travel: Array in [[0.0, 0.0, 0.002, 0.002], [0.0, 0.0, -0.001, 0.002]]:
+				car.pose_wheels(0.0, 0.0, travel)
+				var off := maxf(absf((pod.transform * ends[0]).y - car.pivots[2].position.y), absf((pod.transform * ends[1]).y - car.pivots[3].position.y))
+				_check(off < 0.0003, "and whose motor and axle go up and down with the back wheels (%.2f mm out)" % (off * 1000.0))
+			car.pose_wheels(0.0, 0.0, [0.0, 0.0, 0.0, 0.0])
 		car.set_car("tc")
 		car.set_detail(false)
 		await process_frame

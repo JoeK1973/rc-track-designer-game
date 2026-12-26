@@ -60,6 +60,7 @@ var _body: Node3D
 ## wheels' pivots, and its steering link slides as they turn.
 var _chassis: Array[Node3D] = []
 var _steer_link: Node3D
+var _pod: Node3D # the F1's: its motor and back axle, which turn about the ball it hangs on
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
 var _touring := false # the touring car model (touring_car.glb)
@@ -89,6 +90,7 @@ func _rebuild() -> void:
 	_parts.clear()
 	_chassis.clear()
 	_steer_link = null
+	_pod = null
 	front_pivots.clear()
 	pivots.clear()
 	pivot_heights.clear()
@@ -300,6 +302,7 @@ func _fit_chassis(model: Node3D) -> void:
 			n.queue_free()
 	_chassis.clear()
 	_steer_link = null
+	_pod = null
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
@@ -314,7 +317,7 @@ func _fit_chassis(model: Node3D) -> void:
 			_line()
 		return
 	_vertex_colours(chassis_model)
-	for part_name in ["Chassis", "SteerLink", "HubFR", "HubFL", "HubRR", "HubRL"]:
+	for part_name in ["Chassis", "SteerLink", "Pod", "HubFR", "HubFL", "HubRR", "HubRL"]:
 		var part := chassis_model.find_child(part_name, true, false) as Node3D
 		if part == null:
 			continue
@@ -325,6 +328,8 @@ func _fit_chassis(model: Node3D) -> void:
 			part.position = -Vector3(pivots[hub].position.x, pivot_heights[hub], pivots[hub].position.z)
 		elif part_name == "SteerLink":
 			_steer_link = part
+		elif part_name == "Pod":
+			_pod = part
 		# In the body's shadow anyway.
 		for mi in Assets.meshes(part):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -565,5 +570,10 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	front_pivots[1].rotation.y = -(outer if steer > 0.0 else inner)
 	if _steer_link != null:
 		_steer_link.position.z = STEER_ARM * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
+	if _pod != null and pivots.size() == 4:
+		var right := pivots[2].position.y - pivot_heights[2]
+		var left := pivots[3].position.y - pivot_heights[3]
+		_pod.rotation = Vector3((left - right) / absf(pivots[2].position.z - pivots[3].position.z), 0.0,
+				(left + right) / 2.0 / (pivots[2].position.x - _pod.position.x))
 	for spinner in spinners:
 		spinner.rotation.z = -wheel_spin
