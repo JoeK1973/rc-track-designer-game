@@ -105,6 +105,23 @@ func _run() -> void:
 	sheet._step(caster, "", 1)
 	_check(last.s.car == "frontie" and last.s.caster == 5.0 and sheet.setups.club.caster == 7.0 and sheet.setups.beginner.caster == 4.0, "a change is for the class shown")
 
+	# The F1 car's own sheet.
+	sheet.show_class("f1")
+	_check(sheet._rows.centreSpring.visible and sheet._rows.sideSpring.visible and sheet._rows.trackGrip.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.rearDiffOil.visible and not sheet._rows.fdr.visible, "the F1 car has its own settings, not a touring car's")
+	_check(sheet._heads[0][0][0].visible and not sheet._heads[2][0][0].visible and sheet._changed_count() == 0, "without empty headings, at its baseline")
+	sheet._step(fields.sideSpring, "pan", 1)
+	_check(last.s.car == "f1" and last.s.pan.sideSpring == 1.0 and sheet.setups.club.pan.sideSpring == 0.8 and sheet._changed_count() == 1, "which change")
+	sheet._show_help = false
+	sheet._refresh_info()
+	_check(sheet._info.text.contains("Effect of your last change") and not sheet._info.text.contains("(pan)"), "saying what that does")
+	sheet._show_help = true
+	sheet._refresh_info()
+	_check(sheet._info.text.contains("locks up") and not sheet._info.text.contains("anti-roll"), "with advice of its own")
+	sheet._show_help = false
+	sheet.show_class("club")
+	_check(not sheet._rows.centreSpring.visible and not sheet._heads[0][0][0].visible and sheet._heads[2][0][0].visible, "a touring car hasn't got them")
+	sheet.show_class("frontie")
+
 	# Saved ones.
 	_check(_names(sheet) == ["Old one"], "older setups are offered for the frontie, but not with a spool")
 	sheet.show_class("modified")

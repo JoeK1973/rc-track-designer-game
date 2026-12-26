@@ -26,7 +26,7 @@ const FIELDS := [
 		"up": "Slower to speed up, stop and change direction; harder to knock about.", "down": "Livelier everywhere, and easier to knock off line."},
 	{"key": "front_weight", "group": 0, "label": "Weight on the front wheels", "unit": "%", "min": 38.0, "max": 70.0, "step": 0.5, "tc": 50.0, "fwd": 61.0, "mtc": 61.0, "f1": 43.0,
 		"up": "More bite at the front, and a lighter, looser rear.", "down": "More weight on the back: steadier rear, less bite at the front."},
-	{"key": "cg_height", "group": 0, "label": "Height of the weight", "unit": "mm", "min": 12.0, "max": 40.0, "step": 0.25, "tc": 21.75, "fwd": 21.75, "mtc": 21.75, "f1": 21.75,
+	{"key": "cg_height", "group": 0, "label": "Height of the weight", "unit": "mm", "min": 12.0, "max": 40.0, "step": 0.25, "tc": 21.75, "fwd": 21.75, "mtc": 21.75, "f1": 21.25,
 		"up": "Rolls and pitches more, and tips over sooner.", "down": "Flatter and harder to tip over."},
 	{"key": "inertia_yaw", "group": 0, "label": "Turning inertia (yaw)", "unit": "g·m²", "min": 4.0, "max": 30.0, "step": 0.1, "tc": 12.0, "fwd": 12.0, "mtc": 8.5, "f1": 9.5,
 		"up": "Slower to start turning, and slower to stop once it's rotating.", "down": "Darts into a turn and settles quickly."},
@@ -64,10 +64,12 @@ const FIELDS := [
 		"up": "The back stays planted when you lift off.", "down": "The back swings round when you lift off."},
 	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "fwd": 120.0, "mtc": 120.0, "f1": 60.0,
 		"up": "Driving or braking takes more away from the steering.", "down": "It steers nearly as well on the power as off it."},
-	{"key": "pull_rear", "group": 2, "label": "Hold lost to power, rear", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "fwd": 60.0, "mtc": 60.0, "f1": 60.0,
+	{"key": "pull_rear", "group": 2, "label": "Hold lost to power, rear", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "fwd": 60.0, "mtc": 60.0, "f1": 100.0,
 		"up": "Driving or braking makes the back slide more easily.", "down": "The back holds whatever the throttle does."},
 	{"key": "spin_grip", "group": 2, "label": "Grip while wheels spin", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 75.0,
 		"up": "Spinning the wheels costs little cornering grip.", "down": "Spinning the wheels makes that end slide."},
+	{"key": "lock_grip", "group": 2, "label": "Grip while the brakes lock", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 75.0, "cars": ["f1"],
+		"up": "Locked wheels still slow it well.", "down": "Locked wheels slide a long way."},
 	{"key": "tyre_shape", "group": 2, "label": "How suddenly it lets go", "unit": "", "min": 1.05, "max": 1.8, "step": 0.01, "tc": 1.3, "fwd": 1.3, "mtc": 1.3, "f1": 1.3,
 		"up": "Grip falls away more once it slides: snappier.", "down": "Slides gently and progressively."},
 	{"key": "load_loss", "group": 2, "label": "Grip lost to leaning", "unit": "%", "min": 0.0, "max": 90.0, "step": 1.0, "tc": 35.0, "fwd": 35.0, "mtc": 35.0, "f1": 35.0,
@@ -100,10 +102,14 @@ const FIELDS := [
 		"up": "The front settles slowly and firmly.", "down": "The front bounces more."},
 	{"key": "damp_rear", "group": 4, "label": "Rear damping", "unit": "%", "min": 20.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "The back settles slowly and firmly.", "down": "The back bounces more."},
-	{"key": "bar_front", "group": 4, "label": "Front anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
+	{"key": "bar_front", "group": 4, "label": "Front anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["tc", "fwd", "mtc"],
 		"up": "Leans less at the front, and pushes wide more.", "down": "Leans more at the front, with more steering."},
-	{"key": "bar_rear", "group": 4, "label": "Rear anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
+	{"key": "bar_rear", "group": 4, "label": "Rear anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["tc", "fwd", "mtc"],
 		"up": "Leans less at the back, and rotates more.", "down": "Leans more at the back, with more rear hold."},
+	{"key": "side_spring", "group": 4, "label": "Side springs", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["f1"],
+		"up": "The pod leans less against the car: more steering, less rear hold.", "down": "The pod leans more: steadier, with more rear hold."},
+	{"key": "side_damp", "group": 4, "label": "Side dampers", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["f1"],
+		"up": "The car leans over more slowly.", "down": "The car leans over at once."},
 	{"key": "rc_front", "group": 4, "label": "Front roll centre", "unit": "mm", "min": -12.0, "max": 20.0, "step": 0.5, "tc": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0,
 		"up": "Higher: the front leans less and reacts faster.", "down": "Lower: the front leans more."},
 	{"key": "rc_rear", "group": 4, "label": "Rear roll centre", "unit": "mm", "min": -12.0, "max": 20.0, "step": 0.5, "tc": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0,
@@ -139,6 +145,7 @@ class Feel:
 	var share_front := 0.6
 	var share_rear := 0.6
 	var spin := 1.0
+	var lock_grip := 0.75
 	var drive_front := 0.5
 	var brake_front := 0.0
 	var rolling := 0.35
@@ -173,6 +180,7 @@ static func _standard(car: String) -> Feel:
 		f.roll_inertia = 0.0032
 		f.pitch_inertia = 0.0135
 		f.drive_front = 0.0
+		f.share_rear = 1.0 # (its back tyres do all the pushing and stopping)
 	return f
 
 
@@ -229,6 +237,7 @@ static func make(values: Dictionary, car: String) -> Feel:
 			"pull_front": f.share_front = v / 100.0
 			"pull_rear": f.share_rear = v / 100.0
 			"spin_grip": f.spin = v / 75.0
+			"lock_grip": f.lock_grip = v / 100.0
 			"drive_front": f.drive_front = v / 100.0
 			"brake_front": f.brake_front = v / 100.0
 			"rolling": f.rolling = 0.35 * v / 100.0
@@ -288,6 +297,8 @@ static func apply(out, values: Dictionary, car: String) -> void:
 			"damp_rear": out.cWheelR *= part
 			"bar_front": out.kBarF *= part
 			"bar_rear": out.kBarR *= part
+			"side_spring": out.kSide *= part
+			"side_damp": out.cSide *= part
 			"rc_front": out.hrf += v / 1000.0
 			"rc_rear": out.hrr += v / 1000.0
 	var most := _most_damping(out.feel, maxf(out.tf, out.tr) / 2.0, maxf(out.a, out.b))

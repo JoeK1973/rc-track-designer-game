@@ -192,7 +192,7 @@ static func _setup_fields() -> Array:
 static func setup_changes(setup: Dictionary) -> Dictionary:
 	var out := {}
 	for f in _setup_fields():
-		for axle: String in (["front", "rear"] if f.get("axle", false) else [""]):
+		for axle: String in CarSetup.parts(f):
 			var now = setup[axle][f.key] if axle != "" else setup[f.key]
 			var base = CarSetup.DEFAULT_SETUP[axle][f.key] if axle != "" else CarSetup.DEFAULT_SETUP[f.key]
 			if str(now) != str(base) and not ((now is float or now is int) and is_equal_approx(float(now), float(base))):
@@ -204,7 +204,7 @@ static func setup_changes(setup: Dictionary) -> Dictionary:
 static func with_changes(changed: Dictionary) -> Dictionary:
 	var setup := CarSetup.default_setup()
 	for f in _setup_fields():
-		for axle: String in (["front", "rear"] if f.get("axle", false) else [""]):
+		for axle: String in CarSetup.parts(f):
 			var v = changed.get((axle + "." if axle != "" else "") + str(f.key))
 			if v == null:
 				continue
@@ -255,7 +255,7 @@ func report(setup: Dictionary, label: String, version: String, best := 0.0, trac
 	if e.values.is_empty():
 		out.append("- nothing on the sliders")
 	for key: String in e.setup:
-		out.append("- Setup sheet, %s: %s" % [key.replace(".", " "), e.setup[key]])
+		out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").replace(".", " "), e.setup[key]])
 	out.append("")
 	out.append("Game version %s. To load it: copy all of this, then Test mode > Paste." % version)
 	out.append(CODE + Marshalls.utf8_to_base64(JSON.stringify(e)) + CODE_END)

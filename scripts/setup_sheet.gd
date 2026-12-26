@@ -40,6 +40,7 @@ var _synced_uid := ""
 
 var _values := {} # "key|axle" -> Label
 var _rows := {} # key -> row Control
+var _heads := [] # [its title and headings, its fields] for each section
 var _class: Label
 var _name: LineEdit
 var _load: MenuButton
@@ -160,11 +161,14 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 	var title := UiStyle.section(section.title, 20)
 	title.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	table.add_child(title)
+	var heads := [title]
+	_heads.append([heads, section.fields])
 	var has_axle := false
 	for f in section.fields:
 		has_axle = has_axle or bool(f.get("axle", false))
 	if has_axle:
 		var head := _row(table)
+		heads.append(head)
 		var blank := Control.new()
 		blank.custom_minimum_size = Vector2(150, 0)
 		head.add_child(blank)
@@ -186,7 +190,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 			_stepper(row, f, "front")
 			_stepper(row, f, "rear")
 		else:
-			_stepper(row, f, "")
+			_stepper(row, f, CarSetup.parts(f)[0])
 		row.mouse_entered.connect(func() -> void:
 			_selected = {"field": f, "axle": _selected.get("axle", "front") if f.get("axle", false) else ""}
 			_refresh_info())
@@ -195,7 +199,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 
 func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	var box := HBoxContainer.new()
-	box.custom_minimum_size = Vector2(150 if axle != "" else 308, 0) # (one for both ends spans both)
+	box.custom_minimum_size = Vector2(150 if f.get("axle", false) else 308, 0) # (one for both ends spans both)
 	box.add_theme_constant_override("separation", 2)
 	row.add_child(box)
 	var minus := Button.new()
@@ -252,7 +256,7 @@ func _rank(f: Dictionary, v) -> float:
 				return 2.0 if v == "upright" else (1.0 if v == "middle" else 0.0)
 			"frontAxle":
 				return 1.0 if v == "spool" else 0.0
-			"tyre":
+			"tyre", "frontTyre", "rearTyre":
 				return 2.0 if v == "soft" else (1.0 if v == "medium" else 0.0)
 		for i in f.options.size():
 			if _same(f.options[i].value, v):
@@ -309,11 +313,14 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; the F1 car: no front diff; only the MTC has a choice of motor). Keep the same as hasField on the website.
+## ones: no rear diff or spool; only the MTC has a choice of motor; the F1 car: its own
+## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary) -> bool:
 	if f.get("fourWheel", false) and cls in CarSetup.FRONT_DRIVE:
 		return false
-	if f.get("frontDiff", false) and cls in CarSetup.REAR_DRIVE:
+	if cls in CarSetup.PAN:
+		return f.get("pan", false) or f.key in CarSetup.PAN_SHARED
+	if f.get("pan", false):
 		return false
 	return f.get("onlyClass", cls) == cls and f.get("onlyMotor", setup.motor) == setup.motor
 
@@ -326,11 +333,14 @@ func _show() -> void:
 	for section in data.sections:
 		for f in section.fields:
 			_rows[f.key].visible = _has(f)
-			for axle in (["front", "rear"] if f.get("axle", false) else [""]):
+			for axle in CarSetup.parts(f):
 				var label: Label = _values["%s|%s" % [f.key, axle]]
 				var v = _read(setup, f, axle)
 				label.text = _format(f, v)
 				label.add_theme_color_override("font_color", NORMAL if _same(v, _read(base, f, axle)) else CHANGED)
+	for part: Array in _heads:
+		for node: Control in part[0]:
+			node.visible = part[1].any(_has)
 	if _name.text != str(setup.name):
 		_name.text = str(setup.name)
 	_refresh_tools()
@@ -343,7 +353,7 @@ func _changed_count() -> int:
 	var base: Dictionary = data.defaultSetup
 	for section in data.sections:
 		for f in section.fields:
-			for axle in (["front", "rear"] if f.get("axle", false) else [""]):
+			for axle in (CarSetup.parts(f) if _has(f) else []):
 				if not _same(_read(setup, f, axle), _read(base, f, axle)):
 					n += 1
 	return n
@@ -369,12 +379,10 @@ func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
 		_help_button.text = "Back to setting help"
-		for item in data.handlingHelp:
+		for item in (data.panHelp if cls in CarSetup.PAN else data.handlingHelp):
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
-				if cls in CarSetup.REAR_DRIVE and fix.to_lower().contains("front diff"):
-					continue
 				if cls in CarSetup.FRONT_DRIVE:
 					if fix.contains("rear diff"):
 						continue
@@ -388,7 +396,7 @@ func _refresh_info() -> void:
 	if not _last.is_empty():
 		var lf: Dictionary = _last.field
 		t += "[color=#ffb066]Effect of your last change[/color]\n[b]%s%s %s[/b]\n%s\n\n" % [
-			lf.label, (" (%s)" % _last.axle) if _last.axle != "" else "", "▲" if _last.dir == "up" else "▼",
+			lf.label, (" (%s)" % _last.axle) if _last.axle in ["front", "rear"] else "", "▲" if _last.dir == "up" else "▼",
 			_effect(lf, _last.axle, _last.dir)]
 	var sel: Dictionary = _selected if not _selected.is_empty() else ({"field": _last.field, "axle": _last.axle} if not _last.is_empty() else {})
 	if sel.is_empty():

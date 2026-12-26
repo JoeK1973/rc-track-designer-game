@@ -30,8 +30,16 @@ What they make:
 The nodes `WheelFR/FL/RR/RL` mark the axles, which must match `CarSetup.derive().f1`;
 `Wheel` is the front wheel and `WheelRear` the wider back one. `tools/f1_test.gd` checks them.
 
-Handling: `CARS`, `F1_GRIP` and `F1_BRAKES` in `car_setup.gd`, `STANDARD_F1` and the "f1"
-numbers in `car_feel.gd`, and the class in `car_physics.gd`; the same on the website in
-`carSetup.ts` and `carPhysics.ts` (`BODIES`). It has no front diff, so the setup sheet hides
-those settings (`frontDiff` in the website's `SETUP_SECTIONS`), and its brake is on the
-back wheels only.
+Handling: it's a flat pan car, not a touring car, so it has its own setup and physics:
+
+- Front: each wheel slides on its kingpin on a small spring (`kingpinSpring`), with oil as its damping.
+- Back: a solid axle in a pod with the motor. One centre spring and tube hold it as the car squats and
+  dives; two side springs and tubes as it rolls. No camber or toe at the back, and no anti-roll bars.
+- Only the back wheels brake. Asked for more than they can hold they lock (`State.lock`) and slide the way
+  the car's going, so it spins if it's turning. Computer drivers press gently (`brake` and `pedal` in `CARS`).
+
+Its settings are the setup's `pan` ones, plus `PAN_SHARED`: `_derive_pan` in `car_setup.gd` turns them into
+physics (`derivePan` in the website's `carSetup.ts`: keep the same), and `_pan_axle` in `car_physics.gd` is the
+back axle. The sheet's text is in `carSetup.ts` (`pan: true`, and `PAN_HELP`): `tools/export_setup_fields.mjs`
+copies it here. `F1_GRIP` and `F1_BRAKES` are the baseline's grip and full brake; `STANDARD_F1` and the "f1"
+numbers in `car_feel.gd` are Test mode's.

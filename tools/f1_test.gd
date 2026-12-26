@@ -46,6 +46,10 @@ func _bend(cls: String, speed: float, steer: float, throttle: float, brake: floa
 	return [after / before - 1.0, slide]
 
 
+func f1_keys() -> Array:
+	return CarSetup.DEFAULT_SETUP.pan.keys()
+
+
 func _init() -> void:
 	_run.call_deferred()
 
@@ -55,10 +59,29 @@ func _run() -> void:
 	for at: Array in [[3.0, 1.0], [4.5, 0.8], [6.0, 0.5]]:
 		var on := _bend("f1", at[0], at[1], 1.0, 0.0, s)
 		var off := _bend("f1", at[0], at[1], 0.0, 0.0, s)
-		var brake := _bend("f1", at[0], at[1], 0.0, 0.6, s)
+		var brake := _bend("f1", at[0], at[1], 0.0, 0.5, s)
 		_check(on[0] > -0.35 and on[0] < 0.35, "at %.1f m/s it follows its line on power (%d%%)" % [at[0], roundi(on[0] * 100)])
 		_check(off[0] > -0.15 and off[0] < 0.5, "and off it (%d%%)" % roundi(off[0] * 100))
-		_check(maxf(maxf(on[1], off[1]), brake[1]) < 25.0, "without spinning, brakes included (%d°, %d°, %d°)" % [roundi(on[1]), roundi(off[1]), roundi(brake[1])])
+		_check(maxf(maxf(on[1], off[1]), brake[1]) < 25.0, "without spinning, half brake included (%d°, %d°, %d°)" % [roundi(on[1]), roundi(off[1]), roundi(brake[1])])
+	# Only the back wheels brake: full brake locks them, and turning it spins round.
+	var full := _bend("f1", 5.5, 0.6, 0.0, 1.0, s)
+	_check(full[1] > 60.0, "full brake in a corner spins it (%d°)" % roundi(full[1]))
+	var gentle := CarSetup.default_setup()
+	gentle.pan.rearBrake = 30.0
+	var weak := _bend("f1", 5.5, 0.6, 0.0, 1.0, CarSetup.derive(gentle))
+	_check(weak[1] < 25.0, "but not with weak brakes on its setup sheet (%d°)" % roundi(weak[1]))
+	var b := CarPhysics.create_state(0.0, 0.0, 0.0)
+	while b.forwardSpeed < 8.0:
+		CarPhysics.step_car(b, 1.0, 0.0, 0.0, "f1", DT, open, s)
+	for i in 100:
+		CarPhysics.step_car(b, 0.0, 0.5, 0.0, "f1", DT, open, s)
+	_check(b.lock == 0.0, "half brake in a straight line doesn't lock them")
+	for i in 100:
+		CarPhysics.step_car(b, 0.0, 1.0, 0.0, "f1", DT, open, s)
+	_check(b.lock == 1.0 and b.slip > 1.0, "full brake does")
+	for i in 50:
+		CarPhysics.step_car(b, 0.0, 0.3, 0.0, "f1", DT, open, s)
+	_check(b.lock == 0.0 and absf(b.heading) < 0.01, "easing off frees them")
 	var f := s.f1
 	_check(absf(f.a + f.b - 0.26) < 1e-6 and f.shift > 0.0 and f.a > f.b and f.feel.mass < s.feel.mass and f.tyre > s.tyre, "it's longer and lighter than the touring car, with fat tyres and its weight at the back")
 	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
@@ -87,9 +110,44 @@ func _run() -> void:
 				most = maxf(most, absf(c.roll))
 	_check(rad_to_deg(most) < 25.0, "it doesn't roll over when thrown from side to side (leans %.0f°)" % rad_to_deg(most))
 	_check(c.sph.size() == 11 * 4, "and it has its own bumpers and wheels to hit things with")
-	var spool := {"frontAxle": "spool", "frontDiffOil": 100000.0, "rearDiffOil": 5000.0}
-	var fitted := CarSetup.for_class(spool, "f1")
-	_check(fitted.frontAxle == "gearDiff" and fitted.frontDiffOil == 10000.0 and fitted.rearDiffOil == 5000.0 and not CarSetup.suits(spool, "f1"), "no front diff or spool, but a rear diff to set")
+	# It isn't a touring car: a solid back axle on a centre spring and two side ones.
+	_check(f.pan and f.kBarF == 0.0 and f.kBarR == 0.0 and f.toeDrag == 0.0 and f.rollCamberR == 0.0 and not s.pan and not s.mtc.pan, "no anti-roll bars, rear toe or rear camber")
+	var loads: Array = CarPhysics._pan_axle(f, [0.0, 0.0, f.droopR, f.droopR], [0.0, 0.0, 0.0, 0.0], f.feel.mass)
+	_check(absf(loads[0] + loads[1] - f.feel.mass * 9.81 * f.a / f.L) < 0.01 and loads[0] == loads[1], "its axle carries the back's weight at its ride height")
+	loads = CarPhysics._pan_axle(f, [0.0, 0.0, f.droopR + 0.001, f.droopR - 0.001], [0.0, 0.0, 0.0, 0.0], f.feel.mass)
+	var stiff := CarSetup.default_setup()
+	stiff.pan.sideSpring = 2.3
+	var harder: Array = CarPhysics._pan_axle(CarSetup.derive(stiff).f1, [0.0, 0.0, f.droopR + 0.001, f.droopR - 0.001], [0.0, 0.0, 0.0, 0.0], f.feel.mass)
+	_check(loads[0] > loads[1] and harder[0] - harder[1] > 2.0 * (loads[0] - loads[1]), "leaning on its side springs")
+	var touring := CarSetup.default_setup()
+	touring.front.spring = 3.4
+	touring.rear.antiRollBar = 1.6
+	touring.brakeStrength = 30.0
+	touring.rearDiffOil = 20000.0
+	var same := CarSetup.derive(touring).f1
+	_check(same.kWheelF == f.kWheelF and same.brakeDecel == f.brakeDecel and same.rearLock == f.rearLock and same.gripR.mid == f.gripR.mid, "a touring car's settings do nothing to it")
+	touring.punch = 9.0
+	var fitted := CarSetup.for_class(touring, "f1")
+	_check(fitted.front.spring == 2.6 and fitted.punch == 9.0 and fitted.pan == CarSetup.DEFAULT_SETUP.pan and not CarSetup.suits(touring, "f1"), "an older setup loads with its own settings at their baseline")
+	stiff.car = "f1"
+	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(stiff)), "f1").pan.sideSpring == 2.3 and CarSetup.suits(stiff, "f1") and CarSetup.for_class(stiff, "club").pan.sideSpring == 0.8, "its settings are saved, for it alone")
+	# Every setting goes to the ends of its range without upsetting the car.
+	var fields: Array = []
+	for section: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:
+		fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("pan", false)))
+	_check(fields.size() == f1_keys().size() and fields.all(func(x: Dictionary) -> bool: return x.key in f1_keys()), "all %d are on its setup sheet" % fields.size())
+	var bad: Array[String] = []
+	for x: Dictionary in fields:
+		for v in ([x.options[0].value, x.options[-1].value] if x.has("options") else [x.min, x.max]):
+			var t := CarSetup.default_setup()
+			t.pan[x.key] = v
+			var ds := CarSetup.derive(t)
+			var e := CarPhysics.create_state(0.0, 0.0, 0.0)
+			for i in 1000:
+				CarPhysics.step_car(e, 1.0 if i < 500 else 0.4, 0.0, 0.0 if i < 500 else 0.7, "f1", DT, open, ds)
+			if not is_finite(e.x) or e.wheels_down < 2 or absf(e.roll) > 0.1 or absf(e.z - ds.f1.h) > 0.003 or e.forwardSpeed < 2.0:
+				bad.append("%s %s" % [x.key, v])
+	_check(bad.is_empty(), "each works at both ends of its range %s" % [bad])
 	_check(CarFeel.field("mass").f1 == f.feel.mass and f.feel.drive_front == 0.0, "test mode starts from its own numbers")
 
 	var car := CarVisual.new()

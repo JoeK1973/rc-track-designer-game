@@ -2394,7 +2394,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 	elif audio != null:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
 		audio.wheel_radius = _own_part().wheel
-		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, float(setup.fdr), brake, dt)
+		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, CarSetup.ratio_of(setup, speed_class), brake, dt)
 	if info_board != null or race_tv != null:
 		boards_timer -= dt
 		if boards_timer <= 0.0:
