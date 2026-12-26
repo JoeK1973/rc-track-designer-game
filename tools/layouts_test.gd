@@ -95,7 +95,7 @@ func _built_in() -> void:
 func _track(name: String) -> void:
 	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	var own := OutdoorLayout.standard(name)
-	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5, "eastbourne": 4, "ulster": 13, "carlisle": 2}[name], own.size())
+	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5, "eastbourne": 4, "ulster": 13, "carlisle": 2, "brookland": 4}[name], own.size())
 	# Laid as a layout, they give the track as it came.
 	var t0 := Time.get_ticks_msec()
 	var same = t.with_layout({"track": name, "barriers": own})
@@ -131,8 +131,8 @@ func _track(name: String) -> void:
 	check(name + ": practice starts behind it", (stand - Vector2(b2.line_cx, b2.line_cy)).dot(way) < -0.8 and Vector2.from_angle(b2.start_heading).dot(way) > 0.8 and turned.lane_field().at(stand.x, stand.y) > 0.12)
 	var grid := StartSpots.grid_poses(turned.lane_field(), b2, 10)
 	var queue := StartSpots.queue_poses(turned.lane_field(), b2, 6)
-	# (Carlisle's grid is round the bend from its line)
-	check(name + ": room for ten on the grid, and a heat of six", grid.size() == 10 and grid.all(func(g) -> bool: return (Vector2(g.x - b2.line_cx, g.y - b2.line_cy).dot(way) > 0.4) == b2.grid_marks.is_empty() and (name == "carlisle" or Vector2.from_angle(g.heading).dot(way) > 0.8) and turned.lane_field().at(g.x, g.y) > 0.1) and queue.all(func(q) -> bool: return Vector2(q.x - b2.line_cx, q.y - b2.line_cy).dot(way) < -0.4 and turned.lane_field().at(q.x, q.y) > 0.1), [grid, queue])
+	# (Carlisle's and Brookland's grids are round the bend from their lines)
+	check(name + ": room for ten on the grid, and a heat of six", grid.size() == 10 and grid.all(func(g) -> bool: return (name == "brookland" or (Vector2(g.x - b2.line_cx, g.y - b2.line_cy).dot(way) > 0.4) == b2.grid_marks.is_empty()) and (name in ["carlisle", "brookland"] or Vector2.from_angle(g.heading).dot(way) > 0.8) and turned.lane_field().at(g.x, g.y) > 0.1) and queue.all(func(q) -> bool: return Vector2(q.x - b2.line_cx, q.y - b2.line_cy).dot(way) < -0.4 and turned.lane_field().at(q.x, q.y) > 0.1), [grid, queue])
 	# With none, the way round is short; one across the line closes it.
 	var open := LayoutEditor.find_lap(t, name, [])
 	check(name + ": no barriers, a shorter lap (%.1f m)" % open.length, open.length > 20.0 and open.length < lap.length - 20.0, open.length)
@@ -155,7 +155,7 @@ func _track(name: String) -> void:
 		check(name + ": its own %s hidden" % n, node != null and not node.visible)
 	var mi: MeshInstance3D = same.layout_barriers(scenery)
 	var box: AABB = mi.mesh.get_aabb()
-	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (2 if name in ["snetterton", "wlrc", "ulster"] else 1) and box.position.y > {"mendip": -0.35, "wlrc": -0.35, "ulster": -0.65, "carlisle": -0.45}.get(name, -0.05) and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
+	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (2 if name in ["snetterton", "wlrc", "ulster"] else 1) and box.position.y > {"mendip": -0.35, "wlrc": -0.35, "ulster": -0.65, "carlisle": -0.45, "brookland": -0.55}.get(name, -0.05) and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
 	check(name + ": and only on this copy", t.layout_barriers(scenery) == null)
 	mi.free()
 	scenery.free()
@@ -171,7 +171,7 @@ func _track(name: String) -> void:
 		tried += 1
 		if base.at(OutdoorLayout.snap_end(q, base, [], t).x, OutdoorLayout.snap_end(q, base, [], t).y) < 0.0:
 			on += 1
-	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > {"mendip": 0, "eastbourne": 2, "carlisle": 1}.get(name, 3) and on == tried)
+	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > {"mendip": 0, "eastbourne": 2, "carlisle": 1, "brookland": 1}.get(name, 3) and on == tried)
 	var far := OutdoorLayout.snap_end(mid, base, [], t)
 	check(name + ": far from one, they stay", far == mid, [far, mid])
 
@@ -362,7 +362,7 @@ func _browser() -> void:
 		page._list.select(i)
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Brookland": true}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame
