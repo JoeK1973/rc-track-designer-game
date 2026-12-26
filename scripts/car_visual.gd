@@ -61,6 +61,10 @@ var _body: Node3D
 var _chassis: Array[Node3D] = []
 var _steer_link: Node3D
 var _pod: Node3D # the F1's: its motor and back axle, which turn about the ball it hangs on
+var _inside: MeshInstance3D # the detailed shell's dark lining, on the cars that have one
+var _body_off := false # the shell lifted off, to see the chassis (set_body_off)
+var _lift: Tween
+const LIFT := 0.16 # how far the shell rises before it's gone (m)
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
 var _touring := false # the touring car model (touring_car.glb)
@@ -96,6 +100,7 @@ func _rebuild() -> void:
 	pivot_heights.clear()
 	spinners.clear()
 	_body = null
+	_inside = null
 	_body_material = null
 	livery = _asked
 	_ready()
@@ -122,6 +127,7 @@ func _ready() -> void:
 	for n in get_children():
 		if not before.has(n):
 			_parts.append(n)
+	_show_body()
 
 
 func _build() -> void:
@@ -303,6 +309,7 @@ func _fit_chassis(model: Node3D) -> void:
 	_chassis.clear()
 	_steer_link = null
 	_pod = null
+	_inside = null
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
@@ -353,6 +360,7 @@ func _line() -> void:
 		inside.layers = LAYER
 		add_child(inside)
 		_chassis.append(inside)
+		_inside = inside
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 
 
@@ -391,6 +399,49 @@ func _lining() -> ArrayMesh:
 	model.free()
 	_lining_meshes[car] = made
 	return made
+
+
+## Lifts the shell off, to see the chassis, or puts it back (the Livery
+## Viewer's button). It stays off through a change of car or livery.
+func set_body_off(off: bool) -> void:
+	if off == _body_off:
+		return
+	_body_off = off
+	if _lift != null:
+		_lift.kill()
+	if _body == null or not is_inside_tree():
+		_show_body()
+		return
+	var from := _body.position.y if _body.visible else LIFT
+	_body.visible = true
+	if _inside != null:
+		_inside.visible = true
+	_raise_body(from)
+	_lift = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN if off else Tween.EASE_OUT)
+	_lift.tween_method(_raise_body, from, LIFT if off else 0.0, 0.35)
+	_lift.tween_callback(_show_body)
+
+
+func _raise_body(y: float) -> void:
+	for n: Node3D in [_body, _inside]:
+		if is_instance_valid(n):
+			n.position.y = y
+
+
+## The shell on or off, with nothing in between.
+func _show_body() -> void:
+	if _lift != null:
+		_lift.kill()
+		_lift = null
+	_raise_body(0.0)
+	for n: Node3D in [_body, _inside]:
+		if is_instance_valid(n):
+			n.visible = not _body_off
+	# (with the shell on, the chassis is in its shadow anyway)
+	for part in _chassis:
+		if is_instance_valid(part) and part != _inside:
+			for mi in Assets.meshes(part):
+				(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _body_off else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## How far behind the steering axis the track rods join the hubs (m).

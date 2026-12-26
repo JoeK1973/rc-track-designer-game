@@ -4,7 +4,7 @@
 ## so the player can keep their paint program open beside it.
 ##
 ## Drag to turn the car, scroll to zoom. "Use this livery" makes it the car's
-## livery in the game.
+## livery in the game. "Take the body off" lifts the shell off to show the chassis.
 extends Control
 
 const CarFeel = preload("res://scripts/car_feel.gd")
@@ -36,6 +36,7 @@ var _idle := 0.0
 var _list: ItemList
 var _ids: Array = []
 var _use: Button
+var _body_button: Button
 var _status: Label
 var _folder_label: Label
 var _poll := 0.0
@@ -190,6 +191,7 @@ func _build_panel() -> void:
 	_list.add_theme_font_size_override("font_size", 22)
 	_list.item_selected.connect(func(i: int) -> void:
 		if _ids[i] != "": # (a heading)
+			_set_body_off(false) # (to see it)
 			_show(_ids[i]))
 	col.add_child(_list)
 
@@ -250,6 +252,23 @@ func _build_panel() -> void:
 	hint.offset_right = 230 + 400
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(hint)
+
+	_body_button = Button.new()
+	_body_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_body_button.offset_top = -112
+	_body_button.offset_bottom = -62
+	_body_button.offset_left = 310
+	_body_button.offset_right = 310 + 240
+	_body_button.pressed.connect(func() -> void: _set_body_off(not _car._body_off))
+	add_child(_body_button)
+	_set_body_off(false)
+
+
+## The shell off, to see the chassis, or back on.
+func _set_body_off(off: bool) -> void:
+	_car.set_body_off(off)
+	_body_button.text = "Put the body back on" if off else "Take the body off"
+	_idle = 0.0
 
 
 ## The two buttons for a car with more than one shell.

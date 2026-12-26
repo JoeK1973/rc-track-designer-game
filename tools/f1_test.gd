@@ -221,6 +221,29 @@ func _run() -> void:
 		_check(car.livery == id and car._body_material.albedo_texture == Liveries.texture(id), "the car wears one")
 		_check(Liveries.guide_texture("f1") != null, "the guide's there")
 	car.queue_free()
+
+	print("the Livery Viewer's body-off button")
+	var viewer: Control = load("res://scripts/livery_viewer.gd").new()
+	root.add_child(viewer)
+	await process_frame
+	for id: String in ["tc", "fwd", "mtc", "f1"]:
+		viewer.car = id
+		viewer._car.set_car(id)
+		viewer._body_button.pressed.emit()
+		_check(viewer._car._body_off and viewer._body_button.text == "Put the body back on", "%s: it lifts the body off" % id)
+		await create_timer(0.5).timeout
+		var shown: Node3D = viewer._car
+		_check(not shown._body.visible and shown._chassis.size() >= 6 and shown._chassis[0].visible and (shown._inside == null or not shown._inside.visible), "leaving the chassis")
+		shown.set_livery("scarlet")
+		shown._rebuild()
+		_check(not shown._body.visible, "which stays bare when the car's rebuilt")
+		viewer._body_button.pressed.emit()
+		await create_timer(0.5).timeout
+		_check(shown._body.visible and shown._body.position.y == 0.0 and not shown._body_off, "and puts it back where it was")
+	viewer._body_button.pressed.emit()
+	viewer._list.item_selected.emit(viewer._ids.find("scarlet"))
+	_check(not viewer._car._body_off, "choosing a livery puts it back on")
+	viewer.queue_free()
 	await process_frame
 	print("FAILED %d" % failed if failed else "all passed")
 	quit(1 if failed else 0)
