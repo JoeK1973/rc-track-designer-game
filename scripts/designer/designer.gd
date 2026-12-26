@@ -15,6 +15,7 @@ const DesignModel = preload("res://scripts/designer/design_model.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const DesignCanvas = preload("res://scripts/designer/design_canvas.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
+const TrackSets = preload("res://scripts/designer/track_sets.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 const HallPlan = preload("res://scripts/designer/hall_plan.gd")
@@ -892,7 +893,7 @@ func save_design() -> void:
 		_refresh_all()
 		return
 	if model.track_set_id == "" or model.track_set_id == DesignStore.BUILT_IN_SET.id:
-		_show_message("Please select one of your track sets before saving (the website needs a real track set).")
+		_show_message("Please pick a track set before saving, under Available pieces: one of yours, or one that's been shared. (The website needs a real one.)")
 		return
 	var role := _role()
 	var club := ""
@@ -1407,7 +1408,7 @@ func _refresh_sets() -> void:
 	if track_sets.is_empty():
 		track_sets = [DesignStore.BUILT_IN_SET]
 		_fill_sets()
-	_set_note.text = "Loading your track sets…"
+	_set_note.text = "Loading track sets…"
 	_set_note.visible = true
 	var r: Dictionary = await client.fetch_track_sets()
 	_sets_loading = false
@@ -1433,7 +1434,8 @@ func _pick_default_set(saved: String) -> void:
 func _fill_sets() -> void:
 	_sets.clear()
 	for i in track_sets.size():
-		_sets.add_item(str(track_sets[i].get("name", "Track set")))
+		_sets.add_item(TrackSets.label(track_sets[i], client.uid if client != null else ""))
+		_sets.set_item_tooltip(i, _sets.get_item_text(i))
 		_sets.set_item_metadata(i, track_sets[i].id)
 		if track_sets[i].id == model.track_set_id:
 			_sets.select(i)
