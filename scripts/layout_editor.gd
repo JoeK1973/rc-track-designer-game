@@ -14,6 +14,8 @@ const LayoutCanvas = preload("res://scripts/layout_canvas.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const Ai = preload("res://scripts/ai_driver.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+## The smallest window it fits in at full size (a smaller one shrinks it).
+const LEAST := Vector2(1070, 640)
 
 const DIM := Color(0.68, 0.7, 0.74)
 const GOOD := Color(0.45, 0.85, 0.55)

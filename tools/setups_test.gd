@@ -48,6 +48,10 @@ func _run() -> void:
 	var all := CarSetup.baselines()
 	all.club = CarSetup.for_class(spool, "club")
 	var each := CarSetup.derive_all(all)
+	for c: String in CarSetup.TOURING:
+		var b := CarSetup.baseline(c)
+		_check(b.frontAxle == "spool" and b.rear.downstop == 5.5 and b.rear.rollCentre == 2.0 and b.dragBrake == 0.0 and b.brakeStrength == 60.0 and b.punch == 10.0 and b.fdr == 4.8 and b.front == CarSetup.DEFAULT_SETUP.front and b.rear.toe == 2.5 and b.car == c, "a new %s car starts with Joe's setup" % c)
+	_check(["frontie", "mtc", "f1"].all(func(c: String) -> bool: return CarSetup.baseline(c) == CarSetup.for_class(null, c)), "the other cars start as they did")
 	_check(each.club.caster == 7.0 and each.beginner.caster == 4.0 and each.modified.caster == 4.0 and each.frontie.fwd.caster == 4.0 and each.mtc.mtc.caster == 4.0, "each class drives with its own setup")
 
 	# The sheet.

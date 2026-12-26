@@ -83,7 +83,7 @@ func _ready() -> void:
 	tools.add_child(_load)
 	_delete = _button("Delete", _delete_current, tools)
 	_button("Baseline", func() -> void:
-		_apply(CarSetup.for_class(null, cls))
+		_apply(CarSetup.baseline(cls))
 		_last = {}
 		_flash("Back to the baseline setup"), tools)
 
@@ -329,7 +329,7 @@ func _show() -> void:
 	if not is_node_ready():
 		return
 	_class.text = CarPhysics.SPEED_CLASSES[cls].label
-	var base: Dictionary = data.defaultSetup
+	var base := CarSetup.baseline(cls)
 	for section in data.sections:
 		for f in section.fields:
 			_rows[f.key].visible = _has(f)
@@ -350,7 +350,7 @@ func _show() -> void:
 
 func _changed_count() -> int:
 	var n := 0
-	var base: Dictionary = data.defaultSetup
+	var base := CarSetup.baseline(cls)
 	for section in data.sections:
 		for f in section.fields:
 			for axle in (CarSetup.parts(f) if _has(f) else []):

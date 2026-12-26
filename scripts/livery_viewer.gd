@@ -11,6 +11,8 @@ const CarFeel = preload("res://scripts/car_feel.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+## The smallest window it fits in at full size (a smaller one shrinks it).
+const LEAST := Vector2(1100, 832)
 
 ## The player chose a livery (stock id or "custom:<file>") for one of the cars.
 signal chosen(id: String, car: String)
