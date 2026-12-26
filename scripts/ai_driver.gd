@@ -176,6 +176,8 @@ class RacingLine:
 		var from := PackedInt32Array()
 		from.resize(w * h)
 		from.fill(-1)
+		var done := PackedByteArray()
+		done.resize(w * h)
 		var heap := MinHeap.new()
 		dist[source] = 0.0
 		heap.push(0.0, source)
@@ -184,8 +186,10 @@ class RacingLine:
 		while not heap.is_empty():
 			var d0 := heap.top_key()
 			var cell := heap.pop()
-			if d0 > dist[cell]:
+			# (Once each: a tie rounded up is queued again and again, for ever in wide-open places.)
+			if d0 > dist[cell] or done[cell] == 1:
 				continue
+			done[cell] = 1
 			if cell == goal:
 				break
 			var ci := cell % w

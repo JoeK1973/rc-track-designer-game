@@ -19,6 +19,7 @@ const TRACKS := {
 	"cmcc": {"piece": "hose", "nodes": ["Hoses"], "width": 0.12, "height": 0.075, "smooth": true},
 	"snetterton": {"piece": "pipe", "nodes": ["Lane_pipes", "Rubber"], "width": 0.09, "height": 0.09, "smooth": false},
 	"wlrc": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true, "bands": 0.33},
+	"wombwell": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true},
 	"brookland": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true},
 	"carlisle": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true},
 	"ulster": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true, "bands": 0.33},
