@@ -30,7 +30,9 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	# The frontie's (Liveries.FWD_OWN).
 	"penlines": Color("#f3f4f5"),
 	# The F1 car's (Liveries.F1_OWN).
-	"speckle": Color("#a9abae"), "dart": Color("#f4f5f6"), "pinstripe": Color("#0c0c0f"), "aurora": Color("#2a50e0"), "retro": Color("#f3ead6")}
+	"speckle": Color("#a9abae"), "dart": Color("#f4f5f6"), "pinstripe": Color("#0c0c0f"), "aurora": Color("#2a50e0"), "retro": Color("#f3ead6"),
+	# The Formula Classic's (Liveries.CLASSIC_OWN).
+	"ember": Color("#ff5a0c"), "greenwood": Color("#0b4a2b"), "chequer": Color("#ffd21a"), "nineties": Color("#f5f6f8"), "cobalt": Color("#0a2fa8")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -42,15 +44,16 @@ var hi_detail := false
 ## Set before adding to the scene, or later with set_car(): "tc", the touring
 ## car; "fwd", the "frontie" hatchback (frontie_car.glb, made by tools/frontie/);
 ## "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/);
-## or "f1", the open-wheeler (f1_car.glb, made by tools/f1/).
+## "f1", the open-wheeler (f1_car.glb, made by tools/f1/); or "classic", the older
+## kind (classic_car.glb, made by tools/classic/).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b", Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car"}
-const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis"}
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1"}
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car"}
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis"}
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -60,7 +63,7 @@ var _body: Node3D
 ## wheels' pivots, and its steering link slides as they turn.
 var _chassis: Array[Node3D] = []
 var _steer_link: Node3D
-var _pod: Node3D # the F1's: its motor and back axle, which turn about the ball it hangs on
+var _pod: Node3D # the formula cars': the motor and back axle, which turn about the ball or plate they hang on
 var _inside: MeshInstance3D # the detailed shell's dark lining, on the cars that have one
 var _body_off := false # the shell lifted off, to see the chassis (set_body_off)
 var _lift: Tween
@@ -343,7 +346,7 @@ func _fit_chassis(model: Node3D) -> void:
 		_own_layer(part)
 		_chassis.append(part)
 	chassis_model.free()
-	if car in ["mtc", "f1"]: # (their shells have an inside of their own)
+	if car in ["mtc", "f1", "classic"]: # (their shells have an inside of their own)
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 	else:
 		_line()
@@ -563,7 +566,7 @@ func _add_contact_shadow() -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.y = 0.0025
-	if car == "f1": # (it sits further forward)
+	if car in ["f1", "classic"]: # (they sit further forward)
 		mi.position.x = 0.03
 	add_child(mi)
 

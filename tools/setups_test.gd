@@ -108,7 +108,7 @@ func _run() -> void:
 	# The F1 car's own sheet.
 	sheet.show_class("f1")
 	_check(sheet._rows.centreSpring.visible and sheet._rows.sideSpring.visible and sheet._rows.trackGrip.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.rearDiffOil.visible and not sheet._rows.fdr.visible, "the F1 car has its own settings, not a touring car's")
-	_check(sheet._heads[0][0][0].visible and not sheet._heads[2][0][0].visible and sheet._changed_count() == 0, "without empty headings, at its baseline")
+	_check(sheet._heads[0][0][0].visible and not sheet._heads[5][0][0].visible and sheet._changed_count() == 0, "without empty headings, at its baseline")
 	sheet._step(fields.sideSpring, "pan", 1)
 	_check(last.s.car == "f1" and last.s.pan.sideSpring == 1.0 and sheet.setups.club.pan.sideSpring == 0.8 and sheet._changed_count() == 1, "which change")
 	sheet._show_help = false
@@ -119,7 +119,16 @@ func _run() -> void:
 	_check(sheet._info.text.contains("locks up") and not sheet._info.text.contains("anti-roll"), "with advice of its own")
 	sheet._show_help = false
 	sheet.show_class("club")
-	_check(not sheet._rows.centreSpring.visible and not sheet._heads[0][0][0].visible and sheet._heads[2][0][0].visible, "a touring car hasn't got them")
+	_check(not sheet._rows.centreSpring.visible and not sheet._heads[0][0][0].visible and sheet._heads[5][0][0].visible, "a touring car hasn't got them")
+	# The Formula Classic's.
+	sheet.show_class("classic")
+	_check(sheet._rows.tPlate.visible and sheet._rows.pinion.visible and sheet._rows.trackGrip.visible and not sheet._rows.sideSpring.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.timing.visible and sheet._changed_count() == 0, "the Formula Classic has its own too")
+	sheet._step(fields.pinion, "classic", 1)
+	_check(last.s.car == "classic" and last.s.classic.pinion == 24.0 and sheet.setups.f1.classic.pinion == 23.0 and absf(CarSetup.ratio_of(last.s, "classic") - 5.5 * 23.0 / 24.0) < 0.001, "which change")
+	sheet._show_help = true
+	sheet._refresh_info()
+	_check(sheet._info.text.contains("T-plate"), "with advice of its own")
+	sheet._show_help = false
 	sheet.show_class("frontie")
 
 	# Saved ones.

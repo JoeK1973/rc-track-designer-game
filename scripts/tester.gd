@@ -24,9 +24,9 @@ var path := PATH
 var on := true
 var car := "tc"
 var tc_class := "club"
-var values := {"tc": {}, "fwd": {}, "mtc": {}, "f1": {}}
-var names := {"tc": "", "fwd": "", "mtc": "", "f1": ""}
-var notes := {"tc": "", "fwd": "", "mtc": "", "f1": ""}
+var values := {"tc": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {}}
+var names := {"tc": "", "fwd": "", "mtc": "", "f1": "", "classic": ""}
+var notes := {"tc": "", "fwd": "", "mtc": "", "f1": "", "classic": ""}
 var saved: Array = [] # {name, car, class, notes, values, setup}
 ## unlocked(), kept by the main scene so it needn't read the lock every frame.
 var unlocked_now := false
@@ -71,7 +71,7 @@ static func _car(v) -> String:
 
 
 static func _class_for(which: String, tc) -> String:
-	return "frontie" if which == "fwd" else (which if which in ["mtc", "f1"] else _tc_class(tc))
+	return "frontie" if which == "fwd" else (which if which in ["mtc", "f1", "classic"] else _tc_class(tc))
 
 
 static func _tc_class(v) -> String:
@@ -255,7 +255,7 @@ func report(setup: Dictionary, label: String, version: String, best := 0.0, trac
 	if e.values.is_empty():
 		out.append("- nothing on the sliders")
 	for key: String in e.setup:
-		out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").replace(".", " "), e.setup[key]])
+		out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").trim_prefix("classic.").replace(".", " "), e.setup[key]])
 	out.append("")
 	out.append("Game version %s. To load it: copy all of this, then Test mode > Paste." % version)
 	out.append(CODE + Marshalls.utf8_to_base64(JSON.stringify(e)) + CODE_END)

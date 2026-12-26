@@ -99,7 +99,7 @@ func _run() -> void:
 			tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
 		_check(absf(tyre.size.y / 2.0 - m.wheel) < 0.0005, "which are the right size")
 		for id: String in OnlineRace.LIVERY_IDS:
-			if Liveries.FWD_OWN.has(id) or Liveries.F1_OWN.has(id):
+			if Liveries.FWD_OWN.has(id) or Liveries.F1_OWN.has(id) or Liveries.CLASSIC_OWN.has(id):
 				continue
 			car.set_livery(id)
 			var file := "mtc_%s.jpg" % id if not id.begins_with("b_") or id == "b_splash" else "frontie_%s.jpg" % id.substr(2)
@@ -147,6 +147,7 @@ func _run() -> void:
 			listed.append_array(part[1].keys())
 	listed.append_array(Liveries.FWD_OWN.keys())
 	listed.append_array(Liveries.F1_OWN.keys())
+	listed.append_array(Liveries.CLASSIC_OWN.keys())
 	_check(listed.size() == OnlineRace.LIVERY_IDS.size() and listed.all(func(id: String) -> bool: return id in OnlineRace.LIVERY_IDS and CarVisual.LIVERY_BASES.has(id)), "all %d on the list go online too" % listed.size())
 	_check(not Liveries.fits("riptide", "tc") and Liveries.fits("riptide", "mtc") and Liveries.is_stock("riptide"), "the paint jobs are the MTC's")
 	_check(Liveries.fits("b_splash", "mtc") and not Liveries.fits("b_splash", "fwd") and not Liveries.fits("b_blaze", "tc"), "and so is the second shell")

@@ -256,7 +256,7 @@ func _rank(f: Dictionary, v) -> float:
 				return 2.0 if v == "upright" else (1.0 if v == "middle" else 0.0)
 			"frontAxle":
 				return 1.0 if v == "spool" else 0.0
-			"tyre", "frontTyre", "rearTyre":
+			"tyre", "frontTyre", "rearTyre", "frontFoam", "rearFoam":
 				return 2.0 if v == "soft" else (1.0 if v == "medium" else 0.0)
 		for i in f.options.size():
 			if _same(f.options[i].value, v):
@@ -313,14 +313,14 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; only the MTC has a choice of motor; the F1 car: its own
+## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars: their own
 ## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary) -> bool:
 	if f.get("fourWheel", false) and cls in CarSetup.FRONT_DRIVE:
 		return false
 	if cls in CarSetup.PAN:
-		return f.get("pan", false) or f.key in CarSetup.PAN_SHARED
-	if f.get("pan", false):
+		return f.get(CarSetup.PAN[cls], false) or f.key in CarSetup.PAN_SHARED
+	if f.get("pan", false) or f.get("classic", false):
 		return false
 	return f.get("onlyClass", cls) == cls and f.get("onlyMotor", setup.motor) == setup.motor
 
@@ -379,7 +379,7 @@ func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
 		_help_button.text = "Back to setting help"
-		for item in (data.panHelp if cls in CarSetup.PAN else data.handlingHelp):
+		for item in data[{"f1": "panHelp", "classic": "classicHelp"}.get(cls, "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
