@@ -1,7 +1,7 @@
 ## Drives the track designer with real mouse and keyboard events: drag pieces
 ## from the palette, snap, move, box-select, rotate, undo, measure, save,
 ## then drive the layout and come back.
-##   godot --path . --resolution 1600x900 -s res://tools/designer_input_test.gd -- [shot.png]
+##   godot --xr-mode off --path . --resolution 1600x900 (or 1280x720: it shrinks to fit) -s res://tools/designer_input_test.gd -- [shot.png]
 extends SceneTree
 
 const DesignStore = preload("res://scripts/designer/design_store.gd")
@@ -61,12 +61,12 @@ func _card(label: String) -> Button:
 
 ## Screen position of a point in metres on the track area.
 func _px(m: Vector2) -> Vector2:
-	return d.canvas.global_position + d.canvas.m_to_px(m)
+	return d.canvas.get_global_transform() * d.canvas.m_to_px(m)
 
 
 func _drag_card(label: String, to: Vector2) -> void:
 	var card := _card(label)
-	var from := card.global_position + card.size / 2.0
+	var from := card.get_global_rect().get_center()
 	await _mouse(from)
 	await _mouse(from, MOUSE_BUTTON_LEFT, true)
 	await _mouse(from + Vector2(80, 0))
@@ -83,6 +83,7 @@ func _run() -> void:
 	d = main.designer
 	await _frames(30) # track sets load
 	d.new_design()
+	d._settings.visible = false # (open, they push the middle of the track out of a small window)
 	# Use the built-in pieces so the test doesn't depend on the account.
 	d.track_sets = [DesignStore.BUILT_IN_SET]
 	d._pick_default_set("built-in")
@@ -150,7 +151,7 @@ func _run() -> void:
 	# Arrow: add, drag it.
 	d._tools.arrow.emit_signal("pressed")
 	await _frames()
-	var arrow_at: Vector2 = d.canvas.pct_to_px(Vector2(50, 20)) + d.canvas.global_position
+	var arrow_at: Vector2 = d.canvas.get_global_transform() * d.canvas.pct_to_px(Vector2(50, 20))
 	await _mouse(arrow_at)
 	await _mouse(arrow_at, MOUSE_BUTTON_LEFT, true)
 	await _mouse(arrow_at + Vector2(0, 100))

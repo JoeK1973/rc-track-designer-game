@@ -200,6 +200,11 @@ static func setup_changes(setup: Dictionary) -> Dictionary:
 	return out
 
 
+static func _plain(key: String):
+	var axle := key.get_slice(".", 0) if key.contains(".") else ""
+	return CarSetup.DEFAULT_SETUP[axle][key.get_slice(".", 1)] if axle != "" else CarSetup.DEFAULT_SETUP[key]
+
+
 ## The baseline setup with those changes: only real settings, in range.
 static func with_changes(changed: Dictionary) -> Dictionary:
 	var setup := CarSetup.default_setup()
@@ -254,8 +259,12 @@ func report(setup: Dictionary, label: String, version: String, best := 0.0, trac
 			out.append("- %s: %s (standard %s)" % [f.label, number(f, e.values[f.key]), number(f, f[car])])
 	if e.values.is_empty():
 		out.append("- nothing on the sliders")
-	for key: String in e.setup:
-		out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").replace(".", " "), e.setup[key]])
+	# (Kept against DEFAULT_SETUP, as older versions have it; told against what the class starts with.)
+	var start := setup_changes(CarSetup.baseline(e["class"]))
+	for key: String in e.setup.merged(start):
+		var now = e.setup.get(key, _plain(key))
+		if not start.has(key) or str(now) != str(start[key]):
+			out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").replace(".", " "), now])
 	out.append("")
 	out.append("Game version %s. To load it: copy all of this, then Test mode > Paste." % version)
 	out.append(CODE + Marshalls.utf8_to_base64(JSON.stringify(e)) + CODE_END)

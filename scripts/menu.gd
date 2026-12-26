@@ -19,6 +19,8 @@ const OptionsPage = preload("res://scripts/options_page.gd")
 const ReplaysPage = preload("res://scripts/replays_page.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
 const TesterPage = preload("res://scripts/tester_page.gd")
+const Welcome = preload("res://scripts/welcome.gd")
+const TutorialPage = preload("res://scripts/tutorial_page.gd")
 const LapTimesPage = preload("res://scripts/lap_times_page.gd")
 const Assets = preload("res://scripts/assets.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -40,7 +42,8 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 ## "online_lobby", "online_drive"; "liveries" (open the Livery Viewer);
 ## "tester_changed", "tester_drive", "tester_setup", "tester_report" (see tester_page.gd);
 ## "replay" (watch the session so far, or the one just finished), "replay_file"
-## (a saved one's id), "replay_control" ([what, arg], see replay_bar.gd).
+## (a saved one's id), "welcome" (which of a new player's pop-ups is next),
+## "tutorial_seen" (its sections), "tutorial_drive", "replay_control" ([what, arg], see replay_bar.gd).
 signal action(name: String, arg)
 ## The controller bindings were changed and saved.
 signal bindings_changed(bindings: Dictionary)
@@ -87,6 +90,10 @@ var _layouts_button: Button
 var _layouts: LayoutsPage
 var _public_layouts: PublicLayoutsPage
 var _public_button: Button
+var _welcome: Welcome
+var _from_welcome := false # the wizard was opened by it
+var _tutorial: TutorialPage
+var _tutorial_button: Button
 var _home_tiles: Array = []
 var _home_buttons: Array = []
 var _account_dot: Panel
@@ -211,7 +218,54 @@ func _ready() -> void:
 	tester.tester = tester_store
 	tester.request.connect(_on_tester_request)
 	_add_page(stack, "tester", tester)
+	_tutorial = TutorialPage.new()
+	_tutorial.request.connect(_on_tutorial_request)
+	_add_page(stack, "tutorial", _tutorial)
+	_welcome = Welcome.new()
+	_welcome.visible = false
+	_welcome.setup_device.connect(func(id: int) -> void:
+		_from_welcome = true
+		_start_setup(id))
+	_welcome.answered.connect(_on_welcome_answered)
+	stack.add_child(_welcome)
 	_show_page("home")
+
+
+# --- A new player -----------------------------------------------------------------
+
+## Its pop-ups, from this one on, over the main menu (see welcome.gd).
+func welcome(stage: int) -> void:
+	_welcome.show_stage(stage)
+	_show_page(current_page())
+
+
+func _on_welcome_answered(stage: int, tour: bool) -> void:
+	action.emit("welcome", stage + 1)
+	welcome(stage + 1)
+	if tour:
+		go("tutorial")
+
+
+func _on_tutorial_request(what: String, arg) -> void:
+	match what:
+		"back":
+			back()
+		"seen":
+			action.emit("tutorial_seen", arg)
+		"try":
+			match str(arg):
+				"drive":
+					action.emit("tutorial_drive", null)
+				"single":
+					_go_single()
+				"setup":
+					_go_setup(str(_single.prefs.speed_class))
+				"replays":
+					go_replays()
+				"designer", "liveries":
+					action.emit(str(arg), null)
+				_:
+					go(str(arg))
 
 
 func _on_tester_request(what: String, arg) -> void:
@@ -278,6 +332,9 @@ func _input(event: InputEvent) -> void:
 func _show_page(page_name: String) -> void:
 	for k in _pages:
 		_pages[k].visible = k == page_name
+	_welcome.visible = page_name == "home" and _welcome.stage != Welcome.DONE
+	# (nor can the keyboard get at the menu behind it)
+	_pages.home.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _welcome.visible else Control.FOCUS_BEHAVIOR_INHERITED
 	_update_panel_style()
 	if page_name == "layouts":
 		_layouts.refresh()
@@ -311,6 +368,14 @@ func go(page_name: String) -> void:
 		_options.show_tab(2)
 	_nav.append(current_page())
 	_show_page(page_name)
+
+
+func _go_single() -> void:
+	_single.host_mode = false
+	_single.changing = false
+	_single.meeting = false
+	_single.refresh()
+	go("single")
 
 
 ## The setup sheet, for a class.
@@ -360,12 +425,7 @@ func _build_home(p: VBoxContainer) -> void:
 	tiles.add_theme_constant_override("separation", 19)
 	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(tiles)
-	_tile(tiles, "Single player", "Open or timed practice", "steering-wheel", "tile_single", func() -> void:
-		_single.host_mode = false
-		_single.changing = false
-		_single.meeting = false
-		_single.refresh()
-		go("single"))
+	_tile(tiles, "Single player", "Open or timed practice", "steering-wheel", "tile_single", _go_single)
 	_tile(tiles, "Multiplayer", "Rooms and race meetings", "users", "tile_multi", func() -> void: go("multi"))
 	_designer_button = _tile(tiles, "Track designer", "Build your club's layout", "route", "tile_designer",
 		func() -> void: action.emit("designer", null))
@@ -375,11 +435,20 @@ func _build_home(p: VBoxContainer) -> void:
 	_home_tiles = tiles.get_children()
 	_gap(p, 20)
 	# The layouts players have shared: in VR as well, so it isn't a tile.
-	_public_button = _button("PUBLIC LAYOUTS  ·  race outdoor layouts made by other players", func() -> void: go("public_layouts"), p)
+	var upper := HBoxContainer.new()
+	upper.add_theme_constant_override("separation", 19)
+	upper.alignment = BoxContainer.ALIGNMENT_CENTER
+	p.add_child(upper)
+	_public_button = _button("PUBLIC LAYOUTS  ·  race other players' outdoor layouts", func() -> void: go("public_layouts"), upper)
 	_public_button.icon = UiStyle.icon("users")
-	_public_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_public_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_public_button.add_theme_font_override("font", FONT_BOLD)
+	_tutorial_button = _button("TUTORIAL", func() -> void: go("tutorial"), upper)
+	_tutorial_button.icon = UiStyle.icon("school")
+	_tutorial_button.custom_minimum_size = Vector2(142, 54)
+	_tutorial_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_button.add_theme_font_override("font", FONT_BOLD)
+	_home_buttons.append(_tutorial_button)
 	_gap(p, 14)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 19)
@@ -461,7 +530,7 @@ func _fit_home(in_vr: bool) -> void:
 	_pages.home.offset_right = wide
 	for t: Button in _home_tiles:
 		t.custom_minimum_size.x = 246 if in_vr else 232
-	_public_button.custom_minimum_size = Vector2(776 if in_vr else 985, 54)
+	_public_button.custom_minimum_size = Vector2(615 if in_vr else 785, 54)
 	for b: Button in _home_buttons:
 		b.custom_minimum_size.x = 142 if in_vr else 181
 
@@ -885,6 +954,7 @@ func refresh(s: Dictionary) -> void:
 		_public_layouts.refresh()
 	_update_panel_style()
 	_options.refresh(s)
+	_tutorial.refresh(s)
 	if s.has("setups"):
 		_pages.setup.set_setups(s.setups)
 	_single.local_tracks = s.tracks
@@ -905,8 +975,15 @@ func _save() -> void:
 	bindings_changed.emit(bindings)
 
 
-## Back from the wizard to the controller list (Options → Controls).
-func _back_to_controls() -> void:
+## Back from the wizard to the controller list (Options → Controls), or to a new
+## player's pop-ups: the next of them once it's set up.
+func _back_to_controls(saved := false) -> void:
+	if _from_welcome:
+		_from_welcome = false
+		_show_page("home")
+		if saved:
+			_on_welcome_answered(Welcome.CONTROLLER, false)
+		return
 	_options.show_tab(2)
 	_show_page("options")
 
@@ -1184,4 +1261,4 @@ func _save_draft() -> void:
 		"invertSteer": _invert.button_pressed,
 	}
 	_save()
-	_back_to_controls()
+	_back_to_controls(true)

@@ -1,0 +1,30 @@
+## Shrinks a full-window screen when the window is smaller than it needs, so
+## that nothing's cut off on a small laptop. In a window with room for it,
+## nothing changes. The mouse follows the scale by itself.
+extends RefCounted
+
+
+## screen: a Control filling the window (straight on a CanvasLayer).
+## least: the smallest window it fits in at full size.
+static func fit(screen: Control, least: Vector2) -> void:
+	if not screen.is_inside_tree():
+		return
+	var window := screen.get_viewport_rect().size
+	var k := minf(1.0, minf(window.x / least.x, window.y / least.y))
+	if k <= 0.0:
+		return # minimised
+	screen.scale = Vector2(k, k)
+	# As big as it needs to be to fill the window once it's been shrunk.
+	screen.offset_right = window.x / k - window.x
+	screen.offset_bottom = window.y / k - window.y
+
+
+## The same, and again whenever the window changes size.
+static func keep(screen: Control, least: Vector2) -> void:
+	var window := screen.get_viewport()
+	var again := fit.bind(screen, least)
+	window.size_changed.connect(again)
+	screen.tree_exiting.connect(func() -> void:
+		if window.size_changed.is_connected(again):
+			window.size_changed.disconnect(again), CONNECT_ONE_SHOT)
+	fit(screen, least)
