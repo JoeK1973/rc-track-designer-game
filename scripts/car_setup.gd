@@ -293,7 +293,10 @@ static func default_setup() -> Dictionary:
 
 ## The setup a class starts with, and goes back to with the sheet's Baseline button.
 static func baseline(cls: String) -> Dictionary:
-	return for_class(TOURING_BASELINE if cls in TOURING else null, cls)
+	var out := for_class(TOURING_BASELINE if cls in TOURING else null, cls)
+	if cls == "tc5":
+		out.name = "Baseline outdoor" # (it never sees carpet)
+	return out
 
 
 ## Fills in anything missing with defaults (like normaliseSetup).

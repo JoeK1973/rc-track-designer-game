@@ -259,7 +259,7 @@ func _on_tutorial_request(what: String, arg) -> void:
 				"single":
 					_go_single()
 				"setup":
-					_go_setup(str(_single.prefs.speed_class))
+					_go_setup(_single.speed_class())
 				"replays":
 					go_replays()
 				"designer", "liveries":
@@ -701,13 +701,13 @@ func _on_single_request(what: String, arg) -> void:
 		"sign_in":
 			go("signin")
 		"setup":
-			_go_setup(str(_single.prefs.speed_class))
+			_go_setup(_single.speed_class())
 		"lap_times":
 			_go_lap_times()
 		"leaderboard":
 			_leaderboard.client = client
 			go("leaderboard")
-			_leaderboard.open_for(arg, str(_single.prefs.speed_class))
+			_leaderboard.open_for(arg, _single.speed_class())
 		"host":
 			action.emit("online_host", arg)
 		"change_track":

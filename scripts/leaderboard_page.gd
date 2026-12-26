@@ -43,6 +43,8 @@ func _ready() -> void:
 	cap.custom_minimum_size = Vector2(130, 0)
 	row.add_child(cap)
 	for c in CarPhysics.SPEED_CLASSES:
+		if CarPhysics.SPEED_CLASSES[c].get("outdoor", false):
+			continue # (these are the website's tracks, all indoors)
 		var b := Button.new()
 		b.text = str(CarPhysics.SPEED_CLASSES[c].label).get_slice(" (", 0) # (just the name: with the motors too they ran off the side)
 		b.toggle_mode = true

@@ -30,4 +30,8 @@ What they make: `assets/models/tc5_car.glb` (also the website's `public/models/`
 **Computer drivers:** the racing line is moved over to give it room (`widened` in `ai_driver.gd`, `widenedLine` in
 `racingLine.ts`), and they feed the throttle in. It waits for a heat in pairs, not threes (`start_spots.gd`).
 
+**Outdoor tracks only** (Joe: a petrol car indoors is wrong). `"outdoor": true` on the class; `CarPhysics.class_on` gives Club
+instead indoors, and the player's own choice (`picked_class` in `main.gd`) comes back outdoors. The website has only indoor
+tracks, so it doesn't have this car: its branch `tc5` isn't merged. For the same reason it has no lap record board.
+
 Test: `tools/tc5_test.gd` (add `-- --liveries-dir=<...>/tc5_test_liveries`).

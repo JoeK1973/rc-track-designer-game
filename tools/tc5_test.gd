@@ -275,6 +275,37 @@ func _run() -> void:
 	viewer._list.item_selected.emit(viewer._ids.find("scarlet"))
 	_check(not viewer._car._body_off, "choosing a livery puts it back on")
 	viewer.queue_free()
+	await _outdoors_only()
 	await process_frame
 	print("FAILED %d" % failed if failed else "all passed")
 	quit(1 if failed else 0)
+
+
+## Joe's rule: a petrol car is for the outdoor tracks only.
+func _outdoors_only() -> void:
+	var hall := {"name": "Hall", "trackLength": 20.0, "trackWidth": 10.0, "pieces": []}
+	var circuit: Dictionary = load("res://scripts/track_loader.gd").outdoor_tracks()[0]
+	_check(CarPhysics.class_on("tc5", circuit) == "tc5" and CarPhysics.class_on("tc5", hall) == "club", "it races outdoors, and is Club indoors")
+	_check(CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c == "tc5" or CarPhysics.suits_track(c, hall)), "every other class goes indoors")
+	var page = load("res://scripts/single_player_page.gd").new()
+	page.local_tracks = [circuit, hall]
+	page.prefs.speed_class = "tc5"
+	root.add_child(page)
+	await process_frame
+	var asked: Array = []
+	page.request.connect(func(what: String, arg) -> void:
+		if what == "start":
+			asked.append(arg.speed_class))
+	page.refresh()
+	for i in [0, 1, 0]:
+		page._list.select(i)
+		page._show_track()
+		page._start_pressed()
+		_check(page._class_buttons.tc5.disabled == (i == 1) and page._class_buttons.club.button_pressed == (i == 1), "%s: %s" % ["indoors" if i else "outdoors", "it can't be picked" if i else "it's still picked"])
+	_check(asked == ["tc5", "club", "tc5"], "and that's what starts (%s)" % [asked])
+	page.queue_free()
+	var board = load("res://scripts/leaderboard_page.gd").new()
+	root.add_child(board)
+	await process_frame
+	_check(not board._class_buttons.has("tc5") and board._class_buttons.has("classic"), "the lap record boards, all indoor tracks, leave it out")
+	board.queue_free()

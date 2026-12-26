@@ -289,6 +289,7 @@ func _build_steps() -> void:
 		_two_lines(b, label, ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, roundi(float(info.maxSpeed) * 3.6)])
 		col.add_child(b)
 		_class_buttons[c] = b
+		b.set_meta("about", _two_lines_sub(b).text)
 
 
 ## A numbered step card; its meta "body" is the column to fill, "title" the heading.
@@ -364,6 +365,10 @@ func _choice(text: String, icon_name: String, on_press: Callable) -> Button:
 
 
 ## A bold name over a small orange line, inside a _choice() with no text.
+func _two_lines_sub(b: Button) -> Label:
+	return b.find_children("*", "Label", true, false)[1]
+
+
 func _two_lines(b: Button, title: String, sub: String) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", -7)
@@ -501,8 +506,6 @@ func refresh() -> void:
 	UiStyle.segmented_select(_sources, SOURCES.keys().find(prefs.source))
 	for key in _mode_buttons:
 		_mode_buttons[key].set_pressed_no_signal(key == prefs.mode)
-	for key in _class_buttons:
-		_class_buttons[key].set_pressed_no_signal(key == prefs.speed_class)
 	var racing: bool = prefs.mode == "race"
 	_session_card.visible = not host_mode
 	_options_card.visible = not host_mode
@@ -735,6 +738,7 @@ static func _size_text(t) -> String:
 ## The hero shows the selected track; the browser opens by itself when there
 ## is nothing to pick yet.
 func _show_track() -> void:
+	_show_classes()
 	var t = _selected_track()
 	_source_caption.text = ("SELECTED TRACK · " + SOURCES[prefs.source]).to_upper()
 	if t == null:
@@ -772,6 +776,23 @@ func _show_track() -> void:
 	_board.disabled = t == null or str(t.get("id", "")) == ""
 
 
+## The class to drive on the track picked: the 1:5 car can't go indoors, and is
+## chosen again when the track is an outdoor one.
+func speed_class() -> String:
+	return CarPhysics.class_on(prefs.speed_class, _selected_track())
+
+
+func _show_classes() -> void:
+	var t = _selected_track()
+	for key in _class_buttons:
+		var b: Button = _class_buttons[key]
+		var can: bool = t == null or CarPhysics.suits_track(key, t)
+		b.disabled = not can
+		b.modulate.a = 1.0 if can else 0.45
+		_two_lines_sub(b).text = b.get_meta("about") if can else "Outdoor tracks only"
+		b.set_pressed_no_signal(key == (prefs.speed_class if t == null else speed_class()))
+
+
 func _selected_track():
 	var sel := _list.get_selected_items() if _list != null else PackedInt32Array()
 	if sel.is_empty() or sel[0] >= _shown.size():
@@ -784,6 +805,6 @@ func _start_pressed() -> void:
 	if t == null:
 		return
 	_minutes.apply() # a number typed but not entered yet
-	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": prefs.speed_class, "meeting": host_mode and meeting,
+	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": speed_class(), "meeting": host_mode and meeting,
 		"leaderboard": prefs.source in ["mine", "public"] and str(t.get("id", "")) != "",
 		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps)})

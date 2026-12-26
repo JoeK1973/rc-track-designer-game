@@ -170,6 +170,7 @@ var derived_test: CarSetup.Derived:
 	get:
 		return _derived_test[speed_class]
 var speed_class := "club"
+var picked_class := "club" # the player's choice: speed_class is Club instead where that can't go (CarPhysics.class_on)
 var car: CarPhysics.State
 var sim_time := 0.0
 var accumulator := 0.0
@@ -383,7 +384,8 @@ func _ready() -> void:
 	voice = RaceVoice.new()
 	add_child(voice)
 	_apply_volume()
-	speed_class = settings.single.speed_class
+	picked_class = settings.single.speed_class
+	speed_class = picked_class
 	var args := _args()
 	# --setup=file for testing; otherwise the setups last made on the setup sheet.
 	for c: String in setups:
@@ -397,7 +399,8 @@ func _ready() -> void:
 	tester.load_from_disk()
 	_tester_changed()
 	if args.has("class") and CarPhysics.SPEED_CLASSES.has(args["class"]):
-		speed_class = args["class"]
+		picked_class = args["class"]
+		speed_class = picked_class
 	outdoor_tracks = TrackLoader.outdoor_tracks()
 	var path: String = args.get("track", "res://tracks/sample.json")
 	_open_track_file(path, int(args.get("index", "0")))
@@ -1425,7 +1428,7 @@ func _open_livery_viewer() -> void:
 	layer.layer = 60
 	add_child(layer)
 	livery_viewer = LiveryViewer.new()
-	livery_viewer.car = CarPhysics.car_of(speed_class)
+	livery_viewer.car = CarPhysics.car_of(picked_class if session_mode == "none" else speed_class)
 	for car_id: String in LIVERY_KEYS:
 		livery_viewer.currents[car_id] = settings[LIVERY_KEYS[car_id]]
 	livery_viewer.chosen.connect(func(id: String, for_car: String) -> void: _on_menu_action(LIVERY_KEYS[for_car], id))
@@ -1478,7 +1481,8 @@ func _on_menu_action(what: String, arg) -> void:
 			_set_menu(true, "home")
 		"prefs":
 			settings.single = arg.duplicate()
-			speed_class = settings.single.speed_class
+			picked_class = settings.single.speed_class
+			speed_class = CarPhysics.class_on(picked_class, current_track)
 			_save_settings()
 		"open_file":
 			_open_dialog()
@@ -1750,7 +1754,7 @@ func _on_layout_request(what: String, arg) -> void:
 		"drive":
 			designer_open = false
 			layout_editor.visible = false
-			_start_session({"track": arg, "mode": "open", "minutes": 5, "speed_class": speed_class})
+			_start_session({"track": arg, "mode": "open", "minutes": 5, "speed_class": picked_class})
 			from_designer = true
 			from_layouts = true
 		"changed":
@@ -1841,6 +1845,7 @@ func _open_track_file(path: String, index := 0) -> void:
 
 
 func _build_world(track: Dictionary) -> void:
+	speed_class = CarPhysics.class_on(speed_class, track)
 	_clear_replay()
 	current_track = track
 	watch_at = 0
@@ -2587,9 +2592,12 @@ func _menu_key() -> void:
 			menu.back()
 
 
-func _set_class(c: String) -> void:
-	speed_class = c
-	_toast(CarPhysics.SPEED_CLASSES[c].label)
+## Into this class on this track. The player's own choice is kept where it can't go,
+## for when they're back outdoors.
+func _pick_class(cls: String, track: Dictionary) -> void:
+	if cls != CarPhysics.class_on(picked_class, track):
+		picked_class = cls
+	speed_class = CarPhysics.class_on(cls, track)
 
 
 func _next_track(step: int) -> void:
@@ -3380,7 +3388,8 @@ func _tester_drive(cls: String) -> void:
 	settings.single.speed_class = cls
 	_save_settings()
 	from_designer = false
-	_start_session({"track": current_track, "mode": "open", "minutes": 5, "speed_class": cls})
+	var track: Dictionary = current_track if CarPhysics.suits_track(cls, current_track) else outdoor_tracks[0]
+	_start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": cls})
 
 
 func _tester_report() -> void:
@@ -3401,7 +3410,8 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	last_replay = {}
 	session = cfg.duplicate()
 	session_mode = cfg.mode
-	speed_class = cfg.speed_class
+	_pick_class(cfg.speed_class, cfg.track)
+	session.speed_class = speed_class
 	if cfg.track != current_track:
 		_build_world(cfg.track)
 	_reset_car()
@@ -3708,7 +3718,7 @@ func _host_room(cfg: Dictionary) -> void:
 		conn.queue_free()
 		menu.set_online_busy(false, err)
 		return
-	speed_class = cfg.speed_class
+	_pick_class(cfg.speed_class, cfg.track)
 	_enter_room(conn, my_name, cfg.track)
 	if cfg.get("meeting", false):
 		online.create_event()
@@ -3750,6 +3760,7 @@ static func _read_room_track(raw) -> Dictionary:
 
 ## In the room: drive its track freely until the host starts a race.
 func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> void:
+	speed_class = CarPhysics.class_on(picked_class, track)
 	online = OnlineRace.new()
 	# Other players see a custom livery as the stock blue one (for now).
 	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
@@ -3801,13 +3812,14 @@ func _change_room_track(cfg: Dictionary) -> void:
 	if err != "":
 		room.say(err)
 		return
-	speed_class = cfg.speed_class
-	session.speed_class = speed_class
+	_pick_class(cfg.speed_class, cfg.track)
 	_move_room(cfg.track)
 
 
 ## The room we're in is on this track now.
 func _move_room(track: Dictionary) -> void:
+	speed_class = CarPhysics.class_on(picked_class, track)
+	session.speed_class = speed_class
 	online.track = _room_track(track)
 	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
 	_end_recording()

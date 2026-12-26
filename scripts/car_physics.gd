@@ -44,7 +44,7 @@ const SPEED_CLASSES := {
 	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
 	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.025, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1).
-	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5"},
+	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
 }
 ## The 1:5 car's engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
@@ -75,6 +75,17 @@ static func engine_revs(speed: float, throttle: float, max_speed: float, engage:
 ## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic" or "tc5".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
+
+
+## Whether this class can drive on a track (as main.gd has them): nobody runs a petrol
+## car in a sports hall, so the 1:5 car is for the outdoor tracks only.
+static func suits_track(speed_class: String, track) -> bool:
+	return not SPEED_CLASSES.get(speed_class, {}).get("outdoor", false) or (track is Dictionary and str(track.get("outdoor", "")) != "")
+
+
+## The class to drive there: the one asked for, or Club where it can't.
+static func class_on(speed_class: String, track) -> String:
+	return speed_class if suits_track(speed_class, track) else "club"
 
 
 ## Where the tyres touch, for the marks and dust, in the car's own frame (nose
