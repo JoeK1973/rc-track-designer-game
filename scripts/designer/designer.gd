@@ -26,6 +26,8 @@ const TrackLoader = preload("res://scripts/track_loader.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const Assets = preload("res://scripts/assets.gd")
 
+## The smallest window it fits in at full size (a smaller one shrinks it).
+const LEAST := Vector2(1530, 860)
 const BG := Color(0.055, 0.062, 0.078)
 const PANEL := UiStyle.CARD
 const DIM := Color(0.62, 0.64, 0.68)

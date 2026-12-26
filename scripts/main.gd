@@ -18,6 +18,7 @@ const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
+const FitWindow = preload("res://scripts/fit_window.gd")
 const Menu = preload("res://scripts/menu.gd")
 const CarAudio = preload("res://scripts/car_audio.gd")
 const InfoBoard = preload("res://scripts/info_board.gd")
@@ -1215,6 +1216,7 @@ func _build_menu() -> void:
 	menu.action.connect(_on_menu_action)
 	menu.bindings_changed.connect(func(b: Dictionary) -> void: bindings = b)
 	menu.resized.connect(_fit_vr_panel)
+	menu.resized.connect(_fit_desktop_menu)
 	# Both hosts are built; the menu moves between them when switching VR on/off.
 	# VR: drawn into a texture shown on a panel; the controller's laser clicks it.
 	vr_viewport = SubViewport.new()
@@ -1278,6 +1280,7 @@ func _build_menu() -> void:
 	menu_centre.visible = false
 	menu_centre.visibility_changed.connect(func() -> void: backdrop.visible = menu_centre.visible)
 	layer.add_child(menu_centre)
+	get_viewport().size_changed.connect(_fit_desktop_menu)
 	_host_menu()
 
 
@@ -1290,6 +1293,12 @@ func _fit_vr_panel() -> void:
 	if vr_viewport.size != px:
 		vr_viewport.size = px
 		(vr_panel.mesh as QuadMesh).size = Vector2(px) / 1000.0
+
+
+## On the monitor the menu shrinks to fit a window that's too small for it.
+func _fit_desktop_menu() -> void:
+	if not in_vr and menu_centre != null:
+		FitWindow.fit(menu_centre, Menu.SIZE.max(menu.get_combined_minimum_size()))
 
 
 func _host_menu() -> void:
@@ -1305,6 +1314,7 @@ func _host_menu() -> void:
 	vr_panel.visible = in_vr and menu_open
 	menu_centre.visible = not in_vr and menu_open
 	_fit_vr_panel()
+	_fit_desktop_menu()
 
 
 ## The built-in outdoor tracks not already in the loaded list.
@@ -1423,6 +1433,7 @@ func _open_livery_viewer() -> void:
 		menu_centre.visible = menu_open and not in_vr and not designer_open
 		menu.refresh(_menu_state()))
 	layer.add_child(livery_viewer)
+	FitWindow.keep(livery_viewer, LiveryViewer.LEAST)
 	menu_centre.visible = false
 	get_viewport().disable_3d = true # the viewer covers the hall: don't draw it
 
@@ -1662,6 +1673,7 @@ func _open_designer() -> void:
 		layer.layer = 6
 		add_child(layer)
 		layer.add_child(designer)
+		FitWindow.keep(designer, Designer.LEAST)
 	if session_mode != "none": # back from driving the layout
 		session_mode = "none"
 		_reset_car()
@@ -1708,6 +1720,7 @@ func _open_layout_editor(arg) -> void:
 		layer.layer = 6
 		add_child(layer)
 		layer.add_child(layout_editor)
+		FitWindow.keep(layout_editor, LayoutEditor.LEAST)
 	if session_mode != "none": # back from driving it
 		session_mode = "none"
 		_reset_car()
