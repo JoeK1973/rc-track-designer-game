@@ -8,6 +8,11 @@ on:
   push:
     branches: [mac-trial]
 
+# A newer push replaces the build before it.
+concurrency:
+  group: mac-trial
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -37,7 +42,9 @@ jobs:
           unzip -q -j t.tpz 'templates/macos.zip' 'templates/version.txt' -d "$dest"
           curl -sSfL --retry 3 -o w.zip "https://github.com/godotengine/webrtc-native/releases/download/$WEBRTC/godot-extension-webrtc_native.zip"
           echo "$WEBRTC_SHA256  w.zip" | shasum -a 256 -c
-          unzip -q w.zip 'addons/webrtc_native/lib/*macos*' -d "$GITHUB_WORKSPACE"
+          unzip -q w.zip -d webrtc
+          cp -R webrtc/addons/webrtc_native/lib/*macos*.framework "$GITHUB_WORKSPACE/addons/webrtc_native/lib/"
+          ls "$GITHUB_WORKSPACE/addons/webrtc_native/lib"
           rm -f ./*.zip t.tpz
 
       # Only for this build: Macs want their own kind of compressed pictures, and
