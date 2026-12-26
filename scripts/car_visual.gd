@@ -33,7 +33,9 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	# The F1 car's (Liveries.F1_OWN).
 	"speckle": Color("#a9abae"), "dart": Color("#f4f5f6"), "pinstripe": Color("#0c0c0f"), "aurora": Color("#2a50e0"), "retro": Color("#f3ead6"),
 	# The Formula Classic's (Liveries.CLASSIC_OWN).
-	"ember": Color("#ff5a0c"), "greenwood": Color("#0b4a2b"), "chequer": Color("#ffd21a"), "nineties": Color("#f5f6f8"), "cobalt": Color("#0a2fa8")}
+	"ember": Color("#ff5a0c"), "greenwood": Color("#0b4a2b"), "chequer": Color("#ffd21a"), "nineties": Color("#f5f6f8"), "cobalt": Color("#0a2fa8"),
+	# The 1:5 car's (Liveries.TC5_OWN).
+	"apex": Color("#d3131b"), "regatta": Color("#0d2f7c"), "hornet": Color("#ffc800"), "graphite": Color("#2a2d32"), "heritage": Color("#0f4a30")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -45,16 +47,17 @@ var hi_detail := false
 ## Set before adding to the scene, or later with set_car(): "tc", the touring
 ## car; "fwd", the "frontie" hatchback (frontie_car.glb, made by tools/frontie/);
 ## "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/);
-## "f1", the open-wheeler (f1_car.glb, made by tools/f1/); or "classic", the older
-## kind (classic_car.glb, made by tools/classic/).
+## "f1", the open-wheeler (f1_car.glb, made by tools/f1/); "classic", the older
+## kind (classic_car.glb, made by tools/classic/); or "tc5", the big 1:5 touring car
+## (tc5_car.glb, made by tools/tc5/).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b", Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car"}
-const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis"}
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic"}
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car"}
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis"}
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -68,7 +71,10 @@ var _pod: Node3D # the formula cars': the motor and back axle, which turn about 
 var _inside: MeshInstance3D # the detailed shell's dark lining, on the cars that have one
 var _body_off := false # the shell lifted off, to see the chassis (set_body_off)
 var _lift: Tween
-const LIFT := 0.16 # how far the shell rises before it's gone (m)
+const LIFT := 0.16 # how far the shell rises before it's gone (m, on a 1:10 car)
+## How big the 1:5 car is against the others: its shadow, and the cameras that follow it.
+const BIG := 2.1
+var wheelbase := 0.0 # its wheelbase as set (m): the wheels move, half of it each end (0: as the model is)
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
 var _touring := false # the touring car model (touring_car.glb)
@@ -76,9 +82,27 @@ var _touring_blaze: Texture2D # its own body texture (the blaze livery)
 var front_pivots: Array[Node3D] = []
 var pivots: Array[Node3D] = [] # FR, FL, RR, RL
 var pivot_heights: Array[float] = []
+var pivot_places: Array[Vector3] = [] # where the model has them
 ## pivots[i] uses the physics' wheel travel[TRAVEL_INDEX[i]] (FL, FR, RL, RR).
 const TRAVEL_INDEX := [1, 0, 3, 2]
 var spinners: Array[Node3D] = []
+
+
+## Its size against a 1:10 car.
+static func size_of(id: String) -> float:
+	return BIG if id == "tc5" else 1.0
+
+
+## The 1:5 car's wheelbase, from its setup sheet.
+func set_wheelbase(m: float) -> void:
+	wheelbase = m
+	if car != "tc5" or m <= 0.0 or pivots.size() < 4:
+		return
+	var front := pivots[0].position.x
+	var rear := pivots[2].position.x
+	var more := (m - (front - rear)) / 2.0
+	for i in 4:
+		pivots[i].position.x += more if i < 2 else -more
 
 
 ## Swaps to another of the cars.
@@ -102,6 +126,7 @@ func _rebuild() -> void:
 	front_pivots.clear()
 	pivots.clear()
 	pivot_heights.clear()
+	pivot_places.clear()
 	spinners.clear()
 	_body = null
 	_inside = null
@@ -271,6 +296,7 @@ func _build() -> void:
 		spinners.append(spinner)
 		pivots.append(pivot)
 		pivot_heights.append(pivot.position.y)
+		pivot_places.append(pivot.position)
 		if place[2]:
 			front_pivots.append(pivot)
 
@@ -285,6 +311,7 @@ func _build() -> void:
 
 	_add_contact_shadow()
 	_own_layer(self)
+	set_wheelbase(wheelbase)
 
 
 ## Everything of the car's on the car layer only.
@@ -337,7 +364,7 @@ func _fit_chassis(model: Node3D) -> void:
 		var hub := ["HubFR", "HubFL", "HubRR", "HubRL"].find(part_name)
 		if hub >= 0 and hub < pivots.size():
 			part.reparent(pivots[hub], false)
-			part.position = -Vector3(pivots[hub].position.x, pivot_heights[hub], pivots[hub].position.z)
+			part.position = -Vector3(pivot_places[hub].x, pivot_heights[hub], pivot_places[hub].z)
 		elif part_name == "SteerLink":
 			_steer_link = part
 		elif part_name == "Pod":
@@ -348,7 +375,7 @@ func _fit_chassis(model: Node3D) -> void:
 		_own_layer(part)
 		_chassis.append(part)
 	chassis_model.free()
-	if car in ["mtc", "f1", "classic"]: # (their shells have an inside of their own)
+	if car in ["mtc", "f1", "classic", "tc5"]: # (their shells have an inside of their own)
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 	else:
 		_line()
@@ -417,13 +444,14 @@ func set_body_off(off: bool) -> void:
 	if _body == null or not is_inside_tree():
 		_show_body()
 		return
-	var from := _body.position.y if _body.visible else LIFT
+	var top := LIFT * size_of(car)
+	var from := _body.position.y if _body.visible else top
 	_body.visible = true
 	if _inside != null:
 		_inside.visible = true
 	_raise_body(from)
 	_lift = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN if off else Tween.EASE_OUT)
-	_lift.tween_method(_raise_body, from, LIFT if off else 0.0, 0.35)
+	_lift.tween_method(_raise_body, from, top if off else 0.0, 0.35)
 	_lift.tween_callback(_show_body)
 
 
@@ -451,6 +479,7 @@ func _show_body() -> void:
 
 ## How far behind the steering axis the track rods join the hubs (m).
 const STEER_ARM := 0.0287
+const STEER_ARM_BIG := 0.045 # (the 1:5 car's)
 
 
 ## Swaps between the game's body and the detailed one.
@@ -487,7 +516,7 @@ const MODEL_RIM_DIAMETER := 0.0472
 
 
 ## The touring body's surfaces no livery paints over.
-const UNPAINTED := ["Underside", "Glass", "Clip", "Bolt", "ClearWing"]
+const UNPAINTED := ["Underside", "Glass", "Clip", "Bolt", "ClearWing", "Dark", "Nut"]
 
 
 func _real_rims(model: Node3D) -> void:
@@ -562,7 +591,7 @@ func _add_contact_shadow() -> void:
 	mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.render_priority = 1
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(0.62, 0.36)
+	plane.size = Vector2(0.62, 0.36) * size_of(car)
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = mat
@@ -625,7 +654,7 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	front_pivots[0].rotation.y = -(inner if steer > 0.0 else outer)
 	front_pivots[1].rotation.y = -(outer if steer > 0.0 else inner)
 	if _steer_link != null:
-		_steer_link.position.z = STEER_ARM * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
+		_steer_link.position.z = (STEER_ARM_BIG if car == "tc5" else STEER_ARM) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
 	if _pod != null and pivots.size() == 4:
 		var right := pivots[2].position.y - pivot_heights[2]
 		var left := pivots[3].position.y - pivot_heights[3]

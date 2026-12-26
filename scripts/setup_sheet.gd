@@ -40,6 +40,7 @@ var _synced_uid := ""
 
 var _values := {} # "key|axle" -> Label
 var _rows := {} # key -> row Control
+var _all_rows := [] # [field, row]: two cars can have a setting of the same name
 var _heads := [] # [its title and headings, its fields] for each section
 var _class: Label
 var _name: LineEdit
@@ -195,6 +196,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 			_selected = {"field": f, "axle": _selected.get("axle", "front") if f.get("axle", false) else ""}
 			_refresh_info())
 		_rows[f.key] = row
+		_all_rows.append([f, row])
 
 
 func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
@@ -313,14 +315,14 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars: their own
+## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars and the 1:5 one: their own
 ## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary) -> bool:
 	if f.get("fourWheel", false) and cls in CarSetup.FRONT_DRIVE:
 		return false
 	if cls in CarSetup.PAN:
-		return f.get(CarSetup.PAN[cls], false) or f.key in CarSetup.PAN_SHARED
-	if f.get("pan", false) or f.get("classic", false):
+		return f.get(CarSetup.PAN[cls], false) or f.key in CarSetup.shared(cls)
+	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false):
 		return false
 	return f.get("onlyClass", cls) == cls and f.get("onlyMotor", setup.motor) == setup.motor
 
@@ -332,12 +334,13 @@ func _show() -> void:
 	var base := CarSetup.baseline(cls)
 	for section in data.sections:
 		for f in section.fields:
-			_rows[f.key].visible = _has(f)
 			for axle in CarSetup.parts(f):
 				var label: Label = _values["%s|%s" % [f.key, axle]]
 				var v = _read(setup, f, axle)
 				label.text = _format(f, v)
 				label.add_theme_color_override("font_color", NORMAL if _same(v, _read(base, f, axle)) else CHANGED)
+	for each: Array in _all_rows:
+		each[1].visible = _has(each[0])
 	for part: Array in _heads:
 		for node: Control in part[0]:
 			node.visible = part[1].any(_has)
@@ -379,7 +382,7 @@ func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
 		_help_button.text = "Back to setting help"
-		for item in data[{"f1": "panHelp", "classic": "classicHelp"}.get(cls, "handlingHelp")]:
+		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help"}.get(cls, "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:

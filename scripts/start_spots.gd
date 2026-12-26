@@ -18,6 +18,7 @@ extends RefCounted
 
 const STEP := 0.05 # m, the lane walk's step
 const CAR_LENGTH := 0.41
+const BIG_LENGTH := 0.95 # the 1:5 car, nose to wing
 const ROW_SIZE := 3 # qualifying cars side by side
 const FRONT_ROW_GAP := 0.1 # m from the release line to the front row's noses
 const ROW_GAP := 0.1 # m between qualifying rows
@@ -71,12 +72,15 @@ static func _line_centre(built) -> Vector2:
 
 
 ## Qualifying: count poses ({x, y, heading}) in rows of three, in the order
-## they're sent off (front row first).
-static func queue_poses(field, built, count: int) -> Array:
+## they're sent off (front row first). big: 1:5 cars, in pairs, or one behind
+## another where the lane's too narrow for that.
+static func queue_poses(field, built, count: int, big := false, abreast := 2) -> Array:
 	var fwd := Vector2(built.line_dx, built.line_dy)
-	var rows := ceili(count / float(ROW_SIZE))
+	var size := abreast if big else ROW_SIZE
+	var car_length := BIG_LENGTH if big else CAR_LENGTH
+	var rows := ceili(count / float(size))
 	var own: float = built.release_back
-	var back := lane_path(field, _line_centre(built), -fwd, maxf(own, 2.0) + 1.0 + rows * (CAR_LENGTH + ROW_GAP))
+	var back := lane_path(field, _line_centre(built), -fwd, maxf(own, 2.0) + 1.0 + rows * (car_length + ROW_GAP))
 	var length := (back.size() - 1) * STEP
 	# The release line: the track's own (a painted line), or where the lane
 	# comes out of the corner before the timing line, 1 to 2.5 m back.
@@ -85,19 +89,21 @@ static func queue_poses(field, built, count: int) -> Array:
 		release = minf(own, length)
 	var out: Array = []
 	for i in count:
-		var row := i / ROW_SIZE
-		var s := release + FRONT_ROW_GAP + CAR_LENGTH / 2.0 + row * (CAR_LENGTH + ROW_GAP)
+		var row := i / size
+		var s := release + FRONT_ROW_GAP + car_length / 2.0 + row * (car_length + ROW_GAP)
 		var step: Array = _at(back, s)
 		var p: Vector2 = step[0]
 		var d: Vector2 = -(step[1] as Vector2)
 		var n := Vector2(-d.y, d.x)
-		var across: float = [1.0, 0.0, -1.0][i % ROW_SIZE]
+		var across: float = [1.0, 0.0, -1.0][i % ROW_SIZE] if not big else ([1.0, -1.0][i % 2] if abreast == 2 else 0.0)
 		var pose = null
-		for spacing in [0.26, 0.22]:
+		for spacing in ([0.3, 0.25] if big else [0.26, 0.22]):
 			var q: Vector2 = p + n * across * spacing
-			if field.at(q.x, q.y) > 0.11:
+			if field.at(q.x, q.y) > (0.22 if big else 0.11):
 				pose = {"x": q.x, "y": q.y, "heading": d.angle()}
 				break
+		if pose == null and big and abreast == 2:
+			return queue_poses(field, built, count, true, 1)
 		if pose == null:
 			# Too tight for three abreast here: as close as the barriers allow.
 			pose = field.marshal_pose(p.x, p.y, d.angle(), [d.x, d.y])

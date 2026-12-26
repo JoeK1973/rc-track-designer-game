@@ -4,12 +4,12 @@
 ## The track is split into 0.5 m cells; each cell lists the colliders whose
 ## inflated bounds overlap it, in the web sim's order (segments, then circles).
 ## `near()` returns the list for the car's cell. The margin covers the car's
-## hit circles (0.235 m from its centre) plus far more than one step of travel,
+## hit spheres (0.55 m from its centre, on the 1:5 car) plus far more than one step of travel,
 ## so the result is the same as testing everything.
 extends RefCounted
 
 const CELL := 0.5
-const MARGIN := 0.45
+const MARGIN := 0.75
 
 var segments := PackedFloat64Array()
 var circles := PackedFloat64Array()

@@ -429,6 +429,37 @@ class RacingLine:
 			curvature[i] = 0.0 if ab * bc * ca < 1e-9 else 2.0 * area2 / (ab * bc * ca)
 			length += points[i].distance_to(points[(i + 1) % n])
 
+	## The same line for a wider car: moved over wherever it's closer than margin (m)
+	## to a barrier, as far as the lane has room. Point for point the same way round.
+	func widened(field, margin: float, terrain = null) -> RacingLine:
+		var out := RacingLine.new()
+		out.ok = ok
+		var n := points.size()
+		var pts := points.duplicate()
+		const E := 0.04
+		for it in 90:
+			var next := pts.duplicate()
+			for i in n:
+				var a := pts[(i - 2 + n) % n]
+				var b := pts[(i + 2) % n]
+				var side := (b - a).orthogonal().normalized()
+				var p := pts[i]
+				if it < 80 or it % 2 == 0: # (straightened out, evenly)
+					p = (pts[(i - 1 + n) % n] + p * 2.0 + pts[(i + 1) % n]) * 0.25
+					p += (points[i] - p) * 0.02
+				var room: float = field.at(p.x, p.y)
+				if room < margin:
+					# To whichever side there's more room on.
+					var up: float = field.at(p.x + side.x * E, p.y + side.y * E) - field.at(p.x - side.x * E, p.y - side.y * E)
+					p += side * clampf(up / (2.0 * E), -1.0, 1.0) * minf(margin - room, 0.03)
+				next[i] = p
+			pts = next
+		out.points = pts
+		out._measure()
+		if terrain != null:
+			out.set_terrain(terrain)
+		return out
+
 	## The nearest line point to p, searching around a previous index.
 	func nearest(p: Vector2, around := -1) -> int:
 		var n := points.size()
@@ -493,6 +524,7 @@ class AiDriver:
 	var hesitate := 0.0 # s left of a lift
 	var rng := RandomNumberGenerator.new()
 	var wheelbase := 0.257
+	var big := false # the 1:5 car
 	var pedal := 1.0 # the hardest it presses the brake (less in a corner)
 	var pace_cap := 1.0 # the fastest an ordinary corner gets (speed factor)
 
@@ -507,6 +539,7 @@ class AiDriver:
 		pace_cap = sqrt(LIMIT_G / grip)
 		grip *= float(car_size.grip)
 		wheelbase = car_size.length
+		big = wheelbase > 0.4
 		pedal = car_size.get("pedal", 1.0)
 		var brake: float = minf(_level("brake"), car_size.get("brake", INF))
 		line_noise = _level("line_noise")
@@ -610,7 +643,7 @@ class AiDriver:
 		# travelling across it (gentler the faster the car goes).
 		var au := absf(u)
 		var feed := atan(wheelbase * k) / CarPhysics.MAX_STEER
-		var g_off := STEER_OFF / (1.0 + au * 0.25)
+		var g_off := STEER_OFF / (1.0 + au * 0.25) * (0.6 if big else 1.0)
 		var g_course := STEER_COURSE / (1.0 + au * 0.15)
 		var back := clampf(g_off * off, -g_course * STEER_REJOIN, g_course * STEER_REJOIN)
 		var steer := clampf(STEER_FEED * feed - back - g_course * course_err, -1.0, 1.0)
@@ -626,6 +659,11 @@ class AiDriver:
 		if pedal < 1.0: # (its brakes can lock: gently, and gentler still while turning)
 			var used: float = car.ay / (1.8 * CarPhysics.G)
 			brake = minf(brake, pedal * sqrt(maxf(0.04, 1.0 - used * used)))
+		if big: # (a lot of engine for two tyres: feed it in, and catch a slide before anything else)
+			var used: float = absf(car.ay) / (1.45 * CarPhysics.G)
+			var sliding := absf(wrapf(course - float(car.heading), -PI, PI)) if au > 2.0 else 0.0
+			throttle = minf(throttle, clampf(1.15 - used * used - sliding * 3.0, 0.12, 1.0))
+			brake = minf(brake, clampf(1.0 - used * 0.9 - sliding * 3.0, 0.1, 1.0))
 		return [throttle, brake, steer]
 
 	## Back onto the line if the car has been stuck against something.
