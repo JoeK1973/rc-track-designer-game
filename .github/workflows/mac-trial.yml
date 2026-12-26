@@ -1,0 +1,131 @@
+# Builds a trial copy for Apple Macs (M1 or newer) and starts it, for the
+# mac-trial branch only. It publishes nothing: the zip is kept with the run.
+# No VR, and it doesn't update itself. Signed "ad hoc" (no Apple account), so a
+# Mac asks before opening it the first time.
+name: Mac trial
+
+on:
+  push:
+    branches: [mac-trial]
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8"
+  WEBRTC: "1.2.2-stable"
+  WEBRTC_SHA256: "98e9446921740d995bd9ca1be48798dc3c2ceed51e044a25ce18b3cff11f56e5"
+  APP: "RC Track Designer"
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Godot, the export templates and the online plug-in
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
+          unzip -q godot.zip -d godot
+          echo "GODOT=$(find "$PWD/godot" -path '*/Contents/MacOS/*' -type f | head -1)" >> "$GITHUB_ENV"
+          curl -sSfL --retry 3 -o t.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          unzip -q -j t.tpz 'templates/macos.zip' 'templates/version.txt' -d "$dest"
+          curl -sSfL --retry 3 -o w.zip "https://github.com/godotengine/webrtc-native/releases/download/$WEBRTC/godot-extension-webrtc_native.zip"
+          echo "$WEBRTC_SHA256  w.zip" | shasum -a 256 -c
+          unzip -q w.zip 'addons/webrtc_native/lib/*macos*' -d "$GITHUB_WORKSPACE"
+          rm -f ./*.zip t.tpz
+
+      # Only for this build: Macs want their own kind of compressed pictures, and
+      # the trial keeps its own settings folder.
+      - name: Mac settings
+        env:
+          GOOGLE_OAUTH_JSON: ${{ secrets.GOOGLE_OAUTH_JSON }}
+        run: |
+          python3 - <<'P'
+          import json, os, subprocess
+          s = open("project.godot", encoding="utf-8").read()
+          s = s.replace('config/name="RC Track Sim (Godot prototype)"', 'config/name="%s"' % os.environ["APP"])
+          s = s.replace("[rendering]\n", "[rendering]\n\ntextures/vram_compression/import_etc2_astc=true\ntextures/vram_compression/import_s3tc_bptc=false\n", 1)
+          open("project.godot", "w", encoding="utf-8").write(s)
+          v = json.load(open("version.json"))
+          v["tracks_id"] = subprocess.check_output(["git", "rev-parse", "HEAD:tracks"], text=True).strip()
+          v["version"] = "mac-trial-" + os.environ["GITHUB_RUN_NUMBER"]
+          json.dump(v, open("version.json", "w"))
+          P
+          [ -z "$GOOGLE_OAUTH_JSON" ] || printf '%s' "$GOOGLE_OAUTH_JSON" > data/google_oauth.json
+
+      - name: Restore the import cache
+        uses: actions/cache@v6
+        with:
+          path: .godot
+          key: godot-mac-${{ env.GODOT_VERSION }}-${{ hashFiles('**/*.import', '.github/workflows/mac-trial.yml') }}
+          restore-keys: godot-mac-${{ env.GODOT_VERSION }}-
+
+      - name: Import assets
+        run: |
+          "$GODOT" --headless --path . --import || true
+
+      - name: Build
+        run: |
+          set -o pipefail
+          mkdir -p build/mac
+          "$GODOT" --headless --path . --export-pack "Tracks macOS" build/mac/tracks.pck
+          "$GODOT" --audio-driver Dummy --path . --export-release "macOS" "build/mac/$APP.app" 2>&1 | tee build/export.log
+          app="build/mac/$APP.app"
+          mv build/mac/tracks.pck "$app/Contents/Resources/tracks.pck"
+          cp LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
+          cp assets/fonts/OFL-Rajdhani.txt "$app/Contents/Resources/"
+          cp assets/textures/wood_floor/LICENSE.txt "$app/Contents/Resources/LICENSE.wood_floor.txt"
+          cp addons/webrtc_native/LICENSE.* "$app/Contents/Resources/"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          find "$app" -maxdepth 4 | head -40
+          du -sh "$app"
+          strings - "$app/Contents/Resources/"*Designer.pck | grep -oE 'shader_cache/[^ ]*\.(metal|vulkan)\.cache' | sort -u | wc -l
+          ditto -c -k --keepParent "$app" build/RC-Track-Designer-mac-trial.zip
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-trial
+          path: build/RC-Track-Designer-mac-trial.zip
+          compression-level: 0
+          retention-days: 14
+
+      # The zip as a player would unpack it, on this Mac's (pretend) graphics card.
+      - name: Try it
+        if: always()
+        run: |
+          mkdir -p try shots
+          ditto -x -k build/RC-Track-Designer-mac-trial.zip try
+          exe="$(find "$PWD/try/$APP.app/Contents/MacOS" -type f | head -1)"
+          run() { # name, seconds allowed, arguments
+            name="$1"; most="$2"; shift 2
+            "$exe" -- --desktop "$@" > "shots/$name.log" 2>&1 &
+            pid=$!
+            for i in $(seq "$most"); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+            if kill -0 $pid 2>/dev/null; then screencapture -x "shots/$name-stuck.png" || true; kill -9 $pid; echo "$name: STILL RUNNING after $most s"
+            else wait $pid && echo "$name: closed properly" || echo "$name: EXIT $?"; fi
+            tail -25 "shots/$name.log"
+          }
+          ( sleep 60; screencapture -x shots/menu.png ) &
+          run menu 200 --quit-in=80
+          run hall 400 "--screenshot=$PWD/shots/hall.png" --drive=3 --camera=chase
+          for t in carlisle bedworth ashby; do
+            run "$t" 500 "--track=res://tracks/$t/track.json" "--screenshot=$PWD/shots/$t.png" --drive=3 --camera=chase
+          done
+          ls -l shots
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null || true
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: shots
+          retention-days: 14

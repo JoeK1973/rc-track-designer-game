@@ -1,5 +1,6 @@
 ; Official Godot WebRTC plugin (godotengine/webrtc-native 1.2.2-stable),
-; trimmed to Windows (desktop) and Android arm64 (Quest standalone).
+; trimmed to Windows (desktop) and Android arm64 (Quest standalone). The Mac
+; ones are put in by .github/workflows/mac-trial.yml.
 [configuration]
 
 entry_symbol = "webrtc_extension_init"
@@ -11,5 +12,7 @@ exclude_tags = ["web", "no-webrtc"]
 
 windows.debug.x86_64 = "lib/libwebrtc_native.windows.template_debug.x86_64.dll"
 windows.release.x86_64 = "lib/libwebrtc_native.windows.template_release.x86_64.dll"
+macos.debug = "lib/libwebrtc_native.macos.template_debug.universal.framework"
+macos.release = "lib/libwebrtc_native.macos.template_release.universal.framework"
 android.debug.arm64 = "lib/libwebrtc_native.android.template_debug.arm64.so"
 android.release.arm64 = "lib/libwebrtc_native.android.template_release.arm64.so"

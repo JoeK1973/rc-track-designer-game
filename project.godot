@@ -46,6 +46,7 @@ environment/defaults/default_clear_color=Color(0.1, 0.1, 0.11, 1)
 [xr]
 
 openxr/enabled=true
+openxr/enabled.macos=false
 openxr/form_factor=0
 openxr/view_configuration=1
 openxr/reference_space=1
