@@ -28,7 +28,9 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	"b_splash": Color("#007f7a"), "b_blaze": Color("#1f56d1"), "b_venom": Color("#2bbd3e"), "b_scarlet": Color("#d91f26"),
 	"b_sunburst": Color("#ffc412"), "b_silver": Color("#aeb4bb"),
 	# The frontie's (Liveries.FWD_OWN).
-	"penlines": Color("#f3f4f5")}
+	"penlines": Color("#f3f4f5"),
+	# The F1 car's (Liveries.F1_OWN).
+	"speckle": Color("#a9abae"), "dart": Color("#f4f5f6"), "pinstripe": Color("#0c0c0f"), "aurora": Color("#2a50e0"), "retro": Color("#f3ead6")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -39,15 +41,16 @@ var livery := "blaze"
 var hi_detail := false
 ## Set before adding to the scene, or later with set_car(): "tc", the touring
 ## car; "fwd", the "frontie" hatchback (frontie_car.glb, made by tools/frontie/);
-## or "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/).
+## "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/);
+## or "f1", the open-wheeler (f1_car.glb, made by tools/f1/).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b", Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car"}
-const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis"}
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie"}
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car"}
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis"}
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -57,6 +60,11 @@ var _body: Node3D
 ## wheels' pivots, and its steering link slides as they turn.
 var _chassis: Array[Node3D] = []
 var _steer_link: Node3D
+var _pod: Node3D # the F1's: its motor and back axle, which turn about the ball it hangs on
+var _inside: MeshInstance3D # the detailed shell's dark lining, on the cars that have one
+var _body_off := false # the shell lifted off, to see the chassis (set_body_off)
+var _lift: Tween
+const LIFT := 0.16 # how far the shell rises before it's gone (m)
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
 var _touring := false # the touring car model (touring_car.glb)
@@ -86,11 +94,13 @@ func _rebuild() -> void:
 	_parts.clear()
 	_chassis.clear()
 	_steer_link = null
+	_pod = null
 	front_pivots.clear()
 	pivots.clear()
 	pivot_heights.clear()
 	spinners.clear()
 	_body = null
+	_inside = null
 	_body_material = null
 	livery = _asked
 	_ready()
@@ -117,6 +127,7 @@ func _ready() -> void:
 	for n in get_children():
 		if not before.has(n):
 			_parts.append(n)
+	_show_body()
 
 
 func _build() -> void:
@@ -222,11 +233,12 @@ func _build() -> void:
 		_adopt(part)
 
 	# Wheels.
-	# (the MTC's model has its own, smaller)
+	# (the MTC's model has its own, smaller; the F1 car's has two, the back ones wider)
 	var wheel_model := touring.find_child("Wheel", true, false) as Node3D if touring != null else null
 	if wheel_model == null:
 		wheel_model = kit.find_child("Wheel", true, false) as Node3D
 		_real_rims(wheel_model)
+	var rear_wheel := touring.find_child("WheelRear", true, false) as Node3D if touring != null else null
 	var places := [
 		[CarPhysics.CAR_A, WHEEL_TRACK, true],
 		[CarPhysics.CAR_A, -WHEEL_TRACK, true],
@@ -245,7 +257,7 @@ func _build() -> void:
 			# wheel shades itself, its shadow pass culling the wrong faces).
 			wheel.rotation.y = PI
 		if wheel_model != null:
-			var w := wheel_model.duplicate() as Node3D
+			var w := (wheel_model if place[2] or rear_wheel == null else rear_wheel).duplicate() as Node3D
 			w.position = Vector3.ZERO
 			wheel.add_child(w)
 		spinner.add_child(wheel)
@@ -296,6 +308,8 @@ func _fit_chassis(model: Node3D) -> void:
 			n.queue_free()
 	_chassis.clear()
 	_steer_link = null
+	_pod = null
+	_inside = null
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
@@ -310,7 +324,7 @@ func _fit_chassis(model: Node3D) -> void:
 			_line()
 		return
 	_vertex_colours(chassis_model)
-	for part_name in ["Chassis", "SteerLink", "HubFR", "HubFL", "HubRR", "HubRL"]:
+	for part_name in ["Chassis", "SteerLink", "Pod", "HubFR", "HubFL", "HubRR", "HubRL"]:
 		var part := chassis_model.find_child(part_name, true, false) as Node3D
 		if part == null:
 			continue
@@ -321,13 +335,15 @@ func _fit_chassis(model: Node3D) -> void:
 			part.position = -Vector3(pivots[hub].position.x, pivot_heights[hub], pivots[hub].position.z)
 		elif part_name == "SteerLink":
 			_steer_link = part
+		elif part_name == "Pod":
+			_pod = part
 		# In the body's shadow anyway.
 		for mi in Assets.meshes(part):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_own_layer(part)
 		_chassis.append(part)
 	chassis_model.free()
-	if car == "mtc": # (its shell has an inside of its own)
+	if car in ["mtc", "f1"]: # (their shells have an inside of their own)
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 	else:
 		_line()
@@ -344,6 +360,7 @@ func _line() -> void:
 		inside.layers = LAYER
 		add_child(inside)
 		_chassis.append(inside)
+		_inside = inside
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 
 
@@ -382,6 +399,49 @@ func _lining() -> ArrayMesh:
 	model.free()
 	_lining_meshes[car] = made
 	return made
+
+
+## Lifts the shell off, to see the chassis, or puts it back (the Livery
+## Viewer's button). It stays off through a change of car or livery.
+func set_body_off(off: bool) -> void:
+	if off == _body_off:
+		return
+	_body_off = off
+	if _lift != null:
+		_lift.kill()
+	if _body == null or not is_inside_tree():
+		_show_body()
+		return
+	var from := _body.position.y if _body.visible else LIFT
+	_body.visible = true
+	if _inside != null:
+		_inside.visible = true
+	_raise_body(from)
+	_lift = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN if off else Tween.EASE_OUT)
+	_lift.tween_method(_raise_body, from, LIFT if off else 0.0, 0.35)
+	_lift.tween_callback(_show_body)
+
+
+func _raise_body(y: float) -> void:
+	for n: Node3D in [_body, _inside]:
+		if is_instance_valid(n):
+			n.position.y = y
+
+
+## The shell on or off, with nothing in between.
+func _show_body() -> void:
+	if _lift != null:
+		_lift.kill()
+		_lift = null
+	_raise_body(0.0)
+	for n: Node3D in [_body, _inside]:
+		if is_instance_valid(n):
+			n.visible = not _body_off
+	# (with the shell on, the chassis is in its shadow anyway)
+	for part in _chassis:
+		if is_instance_valid(part) and part != _inside:
+			for mi in Assets.meshes(part):
+				(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _body_off else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## How far behind the steering axis the track rods join the hubs (m).
@@ -503,6 +563,8 @@ func _add_contact_shadow() -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.y = 0.0025
+	if car == "f1": # (it sits further forward)
+		mi.position.x = 0.03
 	add_child(mi)
 
 
@@ -559,5 +621,10 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	front_pivots[1].rotation.y = -(outer if steer > 0.0 else inner)
 	if _steer_link != null:
 		_steer_link.position.z = STEER_ARM * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
+	if _pod != null and pivots.size() == 4:
+		var right := pivots[2].position.y - pivot_heights[2]
+		var left := pivots[3].position.y - pivot_heights[3]
+		_pod.rotation = Vector3((left - right) / absf(pivots[2].position.z - pivots[3].position.z), 0.0,
+				(left + right) / 2.0 / (pivots[2].position.x - _pod.position.x))
 	for spinner in spinners:
 		spinner.rotation.z = -wheel_spin

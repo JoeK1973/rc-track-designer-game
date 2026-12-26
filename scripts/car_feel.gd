@@ -1,14 +1,14 @@
 ## The test drivers' adjustments: how the car's physics can be nudged from the
-## Test mode page (scripts/tester_page.gd), for each of the three cars.
+## Test mode page (scripts/tester_page.gd), for each of the cars.
 ##
-## FIELDS lists every slider. Its "tc", "fwd" and "mtc" numbers are what the standard
-## touring car, frontie and MTC use, so with nothing moved the physics is exactly
+## FIELDS lists every slider. Its "tc", "fwd", "mtc" and "f1" numbers are what the standard
+## touring car, frontie, MTC and F1 car use, so with nothing moved the physics is exactly
 ## the standard one (tools/tester_test.gd checks that). Percentages scale what
 ## the setup sheet works out; the rest are the real numbers.
 extends RefCounted
 
-const CARS := ["tc", "fwd", "mtc"]
-const CAR_NAMES := {"tc": "Touring car", "fwd": "Frontie", "mtc": "MTC"}
+const CARS := ["tc", "fwd", "mtc", "f1"]
+const CAR_NAMES := {"tc": "Touring car", "fwd": "Frontie", "mtc": "MTC", "f1": "F1 Modern"}
 
 const GROUPS := [
 	["Weight", "How heavy it is, where the weight sits, and how hard it is to turn, roll and pitch (inertia)"],
@@ -19,107 +19,113 @@ const GROUPS := [
 	["Knocks", "Barriers and grass"],
 ]
 
-## key, group, label, unit, min, max, step, tc, fwd, mtc, what more and less of it do.
+## key, group, label, unit, min, max, step, tc, fwd, mtc, f1, what more and less of it do.
 ## "cars" limits a slider to one car.
 const FIELDS := [
-	{"key": "mass", "group": 0, "label": "Weight of the car", "unit": "kg", "min": 0.9, "max": 2.0, "step": 0.01, "tc": 1.3, "fwd": 1.3, "mtc": 1.2,
+	{"key": "mass", "group": 0, "label": "Weight of the car", "unit": "kg", "min": 0.9, "max": 2.0, "step": 0.01, "tc": 1.3, "fwd": 1.3, "mtc": 1.2, "f1": 1.1,
 		"up": "Slower to speed up, stop and change direction; harder to knock about.", "down": "Livelier everywhere, and easier to knock off line."},
-	{"key": "front_weight", "group": 0, "label": "Weight on the front wheels", "unit": "%", "min": 38.0, "max": 70.0, "step": 0.5, "tc": 50.0, "fwd": 61.0, "mtc": 61.0,
+	{"key": "front_weight", "group": 0, "label": "Weight on the front wheels", "unit": "%", "min": 38.0, "max": 70.0, "step": 0.5, "tc": 50.0, "fwd": 61.0, "mtc": 61.0, "f1": 43.0,
 		"up": "More bite at the front, and a lighter, looser rear.", "down": "More weight on the back: steadier rear, less bite at the front."},
-	{"key": "cg_height", "group": 0, "label": "Height of the weight", "unit": "mm", "min": 12.0, "max": 40.0, "step": 0.25, "tc": 21.75, "fwd": 21.75, "mtc": 21.75,
+	{"key": "cg_height", "group": 0, "label": "Height of the weight", "unit": "mm", "min": 12.0, "max": 40.0, "step": 0.25, "tc": 21.75, "fwd": 21.75, "mtc": 21.75, "f1": 21.25,
 		"up": "Rolls and pitches more, and tips over sooner.", "down": "Flatter and harder to tip over."},
-	{"key": "inertia_yaw", "group": 0, "label": "Turning inertia (yaw)", "unit": "g·m²", "min": 4.0, "max": 30.0, "step": 0.1, "tc": 12.0, "fwd": 12.0, "mtc": 8.5,
+	{"key": "inertia_yaw", "group": 0, "label": "Turning inertia (yaw)", "unit": "g·m²", "min": 4.0, "max": 30.0, "step": 0.1, "tc": 12.0, "fwd": 12.0, "mtc": 8.5, "f1": 9.5,
 		"up": "Slower to start turning, and slower to stop once it's rotating.", "down": "Darts into a turn and settles quickly."},
-	{"key": "inertia_roll", "group": 0, "label": "Rolling inertia", "unit": "g·m²", "min": 2.0, "max": 12.0, "step": 0.1, "tc": 4.3, "fwd": 4.3, "mtc": 3.0,
+	{"key": "inertia_roll", "group": 0, "label": "Rolling inertia", "unit": "g·m²", "min": 2.0, "max": 12.0, "step": 0.1, "tc": 4.3, "fwd": 4.3, "mtc": 3.0, "f1": 3.2,
 		"up": "Leans over more slowly.", "down": "Leans over more quickly."},
-	{"key": "inertia_pitch", "group": 0, "label": "Pitching inertia", "unit": "g·m²", "min": 7.0, "max": 40.0, "step": 0.5, "tc": 16.5, "fwd": 16.5, "mtc": 11.5,
+	{"key": "inertia_pitch", "group": 0, "label": "Pitching inertia", "unit": "g·m²", "min": 7.0, "max": 40.0, "step": 0.5, "tc": 16.5, "fwd": 16.5, "mtc": 11.5, "f1": 13.5,
 		"up": "The nose rises and dives more slowly.", "down": "The nose rises and dives more quickly."},
 
-	{"key": "yaw_damping", "group": 1, "label": "Resistance to rotating", "unit": "%", "min": 0.0, "max": 600.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "yaw_damping", "group": 1, "label": "Resistance to rotating", "unit": "%", "min": 0.0, "max": 600.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Calmer: it stops rotating sooner and is harder to spin.", "down": "Freer: it keeps rotating longer."},
-	{"key": "steer_lock", "group": 1, "label": "Steering lock", "unit": "°", "min": 12.0, "max": 32.0, "step": 0.5, "tc": 21.5, "fwd": 21.5, "mtc": 21.5,
+	{"key": "steer_lock", "group": 1, "label": "Steering lock", "unit": "°", "min": 12.0, "max": 32.0, "step": 0.5, "tc": 21.5, "fwd": 21.5, "mtc": 21.5, "f1": 21.5,
 		"up": "Turns tighter at low speed.", "down": "Wider in slow corners."},
-	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "fwd": 110.0, "mtc": 110.0,
+	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "fwd": 110.0, "mtc": 110.0, "f1": 110.0,
 		"up": "More steering allowed when going fast.", "down": "Less steering when going fast, so it's easier to hold straight."},
-	{"key": "servo_speed", "group": 1, "label": "Servo speed", "unit": "rad/s", "min": 2.0, "max": 30.0, "step": 0.5, "tc": 10.5, "fwd": 10.5, "mtc": 10.5,
+	{"key": "servo_speed", "group": 1, "label": "Servo speed", "unit": "rad/s", "min": 2.0, "max": 30.0, "step": 0.5, "tc": 10.5, "fwd": 10.5, "mtc": 10.5, "f1": 10.5,
 		"up": "The wheels follow your hand sooner.", "down": "The wheels lag behind your hand."},
-	{"key": "bite_front", "group": 1, "label": "Turn-in sharpness", "unit": "%", "min": 40.0, "max": 220.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "bite_front", "group": 1, "label": "Turn-in sharpness", "unit": "%", "min": 40.0, "max": 220.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "The front reacts sooner to the steering.", "down": "Softer, lazier turn-in."},
-	{"key": "bite_rear", "group": 1, "label": "Rear tyre sharpness", "unit": "%", "min": 40.0, "max": 220.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "bite_rear", "group": 1, "label": "Rear tyre sharpness", "unit": "%", "min": 40.0, "max": 220.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "The back follows tightly.", "down": "The back drifts out a little before it holds."},
 
-	{"key": "grip", "group": 2, "label": "Grip, all tyres", "unit": "%", "min": 40.0, "max": 160.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "grip", "group": 2, "label": "Grip, all tyres", "unit": "%", "min": 40.0, "max": 160.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Faster corners; it can also tip over sooner.", "down": "Slides sooner."},
-	{"key": "grip_front", "group": 2, "label": "Front grip", "unit": "%", "min": 60.0, "max": 140.0, "step": 0.5, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "grip_front", "group": 2, "label": "Front grip", "unit": "%", "min": 60.0, "max": 140.0, "step": 0.5, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "More steering.", "down": "Pushes wide more (understeer)."},
-	{"key": "grip_rear", "group": 2, "label": "Rear grip", "unit": "%", "min": 60.0, "max": 140.0, "step": 0.5, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "grip_rear", "group": 2, "label": "Rear grip", "unit": "%", "min": 60.0, "max": 140.0, "step": 0.5, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "The back is steadier.", "down": "The back slides out more (oversteer)."},
-	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -12.0, "fwd": -20.0, "mtc": -20.0,
+	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -12.0, "fwd": -20.0, "mtc": -20.0, "f1": -8.0,
 		"up": "Holds its line better when you accelerate.", "down": "Pushes wide when you accelerate."},
-	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "fwd": 8.0, "mtc": 8.0,
+	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "fwd": 8.0, "mtc": 8.0, "f1": -8.0,
 		"up": "Tucks in when you lift off or brake.", "down": "Stays calm when you lift off or brake."},
-	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "fwd": 4.0, "mtc": 4.0,
+	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "fwd": 4.0, "mtc": 4.0, "f1": 5.0,
 		"up": "The back stays planted when you accelerate.", "down": "The back steps out when you accelerate."},
-	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 2.5, "fwd": 0.0, "mtc": 0.0,
+	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 2.5, "fwd": 0.0, "mtc": 0.0, "f1": 8.0,
 		"up": "The back stays planted when you lift off.", "down": "The back swings round when you lift off."},
-	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "fwd": 120.0, "mtc": 120.0,
+	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "fwd": 120.0, "mtc": 120.0, "f1": 60.0,
 		"up": "Driving or braking takes more away from the steering.", "down": "It steers nearly as well on the power as off it."},
-	{"key": "pull_rear", "group": 2, "label": "Hold lost to power, rear", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "fwd": 60.0, "mtc": 60.0,
+	{"key": "pull_rear", "group": 2, "label": "Hold lost to power, rear", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "fwd": 60.0, "mtc": 60.0, "f1": 100.0,
 		"up": "Driving or braking makes the back slide more easily.", "down": "The back holds whatever the throttle does."},
-	{"key": "spin_grip", "group": 2, "label": "Grip while wheels spin", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "fwd": 75.0, "mtc": 75.0,
+	{"key": "spin_grip", "group": 2, "label": "Grip while wheels spin", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 75.0,
 		"up": "Spinning the wheels costs little cornering grip.", "down": "Spinning the wheels makes that end slide."},
-	{"key": "tyre_shape", "group": 2, "label": "How suddenly it lets go", "unit": "", "min": 1.05, "max": 1.8, "step": 0.01, "tc": 1.3, "fwd": 1.3, "mtc": 1.3,
+	{"key": "lock_grip", "group": 2, "label": "Grip while the brakes lock", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 75.0, "cars": ["f1"],
+		"up": "Locked wheels still slow it well.", "down": "Locked wheels slide a long way."},
+	{"key": "tyre_shape", "group": 2, "label": "How suddenly it lets go", "unit": "", "min": 1.05, "max": 1.8, "step": 0.01, "tc": 1.3, "fwd": 1.3, "mtc": 1.3, "f1": 1.3,
 		"up": "Grip falls away more once it slides: snappier.", "down": "Slides gently and progressively."},
-	{"key": "load_loss", "group": 2, "label": "Grip lost to leaning", "unit": "%", "min": 0.0, "max": 90.0, "step": 1.0, "tc": 35.0, "fwd": 35.0, "mtc": 35.0,
+	{"key": "load_loss", "group": 2, "label": "Grip lost to leaning", "unit": "%", "min": 0.0, "max": 90.0, "step": 1.0, "tc": 35.0, "fwd": 35.0, "mtc": 35.0, "f1": 35.0,
 		"up": "Weight moving to the outside tyres costs more grip, so springs and bars matter more.", "down": "Body roll hardly changes the grip."},
 
-	{"key": "top_speed", "group": 3, "label": "Top speed", "unit": "%", "min": 40.0, "max": 180.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "top_speed", "group": 3, "label": "Top speed", "unit": "%", "min": 40.0, "max": 180.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Faster on the straights.", "down": "Slower on the straights."},
-	{"key": "acceleration", "group": 3, "label": "Acceleration", "unit": "%", "min": 30.0, "max": 200.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "acceleration", "group": 3, "label": "Acceleration", "unit": "%", "min": 30.0, "max": 200.0, "step": 1.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Pulls harder, and spins its wheels sooner.", "down": "Gentler out of corners."},
-	{"key": "punch", "group": 3, "label": "Throttle response", "unit": "%", "min": 10.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "punch", "group": 3, "label": "Throttle response", "unit": "%", "min": 10.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "The power arrives at once.", "down": "The power builds up more slowly."},
-	{"key": "brakes", "group": 3, "label": "Brake strength", "unit": "%", "min": 0.0, "max": 250.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "brakes", "group": 3, "label": "Brake strength", "unit": "%", "min": 0.0, "max": 250.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Stops harder.", "down": "Stops more gently."},
-	{"key": "drag_brake", "group": 3, "label": "Slowing when you lift off", "unit": "%", "min": 0.0, "max": 400.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "drag_brake", "group": 3, "label": "Slowing when you lift off", "unit": "%", "min": 0.0, "max": 400.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Slows more as soon as you lift off.", "down": "Coasts further."},
-	{"key": "brake_front", "group": 3, "label": "Brakes moved to the front", "unit": "%", "min": -50.0, "max": 50.0, "step": 1.0, "tc": 0.0, "fwd": 0.0, "mtc": 0.0, "cars": ["tc"],
+	{"key": "brake_front", "group": 3, "label": "Brakes moved to the front", "unit": "%", "min": -50.0, "max": 50.0, "step": 1.0, "tc": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "cars": ["tc"],
 		"up": "More of the braking on the front: steadier.", "down": "More on the back: it rotates under braking."},
-	{"key": "drive_front", "group": 3, "label": "Drive to the front wheels", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 50.0, "fwd": 100.0, "mtc": 100.0, "cars": ["tc"],
+	{"key": "drive_front", "group": 3, "label": "Drive to the front wheels", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 50.0, "fwd": 100.0, "mtc": 100.0, "f1": 0.0, "cars": ["tc"],
 		"up": "Pulled along by the front: pushes wide on power.", "down": "Pushed by the back: the tail can step out on power."},
-	{"key": "rolling", "group": 3, "label": "Rolling resistance", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "rolling", "group": 3, "label": "Rolling resistance", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Loses speed sooner when coasting.", "down": "Rolls more freely."},
-	{"key": "air_drag", "group": 3, "label": "Air resistance", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "air_drag", "group": 3, "label": "Air resistance", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Slows more at high speed.", "down": "Slips through the air."},
 
-	{"key": "spring_front", "group": 4, "label": "Front springs", "unit": "%", "min": 30.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "spring_front", "group": 4, "label": "Front springs", "unit": "%", "min": 30.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Stiffer front: sharper, with less grip in long corners.", "down": "Softer front: it leans and dives more."},
-	{"key": "spring_rear", "group": 4, "label": "Rear springs", "unit": "%", "min": 30.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "spring_rear", "group": 4, "label": "Rear springs", "unit": "%", "min": 30.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Stiffer rear: it rotates more.", "down": "Softer rear: more hold at the back."},
-	{"key": "damp_front", "group": 4, "label": "Front damping", "unit": "%", "min": 20.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "damp_front", "group": 4, "label": "Front damping", "unit": "%", "min": 20.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "The front settles slowly and firmly.", "down": "The front bounces more."},
-	{"key": "damp_rear", "group": 4, "label": "Rear damping", "unit": "%", "min": 20.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "damp_rear", "group": 4, "label": "Rear damping", "unit": "%", "min": 20.0, "max": 300.0, "step": 5.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "The back settles slowly and firmly.", "down": "The back bounces more."},
-	{"key": "bar_front", "group": 4, "label": "Front anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "bar_front", "group": 4, "label": "Front anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["tc", "fwd", "mtc"],
 		"up": "Leans less at the front, and pushes wide more.", "down": "Leans more at the front, with more steering."},
-	{"key": "bar_rear", "group": 4, "label": "Rear anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "bar_rear", "group": 4, "label": "Rear anti-roll bar", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["tc", "fwd", "mtc"],
 		"up": "Leans less at the back, and rotates more.", "down": "Leans more at the back, with more rear hold."},
-	{"key": "rc_front", "group": 4, "label": "Front roll centre", "unit": "mm", "min": -12.0, "max": 20.0, "step": 0.5, "tc": 0.0, "fwd": 0.0, "mtc": 0.0,
+	{"key": "side_spring", "group": 4, "label": "Side springs", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["f1"],
+		"up": "The pod leans less against the car: more steering, less rear hold.", "down": "The pod leans more: steadier, with more rear hold."},
+	{"key": "side_damp", "group": 4, "label": "Side dampers", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "cars": ["f1"],
+		"up": "The car leans over more slowly.", "down": "The car leans over at once."},
+	{"key": "rc_front", "group": 4, "label": "Front roll centre", "unit": "mm", "min": -12.0, "max": 20.0, "step": 0.5, "tc": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0,
 		"up": "Higher: the front leans less and reacts faster.", "down": "Lower: the front leans more."},
-	{"key": "rc_rear", "group": 4, "label": "Rear roll centre", "unit": "mm", "min": -12.0, "max": 20.0, "step": 0.5, "tc": 0.0, "fwd": 0.0, "mtc": 0.0,
+	{"key": "rc_rear", "group": 4, "label": "Rear roll centre", "unit": "mm", "min": -12.0, "max": 20.0, "step": 0.5, "tc": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0,
 		"up": "Higher: the back leans less and reacts faster.", "down": "Lower: the back leans more."},
-	{"key": "dive", "group": 4, "label": "Dive and squat", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 60.0, "fwd": 60.0, "mtc": 60.0,
+	{"key": "dive", "group": 4, "label": "Dive and squat", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 60.0, "fwd": 60.0, "mtc": 60.0, "f1": 60.0,
 		"up": "The nose dives under braking and rises under power more.", "down": "It stays level."},
 
-	{"key": "bounce_light", "group": 5, "label": "Bounce off barriers, light touch", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 80.0, "fwd": 80.0, "mtc": 80.0,
+	{"key": "bounce_light", "group": 5, "label": "Bounce off barriers, light touch", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 80.0, "fwd": 80.0, "mtc": 80.0, "f1": 80.0,
 		"up": "Springs away from a light touch.", "down": "A light touch just stops it."},
-	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 45.0, "fwd": 45.0, "mtc": 45.0,
+	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 45.0, "fwd": 45.0, "mtc": 45.0, "f1": 45.0,
 		"up": "Thrown back further by a big hit.", "down": "A big hit stops it dead."},
-	{"key": "scrape", "group": 5, "label": "Barrier scraping", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "scrape", "group": 5, "label": "Barrier scraping", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Rubbing along a barrier slows it and pulls it round.", "down": "Slides along barriers."},
-	{"key": "roll_hit", "group": 5, "label": "Roll from a knock", "unit": "%", "min": 0.0, "max": 300.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "roll_hit", "group": 5, "label": "Roll from a knock", "unit": "%", "min": 0.0, "max": 300.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Knocks lean it over more.", "down": "Stays flat when it touches a barrier."},
-	{"key": "grass_drag", "group": 5, "label": "Slowed by grass", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0,
+	{"key": "grass_drag", "group": 5, "label": "Slowed by grass", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0,
 		"up": "Grass slows it more.", "down": "Runs across grass more easily."},
 ]
 
@@ -139,6 +145,7 @@ class Feel:
 	var share_front := 0.6
 	var share_rear := 0.6
 	var spin := 1.0
+	var lock_grip := 0.75
 	var drive_front := 0.5
 	var brake_front := 0.0
 	var rolling := 0.35
@@ -155,22 +162,34 @@ class Feel:
 static var STANDARD: Feel = _standard("tc")
 static var STANDARD_FWD: Feel = _standard("fwd")
 static var STANDARD_MTC: Feel = _standard("mtc")
+static var STANDARD_F1: Feel = _standard("f1")
 
 
 static func _standard(car: String) -> Feel:
 	var f := Feel.new()
-	if car != "tc":
+	if car in ["fwd", "mtc"]:
 		f.share_front = 1.2
 	if car == "mtc": # smaller and lighter
 		f.mass = 1.2
 		f.inertia = 0.0085
 		f.roll_inertia = 0.003
 		f.pitch_inertia = 0.0115
+	if car == "f1": # light, the weight in the middle, and only its back wheels drive
+		f.mass = 1.1
+		f.inertia = 0.0095
+		f.roll_inertia = 0.0032
+		f.pitch_inertia = 0.0135
+		f.drive_front = 0.0
+		f.share_rear = 1.0 # (its back tyres do all the pushing and stopping)
 	return f
 
 
 static func standard(car: String) -> Feel:
-	return STANDARD_FWD if car == "fwd" else (STANDARD_MTC if car == "mtc" else STANDARD)
+	match car:
+		"fwd": return STANDARD_FWD
+		"mtc": return STANDARD_MTC
+		"f1": return STANDARD_F1
+	return STANDARD
 
 
 static func has_car(field: Dictionary, car: String) -> bool:
@@ -218,6 +237,7 @@ static func make(values: Dictionary, car: String) -> Feel:
 			"pull_front": f.share_front = v / 100.0
 			"pull_rear": f.share_rear = v / 100.0
 			"spin_grip": f.spin = v / 75.0
+			"lock_grip": f.lock_grip = v / 100.0
 			"drive_front": f.drive_front = v / 100.0
 			"brake_front": f.brake_front = v / 100.0
 			"rolling": f.rolling = 0.35 * v / 100.0
@@ -277,6 +297,8 @@ static func apply(out, values: Dictionary, car: String) -> void:
 			"damp_rear": out.cWheelR *= part
 			"bar_front": out.kBarF *= part
 			"bar_rear": out.kBarR *= part
+			"side_spring": out.kSide *= part
+			"side_damp": out.cSide *= part
 			"rc_front": out.hrf += v / 1000.0
 			"rc_rear": out.hrr += v / 1000.0
 	var most := _most_damping(out.feel, maxf(out.tf, out.tr) / 2.0, maxf(out.a, out.b))

@@ -493,6 +493,7 @@ class AiDriver:
 	var hesitate := 0.0 # s left of a lift
 	var rng := RandomNumberGenerator.new()
 	var wheelbase := 0.257
+	var pedal := 1.0 # the hardest it presses the brake (less in a corner)
 	var pace_cap := 1.0 # the fastest an ordinary corner gets (speed factor)
 
 	## top_speed: the fastest the car gets on a straight (m/s). driver_ability:
@@ -506,7 +507,8 @@ class AiDriver:
 		pace_cap = sqrt(LIMIT_G / grip)
 		grip *= float(car_size.grip)
 		wheelbase = car_size.length
-		var brake: float = _level("brake")
+		pedal = car_size.get("pedal", 1.0)
+		var brake: float = minf(_level("brake"), car_size.get("brake", INF))
 		line_noise = _level("line_noise")
 		pace_noise = _level("pace_noise")
 		mistake_rate = _level("mistake")
@@ -621,6 +623,9 @@ class AiDriver:
 		var err := v_target - u
 		var throttle := clampf(err * 0.9 + 0.15, 0.0, 1.0) if err > 0.0 else 0.0
 		var brake := clampf(-err * 0.8, 0.0, 1.0) if err < -0.25 else 0.0
+		if pedal < 1.0: # (its brakes can lock: gently, and gentler still while turning)
+			var used: float = car.ay / (1.8 * CarPhysics.G)
+			brake = minf(brake, pedal * sqrt(maxf(0.04, 1.0 - used * used)))
 		return [throttle, brake, steer]
 
 	## Back onto the line if the car has been stuck against something.

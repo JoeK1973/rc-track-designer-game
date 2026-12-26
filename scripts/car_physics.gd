@@ -39,10 +39,12 @@ const SPEED_CLASSES := {
 	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
 	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.1:1).
 	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.5, "drive": 10.0, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
+	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
+	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.62, "drive": 10.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
 }
 
 
-## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie) or "mtc".
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc" or "f1".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
 
@@ -50,9 +52,10 @@ static func car_of(speed_class: String) -> String:
 ## Where the tyres touch, for the marks and dust, in the car's own frame (nose
 ## along +x, right +z): rear right, rear left, front right, front left.
 static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
-	var front := s.a if car == "mtc" else CAR_A + s.shift
-	var rear := -s.b if car == "mtc" else -CAR_B + s.shift
-	var half := s.tf / 2.0 if car == "mtc" else 0.082
+	var own := car in ["mtc", "f1"]
+	var front := s.a if own else CAR_A + s.shift
+	var rear := -s.b if own else -CAR_B + s.shift
+	var half := s.tf / 2.0 if own else 0.082
 	return [Vector3(rear, 0.0, half), Vector3(rear, 0.0, -half), Vector3(front, 0.0, half), Vector3(front, 0.0, -half)]
 
 
@@ -102,6 +105,8 @@ const GROUND_K := 8000.0
 const GROUND_C := 40.0
 const SHELL_FRICTION := 0.4
 const TYRE_SIDE_FRICTION := 0.9
+const LOCK_TIME := 0.06 # s for the F1 car's braked wheels to stop turning
+const UNLOCK_TIME := 0.05 # and to roll again
 const SLIDE_EPS := 0.05 # m/s: below this, friction fades to stop jitter
 ## Barriers: low beams and the taller fence (r 0.05), and posts/markers.
 const STEP_RADIUS := 0.045 # outdoors: a step up, as high as the ground behind it
@@ -196,6 +201,8 @@ class State:
 	var fyF := 0.0
 	var fyR := 0.0
 	var fxT := 0.0
+	## The F1 car's back wheels under braking: 0 rolling, 1 locked and sliding.
+	var lock := 0.0
 	## Its weight, inertia and so on (Test mode changes your own car's).
 	var feel: CarFeel.Feel = CarFeel.STANDARD
 
@@ -375,6 +382,25 @@ static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel
 	return g
 
 
+## The F1 car's solid back axle: what each of its wheels carries (N, along the
+## body). It heaves on the centre spring, and rolls against the side springs.
+static func _pan_axle(s: CarSetup.Derived, comp: Array, rate: Array, m: float) -> Array:
+	var c := (float(comp[2]) + float(comp[3])) / 2.0
+	var c_rate := (float(rate[2]) + float(rate[3])) / 2.0
+	if c <= -0.01:
+		return [0.0, 0.0]
+	var pre := maxf(0.0, m * G * s.a / s.L - 2.0 * s.kWheelR * s.droopR)
+	var f := pre + 2.0 * (s.kWheelR * c + s.cWheelR * c_rate if c > 0.0 else TYRE_K * c + TYRE_C * c_rate)
+	if f <= 0.0:
+		return [0.0, 0.0]
+	var roll := (float(comp[2]) - float(comp[3])) / s.tr
+	var turn := s.kSide * s.sideArm * (maxf(0.0, s.sideGap + s.sideArm * roll) - maxf(0.0, s.sideGap - s.sideArm * roll)) \
+			+ s.cSide * (float(rate[2]) - float(rate[3])) / s.tr
+	# (no more than lifts the inside wheel)
+	var more := clampf(turn / s.tr, -f / 2.0, f / 2.0)
+	return [f / 2.0 + more, f / 2.0 - more]
+
+
 ## Lateral force (N) for a slip angle, with a rounded peak and a gentle fall-off past it.
 static func lateral_force(alpha: float, peak: float, stiffness: float, shape: float) -> float:
 	if peak <= 1e-6:
@@ -532,6 +558,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var terrain = colliders.terrain if colliders != null else null
 	var cls: Dictionary = SPEED_CLASSES[speed_class]
 	var fwd: bool = cls.get("fwd", false)
+	var rwd: bool = cls.get("rwd", false)
 	s = s.of(cls.get("car", "tc"))
 	var feel := s.feel
 	car.feel = feel
@@ -616,6 +643,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			rate[i] = (-car.vz + car.wx * ay - car.wy * ax + ground[1]) / dZ
 		else:
 			comp[i] = -1.0
+	var axle: Array = _pan_axle(s, comp, rate, m) if s.pan else []
 	var loads: Array = [0.0, 0.0, 0.0, 0.0]
 	var down := 0
 	for i in 4:
@@ -623,7 +651,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		var droop := s.droopF if is_front else s.droopR
 		var c: float = comp[i]
 		var f := 0.0
-		if c > -0.01:
+		if s.pan and not is_front:
+			f = axle[i - 2]
+		elif c > -0.01:
 			var k := s.kWheelF if is_front else s.kWheelR
 			var pre := maxf(0.0, m * G * (s.b if is_front else s.a) / L / 2.0 - k * droop)
 			if c > 0.0:
@@ -635,7 +665,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				f = pre + TYRE_K * c + TYRE_C * float(rate[i])
 		var n := maxf(0.0, f) * blend * dZ
 		loads[i] = n
-		car.travel[i] = (clampf(c, 0.0, droop + ride) if c > 0.0 else 0.0) - droop
+		# (one end of a solid axle can hang below where a wheel by itself would stop)
+		car.travel[i] = clampf(c, -0.004 if not is_front and s.pan and float(axle[0]) > 0.0 else 0.0, droop + ride) - droop
 		if n > 0.0:
 			down += 1
 			# On a slope the ground pushes back across as well as up.
@@ -645,7 +676,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	# Loads the links carry straight to the tyres (from last step's forces):
 	# lateral force acts at the roll centres, drive and braking at a height
 	# set by the anti geometry, so only the rest goes through the springs.
-	var anti := s.antiDiveFactor if car.fxT < 0.0 else 1.0
+	var anti := s.antiDiveFactor if car.fxT < 0.0 or s.pan else 1.0
 	var hp := s.h * (1.0 - feel.pitch_share * anti)
 	var load_front: float = loads[0] + loads[1]
 	var load_rear: float = loads[2] + loads[3]
@@ -680,8 +711,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	# leans the steered front wheels into the corner.
 	var roll_deg := absf(car.roll) * (180.0 / PI)
 	var caster_gain := s.caster * absf(sin(delta)) * 0.5
-	var camber_f := camber_grip(s.camberF + roll_deg * 0.7 - caster_gain)
-	var camber_r := camber_grip(s.camberR + roll_deg * 0.7)
+	var camber_f := camber_grip(s.camberF + roll_deg * s.rollCamberF - caster_gain)
+	var camber_r := camber_grip(s.camberR + roll_deg * s.rollCamberR)
 
 	var front := axle_grip(load_front, lat_transfer_f, mu, s.cornerF, front_bias * camber_f * _phase_grip(s.gripF, on_power, off_power, 0.0) * float(cls.front), feel)
 	var rear := axle_grip(load_rear, lat_transfer_r, mu_r, s.cornerR, camber_r * _phase_grip(s.gripR, on_power, off_power, brake * s.rearBrakeGrip), feel)
@@ -714,11 +745,20 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			brake_force = brake * s.brakeDecel * m
 		elif throttle == 0.0:
 			brake_force = s.dragDecel * m # ESC drag brake
-	brake_force = minf(brake_force, 0.98 * (front.peak + (0.0 if fwd else rear.peak)))
+	if rwd:
+		# Asked for more than its back tyres can hold, cornering as they are,
+		# they stop turning. Easing off lets them roll again.
+		var most := rear.peak
+		var hold := sqrt(maxf(most * most - 0.49 * car.fyR * car.fyR, 0.1225 * most * most))
+		if absf(u) > 0.3 and brake_force > hold * (0.8 if car.lock > 0.5 else 1.0):
+			car.lock = minf(1.0, car.lock + dt / LOCK_TIME)
+		else:
+			car.lock = maxf(0.0, car.lock - dt / UNLOCK_TIME)
+	brake_force = minf(brake_force, 0.98 * ((0.0 if rwd else front.peak) + (0.0 if fwd else rear.peak)))
 	var brake_sign := _sign(u)
 	# Brakes on all four wheels, shared by axle load (the motor does the
-	# braking, so a front-wheel drive car's are on the front only).
-	var brake_front := brake_force * (1.0 if fwd else clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0))
+	# braking, so a front-wheel drive car's are on the front only, a rear-wheel drive one's on the back).
+	var brake_front := brake_force * (1.0 if fwd else (0.0 if rwd else clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0)))
 	var brake_rear := brake_force - brake_front
 	var rolling := ((feel.rolling + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
 	var long_front := drive_front - brake_front * brake_sign - rolling / 2.0
@@ -755,6 +795,13 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var fy_front := lateral_force(alpha_f, _remaining(front.peak, long_front, feel.share_front) * front_spin, front.stiffness, feel.shape)
 	var fy_rear := lateral_force(alpha_r, _remaining(rear.peak, long_rear, feel.share_rear) * rear_spin, rear.stiffness, feel.shape)
 	car.slip = absf(vr_lat)
+	if car.lock > 0.0:
+		# Locked, a tyre only drags against the way it's going: it no longer
+		# holds the back of the car in line.
+		var skid := rear.peak * feel.lock_grip / maxf(sqrt(ur * ur + vr_lat * vr_lat), 0.35)
+		long_rear = lerpf(long_rear, -skid * ur, car.lock)
+		fy_rear = lerpf(fy_rear, -skid * vr_lat, car.lock)
+		car.slip = maxf(car.slip, 0.4 * car.lock * absf(ur))
 
 	# Heading-frame forces at each axle: lateral at the roll centre,
 	# longitudinal at the anti-geometry height.
