@@ -27,7 +27,6 @@ const STARTS := {
 	"ulster": [8, false, 0.0],
 	"bedworth": [10, false, 3.43],
 	"carlisle": [10, true, 0.0],
-	"carlisle:Half": [6, true, 0.0], # (the painted places on its lap)
 }
 
 var failed := 0
@@ -73,7 +72,7 @@ func _run() -> void:
 			_check(main.session_state == "countdown" and cars.size() == (4 if mode == "race" else 1) and worst < 0.02,
 				"%s, %s: %d waiting, at most %.1f cm off the ground" % [track.name, mode, cars.size(), worst * 100.0])
 			if mode == "race":
-				_check_starts(main, str(track.outdoor).get_base_dir().get_file(), str(track.name))
+				_check_starts(main, str(track.outdoor).get_base_dir().get_file())
 			# Let go, it stays down.
 			if mode == "open":
 				var was: Vector3 = CarPhysics.view_origin(main.car)
@@ -107,8 +106,8 @@ func _finish(main) -> void:
 	quit(1 if failed else 0)
 
 
-func _check_starts(main, name: String, title: String) -> void:
-	var want: Array = STARTS.get(name + ":" + title.get_slice(": ", 1), STARTS[name])
+func _check_starts(main, name: String) -> void:
+	var want: Array = STARTS[name]
 	var b = main.built
 	_check(b.grid_marks.size() == want[0], "%s: %d grid places" % [name, b.grid_marks.size()])
 	var grid: Dictionary = main._start_spots(want[0], false)

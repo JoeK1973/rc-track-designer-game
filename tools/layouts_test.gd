@@ -71,22 +71,21 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-## The club's other layouts, listed with the tracks: Mendip's shorter one, Eastbourne's and Carlisle's half track.
+## The club's other layouts, listed with the tracks: Mendip's shorter one, and Eastbourne's.
 func _built_in() -> void:
 	var every := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return t.has("layout"))
 	var club := every.filter(func(t) -> bool: return t.name == "Eastbourne: Club")
-	check("Eastbourne's Club is built in", every.size() == 3 and club.size() == 1 and club[0].layout.barriers.size() == 4 and club[0].official, every.size())
+	check("Eastbourne's Club is built in", every.size() == 2 and club.size() == 1 and club[0].layout.barriers.size() == 4 and club[0].official, every.size())
 	var short := LayoutEditor.find_lap(OutdoorTrack.open(str(club[0].outdoor)), "eastbourne", club[0].layout.barriers)
 	check("round the shorter way (%.1f m)" % short.length, not short.blocked and short.length > 120.0 and short.length < 137.0, short.length)
-	var half := every.filter(func(t) -> bool: return t.name == "Carlisle: Half")
-	check("Carlisle's half track is built in", half.size() == 1 and half[0].layout.barriers.size() == 3 and half[0].official, half)
-	var c = OutdoorTrack.open(str(half[0].outdoor))
-	var round_ := LayoutEditor.find_lap(c, "carlisle", half[0].layout.barriers)
-	check("round half of it (%.1f m)" % round_.length, not round_.blocked and round_.length > 75.0 and round_.length < 95.0, round_.length)
-	var began := Time.get_ticks_msec()
-	var laid = c.with_layout(half[0].layout)
-	check("only the painted places on its lap are used (%d ms)" % (Time.get_ticks_msec() - began), laid.meta.grid.size() == 6 and c.meta.grid.size() == 10 and laid.meta.grid[0] == c.meta.grid[4], laid.meta.grid)
-	var list := every.filter(func(t) -> bool: return not club.has(t) and not half.has(t))
+	# A layout that closes off part of a track: only the painted places left on its lap are used.
+	var c = OutdoorTrack.open(OutdoorLayout.path_of("carlisle"))
+	var shut := {"track": "carlisle", "name": "Test", "barriers": [{"pts": [26.95, 9.58, 26.699, 10.328, 26.492, 11.09, 26.396, 11.872, 26.365, 12.661, 26.35, 13.45]}, {"pts": [26.55, 8.28, 26.945, 7.627, 27.324, 6.965, 27.647, 6.274, 27.892, 5.551, 28.099, 4.816, 28.3, 4.08]}, {"pts": [27.12, 26.0, 27.636, 26.423, 28.101, 26.901, 28.52, 27.42]}]}
+	var round_ := LayoutEditor.find_lap(c, "carlisle", shut.barriers)
+	check("round part of Carlisle (%.1f m)" % round_.length, not round_.blocked and round_.length > 75.0 and round_.length < 95.0, round_.length)
+	var laid = c.with_layout(shut)
+	check("only the painted places on its lap are used", laid.meta.grid.size() == 6 and c.meta.grid.size() == 10 and laid.meta.grid[0] == c.meta.grid[4], laid.meta.grid)
+	var list := every.filter(func(t) -> bool: return not club.has(t))
 	check("Mendip's Standard is built in", list.size() == 1 and list[0].name == "Mendip Raceway: Standard" and list[0].layout.barriers.size() == 3 and list[0].official, list)
 	var t = OutdoorTrack.open(str(list[0].outdoor))
 	var lap := LayoutEditor.find_lap(t, "mendip", list[0].layout.barriers)
@@ -363,7 +362,7 @@ func _browser() -> void:
 		page._list.select(i)
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Carlisle: Half": true}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame
