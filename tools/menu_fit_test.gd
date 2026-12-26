@@ -281,3 +281,11 @@ func _editors() -> void:
 	await _look("livery viewer", main.livery_viewer)
 	main.livery_viewer.closed.emit()
 	await _frames()
+	# The ones still there (hidden) go on fitting the window once another's closed.
+	var was := root.size
+	for s: Vector2i in [Vector2i(900, 500), was]:
+		root.size = s
+		await _frames()
+		for screen: Control in [main.designer, main.layout_editor]:
+			var k := minf(1.0, minf(s.x / screen.LEAST.x, s.y / screen.LEAST.y))
+			_check(is_equal_approx(screen.scale.x, k) and (screen.size * k).is_equal_approx(Vector2(s)), "the %s fits again at %dx%d (%.3f)" % ["designer" if screen == main.designer else "layout editor", s.x, s.y, screen.scale.x])
