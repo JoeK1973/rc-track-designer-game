@@ -390,11 +390,11 @@ func _refresh_keys() -> void:
 		if keys.has(parts[0]):
 			k = int(keys[parts[0]][int(parts[1])])
 		var b: Button = _keycaps[id]
-		b.text = _key_name(k) if k != 0 else "—"
+		b.text = key_name(k) if k != 0 else "—"
 		UiStyle.keycap_state(b, "set" if k != 0 else "empty")
 
 
-static func _key_name(k: int) -> String:
+static func key_name(k: int) -> String:
 	match k:
 		KEY_UP:
 			return "↑"
@@ -412,7 +412,7 @@ func _keys_text(action_name: String) -> String:
 	var parts: PackedStringArray = []
 	for k in keys.get(action_name, []):
 		if int(k) != 0:
-			parts.append(_key_name(int(k)))
+			parts.append(key_name(int(k)))
 	return " / ".join(parts) if not parts.is_empty() else "none"
 
 
@@ -435,7 +435,7 @@ func _refresh_devices(force := false) -> void:
 	for child in _device_box.get_children():
 		child.queue_free()
 	if pads.is_empty():
-		var row := _device_row("No controllers found", "Plug one in: it appears here straight away", "", "")
+		var row := device_row("No controllers found", "Plug one in: it appears here straight away", "", "")
 		_device_box.add_child(row)
 		return
 	for id in pads:
@@ -444,7 +444,7 @@ func _refresh_devices(force := false) -> void:
 		var known := Input.is_joy_known(id)
 		var note := "Set up" if set_up else ("Standard gamepad: works without setup" if known else "Needs setting up")
 		var pill := "Ready" if set_up or known else "Set up"
-		var row := _device_row(Input.get_joy_name(id), note, pill, "g" if set_up or known else "o")
+		var row := device_row(Input.get_joy_name(id), note, pill, "g" if set_up or known else "o")
 		var buttons := row.get_meta("buttons") as HBoxContainer
 		var b := Button.new()
 		b.text = "Set up again" if set_up else "Set up"
@@ -461,7 +461,7 @@ func _refresh_devices(force := false) -> void:
 		_device_box.add_child(row)
 
 
-func _device_row(title: String, note: String, pill: String, kind: String) -> MarginContainer:
+static func device_row(title: String, note: String, pill: String, kind: String) -> MarginContainer:
 	var m := MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 16)
 	m.add_theme_constant_override("margin_right", 16)

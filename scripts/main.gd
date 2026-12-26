@@ -272,6 +272,9 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
 	"triple": false, "triple_bezel": 0.0, "triple_angle": 45.0, "triple_fov": 0.0, "triple_rostrum": "follow",
+	# What a new player hasn't been asked yet (welcome.gd: 2 is nothing), and the
+	# sections of the tutorial that have been seen.
+	"welcome": 2, "tutorial_seen": [],
 	"auto_update": true, # check GitHub for a new version at start-up (scripts/boot.gd)
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
 	"frontie_livery": "blaze", # and the same for the front-wheel drive car, which has a different layout
@@ -383,7 +386,8 @@ func _ready() -> void:
 		var setup_path: String = args.get("setup", CURRENT_SETUP_PATH % c)
 		if not FileAccess.file_exists(setup_path) and not c in CarSetup.FRONT_DRIVE:
 			setup_path = OLD_SETUP_PATH
-		setups[c] = CarSetup.for_class(_read_json(setup_path) if FileAccess.file_exists(setup_path) else null, c)
+		var given = _read_json(setup_path) if FileAccess.file_exists(setup_path) else null
+		setups[c] = CarSetup.for_class(given, c) if given is Dictionary else CarSetup.baseline(c)
 	_derived = CarSetup.derive_all(setups)
 	_derived_test = _derived
 	tester.load_from_disk()
@@ -401,11 +405,12 @@ func _ready() -> void:
 		_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
 	elif not args.has("menu"):
 		_set_menu(true, "home")
+		menu.welcome(settings.welcome)
 	if args.has("menu"): # development aid: --menu=home|single|multi|options|pause|setup|devices|wizard
 		if args["menu"] == "pause":
 			_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
 		_set_menu(true, "home")
-		if args["menu"] in ["single", "multi", "options", "pause", "setup", "devices", "signin", "tester", "layouts"]:
+		if args["menu"] in ["single", "multi", "options", "pause", "setup", "devices", "signin", "tester", "layouts", "tutorial"]:
 			if args["menu"] == "setup":
 				menu._go_setup(speed_class)
 			else:
@@ -557,6 +562,10 @@ func _load_settings() -> void:
 			settings.line_style = data.line_style
 		if data.get("triple") is bool:
 			settings.triple = data.triple
+		if data.get("welcome") is float:
+			settings.welcome = clampi(int(data.welcome), 0, 2)
+		if data.get("tutorial_seen") is Array:
+			settings.tutorial_seen = data.tutorial_seen.filter(func(v) -> bool: return v is String)
 		if data.get("auto_update") is bool:
 			settings.auto_update = data.auto_update
 		if data.get("livery") is String and (data.livery in Liveries.STOCK or Liveries.is_custom(data.livery)):
@@ -572,6 +581,24 @@ func _load_settings() -> void:
 		for k in TRIPLE_LIMITS:
 			if data.get(k) is float:
 				settings[k] = clampf(data[k], TRIPLE_LIMITS[k][0], TRIPLE_LIMITS[k][1])
+	elif _new_player():
+		settings.welcome = 0
+		_save_settings()
+
+
+## Nothing of theirs is on this computer: the game's never been played here.
+## (Anyone from before the pop-ups has some of these, so an update asks nothing.)
+func _new_player() -> bool:
+	for f in [SETTINGS_PATH, ControllerConfig.SAVE_PATH, OLD_SETUP_PATH, "user://saved_setups.json", "user://account.json"]:
+		if FileAccess.file_exists(f):
+			return false
+	for c: String in CarSetup.CLASSES:
+		if FileAccess.file_exists(CURRENT_SETUP_PATH % c):
+			return false
+	for d in ["user://replays", "user://ghosts", "user://designs", "user://layouts"]:
+		if DirAccess.dir_exists_absolute(d) and not DirAccess.get_files_at(d).is_empty():
+			return false
+	return true
 
 
 func _save_settings() -> void:
@@ -1322,7 +1349,7 @@ func _menu_state() -> Dictionary:
 		"line_style": RacingLineView.STYLE_LABELS[settings.line_style],
 		"vr_size": _vr_size_text(),
 		"vr_drive": settings.vr_drive,
-		"setups": setups,
+		"setups": setups, "tutorial_seen": settings.tutorial_seen,
 		"prefs": settings.single,
 		"session_text": _session_text(),
 		"online": online != null,
@@ -1600,6 +1627,15 @@ func _on_menu_action(what: String, arg) -> void:
 				online.back_to_lobby()
 		"online_drive":
 			_set_menu(false)
+		"welcome":
+			settings.welcome = int(arg)
+			_save_settings()
+		"tutorial_seen":
+			settings.tutorial_seen = arg
+			_save_settings()
+		"tutorial_drive":
+			from_designer = false
+			_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class})
 		"designer":
 			if from_designer and from_layouts:
 				_open_layout_editor(null)
@@ -1640,7 +1676,7 @@ func _on_designer_request(what: String, arg) -> void:
 		"close":
 			designer_open = false
 			designer.visible = false
-			_set_menu(true, "home")
+			_set_menu(true, "" if menu.current_page() == "tutorial" else "home")
 		"drive":
 			designer_open = false
 			designer.visible = false

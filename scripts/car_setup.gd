@@ -84,6 +84,20 @@ const DEFAULT_SETUP := {
 	},
 }
 
+## What a new touring car starts with, against DEFAULT_SETUP (Joe's, 26 Dec 2026).
+## The physics' numbers are measured from DEFAULT_SETUP, so that stays as it is.
+## Keep the same as TOURING_BASELINE in the website's carSetup.ts.
+const TOURING := ["beginner", "club", "modified"]
+const TOURING_BASELINE := {
+	"name": "Touring baseline",
+	"rear": {"downstop": 5.5, "rollCentre": 2.0},
+	"frontAxle": "spool",
+	"fdr": 4.8,
+	"punch": 10.0,
+	"brakeStrength": 60.0,
+	"dragBrake": 0.0,
+}
+
 
 class PhaseGrip:
 	var mid := 1.0
@@ -192,6 +206,11 @@ static func default_setup() -> Dictionary:
 	return DEFAULT_SETUP.duplicate(true)
 
 
+## The setup a class starts with, and goes back to with the sheet's Baseline button.
+static func baseline(cls: String) -> Dictionary:
+	return for_class(TOURING_BASELINE if cls in TOURING else null, cls)
+
+
 ## Fills in anything missing with defaults (like normaliseSetup).
 static func normalise(value) -> Dictionary:
 	var base := default_setup()
@@ -263,7 +282,7 @@ static func for_class(value, cls: String) -> Dictionary:
 static func baselines() -> Dictionary:
 	var out := {}
 	for cls: String in CLASSES:
-		out[cls] = for_class(null, cls)
+		out[cls] = baseline(cls)
 	return out
 
 
