@@ -17,6 +17,7 @@
 extends Node
 
 const TrackLoader = preload("res://scripts/track_loader.gd")
+const TrackSets = preload("res://scripts/designer/track_sets.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 
 signal account_changed
@@ -101,7 +102,7 @@ func sign_out() -> void:
 	_id_token = ""
 	if FileAccess.file_exists(ACCOUNT_PATH):
 		DirAccess.remove_absolute(ACCOUNT_PATH)
-	for f in ["my_tracks.json", "public_tracks.json", "track_sets.json"]:
+	for f in ["my_tracks.json", "public_tracks.json", "track_sets.json", "public_track_sets.json"]:
 		if FileAccess.file_exists(CACHE_DIR + "/" + f):
 			DirAccess.remove_absolute(CACHE_DIR + "/" + f)
 	account_changed.emit()
@@ -325,45 +326,52 @@ func fetch_tracks(which: String) -> Dictionary:
 	return {"tracks": [], "error": error, "cached": false}
 
 
-## Your track sets (the designer's piece inventories), read only:
-## {sets: [{id, name, pieces: [{id, type, length, quantity?}]}], error, cached}.
+## The track sets the designer offers, read only: yours, then other people's
+## public ones: {sets: [{id, name, ownerId, pieces: [{id, type, length, quantity?}]}], error, cached}.
 func fetch_track_sets() -> Dictionary:
-	var cache := CACHE_DIR + "/track_sets.json"
-	var token := await _token()
-	if token == "":
+	if await _token() == "":
 		return {"sets": [], "error": "", "cached": false}
+	var own := await _track_sets_where("ownerId", uid, "track_sets.json")
+	var shared := await _track_sets_where("visibility", "public", "public_track_sets.json")
+	var error := ""
+	if own.code != 200:
+		error = "Couldn't load your track sets (%s)." % ("no connection" if own.code == 0 else str(own.code))
+		if own.cached:
+			error += " Using the copy from last time."
+	elif shared.code != 200:
+		error = "Couldn't load the public track sets (%s)." % ("no connection" if shared.code == 0 else str(shared.code))
+	return {"sets": TrackSets.offered(own.sets, shared.sets, uid), "error": error, "cached": own.cached}
+
+
+## {sets, code, cached: from last time's copy}
+func _track_sets_where(field: String, value: String, file: String) -> Dictionary:
+	var cache := CACHE_DIR + "/" + file
+	var token := await _token()
 	var body := {"structuredQuery": {
 		"from": [{"collectionId": "trackSets"}],
-		"where": {"fieldFilter": {"field": {"fieldPath": "ownerId"}, "op": "EQUAL", "value": {"stringValue": uid}}},
+		"where": {"fieldFilter": {"field": {"fieldPath": field}, "op": "EQUAL", "value": {"stringValue": value}}},
 	}}
 	var r := await _request("https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:runQuery" % project_id,
 		HTTPClient.METHOD_POST, body, "application/json", token)
 	var raw = null
-	var error := ""
-	if r.code == 200 and r.data is Array:
+	var good: bool = r.code == 200 and r.data is Array
+	if good:
 		raw = r.data
 		var f := FileAccess.open(cache, FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(r.data))
-	else:
-		error = "Couldn't load your track sets (%s)." % ("no connection" if r.code == 0 else str(r.code))
-		if FileAccess.file_exists(cache):
-			raw = JSON.parse_string(FileAccess.get_file_as_string(cache))
-			error += " Using the copy from last time."
+	elif FileAccess.file_exists(cache):
+		raw = JSON.parse_string(FileAccess.get_file_as_string(cache))
 	var sets: Array = []
 	for item in (raw if raw is Array else []):
 		if not (item is Dictionary) or not (item.get("document") is Dictionary):
 			continue
 		var doc: Dictionary = item.document
 		var plain = TrackLoader._from_firestore({"mapValue": {"fields": doc.get("fields", {})}})
-		if not (plain is Dictionary):
-			continue
-		plain["id"] = str(doc.get("name", "")).get_file()
-		if not (plain.get("pieces") is Array):
-			plain["pieces"] = []
-		sets.append(plain)
-	sets.sort_custom(func(a, b) -> bool: return str(a.get("name", "")).naturalnocasecmp_to(str(b.get("name", ""))) < 0)
-	return {"sets": sets, "error": error, "cached": raw != null and error != ""}
+		if plain is Dictionary:
+			plain["id"] = str(doc.get("name", "")).get_file()
+			sets.append(plain)
+	return {"sets": sets, "code": 200 if good else (int(r.code) if int(r.code) != 200 else 0), "cached": not good and raw != null}
 
 
 # --- Race events ------------------------------------------------------------------------
