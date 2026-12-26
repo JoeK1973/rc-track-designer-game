@@ -82,6 +82,28 @@ const DEFAULT_SETUP := {
 		"rearBrake": 65.0,
 		"rearDrag": 10.0,
 	},
+	# The Formula Classic's (see _derive_classic): an older, simpler kind of car.
+	"classic": {
+		"coilSpring": "medium",
+		"coilRide": 5.0,
+		"coilToe": -0.5,
+		"axleHeight": 0.0,
+		"tPlate": "standard",
+		"rollScrew": 0.5,
+		"discNut": "medium",
+		"discGrease": "medium",
+		"shockSpring": "medium",
+		"shockPreload": 1.0,
+		"shockOil": 400.0,
+		"topDeck": "none",
+		"ballDiff": 5.0,
+		"pinion": 23.0,
+		"tyreKind": "foam",
+		"frontFoam": "medium",
+		"rearFoam": "medium",
+		"classicBrake": 65.0,
+		"classicDrag": 10.0,
+	},
 }
 
 ## What a new touring car starts with, against DEFAULT_SETUP (Joe's, 26 Dec 2026).
@@ -116,6 +138,7 @@ class Derived:
 	var fwd: Derived
 	var mtc: Derived
 	var f1: Derived ## ... and on the F1 car, which drives its back wheels
+	var classic: Derived ## ... and on the Formula Classic, which does too
 	## The test drivers' numbers (standard unless Test mode changed them).
 	var feel: CarFeel.Feel = CarFeel.STANDARD
 	## How far the body sits ahead of where the 4WD car's does, from the centre of mass (m).
@@ -186,12 +209,15 @@ class Derived:
 	var cSide := 0.0
 	var sideArm := 0.05
 	var sideGap := 0.0
+	## The Formula Classic's rubbing discs: how hard they hold it against rolling (N·m), whatever the speed of it.
+	var rub := 0.0
 
 	func of(car: String) -> Derived:
 		match car:
 			"fwd": return fwd
 			"mtc": return mtc
 			"f1": return f1
+			"classic": return classic
 		return self
 
 
@@ -217,7 +243,7 @@ static func normalise(value) -> Dictionary:
 	if not (value is Dictionary):
 		return base
 	for key in value:
-		if key in ["front", "rear", "pan"]:
+		if key in ["front", "rear", "pan", "classic"]:
 			if value[key] is Dictionary:
 				for k in value[key]:
 					base[key][k] = value[key][k]
@@ -227,12 +253,12 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
-## Those whose car is a flat F1 one: its settings are the "pan" ones, and these.
+## Those whose car is a flat formula one: its settings are a part of their own, and these.
 const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate"]
-const PAN := ["f1"]
+const PAN := {"f1": "pan", "classic": "classic"}
 
 
 ## The MTC's motors: revs and pull against the 21.5T at 40° (which the class's
@@ -261,12 +287,13 @@ static func for_class(value, cls: String) -> Dictionary:
 	var s := normalise(value)
 	if cls in PAN:
 		var own := default_setup()
-		own.pan = s.pan
+		own[PAN[cls]] = s[PAN[cls]]
 		for key: String in PAN_SHARED:
 			own[key] = s[key]
 		s = own
 	else:
-		s.pan = DEFAULT_SETUP.pan.duplicate()
+		for part: String in PAN.values():
+			s[part] = DEFAULT_SETUP[part].duplicate()
 	s.car = cls
 	if cls in FRONT_DRIVE:
 		s.frontAxle = "gearDiff"
@@ -288,7 +315,7 @@ static func baselines() -> Dictionary:
 
 ## Whether a saved setup can be for that class. Those from before each class had
 ## its own don't say, so they can be for any (with a spool, only the 4WD ones;
-## never the F1 car, whose settings are its own).
+## never the formula cars, whose settings are their own).
 static func suits(saved: Dictionary, cls: String) -> bool:
 	if CLASSES.has(saved.get("car")):
 		return saved.car == cls
@@ -297,12 +324,17 @@ static func suits(saved: Dictionary, cls: String) -> bool:
 
 ## Where a setting (data/setup_fields.json) is kept in a setup: "" is the top.
 static func parts(field: Dictionary) -> Array:
-	return ["front", "rear"] if field.get("axle", false) else (["pan"] if field.get("pan", false) else [""])
+	for part: String in PAN.values():
+		if field.get(part, false):
+			return [part]
+	return ["front", "rear"] if field.get("axle", false) else [""]
 
 
-## The final drive ratio, as a touring car's (the F1 car has no belt or
-## gearbox between, so its own numbers are about half).
+## The final drive ratio, as a touring car's (the formula cars have no belt or
+## gearbox between, so their own numbers are about half).
 static func ratio_of(setup: Dictionary, cls: String) -> float:
+	if cls == "classic":
+		return float(DEFAULT_SETUP.fdr) * float(DEFAULT_SETUP.classic.pinion) / float(setup.classic.pinion)
 	if cls in PAN:
 		return float(DEFAULT_SETUP.fdr) * float(setup.pan.ratio) / float(DEFAULT_SETUP.pan.ratio)
 	return float(setup.fdr)
@@ -349,6 +381,7 @@ const CARS := {
 	"fwd": {"length": NOMINAL_LENGTH, "nose": FWD_FRONT_WEIGHT, "narrower": 0.0, "wheel": 0.032, "tyre": TYRE_WIDTH, "long": 1.0, "wide": 1.0, "ahead": 0.0, "grip": 1.0, "bite": 1.0, "yaw": 1.0},
 	"mtc": {"length": 0.225, "nose": FWD_FRONT_WEIGHT, "narrower": 25.0, "wheel": 0.0273, "tyre": 0.0242, "long": 0.88, "wide": 0.91, "ahead": 0.0215, "grip": 0.94, "bite": 0.92, "yaw": 0.75},
 	"f1": {"length": 0.26, "nose": -7.0, "narrower": -2.0, "wheel": 0.0315, "tyre": 0.036, "long": 1.08, "wide": 1.0, "ahead": 0.018, "grip": 0.96, "bite": 0.95, "yaw": 1.1, "brake": 5.5, "pedal": 0.5},
+	"classic": {"length": NOMINAL_LENGTH, "nose": -7.0, "narrower": -4.0, "wheel": 0.0303, "tyre": 0.035, "long": 1.06, "wide": 1.0, "ahead": 0.012, "grip": 0.93, "bite": 0.9, "yaw": 1.05, "brake": 5.0, "pedal": 0.48},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 ## The F1 car. The kingpin springs hold nearly all its roll, so its front tyres
@@ -356,14 +389,17 @@ const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.
 ## motor, on the back wheels: full strength is more than they can hold.
 const F1_GRIP := {"front": 0.06, "front_on": -0.08, "front_off": -0.08, "rear": 0.06, "rear_on": 0.05, "rear_off": 0.08}
 const F1_BRAKES := 20.0 # m/s², at 100%
+## The Formula Classic: the same kind of car, a little looser and lazier.
+const CLASSIC_GRIP := {"front": 0.05, "front_on": -0.1, "front_off": -0.07, "rear": 0.06, "rear_on": 0.03, "rear_off": 0.07}
 
 
-## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}} (see CarFeel).
+## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}} (see CarFeel).
 static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	var out := _derive(setup, "tc")
 	out.fwd = _derive(setup, "fwd")
 	out.mtc = _derive(setup, "mtc")
 	out.f1 = _derive_pan(setup)
+	out.classic = _derive_classic(setup)
 	for car: String in CARS:
 		CarFeel.apply(out.of(car), tuned.get(car, {}), car)
 	return out
@@ -709,5 +745,106 @@ static func _derive_pan(setup: Dictionary) -> Derived:
 	out.punchRate = 2.0 + float(setup.punch) * 1.6
 	out.brakeDecel = F1_BRAKES * float(s.rearBrake) / 100.0
 	out.dragDecel = 12.0 * float(s.rearDrag) / 100.0
+	out.steerRate = float(setup.steeringRate) / 100.0
+	return out
+
+
+const SPRINGS := {"soft": 0, "medium": 1, "hard": 2}
+
+
+## The Formula Classic: like the F1 car, each front wheel slides on its kingpin on
+## a small spring, and the motor and solid back axle share a pod. But the pod is on
+## a springy plate, which twists as the car leans; one shock takes the squat and
+## dive; and two discs rubbing together, not oil, slow the roll.
+## Keep the same as deriveClassic in the website's carSetup.ts.
+static func _derive_classic(setup: Dictionary) -> Derived:
+	var out := Derived.new()
+	var size: Dictionary = CARS.classic
+	var d: Dictionary = DEFAULT_SETUP.classic
+	var s: Dictionary = d.duplicate()
+	s.merge(setup.get("classic", {}), true)
+	var coil: int = SPRINGS.get(s.coilSpring, 1)
+	var shock: int = SPRINGS.get(s.shockSpring, 1)
+	var grease: int = SPRINGS.get(s.discGrease, 1)
+	var nut: int = {"loose": 0, "tight": 2}.get(s.discNut, 1)
+	var plate: int = {"soft": 0, "stiff": 2}.get(s.tPlate, 1)
+	var deck: int = {"glass": 1, "carbon": 2}.get(s.topDeck, 0)
+	var rubber: bool = s.tyreKind == "rubber"
+
+	# --- Physical core -------------------------------------------------------
+	var front := 50.0 + float(size.nose) # % of the weight
+	var ride_r := 5.5 + float(s.axleHeight)
+	var ride := (float(s.coilRide) + ride_r) / 2.0
+	out.pan = true
+	out.L = float(size.length)
+	out.a = out.L * (1.0 - front / 100.0)
+	out.b = out.L * front / 100.0
+	out.h = 0.0175 + ride / 1000.0
+	out.tf = 0.161 # (190 mm wide on 29 mm tyres)
+	out.tr = 0.154 # (194 mm wide on 40 mm ones)
+	out.hrf = 0.002
+	out.hrr = 0.006 + float(s.axleHeight) / 1000.0
+	out.shift = out.L * (50.0 - front) / 100.0
+	out.wheel = size.wheel
+	out.tyre = size.tyre
+	out.long = size.long
+	out.wide = size.wide
+	out.ahead = size.ahead
+	out.rideF = float(s.coilRide) / 1000.0
+	out.rideR = ride_r / 1000.0
+	out.kWheelF = [900.0, 1200.0, 1600.0][coil]
+	out.kWheelR = [420.0, 540.0, 690.0][shock] + [30.0, 70.0, 130.0][plate] # (the plate bends too; half each)
+	out.cWheelF = 11.0
+	out.cWheelR = 12.0 * sqrt(float(s.shockOil) / 400.0)
+	# The plate's twist, both ways: slacker screws let it lean further.
+	out.kSide = [260.0, 380.0, 540.0][plate] * (1.5 / (1.0 + float(s.rollScrew))) * [1.0, 1.12, 1.25][deck]
+	out.cSide = 0.012
+	out.sideGap = 0.05 # (always touching)
+	out.rub = [0.012, 0.03, 0.05][nut] * [0.7, 1.0, 1.35][grease]
+	var weight: float = CarFeel.STANDARD_CLASSIC.mass * 9.81 / out.L / 2.0
+	out.droopF = minf(0.001, 0.98 * weight * out.b / out.kWheelF)
+	out.droopR = minf((1.6 - 0.3 * float(s.shockPreload)) / 1000.0, 0.98 * weight * out.a / out.kWheelR)
+	out.rollCamberF = 1.0
+	out.rollCamberR = 0.0
+	out.antiDiveFactor = 1.0
+	out.camberF = -1.5
+	out.camberR = 0.0
+	out.caster = 4.0
+
+	# --- Handling modifiers (fractions, relative to the default setup) ------
+	var d_coil := coil - 1.0
+	var d_ride := ride - 5.25
+	var d_rake := ride_r - float(s.coilRide) - 0.5
+	var d_screw := float(s.rollScrew) - float(d.rollScrew)
+	var d_plate := plate - 1.0
+	var d_rub := nut - 1.0 + (grease - 1.0) * 0.6
+	var d_shock := shock - 1.0
+	var d_load := float(s.shockPreload) - float(d.shockPreload)
+	var d_oil := _thicker(s.shockOil, d.shockOil)
+	var d_toe := float(s.coilToe) - float(d.coilToe)
+	var d_diff := float(s.ballDiff) - float(d.ballDiff)
+	var slip := maxf(0.0, 3.0 - float(s.ballDiff)) # (too loose)
+	var f_mid := -0.015 * d_ride + 0.012 * d_rake - 0.015 * d_coil - 0.012 * deck - 0.006 * d_diff
+	var f_on := -0.006 * deck
+	var f_off := -0.03 * d_toe
+	var r_mid := -0.015 * d_ride + 0.012 * d_screw - 0.012 * d_plate - 0.008 * d_rub + 0.004 * deck - 0.01 * d_shock
+	var r_on := -0.012 * d_rake - 0.012 * d_shock - 0.004 * d_diff
+	var r_off := 0.02 * d_rub + 0.02 * d_oil - 0.012 * d_load + 0.01 * d_diff
+	var response := -0.04 * d_ride + 0.06 * d_coil - 0.05 * d_rub - 0.04 * d_shock + 0.02 * d_load - 0.06 * d_toe + 0.04 * d_plate - 0.04 * d_screw + 0.03 * deck + (0.1 if rubber else 0.0)
+	var yaw := 0.1 * d_rub + 0.08 * d_toe + 0.05 * d_diff + 0.05 * deck
+	out.rearLock = minf(0.9, 0.1 + 0.09 * float(s.ballDiff))
+
+	out.mu = 2.5 * float(TRACK_GRIP[setup.trackGrip]) * float(size.grip) * (0.91 if rubber else 1.0)
+	out.gripF = PhaseGrip.new(_clamp_grip(CLASSIC_GRIP.front + f_mid) * float(TYRE_GRIP[s.frontFoam]), CLASSIC_GRIP.front_on + f_on, CLASSIC_GRIP.front_off + f_off)
+	out.gripR = PhaseGrip.new(_clamp_grip(CLASSIC_GRIP.rear + r_mid) * float(TYRE_GRIP[s.rearFoam]), CLASSIC_GRIP.rear_on + r_on, CLASSIC_GRIP.rear_off + r_off)
+	out.cornerF = 108.0 * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
+	out.cornerR = 100.0 * float(size.bite)
+	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
+	var speed_factor := float(s.pinion) / float(d.pinion)
+	out.maxSpeedFactor = speed_factor
+	out.driveFactor = (1.0 - 0.06 * slip) / speed_factor
+	out.punchRate = 2.0 + float(setup.punch) * 1.6
+	out.brakeDecel = F1_BRAKES * float(s.classicBrake) / 100.0
+	out.dragDecel = 12.0 * float(s.classicDrag) / 100.0
 	out.steerRate = float(setup.steeringRate) / 100.0
 	return out

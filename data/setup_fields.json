@@ -470,6 +470,285 @@
       ]
     },
     {
+      "title": "Front suspension",
+      "fields": [
+        {
+          "key": "coilSpring",
+          "label": "Kingpin springs",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "hard",
+              "label": "Hard"
+            }
+          ],
+          "help": {
+            "up": "Harder springs: the car leans less at the front and answers the steering sooner. For high grip.",
+            "down": "Softer springs: rides bumps better, with more steering in the middle of the corner. For slippery tracks.",
+            "note": "A little coil under each front wheel. The arms are moulded in one piece, so there's no camber or caster to set."
+          }
+        },
+        {
+          "key": "coilRide",
+          "label": "Ride height",
+          "unit": "mm",
+          "axle": false,
+          "classic": true,
+          "min": 4,
+          "max": 7,
+          "step": 0.5,
+          "help": {
+            "up": "Higher front: slower reactions and a little less grip, but it clears bumps.",
+            "down": "Lower front: more steering and quicker reactions.",
+            "note": "Set with spacers on the kingpins."
+          }
+        },
+        {
+          "key": "coilToe",
+          "label": "Toe (+ in / − out)",
+          "unit": "°",
+          "axle": false,
+          "classic": true,
+          "min": -2,
+          "max": 1,
+          "step": 0.5,
+          "help": {
+            "up": "Toe-in: calmer on the straight.",
+            "down": "Toe-out: more steering as you turn in, twitchier on the straight.",
+            "note": "Set with the two steering rods."
+          }
+        }
+      ]
+    },
+    {
+      "title": "T-plate & rubbing discs",
+      "fields": [
+        {
+          "key": "tPlate",
+          "label": "T-plate",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft (glass fibre)"
+            },
+            {
+              "value": "standard",
+              "label": "Standard"
+            },
+            {
+              "value": "stiff",
+              "label": "Stiff (carbon)"
+            }
+          ],
+          "help": {
+            "up": "Stiffer plate: the back leans less, so it turns harder. For high grip.",
+            "down": "Softer plate: more rear hold and better over bumps. For low grip.",
+            "note": "The springy plate that joins the motor pod to the chassis. It twists as the car leans."
+          }
+        },
+        {
+          "key": "rollScrew",
+          "label": "T-plate screws, slackness",
+          "unit": "mm",
+          "axle": false,
+          "classic": true,
+          "min": 0,
+          "max": 1.5,
+          "step": 0.25,
+          "help": {
+            "up": "Slacker: the back leans more freely, for more rear grip.",
+            "down": "Tighter: leans less, for more steering and a sharper feel.",
+            "note": "How far the plate's end screws are backed off. 0.5 to 1 mm is usual."
+          }
+        },
+        {
+          "key": "discNut",
+          "label": "Disc spring nut",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "loose",
+              "label": "Loose"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "tight",
+              "label": "Tight"
+            }
+          ],
+          "help": {
+            "up": "Tighter: the discs rub harder and the car leans over more slowly. For high grip.",
+            "down": "Looser: leans freely. For slippery tracks.",
+            "note": "Two plastic discs rubbing on the upper plate are what stops the car wallowing from side to side."
+          }
+        },
+        {
+          "key": "discGrease",
+          "label": "Disc grease",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "hard",
+              "label": "Hard"
+            }
+          ],
+          "help": {
+            "up": "Stiffer grease: calmer as you change direction.",
+            "down": "Softer grease: leans sooner, livelier."
+          }
+        },
+        {
+          "key": "axleHeight",
+          "label": "Rear axle spacers",
+          "unit": "mm",
+          "axle": false,
+          "classic": true,
+          "min": -2,
+          "max": 2,
+          "step": 1,
+          "help": {
+            "up": "Raises the back: tips weight forwards for more steering, less settled on power.",
+            "down": "Lowers the back: steadier on power, less steering.",
+            "note": "Spacers over or under the back axle's bearings. 0 is level."
+          }
+        },
+        {
+          "key": "topDeck",
+          "label": "Upper deck",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "none",
+              "label": "None"
+            },
+            {
+              "value": "glass",
+              "label": "Glass fibre"
+            },
+            {
+              "value": "carbon",
+              "label": "Carbon"
+            }
+          ],
+          "help": {
+            "up": "A stiffer deck: steadier and more exact, but pushes wide a little more.",
+            "down": "No deck: the chassis can flex, for more grip on slippery or bumpy tracks.",
+            "note": "An extra plate over the battery that stiffens the chassis."
+          }
+        }
+      ]
+    },
+    {
+      "title": "Rear shock",
+      "fields": [
+        {
+          "key": "shockSpring",
+          "label": "Spring",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "hard",
+              "label": "Hard"
+            }
+          ],
+          "help": {
+            "up": "Harder spring: squats less, turns in more lazily.",
+            "down": "Softer spring: more rear grip on power, and better over bumps.",
+            "note": "One shock along the middle of the car does all the work at the back."
+          }
+        },
+        {
+          "key": "shockPreload",
+          "label": "Spring spacers",
+          "unit": "mm",
+          "axle": false,
+          "classic": true,
+          "min": 0,
+          "max": 4,
+          "step": 1,
+          "help": {
+            "up": "More: holds the back up, with less droop. Reacts quicker, less forgiving.",
+            "down": "Fewer: more droop, so it's steadier when you lift off or brake."
+          }
+        },
+        {
+          "key": "shockOil",
+          "label": "Oil",
+          "unit": "cSt",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": 200,
+              "label": "200"
+            },
+            {
+              "value": 300,
+              "label": "300"
+            },
+            {
+              "value": 400,
+              "label": "400"
+            },
+            {
+              "value": 500,
+              "label": "500"
+            },
+            {
+              "value": 600,
+              "label": "600"
+            },
+            {
+              "value": 800,
+              "label": "800"
+            },
+            {
+              "value": 1000,
+              "label": "1,000"
+            }
+          ],
+          "help": {
+            "up": "Thicker oil: weight moves off the back more slowly, so it's calmer when you lift off or brake.",
+            "down": "Thinner oil: reacts sooner, and better over bumps."
+          }
+        }
+      ]
+    },
+    {
       "title": "Ride height & droop",
       "fields": [
         {
@@ -940,6 +1219,74 @@
           }
         },
         {
+          "key": "tyreKind",
+          "label": "Tyres",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "rubber",
+              "label": "Rubber"
+            },
+            {
+              "value": "foam",
+              "label": "Foam"
+            }
+          ],
+          "help": {
+            "up": "Foam: the usual choice, with more grip.",
+            "down": "Rubber: less grip, so slower laps, but a very direct feel."
+          }
+        },
+        {
+          "key": "frontFoam",
+          "label": "Front tyres",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "hard",
+              "label": "Hard"
+            }
+          ],
+          "help": {
+            "up": "Softer front tyres: more steering.",
+            "down": "Harder front tyres: less steering."
+          }
+        },
+        {
+          "key": "rearFoam",
+          "label": "Rear tyres",
+          "axle": false,
+          "classic": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "hard",
+              "label": "Hard"
+            }
+          ],
+          "help": {
+            "up": "Softer rear tyres: more hold, and harder to lock up.",
+            "down": "Harder rear tyres: the back slides and locks up sooner."
+          }
+        },
+        {
           "key": "frontWeight",
           "label": "Front weight",
           "unit": "%",
@@ -1053,6 +1400,64 @@
           "unit": "%",
           "axle": false,
           "pan": true,
+          "min": 0,
+          "max": 40,
+          "step": 2,
+          "help": {
+            "up": "More drag brake: slows more when you lift off, and unsettles the back.",
+            "down": "Less drag brake: coasts more freely, steadier."
+          }
+        },
+        {
+          "key": "pinion",
+          "label": "Pinion",
+          "unit": "T",
+          "axle": false,
+          "classic": true,
+          "min": 20,
+          "max": 29,
+          "step": 1,
+          "help": {
+            "up": "Bigger pinion: higher top speed, softer out of corners.",
+            "down": "Smaller pinion: harder acceleration, lower top speed. For small, twisty tracks.",
+            "note": "The brushed motor drives a 93-tooth spur gear on the axle. Its can is sealed, so there's no timing to set."
+          }
+        },
+        {
+          "key": "ballDiff",
+          "label": "Ball diff",
+          "axle": false,
+          "classic": true,
+          "min": 1,
+          "max": 8,
+          "step": 1,
+          "help": {
+            "up": "Tighter: pulls harder and stays steadier, but turns less in slow corners.",
+            "down": "Looser: turns more freely. It slips a little on full power, which helps it off the line; too loose and it's slow.",
+            "note": "8 is as tight as it goes; 4 to 6 is usual."
+          }
+        },
+        {
+          "key": "classicBrake",
+          "label": "Brake strength",
+          "unit": "%",
+          "axle": false,
+          "classic": true,
+          "min": 20,
+          "max": 100,
+          "step": 5,
+          "help": {
+            "up": "Stronger: stops harder, but the back wheels lock sooner and the car can spin.",
+            "down": "Weaker: safer; below about 55% full brake won't lock them in a straight line.",
+            "note": "Only the back wheels brake. Squeeze the trigger, and ease off as you turn in."
+          }
+        },
+        {
+          "key": "classicDrag",
+          "label": "Drag brake",
+          "unit": "%",
+          "axle": false,
+          "classic": true,
           "min": 0,
           "max": 40,
           "step": 2,
@@ -1310,6 +1715,77 @@
       ]
     }
   ],
+  "classicHelp": [
+    {
+      "problem": "The back locks up or spins under braking",
+      "fixes": [
+        "Brake earlier and more gently, and ease off as you turn in",
+        "Less brake strength",
+        "Softer rear tyres",
+        "Fewer spring spacers on the shock",
+        "Tighter ball diff"
+      ]
+    },
+    {
+      "problem": "Won't turn in",
+      "fixes": [
+        "Lower front ride height",
+        "Front toe-out",
+        "Harder kingpin springs",
+        "Softer disc grease",
+        "Raise the rear axle"
+      ]
+    },
+    {
+      "problem": "Pushes wide in the middle of the corner",
+      "fixes": [
+        "Softer kingpin springs",
+        "Softer front tyres",
+        "Tighten the T-plate screws",
+        "Stiffer T-plate",
+        "Take the upper deck off"
+      ]
+    },
+    {
+      "problem": "The back slides as you turn in",
+      "fixes": [
+        "Tighter disc spring nut",
+        "Stiffer disc grease",
+        "Less drag brake",
+        "Thicker shock oil",
+        "Lower the rear axle"
+      ]
+    },
+    {
+      "problem": "The back slides in the middle or on the way out",
+      "fixes": [
+        "Slacken the T-plate screws",
+        "Softer T-plate",
+        "Softer rear tyres",
+        "Softer shock spring",
+        "Looser ball diff",
+        "Less ESC punch"
+      ]
+    },
+    {
+      "problem": "Wallows from side to side",
+      "fixes": [
+        "Tighter disc spring nut",
+        "Stiffer disc grease",
+        "Stiffer T-plate"
+      ]
+    },
+    {
+      "problem": "Bounces, or skips over bumps",
+      "fixes": [
+        "Softer kingpin springs",
+        "Softer shock spring",
+        "Thinner shock oil",
+        "Softer T-plate",
+        "Raise the ride height"
+      ]
+    }
+  ],
   "defaultSetup": {
     "name": "Baseline carpet",
     "front": {
@@ -1385,6 +1861,27 @@
       "timing": 40,
       "rearBrake": 65,
       "rearDrag": 10
+    },
+    "classic": {
+      "coilSpring": "medium",
+      "coilRide": 5,
+      "coilToe": -0.5,
+      "axleHeight": 0,
+      "tPlate": "standard",
+      "rollScrew": 0.5,
+      "discNut": "medium",
+      "discGrease": "medium",
+      "shockSpring": "medium",
+      "shockPreload": 1,
+      "shockOil": 400,
+      "topDeck": "none",
+      "ballDiff": 5,
+      "pinion": 23,
+      "tyreKind": "foam",
+      "frontFoam": "medium",
+      "rearFoam": "medium",
+      "classicBrake": 65,
+      "classicDrag": 10
     }
   }
 }

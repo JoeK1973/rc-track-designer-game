@@ -41,10 +41,12 @@ const SPEED_CLASSES := {
 	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.5, "drive": 10.0, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
 	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
 	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.62, "drive": 10.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
+	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
+	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.025, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
 }
 
 
-## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc" or "f1".
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1" or "classic".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
 
@@ -52,7 +54,7 @@ static func car_of(speed_class: String) -> String:
 ## Where the tyres touch, for the marks and dust, in the car's own frame (nose
 ## along +x, right +z): rear right, rear left, front right, front left.
 static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
-	var own := car in ["mtc", "f1"]
+	var own := car in ["mtc", "f1", "classic"]
 	var front := s.a if own else CAR_A + s.shift
 	var rear := -s.b if own else -CAR_B + s.shift
 	var half := s.tf / 2.0 if own else 0.082
@@ -382,8 +384,9 @@ static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel
 	return g
 
 
-## The F1 car's solid back axle: what each of its wheels carries (N, along the
-## body). It heaves on the centre spring, and rolls against the side springs.
+## A formula car's solid back axle: what each of its wheels carries (N, along the
+## body). It heaves on the centre spring, and rolls against the side springs
+## (the Classic's plate, and its rubbing discs).
 static func _pan_axle(s: CarSetup.Derived, comp: Array, rate: Array, m: float) -> Array:
 	var c := (float(comp[2]) + float(comp[3])) / 2.0
 	var c_rate := (float(rate[2]) + float(rate[3])) / 2.0
@@ -394,8 +397,9 @@ static func _pan_axle(s: CarSetup.Derived, comp: Array, rate: Array, m: float) -
 	if f <= 0.0:
 		return [0.0, 0.0]
 	var roll := (float(comp[2]) - float(comp[3])) / s.tr
+	var rolling := (float(rate[2]) - float(rate[3])) / s.tr
 	var turn := s.kSide * s.sideArm * (maxf(0.0, s.sideGap + s.sideArm * roll) - maxf(0.0, s.sideGap - s.sideArm * roll)) \
-			+ s.cSide * (float(rate[2]) - float(rate[3])) / s.tr
+			+ s.cSide * (float(rate[2]) - float(rate[3])) / s.tr + s.rub * rolling / sqrt(rolling * rolling + 0.09)
 	# (no more than lifts the inside wheel)
 	var more := clampf(turn / s.tr, -f / 2.0, f / 2.0)
 	return [f / 2.0 + more, f / 2.0 - more]

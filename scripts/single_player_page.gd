@@ -26,7 +26,7 @@ const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
-const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1"]
+const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic"]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
@@ -151,7 +151,7 @@ func _build_hero() -> void:
 	well.custom_minimum_size = Vector2(390, 0)
 	hero.add_child(well)
 	_map = TrackMap.new()
-	_map.custom_minimum_size = Vector2(390, 232)
+	_map.custom_minimum_size = Vector2(390, 208)
 	well.add_child(_map)
 
 
@@ -271,12 +271,12 @@ func _build_steps() -> void:
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
 	col = cls.get_meta("body")
-	col.add_theme_constant_override("separation", 4)
+	col.add_theme_constant_override("separation", 2)
 	for c in CLASSES:
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
 		var label: String = str(info.label).get_slice(" (", 0)
 		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		b.custom_minimum_size.y = 42 # (all six have to fit the menu)
+		b.custom_minimum_size.y = 40 # (all seven have to fit the menu)
 		var motor := "%dkV" % int(info.kv)
 		if info.get("fwd", false): # (with two motors to choose from, there's only room for the FWD beside the name)
 			motor = str(info.label).get_slice("(", 1).trim_suffix(")")

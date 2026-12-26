@@ -60,6 +60,7 @@ const TyreMarks = preload("res://scripts/tyre_marks.gd")
 const BarrierScuffs = preload("res://scripts/barrier_scuffs.gd")
 const PitClutter = preload("res://scripts/pit_clutter.gd")
 const GroundKind = preload("res://scripts/ground_kind.gd")
+const DrawnGround = preload("res://scripts/drawn_ground.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const PHYSICS_DT := 1.0 / 500.0
@@ -281,6 +282,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"frontie_livery": "blaze", # and the same for the front-wheel drive car, which has a different layout
 	"mtc_livery": "blaze", # and the MTC's
 	"f1_livery": "speckle", # and the F1 car's
+	"classic_livery": "ember", # and the Formula Classic's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -573,7 +575,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1408,7 +1410,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery"}
 
 
 func _my_livery() -> String:
@@ -1523,7 +1525,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -2050,6 +2052,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	marks.setup(GroundKind.new(outdoor.dir, field), outdoor.terrain)
 	marks.set_level(settings.quality, in_vr)
 	_add_scuffs()
+	world.add_child(DrawnGround.new(outdoor.dir))
 	_set_outdoor_look(true)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = Vector3(track_length / 2, 30, track_width / 2)

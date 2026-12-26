@@ -28,7 +28,7 @@ const SECTIONS := [
 		"try": ["Open Single player", "single"], "steps": [
 		["Pick a track", "Change track lists the real outdoor circuits, layouts made from them, and your own designs. Sign in and you also get your tracks from the website, and everyone's public ones."],
 		["Pick a session", "Open practice goes on as long as you like. Timed practice runs for the minutes you set, then lets you finish your lap. Race vs AI puts you on the grid with up to five computer drivers. In practice, Ghost car lets you chase your own best lap."],
-		["Pick a car", "Beginner, Club and Modified are four-wheel drive touring cars, from slowest to quickest. Frontie and MTC are front-wheel drive. F1 Modern is rear-wheel drive, and spins if you brake too hard."]]},
+		["Pick a car", "Beginner, Club and Modified are four-wheel drive touring cars, from slowest to quickest. Frontie and MTC are front-wheel drive. F1 Modern and Formula Classic are rear-wheel drive, and spin if you brake too hard."]]},
 	{"id": "setup", "title": "Setting up the car", "note": "The setup sheet, and what to change", "icon": "tool",
 		"try": ["Open the setup sheet", "setup"], "steps": [
 		["The setup sheet", "Each class has its own setup. Press − and + to change something: the car has it straight away, and the right-hand side says what your change does. Settings you've changed are orange."],

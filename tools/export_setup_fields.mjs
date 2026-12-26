@@ -17,7 +17,7 @@ const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "setup-fields-")), "carSetup.mjs");
 fs.writeFileSync(tmp, js);
 const m = await import(pathToFileURL(tmp).href);
-const out = { sections: m.SETUP_SECTIONS, handlingHelp: m.HANDLING_HELP, panHelp: m.PAN_HELP, defaultSetup: m.DEFAULT_SETUP };
+const out = { sections: m.SETUP_SECTIONS, handlingHelp: m.HANDLING_HELP, panHelp: m.PAN_HELP, classicHelp: m.CLASSIC_HELP, defaultSetup: m.DEFAULT_SETUP };
 const target = path.join(here, "..", "data", "setup_fields.json");
 fs.writeFileSync(target, JSON.stringify(out, null, 2) + "\n");
 fs.rmSync(path.dirname(tmp), { recursive: true, force: true });
