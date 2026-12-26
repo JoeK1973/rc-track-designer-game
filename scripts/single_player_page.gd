@@ -26,7 +26,7 @@ const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
-const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic"]
+const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic", "tc5"]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks

@@ -25,6 +25,8 @@
 ## - Steering servo buzz on quick steering moves; impact thud plus a plastic
 ##   body clack.
 ##
+## The 1:5 car has a petrol engine instead, played from recordings: petrol_voice.gd.
+##
 ## The motor responds almost instantly (an RC motor has next to no inertia).
 ## The samples are made on a worker thread so the frame loop (and VR frame
 ## rate) doesn't pay for them, and the player is a 3D source on the car, so
@@ -40,6 +42,10 @@ const PULLEY_TEETH := 38.0
 const SPUR_TEETH := 80.0
 const PWM_HZ := 8000.0
 var wheel_radius := 0.032 # the car's wheels (CarSetup.Derived.wheel)
+
+## Which engine: the electric motor, or the petrol one (turns a second; 0: electric).
+var _in_engine := 0.0
+var _petrol = null # petrol_voice.gd, once one has been driven
 
 var volume := 1.0 # 0..1, from the options
 
@@ -246,7 +252,8 @@ static func _hall_bus() -> String:
 
 ## Called every frame with the car's state and where it is drawn.
 ## top_speed: this class's top speed with the current gearing (m/s).
-func update(car, at: Vector3, top_speed: float, fdr: float, brake: float, dt: float) -> void:
+## engine: a petrol one's turns a second (CarPhysics.engine_revs); 0 for the electric cars.
+func update(car, at: Vector3, top_speed: float, fdr: float, brake: float, dt: float, engine := 0.0) -> void:
 	if is_inside_tree():
 		position = at
 		_update_doppler(Vector3(car.vx, 0.0, car.vy), dt)
@@ -259,11 +266,16 @@ func update(car, at: Vector3, top_speed: float, fdr: float, brake: float, dt: fl
 	# with it).
 	var load := clampf((throttle - ratio) * 1.6, 0.0, 1.0) + throttle * minf(ratio, 1.0) * 0.25
 	load = maxf(load, clampf(brake, 0.0, 1.0) * minf(1.0, ratio * 4.0) * 0.75)
+	if engine > 0.0:
+		load = throttle # (the engine pulls or it doesn't)
+		if _petrol == null:
+			_petrol = ResourceLoader.load("res://scripts/petrol_voice.gd").new(MIX_RATE)
 	var steer := float(car.steer)
 	var servo := absf(steer - _prev_steer) / maxf(dt, 0.001)
 	_prev_steer = steer
 	var wheel := speed / (TAU * wheel_radius)
 	_mutex.lock()
+	_in_engine = engine
 	_in_wheel = wheel
 	_in_rev = wheel * fdr
 	_in_ratio = ratio
@@ -328,9 +340,12 @@ func render(frames: int) -> PackedVector2Array:
 	var slip := _in_slip
 	var servo := _in_servo
 	var enabled := _in_enabled
+	var engine := _in_engine
 	var hit := _in_hit
 	_in_hit = 0.0
 	_mutex.unlock()
+	if engine > 0.0 and _petrol != null:
+		return _petrol.render(frames, engine, load, wheel, slip, servo, hit, enabled)
 
 	var out := PackedVector2Array()
 	out.resize(frames)

@@ -1,0 +1,280 @@
+## The 1:5 touring car: its engine, clutch, diff and brakes, how it handles, its sound and its shell.
+##   godot --headless --path . --script res://tools/tc5_test.gd -- --liveries-dir=<somewhere>/tc5_test_liveries
+extends SceneTree
+
+const Assets = preload("res://scripts/assets.gd")
+const Liveries = preload("res://scripts/liveries.gd")
+const OnlineRace = preload("res://scripts/online/online_race.gd")
+const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
+const CarFeel = preload("res://scripts/car_feel.gd")
+const CarVisual = preload("res://scripts/car_visual.gd")
+const TrackColliders = preload("res://scripts/track_colliders.gd")
+const DT := 1.0 / 500.0
+
+var failed := 0
+var open := TrackColliders.new([], []) # nothing to hit
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "FAIL  ") + what)
+	if not ok:
+		failed += 1
+
+
+## How much tighter (+) or wider (-) the bend gets 0.2 s after the throttle
+## changes, and the biggest slide angle (degrees) in the 0.8 s after.
+func _bend(cls: String, speed: float, steer: float, throttle: float, brake: float, s: CarSetup.Derived) -> Array:
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	while c.forwardSpeed < speed:
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
+	var sum := 0.0
+	for i in 500:
+		var e := speed - Vector2(c.vx, c.vy).length()
+		sum += e * DT
+		CarPhysics.step_car(c, clampf(e * 0.8 + sum * 2.0 + 0.2, 0.0, 1.0), 0.0, steer, cls, DT, open, s)
+	var before := c.yawRate / Vector2(c.vx, c.vy).length()
+	var after := 0.0
+	var slide := 0.0
+	for i in 400:
+		CarPhysics.step_car(c, throttle, brake, steer, cls, DT, open, s)
+		var v := Vector2(c.vx, c.vy)
+		if i == 99:
+			after = c.yawRate / v.length()
+		if v.length() > 1.0:
+			slide = maxf(slide, rad_to_deg(absf(angle_difference(v.angle(), c.heading))))
+	return [after / before - 1.0, slide]
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+## Up to a speed in a straight line.
+func _at(speed: float, s: CarSetup.Derived) -> CarPhysics.State:
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	while c.forwardSpeed < speed:
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, "tc5", DT, open, s)
+	return c
+
+
+## The default setup with some of its settings changed.
+func _with(changes: Dictionary) -> CarSetup.Derived:
+	var s := CarSetup.default_setup()
+	s.tc5.merge(changes, true)
+	return CarSetup.derive(s)
+
+
+## Metres to stop from 14 m/s, and the most each end locks.
+func _stop(s: CarSetup.Derived, brake: float) -> Array:
+	var c := _at(14.0, s)
+	var from := c.x
+	var lock := [0.0, 0.0]
+	for i in 4000:
+		CarPhysics.step_car(c, 0.0, brake, 0.0, "tc5", DT, open, s)
+		lock = [maxf(lock[0], c.lockF), maxf(lock[1], c.lock)]
+		if c.forwardSpeed < 0.1:
+			break
+	return [c.x - from, lock[0], lock[1]]
+
+
+func _run() -> void:
+	var s := CarSetup.derive(CarSetup.default_setup())
+	var f := s.tc5
+	for at: Array in [[6.0, 1.0], [9.0, 0.8], [13.0, 0.5]]:
+		var on := _bend("tc5", at[0], at[1], 0.5, 0.0, s)
+		var off := _bend("tc5", at[0], at[1], 0.0, 0.0, s)
+		var brake := _bend("tc5", at[0], at[1], 0.0, 0.4, s)
+		_check(maxf(maxf(on[1], off[1]), brake[1]) < 25.0, "at %.0f m/s it doesn't spin on part throttle, off it or braking gently (%d°, %d°, %d°)" % [at[0], roundi(on[1]), roundi(off[1]), roundi(brake[1])])
+	_check(absf(f.a + f.b - 0.52) < 1e-6 and f.feel.mass > 9.0 and f.petrol and not f.pan and not s.petrol, "a 10 kg car, 520 mm between its axles")
+	for mm: int in [500, 505, 510, 520]:
+		var w := _with({"longBase": mm}).tc5
+		_check(absf(w.a + w.b - mm / 1000.0) < 1e-6, "or %d" % mm)
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	for i in 1500:
+		CarPhysics.step_car(c, 0.0, 0.0, 0.0, "tc5", DT, open, s)
+	_check(c.wheels_down == 4 and absf(c.z - f.h) < 0.001 and absf(c.pitch) < 0.01, "it sits level on its wheels at its ride height (%.1f mm out)" % ((c.z - f.h) * 1000.0))
+	c = CarPhysics.create_state(0.0, 0.0, 0.0)
+	for i in 10000:
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, "tc5", DT, open, s)
+	_check(c.forwardSpeed * 3.6 > 70.0 and c.forwardSpeed * 3.6 < 90.0, "flat out at %.0f km/h" % (c.forwardSpeed * 3.6))
+
+	print("brakes")
+	var usual := _stop(s, 1.0)
+	var front := _stop(_with({"brakeBias": 85}), 1.0)
+	var back := _stop(_with({"brakeBias": 35, "discBrake": 90.0}), 1.0)
+	_check(usual[1] < 0.5 and usual[2] < 0.5, "all four discs stop it from 50 km/h in %.1f m without locking" % usual[0])
+	_check(front[1] > 0.9 and front[2] < 0.1 and front[0] > usual[0], "too much on the front locks the front wheels (%.1f m)" % front[0])
+	_check(back[2] > 0.9 and back[1] < 0.1, "too much on the back locks the back ones (%.1f m)" % back[0])
+	var spin := _bend("tc5", 11.0, 0.5, 0.0, 1.0, _with({"brakeBias": 35}))
+	_check(spin[1] > 40.0, "which spins it in a corner (%d°)" % roundi(spin[1]))
+
+	print("clutch, gears and diff")
+	var after := {}
+	for spring: String in ["low", "medium", "high"]:
+		for shoes: String in ["mixed", "aluminium"]:
+			c = CarPhysics.create_state(0.0, 0.0, 0.0)
+			var d := _with({"clutchSpring": spring, "clutchShoes": shoes, "trackGrip": "high"})
+			for i in 400:
+				CarPhysics.step_car(c, 1.0, 0.0, 0.0, "tc5", DT, open, d)
+			after[spring + " " + shoes] = c.forwardSpeed
+	_check(after["low mixed"] < after["medium mixed"] and after["medium mixed"] < after["high mixed"] and after["medium mixed"] < after["medium aluminium"], "the clutch: harder launches from low to high, and with aluminium shoes %s" % after)
+	_check(_with({"firstGear": 35}).tc5.maxSpeedFactor > 1.02 and _with({"firstGear": 33}).tc5.maxSpeedFactor < 0.98 and _with({"secondGear": 25}).tc5.maxSpeedFactor > 1.03, "more teeth, a higher top speed")
+	var locks := []
+	for pads: String in ["wet", "low", "medium", "high"]:
+		locks.append(_with({"diffPads": pads}).tc5.lsdOn)
+	_check(locks[0] < 0.2 and locks[0] < locks[1] and locks[1] < locks[2] and locks[2] < locks[3] and locks[3] > 0.7, "the diff: from nearly open in the wet to tight for high grip %s" % [locks])
+	_check(_with({"diffRamp": 3}).tc5.lsdOn > f.lsdOn and f.lsdOn > _with({"diffRamp": 1}).tc5.lsdOn, "and a steeper ramp squeezes it harder")
+	var idle := CarPhysics.engine_revs(0.0, 0.0, 20.0, 12000.0)
+	_check(idle < 4000.0 and CarPhysics.engine_revs(1.0, 1.0, 20.0, 12000.0) == 12000.0 and CarPhysics.engine_revs(20.0, 1.0, 20.0, 12000.0) == CarPhysics.TOP_REVS, "the engine ticks over, waits for the clutch, then goes with the wheels")
+
+	print("setup")
+	var most := 0.0
+	for speed: float in [8.0, 13.0, 18.0]:
+		for steer: float in [-1.0, 1.0]:
+			c = _at(speed, s)
+			for i in 1000:
+				CarPhysics.step_car(c, 0.4, 0.0, steer * (1.0 if i % 400 < 200 else -1.0), "tc5", DT, open, s)
+				most = maxf(most, absf(c.roll))
+	_check(rad_to_deg(most) < 25.0, "it doesn't roll over when thrown from side to side (leans %.0f°)" % rad_to_deg(most))
+	_check(c.sph.size() == 16 * 4 and c.reach > 0.5, "and it has its own bumpers and wheels to hit things with")
+	var touring := CarSetup.default_setup()
+	touring.front.spring = 3.4
+	touring.brakeStrength = 30.0
+	touring.punch = 9.0
+	var same := CarSetup.derive(touring).tc5
+	_check(same.kWheelF == f.kWheelF and same.brakeDecel == f.brakeDecel and same.punchRate == f.punchRate, "a touring car's settings do nothing to it")
+	var fitted := CarSetup.for_class(touring, "tc5")
+	_check(fitted.punch == CarSetup.DEFAULT_SETUP.punch and fitted.tc5 == CarSetup.DEFAULT_SETUP.tc5 and not CarSetup.suits(touring, "tc5"), "an older setup loads with its own settings at their baseline")
+	touring.car = "tc5"
+	touring.tc5.diffPads = "wet"
+	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(touring)), "tc5").tc5.diffPads == "wet" and CarSetup.suits(touring, "tc5") and CarSetup.for_class(touring, "club").tc5.diffPads == "medium", "its settings are saved, for it alone")
+	# Every setting goes to the ends of its range without upsetting the car.
+	var fields: Array = []
+	for section: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:
+		fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("tc5", false)))
+	var keys: Array = CarSetup.DEFAULT_SETUP.tc5.keys()
+	_check(fields.size() == keys.size() and fields.all(func(x: Dictionary) -> bool: return x.key in keys), "all %d are on its setup sheet" % fields.size())
+	var bad: Array[String] = []
+	for x: Dictionary in fields:
+		for v in ([x.options[0].value, x.options[-1].value] if x.has("options") else [x.min, x.max]):
+			var ds := _with({x.key: v})
+			var e := CarPhysics.create_state(0.0, 0.0, 0.0)
+			for i in 700:
+				CarPhysics.step_car(e, 1.0 if i < 300 else 0.3, 0.0, 0.0 if i < 300 else 0.6, "tc5", DT, open, ds)
+			if not is_finite(e.x) or e.wheels_down < 2 or absf(e.roll) > 0.12 or absf(e.z - ds.tc5.h) > 0.008 or e.forwardSpeed < 2.0:
+				bad.append("%s %s" % [x.key, v])
+	_check(bad.is_empty(), "each works at both ends of its range %s" % [bad])
+	_check(CarFeel.field("mass").tc5 == f.feel.mass, "test mode starts from its own numbers")
+	for x: Dictionary in CarFeel.FIELDS:
+		var range := CarFeel.limits(x, "tc5")
+		if CarFeel.has_car(x, "tc5") and (x.tc5 < range[0] or x.tc5 > range[1]):
+			_check(false, "%s is outside its slider" % x.key)
+
+	print("sound")
+	var voice = load("res://scripts/petrol_voice.gd").new(44100.0)
+	var loud := []
+	for at: Array in [[55.0, 0.0], [290.0, 1.0]]:
+		for i in 20:
+			voice.render(4416, at[0], at[1], 20.0, 0.0, 0.0, 0.0, 1.0)
+		var sum := 0.0
+		var peak := 0.0
+		for v: Vector2 in voice.render(22048, at[0], at[1], 20.0, 0.0, 0.0, 0.0, 1.0):
+			sum += v.x * v.x
+			peak = maxf(peak, absf(v.x))
+		loud.append(sqrt(sum / 22048.0))
+		_check(is_finite(sum) and peak < 1.0, "it never clips (%.2f)" % peak)
+	_check(loud[0] > 0.005 and loud[1] > loud[0] * 3.0, "quiet ticking over, loud flat out %s" % [loud])
+
+	var car := CarVisual.new()
+	car.livery = "scarlet"
+	root.add_child(car)
+	await process_frame
+	var count := car.get_child_count()
+	for hi: bool in [false, true]:
+		car.set_detail(hi)
+		car.set_car("tc5")
+		await process_frame
+		_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - f.a) < 0.0005 and absf(car.pivots[2].position.x + f.b) < 0.0005, "its wheels are where the physics has them")
+		_check(absf(car.pivot_heights[0] - f.wheel) < 0.0015 and absf(car.pivot_heights[2] - f.wheel) < 0.0015, "on wheels of its own")
+		var wide := []
+		for i in [0, 2]:
+			var tyre := AABB()
+			for mi: MeshInstance3D in Assets.meshes(car.spinners[i]):
+				tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
+			_check(absf(tyre.size.y / 2.0 - car.pivot_heights[i]) < 0.0015, "which reach the ground")
+			wide.append(tyre.size.z)
+		_check(wide[1] > wide[0] + 0.002, "the back ones wider (%.0f and %.0f mm)" % [wide[0] * 1000.0, wide[1] * 1000.0])
+		for part: Array in Liveries.stock_for("tc5"):
+			for id: String in part[1]:
+				car.set_livery(id)
+				_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("tc5_%s.jpg" % id), "it has %s paint" % id)
+				_check(id in OnlineRace.LIVERY_IDS and CarVisual.LIVERY_BASES.has(id), "which goes online")
+		var painted := 0
+		for mi: MeshInstance3D in Assets.meshes(car._body):
+			for i in mi.mesh.get_surface_count():
+				painted += int(mi.get_surface_override_material(i) == car._body_material)
+		_check(painted == 1, "one painted part (%d)" % painted)
+		car.set_livery("apex")
+		car.set_car("fwd")
+		await process_frame
+		_check(car.livery == "blaze", "the frontie can't wear the 1-5 Touring's own")
+		car.set_car("tc5")
+		await process_frame
+		_check(car.livery == "apex", "which it has back afterwards")
+		car.set_livery("scarlet")
+		car.pose_wheels(0.2, 1.0, [0.0, 0.0, 0.0, 0.0])
+		_check(car._chassis.size() == (6 if hi else 0), "its own chassis is there" if hi else "with no chassis under the game's body")
+		if hi:
+			_check(absf(car._steer_link.position.z) > 0.003, "whose steering follows the wheels")
+		car.set_wheelbase(0.5)
+		_check(absf(car.pivots[0].position.x - car.pivots[2].position.x - 0.5) < 1e-4, "its wheels move for a shorter wheelbase")
+		car.set_wheelbase(0.52)
+		car.set_car("tc")
+		car.set_detail(false)
+		await process_frame
+		_check(car.get_child_count() == count and car.livery == "scarlet", "back to the touring car, with nothing left over")
+	car.set_car("tc5")
+	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.LIVERY_IDS.find("speckle") == 27 and OnlineRace.LIVERY_IDS.find("ember") == 32 and OnlineRace.LIVERY_IDS.find("apex") == 37, "the older cars and liveries keep their places online")
+	_check(not Liveries.fits("apex", "tc") and not Liveries.fits("apex", "f1") and not Liveries.fits("dart", "tc5") and not Liveries.fits("apex", "mtc") and Liveries.fits("apex", "tc5") and not Liveries.fits("midas", "tc5") and Liveries.is_stock("apex"), "its paint jobs are its own")
+
+	_check(Liveries.folder().ends_with("tc5_test_liveries"), "(run with -- --liveries-dir=<somewhere>/tc5_test_liveries)")
+	if Liveries.folder().ends_with("tc5_test_liveries"):
+		var to := Liveries.install_template("tc5")
+		_check(to.ends_with("1-5 Touring/Template"), "the template goes in its folder")
+		var psd := FileAccess.get_file_as_bytes(to.path_join("1-5 Touring template.psd"))
+		_check(psd.size() > 1000000 and psd.slice(0, 4).get_string_from_ascii() == "8BPS", "unpacked, a Photoshop file")
+		_check(FileAccess.get_file_as_string(to.path_join("README.txt")).contains("1-5 Touring"), "with its instructions")
+		var id := "custom:1-5 Touring/Template/Painted 1-5 Touring.png"
+		_check(Liveries.fits(id, "tc5") and not Liveries.fits(id, "fwd") and not Liveries.fits(id, "tc") and not Liveries.fits(id, "mtc"), "its designs fit only it")
+		car.set_detail(true)
+		car.set_livery(id)
+		_check(car.livery == id and car._body_material.albedo_texture == Liveries.texture(id), "the car wears one")
+		_check(Liveries.guide_texture("tc5") != null, "the guide's there")
+	car.queue_free()
+
+	print("the Livery Viewer's body-off button")
+	var viewer: Control = load("res://scripts/livery_viewer.gd").new()
+	root.add_child(viewer)
+	await process_frame
+	for id: String in ["tc5"]:
+		viewer.car = id
+		viewer._car.set_car(id)
+		viewer._body_button.pressed.emit()
+		_check(viewer._car._body_off and viewer._body_button.text == "Put the body back on", "%s: it lifts the body off" % id)
+		await create_timer(0.5).timeout
+		var shown: Node3D = viewer._car
+		_check(not shown._body.visible and shown._chassis.size() >= 6 and shown._chassis[0].visible and (shown._inside == null or not shown._inside.visible), "leaving the chassis")
+		shown.set_livery("scarlet")
+		shown._rebuild()
+		_check(not shown._body.visible, "which stays bare when the car's rebuilt")
+		viewer._body_button.pressed.emit()
+		await create_timer(0.5).timeout
+		_check(shown._body.visible and shown._body.position.y == 0.0 and not shown._body_off, "and puts it back where it was")
+	viewer._body_button.pressed.emit()
+	viewer._list.item_selected.emit(viewer._ids.find("scarlet"))
+	_check(not viewer._car._body_off, "choosing a livery puts it back on")
+	viewer.queue_free()
+	await process_frame
+	print("FAILED %d" % failed if failed else "all passed")
+	quit(1 if failed else 0)

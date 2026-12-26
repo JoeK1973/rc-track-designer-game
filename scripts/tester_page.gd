@@ -320,9 +320,10 @@ func _slider(f: Dictionary) -> void:
 	title.custom_minimum_size = Vector2(262, 0)
 	line.add_child(title)
 	var s := HSlider.new()
-	s.min_value = f.min
-	s.max_value = f.max
-	s.step = f.step
+	var range := CarFeel.limits(f, tester.car)
+	s.min_value = range[0]
+	s.max_value = range[1]
+	s.step = range[2]
 	s.scrollable = false # the wheel scrolls the page
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
