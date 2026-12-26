@@ -198,9 +198,43 @@ func with_layout(layout):
 	t.terrain = terrain
 	t._field_grid = OutdoorLayout.field(l.track, l.barriers).grid
 	t._layout = l
+	t._keep_open_marks()
 	if l.reverse:
 		t._turn_round()
 	return t
+
+
+## Of the painted grid, only the places the start line can be reached from: a
+## layout can close off the part of the track some of them are on.
+func _keep_open_marks() -> void:
+	var marks: Array = meta.get("grid", [])
+	if marks.is_empty():
+		return
+	const CELL := 0.25
+	const EDGE := 0.15 # m, so that a barrier is never between two squares
+	var f = lane_field()
+	var w := ceili(terrain.nx * terrain.cell / CELL)
+	var h := ceili(terrain.ny * terrain.cell / CELL)
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var at := Vector2i((Vector2(meta.start.pos[0], meta.start.pos[1]) / CELL).round())
+	var todo: Array[Vector2i] = [at]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h or seen[c.y * w + c.x] == 1 or f.at(c.x * CELL, c.y * CELL) < EDGE:
+			continue
+		seen[c.y * w + c.x] = 1
+		todo.append_array([c + Vector2i.LEFT, c + Vector2i.RIGHT, c + Vector2i.UP, c + Vector2i.DOWN])
+	if seen.count(1) == 0: # (a barrier's across the start itself)
+		return
+	meta["grid"] = marks.filter(func(g: Array) -> bool:
+		var m := Vector2i((Vector2(g[0], g[1]) / CELL).round())
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				var i := (m.y + y) * w + m.x + x
+				if i >= 0 and i < seen.size() and seen[i] == 1:
+					return true
+		return false)
 
 
 ## The lap the other way: over the same start line, heats behind it. A grid
