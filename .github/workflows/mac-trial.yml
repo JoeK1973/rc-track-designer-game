@@ -93,7 +93,12 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           find "$app" -maxdepth 4 | head -40
           du -sh "$app"
-          strings - "$app/Contents/Resources/"*Designer.pck | grep -oE 'shader_cache/[^ ]*\.(metal|vulkan)\.cache' | sort -u | wc -l
+          python3 - "$app/Contents/Resources/$APP.pck" <<'P'
+          import mmap, re, sys
+          with open(sys.argv[1], "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+              names = {x.group() for x in re.finditer(rb"shader_cache/\w+/\w+/\w+\.\w+\.cache", m)}
+          print("Shaders baked:", len(names))
+          P
           ditto -c -k --keepParent "$app" build/RC-Track-Designer-mac-trial.zip
 
       - name: Keep the build
