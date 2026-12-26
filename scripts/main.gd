@@ -59,6 +59,7 @@ const TyreMarks = preload("res://scripts/tyre_marks.gd")
 const BarrierScuffs = preload("res://scripts/barrier_scuffs.gd")
 const PitClutter = preload("res://scripts/pit_clutter.gd")
 const GroundKind = preload("res://scripts/ground_kind.gd")
+const DrawnGround = preload("res://scripts/drawn_ground.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const PHYSICS_DT := 1.0 / 500.0
@@ -2002,6 +2003,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	marks.setup(GroundKind.new(outdoor.dir, field), outdoor.terrain)
 	marks.set_level(settings.quality, in_vr)
 	_add_scuffs()
+	world.add_child(DrawnGround.new(outdoor.dir))
 	_set_outdoor_look(true)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = Vector3(track_length / 2, 30, track_width / 2)

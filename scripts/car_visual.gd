@@ -15,6 +15,7 @@ const WHEEL_TRACK := 0.082
 ## The cars draw on a layer of their own (as well as being seen by every
 ## camera), so the tyre marks on the ground aren't drawn on them too.
 const LAYER := 1 << 19
+const GROUP := "car_visuals" ## every one that's in the tree (see DrawnGround)
 ## Base colours of the website's liveries (carModel.ts LIVERIES), used when a
 ## livery's baked texture is missing.
 const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "silver": Color("#c3c8ce"),
@@ -124,6 +125,7 @@ func _model(hi: bool) -> Node3D:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	var before := get_children()
 	_shell = Liveries.body_for(livery, car)
 	_build()
