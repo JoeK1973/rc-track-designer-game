@@ -22,7 +22,9 @@ static func fit(screen: Control, least: Vector2) -> void:
 ## The same, and again whenever the window changes size.
 static func keep(screen: Control, least: Vector2) -> void:
 	var window := screen.get_viewport()
-	var again := fit.bind(screen, least)
+	# (Not fit.bind(…): Godot takes two of those for the same one, whatever's bound,
+	# so a second screen wasn't connected, and closing one let go of another's.)
+	var again := func() -> void: fit(screen, least)
 	window.size_changed.connect(again)
 	screen.tree_exiting.connect(func() -> void:
 		if window.size_changed.is_connected(again):
