@@ -332,10 +332,15 @@ func _heats(ev: Dictionary) -> void:
 		cap.custom_minimum_size = Vector2(90, 0)
 		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r.add_child(cap)
+		var drivers := HFlowContainer.new() # (on to another line when they don't fit)
+		drivers.add_theme_constant_override("h_separation", 10)
+		drivers.add_theme_constant_override("v_separation", 4)
+		drivers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(drivers)
 		for id in ev.heats[h]:
 			var chip := HBoxContainer.new()
 			chip.add_theme_constant_override("separation", 2)
-			r.add_child(chip)
+			drivers.add_child(chip)
 			if edit and h > 0:
 				_button("◀", func() -> void: race.event_move(id, h - 1), chip)
 			var n := _label(_name(id), 18)
