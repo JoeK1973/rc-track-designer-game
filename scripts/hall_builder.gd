@@ -280,13 +280,15 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	carpet_mat.set_shader_parameter("roll_origin", 0.0)
 	carpet_mat.set_shader_parameter("roll_width", 2.0)
 	if fod:
-		# Their rolls run away from the drivers, taped together.
-		carpet_mat.set_shader_parameter("roll_turned", 1.0 if rostrum_side in ["top", "bottom"] else 0.0)
+		# Black, in 4 m rolls side to side from the drivers' edge, taped together.
+		carpet_mat.set_shader_parameter("roll_turned", 0.0 if rostrum_side in ["top", "bottom"] else 1.0)
+		carpet_mat.set_shader_parameter("roll_width", 4.0)
+		carpet_mat.set_shader_parameter("roll_origin", {"bottom": track_width, "right": track_length}.get(rostrum_side, 0.0))
 		carpet_mat.set_shader_parameter("seam_tape", 1.0)
-		carpet_mat.set_shader_parameter("roll_shades", 0.55)
-		carpet_mat.set_shader_parameter("patches", 0.4)
-		carpet_mat.set_shader_parameter("brightness", 2.1)
-		carpet_mat.set_shader_parameter("tint", Vector3(1.06, 1.03, 0.98))
+		carpet_mat.set_shader_parameter("roll_shades", 0.12)
+		carpet_mat.set_shader_parameter("patches", 0.7)
+		carpet_mat.set_shader_parameter("brightness", 0.95)
+		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.97))
 	carpet_material = carpet_mat
 	var carpet := PlaneMesh.new()
 	carpet.size = Vector2(carpet_w, carpet_d)

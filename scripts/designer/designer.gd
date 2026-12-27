@@ -944,6 +944,8 @@ func save_design() -> void:
 		var mask := data.keys()
 		if data.visibility == "public":
 			mask.append("ownerEmail") # (deleted, as the website does)
+		if not data.has("hall"):
+			mask.append("hall") # (deleted: back in the club hall)
 		code = await client.firestore_commit("trackDesigns/" + model.website_id, data, mask, ["updatedAt"], true)
 	busy = false
 	if code == 200:
