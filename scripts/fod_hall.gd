@@ -12,9 +12,9 @@
 extends "res://scripts/club_hall.gd"
 
 ## The real hall: from the stage wall to the far end, and across (m).
-const SIZE := Vector2(29.0, 25.6)
+const SIZE := Vector2(29.5, 25.9)
 ## How far along the frames stand in it.
-const REAL_BAYS := [0.0, 6.15, 12.4, 18.7, 24.6, 29.0]
+const REAL_BAYS := [0.0, 6.26, 12.61, 19.02, 25.02, 29.5]
 const WALL_TOP := 3.8
 const FALL := 0.09 # the roof's slope
 const HEAD := 2.025 # tops of the doors
@@ -507,19 +507,33 @@ func _window(side: Transform3D, u: float) -> void:
 	_box("matte", side, PAINTED, Vector3(u, LOW - 0.02, 0.06), Vector3(W + 0.1, 0.035, 0.12))
 
 
-## A dark framed glass door with a fixed pane beside it.
+## A dark framed glass door to the outside, only at this hall: seven tenths of it
+## is the door, which opens outwards, and the narrow part nearest the stage is fixed.
 func _glazed_door(side: Transform3D, u: float) -> void:
 	const W := 1.57
+	const DOOR := 0.7
 	if not _room(side, u, W + 0.1, true):
 		return
-	var grey := Color8(0x2c, 0x33, 0x36)
+	var frame := Color8(0x38, 0x33, 0x33)
 	_view(side, Rect2(u - W / 2.0, 0.0, W, HEAD), 0.004, 0.55)
-	_frame_round(side, u, W, grey)
-	for x in [u - W / 2.0 + 0.09, u - 0.03, u + 0.06, u + W / 2.0 - 0.09]:
-		_box("satin", side, grey, Vector3(x, HEAD / 2.0, 0.022), Vector3(0.08, HEAD - 0.08, 0.04))
-	for y in [0.1, 1.0, HEAD - 0.09]:
-		_box("satin", side, grey, Vector3(u, y, 0.021), Vector3(W - 0.1, 0.2 if y < 0.5 else 0.08, 0.036))
-	_box("metal", side, STAINLESS, Vector3(u + 0.07, 1.1, 0.06), Vector3(0.025, 0.4, 0.03))
+	_frame_round(side, u, W, frame)
+	var from := u - W / 2.0 + 0.03
+	var to := u + W / 2.0 - 0.03
+	var split := u - W / 2.0 + W * DOOR
+	# (the door sits a little further out than the fixed part)
+	for part in [[from, split - 0.004, 0.016], [split + 0.004, to, 0.026]]:
+		var mid: float = (part[0] + part[1]) / 2.0
+		var wide: float = part[1] - part[0]
+		for x in [part[0] + 0.045, part[1] - 0.045]:
+			_box("satin", side, frame, Vector3(x, HEAD / 2.0, part[2]), Vector3(0.09, HEAD - 0.06, 0.04))
+		for y in [0.075, 0.87, HEAD - 0.075]:
+			_box("satin", side, frame, Vector3(mid, y, part[2] - 0.002), Vector3(wide, 0.09, 0.036))
+	_box("matte", side, Color8(0x0c, 0x0c, 0x0d), Vector3(split, HEAD / 2.0, 0.018), Vector3(0.01, HEAD - 0.06, 0.03))
+	# Its handle, by the join, and hinges on the other side.
+	_box("metal", side, STAINLESS, Vector3(split - 0.05, 1.02, 0.04), Vector3(0.035, 0.22, 0.012))
+	_box("metal", side, STAINLESS, Vector3(split - 0.1, 1.05, 0.07), Vector3(0.13, 0.022, 0.022))
+	for y in [0.25, 1.0, HEAD - 0.25]:
+		_box("satin", side, frame.darkened(0.3), Vector3(from, y, 0.036), Vector3(0.025, 0.1, 0.02))
 	_exit_box(side, u, 2.3)
 
 

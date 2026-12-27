@@ -149,7 +149,7 @@ func _run() -> void:
 		check("hall round trip", n.hall == "fod" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "fod", n.hall)
 		var room := n.hall_bounds()
 		var ends := Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
-		check("the Forest of Dean hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(25.6, 29.0) if side in ["top", "bottom"] else Vector2(29.0, 25.6)) < 0.02, ends)
+		check("the Forest of Dean hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(25.9, 29.5) if side in ["top", "bottom"] else Vector2(29.5, 25.9)) < 0.02, ends)
 		m.set_hall(HallKind.CLUB)
 		check("and back to the gaps it had", m.hall_margins == null and m.rostrum_height == was_height and not m.to_dict().has("hall"))
 	var small := HallKind.fod_margins("bottom", 60.0, 40.0)
