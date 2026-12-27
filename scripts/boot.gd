@@ -175,6 +175,8 @@ func _load_packs(state: Dictionary) -> void:
 	if not OS.has_feature("template"):
 		return
 	var beside := OS.get_executable_path().get_base_dir().path_join("tracks.pck")
+	if OS.get_name() == "macOS": # inside the app, where its signature allows data
+		beside = OS.get_executable_path().get_base_dir().path_join("../Resources/tracks.pck").simplify_path()
 	var tracks := ProjectSettings.globalize_path(DIR + "/tracks.pck") if state.get("tracks", false) else beside
 	if FileAccess.file_exists(tracks) and not ProjectSettings.load_resource_pack(tracks):
 		push_warning("Couldn't load " + tracks)

@@ -36,8 +36,15 @@ static func update_url() -> String:
 	return RELEASES
 
 
+## The releases are Windows programs and data, so a Mac copy never takes one.
+static func possible() -> bool:
+	return OS.get_name() != "macOS"
+
+
 ## Not from the editor or source, with --no-update, or when it's off in Options.
 static func should_check() -> bool:
+	if not possible():
+		return false
 	if _args().has("--no-update") or not OS.has_feature("template"):
 		return false
 	var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH)) if FileAccess.file_exists(SETTINGS_PATH) else null
