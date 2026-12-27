@@ -209,6 +209,8 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 			var a: Vector2 = line.points[i]
 			var b: Vector2 = line.points[(i + 1) % n]
 			var p := a.lerp(b, at[m] - i)
+			if m.previous_side >= 0.0 and m._line_side(p.x, p.y) < 0.0 and m._within_line(p.x, p.y):
+				continue # (it's just run over the line by itself: put back behind it, the lap wouldn't count)
 			var c = m._new_car(p.x, p.y, (b - a).angle())
 			for key in ["x", "y", "heading", "z", "roll", "pitch"]:
 				m.car.set(key, c.get(key))
