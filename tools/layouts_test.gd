@@ -101,7 +101,7 @@ func _built_in() -> void:
 func _track(name: String) -> void:
 	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	var own := OutdoorLayout.standard(name)
-	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5, "eastbourne": 4, "ulster": 13, "carlisle": 2, "brookland": 4, "wombwell": 1, "coastal": 12}[name], own.size())
+	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5, "eastbourne": 4, "ulster": 13, "carlisle": 2, "brookland": 4, "wombwell": 1, "coastal": 14}[name], own.size())
 	# Laid as a layout, they give the track as it came.
 	var t0 := Time.get_ticks_msec()
 	var same = t.with_layout({"track": name, "barriers": own})
