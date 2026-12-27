@@ -10,6 +10,7 @@ extends RefCounted
 
 signal changed
 
+const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
@@ -34,6 +35,9 @@ var track_width := 8.0
 var rostrum := "bottom"
 ## How high its deck is (m).
 var rostrum_height := RostrumStand.STANDARD
+## Which hall it stands in (HallKind).
+var hall := HallKind.CLUB
+var _club_gaps: Array = [] # its gaps and rostrum height before set_hall
 ## The gaps between the track and the hall's walls (see HallMargins), or null
 ## for a track that has never had any set.
 var hall_margins = null
@@ -1021,6 +1025,27 @@ func real_margins():
 	return HallMargins.with_mats(hall_margins, mats_side())
 
 
+## Moves the track into another hall. The Forest of Dean one comes at its real
+## size, with the track and rostrum where that club has them; changing back gives
+## the gaps there were before.
+func set_hall(kind: String) -> void:
+	if kind == HallKind.FOD:
+		if hall != kind: # (picked again: made to fit the track as it is now)
+			_club_gaps = [hall_margins, rostrum_height]
+		hall_margins = HallKind.fod_margins(rostrum, safe_length(), safe_width())
+		rostrum_height = HallKind.FOD_ROSTRUM
+	elif hall == kind:
+		return
+	elif not _club_gaps.is_empty():
+		hall_margins = _club_gaps[0]
+		rostrum_height = _club_gaps[1]
+	else:
+		hall_margins = HallMargins.standard(rostrum)
+		rostrum_height = RostrumStand.STANDARD
+	hall = kind
+	touch()
+
+
 ## The hall's extents, for HallBoards.
 func hall_bounds() -> Dictionary:
 	var m := HallMargins.effective(real_margins(), rostrum)
@@ -1147,6 +1172,8 @@ func to_dict() -> Dictionary:
 		"startLine": {"a": {"x": start_line.a.x, "y": start_line.a.y}, "b": {"x": start_line.b.x, "y": start_line.b.y}} if start_line is Dictionary else null,
 		"gridPositions": grid.map(func(g) -> Dictionary: return {"x": snappedf(g.x, 0.001), "y": snappedf(g.y, 0.001), "rotation": g.rotation}),
 	}
+	if hall != HallKind.CLUB:
+		out["hall"] = hall
 	if hall_margins != null:
 		out["hallMargins"] = hall_margins.duplicate(true)
 	if hall_boards != null:
@@ -1167,6 +1194,8 @@ func load_dict(d: Dictionary) -> void:
 	if rostrum not in ["top", "bottom", "left", "right"]:
 		rostrum = "bottom"
 	rostrum_height = RostrumStand.normalise(d.get("rostrumHeight"))
+	hall = HallKind.normalise(d.get("hall"))
+	_club_gaps = []
 	hall_margins = HallMargins.normalise(d.get("hallMargins"))
 	hall_boards = HallBoards.normalise(d.get("hallBoards"))
 	pit_tables = PitTables.normalise(d.get("pitTables"))

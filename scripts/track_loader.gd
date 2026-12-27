@@ -9,6 +9,7 @@ extends RefCounted
 
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
@@ -119,6 +120,7 @@ static func normalise(data: Dictionary):
 		"trackWidth": clampf(float(data.get("trackWidth", 1.0)) if data.get("trackWidth") != null else 1.0, 1.0, 50.0),
 		"rostrum": rostrum,
 		"rostrumHeight": RostrumStand.normalise(data.get("rostrumHeight")),
+		"hall": HallKind.normalise(data.get("hall")),
 		"hallMargins": HallMargins.normalise(data.get("hallMargins")),
 		"hallBoards": HallBoards.normalise(data.get("hallBoards")),
 		"pitTables": PitTables.normalise(data.get("pitTables")),

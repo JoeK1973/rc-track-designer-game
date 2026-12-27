@@ -14,6 +14,7 @@ const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
@@ -1891,7 +1892,7 @@ func _build_world(track: Dictionary) -> void:
 	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, Rect2(0, 0, track_length, track_width)))
 
 	var builder := HallBuilder.new()
-	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck)
+	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck, HallKind.normalise(track.get("hall")))
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
 	marks = TyreMarks.new()
@@ -3682,7 +3683,7 @@ static func _room_track(t: Dictionary) -> Dictionary:
 	if OutdoorRooms.id_of(t) != "":
 		return OutdoorRooms.to_room(t)
 	var arrow = t.directionArrow
-	return {
+	var out := {
 		"name": str(t.name).strip_edges() if str(t.name).strip_edges() != "" else "RC track",
 		"trackLength": float(t.trackLength),
 		"trackWidth": float(t.trackWidth),
@@ -3697,6 +3698,9 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"gridPositions": TrackGeometry.clean_grid(t.get("gridPositions")),
 		"pieces": ArcPiece.for_room(t.pieces, float(t.trackLength), float(t.trackWidth)),
 	}
+	if HallKind.normalise(t.get("hall")) != HallKind.CLUB: # (older versions draw the club hall round it)
+		out["hall"] = t.hall
+	return out
 
 
 ## cfg: the single player page's {track, speed_class, ...} (picked to host on).
