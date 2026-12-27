@@ -259,7 +259,7 @@ func _on_tutorial_request(what: String, arg) -> void:
 				"single":
 					_go_single()
 				"setup":
-					_go_setup(str(_single.prefs.speed_class))
+					_go_setup(_single.speed_class())
 				"replays":
 					go_replays()
 				"designer", "liveries":
@@ -701,13 +701,13 @@ func _on_single_request(what: String, arg) -> void:
 		"sign_in":
 			go("signin")
 		"setup":
-			_go_setup(str(_single.prefs.speed_class))
+			_go_setup(_single.speed_class())
 		"lap_times":
 			_go_lap_times()
 		"leaderboard":
 			_leaderboard.client = client
 			go("leaderboard")
-			_leaderboard.open_for(arg, str(_single.prefs.speed_class))
+			_leaderboard.open_for(arg, _single.speed_class())
 		"host":
 			action.emit("online_host", arg)
 		"change_track":
@@ -838,7 +838,7 @@ func _build_pause(p: VBoxContainer) -> void:
 	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
-	_replay_buttons.append(_button("Watch the replay", func() -> void: action.emit("replay", null), r))
+	_replay_buttons.append(_button("Watch replay", func() -> void: action.emit("replay", null), r))
 	r = _row(p)
 	_pause_room = _button("Room…", func() -> void: go("multi"), r)
 	_pause_restart = _button("Restart session", func() -> void: action.emit("restart", null), r)
@@ -861,7 +861,7 @@ func _build_results(p: VBoxContainer) -> void:
 	p.add_child(_results_detail)
 	var r := _row(p)
 	_button("Drive again", func() -> void: action.emit("restart", null), r)
-	_replay_buttons.append(_button("Watch the replay", func() -> void: action.emit("replay", null), r))
+	_replay_buttons.append(_button("Watch replay", func() -> void: action.emit("replay", null), r))
 	_button("Lap times…", _go_lap_times, r)
 	_button("Single player", func() -> void:
 		action.emit("main_menu", null)

@@ -43,18 +43,55 @@ const SPEED_CLASSES := {
 	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.62, "drive": 10.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
 	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
 	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.025, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
+	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1).
+	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
 }
+## The 1:5 car's engine (rpm): where a class's top speed is, and ticking over.
+const TOP_REVS := 19500.0
+const IDLE_REVS := 3300.0
+## What it pulls at some revs, against its best: a tuned pipe makes a two-stroke come
+## alive around 10,000 and fall away quickly past 17,500.
+const TORQUE := [[0.0, 0.3], [6000.0, 0.5], [9000.0, 0.72], [11000.0, 0.9], [13500.0, 1.0], [15500.0, 0.97], [17500.0, 0.82], [19500.0, 0.45], [21000.0, 0.0]]
 
 
-## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1" or "classic".
+static func torque_at(revs: float) -> float:
+	for i in range(1, TORQUE.size()):
+		if revs < TORQUE[i][0]:
+			var from: Array = TORQUE[i - 1]
+			return from[1] + (TORQUE[i][1] - from[1]) * (revs - from[0]) / (TORQUE[i][0] - from[0])
+	return 0.0
+
+
+## The engine's revs at this speed: the wheels', or on the throttle at least where the
+## clutch takes up. spin: how far its back wheels are spinning (0 to 1).
+static func engine_revs(speed: float, throttle: float, max_speed: float, engage: float, spin := 0.0) -> float:
+	var turning := absf(speed) / max_speed * TOP_REVS
+	turning = maxf(turning, spin * throttle * 16500.0)
+	if throttle > 0.0:
+		return maxf(turning, IDLE_REVS + (engage - IDLE_REVS) * minf(1.0, throttle * 2.5))
+	return turning if turning > engage * 0.7 else IDLE_REVS
+
+
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic" or "tc5".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
+
+
+## Whether this class can drive on a track (as main.gd has them): nobody runs a petrol
+## car in a sports hall, so the 1:5 car is for the outdoor tracks only.
+static func suits_track(speed_class: String, track) -> bool:
+	return not SPEED_CLASSES.get(speed_class, {}).get("outdoor", false) or (track is Dictionary and str(track.get("outdoor", "")) != "")
+
+
+## The class to drive there: the one asked for, or Club where it can't.
+static func class_on(speed_class: String, track) -> String:
+	return speed_class if suits_track(speed_class, track) else "club"
 
 
 ## Where the tyres touch, for the marks and dust, in the car's own frame (nose
 ## along +x, right +z): rear right, rear left, front right, front left.
 static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
-	var own := car in ["mtc", "f1", "classic"]
+	var own := car in ["mtc", "f1", "classic", "tc5"]
 	var front := s.a if own else CAR_A + s.shift
 	var rear := -s.b if own else -CAR_B + s.shift
 	var half := s.tf / 2.0 if own else 0.082
@@ -109,6 +146,9 @@ const SHELL_FRICTION := 0.4
 const TYRE_SIDE_FRICTION := 0.9
 const LOCK_TIME := 0.06 # s for the F1 car's braked wheels to stop turning
 const UNLOCK_TIME := 0.05 # and to roll again
+const MOST_RUB := 40.0 # N s/m, a ground contact's sliding friction, for each time heavier than the touring car
+const MOST_SPIN := 22.0 # rad/s, how fast the 1:5 car can tumble
+const MOST_CLIMB := 4.0 # m/s, and be thrown up
 const SLIDE_EPS := 0.05 # m/s: below this, friction fades to stop jitter
 ## Barriers: low beams and the taller fence (r 0.05), and posts/markers.
 const STEP_RADIUS := 0.045 # outdoors: a step up, as high as the ground behind it
@@ -205,6 +245,12 @@ class State:
 	var fxT := 0.0
 	## The F1 car's back wheels under braking: 0 rolling, 1 locked and sliding.
 	var lock := 0.0
+	## The 1:5 car's front wheels, the same (its lock is its back ones), and how
+	## far its back wheels are spinning under power, 0 to 1.
+	var lockF := 0.0
+	var spin := 0.0
+	## How far any of it is from its middle (Derived.reach).
+	var reach := CAR_REACH
 	## Its weight, inertia and so on (Test mode changes your own car's).
 	var feel: CarFeel.Feel = CarFeel.STANDARD
 
@@ -241,29 +287,50 @@ static func create_state(x: float, y: float, heading: float) -> State:
 
 ## Finds the ground under the car, for place(): its height, and its slope from
 ## where the wheels stand (pitch is nose up, roll right side down).
-static func find_ground(car: State, terrain) -> void:
-	var fx := cos(car.heading) * CAR_A
-	var fy := sin(car.heading) * CAR_A
-	var sx := -sin(car.heading) * WIDTH / 2.0
-	var sy := cos(car.heading) * WIDTH / 2.0
+static func find_ground(car: State, terrain, s: CarSetup.Derived = null) -> void:
+	var long := s.L / 2.0 if s != null and s.petrol else CAR_A
+	var wide := s.tr if s != null and s.petrol else WIDTH
+	var fx := cos(car.heading) * long
+	var fy := sin(car.heading) * long
+	var sx := -sin(car.heading) * wide / 2.0
+	var sy := cos(car.heading) * wide / 2.0
 	var front: float = (terrain.height_at(car.x + fx + sx, car.y + fy + sy) + terrain.height_at(car.x + fx - sx, car.y + fy - sy)) / 2.0
 	var back: float = (terrain.height_at(car.x - fx + sx, car.y - fy + sy) + terrain.height_at(car.x - fx - sx, car.y - fy - sy)) / 2.0
 	var side: float = (terrain.height_at(car.x + fx + sx, car.y + fy + sy) + terrain.height_at(car.x - fx + sx, car.y - fy + sy)) / 2.0
 	car.base_z = (front + back) / 2.0
-	car.base_pitch = atan((front - back) / (2.0 * CAR_A))
-	car.base_roll = -atan((side - car.base_z) / (WIDTH / 2.0))
+	car.base_pitch = atan((front - back) / (2.0 * long))
+	car.base_roll = -atan((side - car.base_z) / (wide / 2.0))
 
 
 ## Puts the car on its wheels at its ride height (the first step does this).
 static func place(car: State, s: CarSetup.Derived) -> void:
 	car.z = s.h + car.base_z
-	car.rest_h = s.h
+	fit_size(car, s)
 	car.vz = 0.0
 	car.wx = 0.0
 	car.wy = 0.0
 	set_orientation(car, car.heading, car.base_roll, car.base_pitch)
-	car.sph = _spheres(s, s.shift + s.ahead, s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
 	car.placed = true
+
+
+## Its height, its collision spheres and how far they reach.
+static func fit_size(car: State, s: CarSetup.Derived) -> void:
+	car.rest_h = s.h
+	car.reach = s.reach
+	car.sph = _spheres(s, s.shift + s.ahead, s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
+
+
+static var _remote_part: CarSetup.Derived
+
+
+## Someone else's 1:5 car, as big and heavy as it is (the others are near enough the touring car).
+static func fit_remote(car: State, id: String) -> void:
+	if id != "tc5":
+		return
+	if _remote_part == null:
+		_remote_part = CarSetup.baseline_part("tc5")
+	fit_size(car, _remote_part)
+	car.feel = _remote_part.feel
 
 
 ## Sets the orientation from heading, roll and pitch (as a remote car's
@@ -337,11 +404,18 @@ static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: flo
 	var wide := s.wide if s != null else 1.0
 	var wheel := s.wheel if s != null else WHEEL_RADIUS
 	var tyre := s.tyre if s != null else TYRE_WIDTH
-	# The shell: two rows of three along the car, and the front bumper.
-	for sx: float in [0.15, 0.0, -0.15]:
-		for sy: float in [-0.045, 0.045]:
-			out.append_array([sx * long + at, sy * wide, h - 0.055, 0.045])
-	out.append_array([0.17 * long + at, 0.0, h - 0.025, 0.035])
+	if s != null and s.petrol:
+		# (the 1:5 car's: two rows of five, and two across the nose)
+		for row: Array in [[0.375, 0.13], [0.19, 0.145], [0.0, 0.145], [-0.19, 0.145], [-0.375, 0.14]]:
+			for side: float in [-1.0, 1.0]:
+				out.append_array([float(row[0]) + at, float(row[1]) * side, h - 0.06, 0.055])
+		out.append_array([0.4 + at, -0.055, h - 0.06, 0.055, 0.4 + at, 0.055, h - 0.06, 0.055])
+	else:
+		# The shell: two rows of three along the car, and the front bumper.
+		for sx: float in [0.15, 0.0, -0.15]:
+			for sy: float in [-0.045, 0.045]:
+				out.append_array([sx * long + at, sy * wide, h - 0.055, 0.045])
+		out.append_array([0.17 * long + at, 0.0, h - 0.025, 0.035])
 	# The wheels, touching the outside of each tyre.
 	var hub_f := h - ride - wheel + ride_f
 	var hub_r := h - ride - wheel + ride_r
@@ -433,6 +507,15 @@ static func _remaining(peak: float, long_force: float, share: float) -> float:
 	return sqrt(maxf(0.0, peak * peak - long_force * share * long_force * share))
 
 
+## One end's wheels under the 1:5 car's discs: 0 rolling, 1 locked (see step_car's for
+## the formula cars, which is the same).
+static func _locking(lock: float, force: float, most: float, side: float, u: float, dt: float) -> float:
+	var hold := sqrt(maxf(most * most - 0.49 * side * side, 0.1225 * most * most))
+	if absf(u) > 0.3 and force > hold * (0.8 if lock > 0.5 else 1.0):
+		return minf(1.0, lock + dt / LOCK_TIME)
+	return maxf(0.0, lock - dt / UNLOCK_TIME)
+
+
 # --- Rigid-body helpers -----------------------------------------------------------------
 
 ## The rotation matrix (body → world), row-major.
@@ -510,7 +593,7 @@ static func _near_bumps(car: State, colliders) -> PackedFloat64Array:
 	if colliders == null:
 		return out
 	var bumps: PackedFloat64Array = colliders.bumps
-	var reach := BUMP_RADIUS + CAR_REACH + 0.05
+	var reach := BUMP_RADIUS + car.reach + 0.05
 	for k in range(0, bumps.size(), 2):
 		if absf(bumps[k] - car.x) < reach and absf(bumps[k + 1] - car.y) < reach:
 			out.append_array([bumps[k], bumps[k + 1]])
@@ -537,6 +620,8 @@ static func _ground_point(car: State, R: PackedFloat64Array, acc: Acc, bx: float
 	if n <= 0.0:
 		return 0.0
 	var f := mu * n / maxf(sqrt(pvx * pvx + pvy * pvy), SLIDE_EPS)
+	if scale > 1.0: # (a big car lands so hard that this could throw it back the other way)
+		f = minf(f, scale * MOST_RUB)
 	if terrain != null:
 		# A slope pushes back across as well as up (the ground's normal).
 		_push(acc, ax, ay, az, -pvx * f - n * ground[2], -pvy * f - n * ground[3], -n)
@@ -568,7 +653,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	car.feel = feel
 	if not car.placed:
 		if terrain != null:
-			find_ground(car, terrain)
+			find_ground(car, terrain, s)
 		place(car, s)
 	var mu := s.mu
 	var mu_r := s.mu
@@ -666,7 +751,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				var bar := (s.kBarF if is_front else s.kBarR) / (t * t) * (c - maxf(0.0, other))
 				f = pre + k * c + (s.cWheelF if is_front else s.cWheelR) * float(rate[i]) + bar
 			else:
-				f = pre + TYRE_K * c + TYRE_C * float(rate[i])
+				f = pre + s.heavy * TYRE_K * c + s.heavy * TYRE_C * float(rate[i])
 		var n := maxf(0.0, f) * blend * dZ
 		loads[i] = n
 		# (one end of a solid axle can hang below where a wheel by itself would stop)
@@ -729,13 +814,17 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var rear_spin := 1.0
 	if throttle > 0.0:
 		var headroom := maxf(0.0, 1.0 - maxf(0.0, u) / max_speed)
+		if s.petrol:
+			# Below the revs it takes up at, the clutch slips, and the engine stays there.
+			var turning := maxf(0.0, u) / max_speed * TOP_REVS
+			headroom = torque_at(turning) if turning > s.engage else torque_at(s.engage) * s.grab
 		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
 		var demand := pull * (1.0 if fwd else feel.drive_front)
 		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
 		# A diff sends drive to the wheel with least grip; locking lets the
 		# loaded outside wheel use more of it.
 		var cap_f := _traction(front, s.frontLock)
-		var cap_r := _traction(rear, s.rearLock)
+		var cap_r := _traction(rear, s.rearLock * (0.35 + 0.65 * throttle) if s.petrol else s.rearLock)
 		drive_front = minf(demand, cap_f)
 		drive_rear = minf(demand_r, maxf(0.0, cap_r))
 		# Wheelspin uses up lateral grip.
@@ -743,13 +832,29 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			front_spin = spin_f
 		if not fwd and demand_r > cap_r:
 			rear_spin = spin_r
+	if s.petrol:
+		car.spin += (clampf(1.0 - rear.peak / maxf(1.0, throttle * float(cls.drive) * s.driveFactor * m), 0.0, 1.0) * (1.0 if rear_spin < 1.0 else 0.0) - car.spin) * minf(1.0, dt / 0.05)
 	var brake_force := 0.0
-	if absf(u) > 0.05:
+	var disc_f := 0.0
+	var disc_r := 0.0
+	if s.petrol:
+		if absf(u) > 0.05:
+			disc_f = brake * s.brakeF * m
+			disc_r = brake * s.brakeR * m
+			# Off the throttle the engine slows it, until the clutch lets go.
+			if throttle == 0.0 and absf(u) / max_speed * TOP_REVS > s.engage * 0.7:
+				disc_r += s.overrun * absf(u) / max_speed * m
+		car.lockF = _locking(car.lockF, disc_f, front.peak, car.fyF, u, dt)
+		car.lock = _locking(car.lock, disc_r, rear.peak, car.fyR, u, dt)
+		disc_f = minf(disc_f, 0.98 * front.peak)
+		disc_r = minf(disc_r, 0.98 * rear.peak)
+		brake_force = disc_f + disc_r
+	elif absf(u) > 0.05:
 		if brake > 0.0:
 			brake_force = brake * s.brakeDecel * m
 		elif throttle == 0.0:
 			brake_force = s.dragDecel * m # ESC drag brake
-	if rwd:
+	if rwd and not s.petrol:
 		# Asked for more than its back tyres can hold, cornering as they are,
 		# they stop turning. Easing off lets them roll again.
 		var most := rear.peak
@@ -763,6 +868,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	# Brakes on all four wheels, shared by axle load (the motor does the
 	# braking, so a front-wheel drive car's are on the front only, a rear-wheel drive one's on the back).
 	var brake_front := brake_force * (1.0 if fwd else (0.0 if rwd else clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0)))
+	if s.petrol:
+		brake_front = disc_f
 	var brake_rear := brake_force - brake_front
 	var rolling := ((feel.rolling + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
 	var long_front := drive_front - brake_front * brake_sign - rolling / 2.0
@@ -799,6 +906,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var fy_front := lateral_force(alpha_f, _remaining(front.peak, long_front, feel.share_front) * front_spin, front.stiffness, feel.shape)
 	var fy_rear := lateral_force(alpha_r, _remaining(rear.peak, long_rear, feel.share_rear) * rear_spin, rear.stiffness, feel.shape)
 	car.slip = absf(vr_lat)
+	if car.lockF > 0.0:
+		# (the same at the front: no steering until they turn again)
+		var skid_f := front.peak * feel.lock_grip / maxf(sqrt(vf_long * vf_long + vf_lat * vf_lat), 0.35)
+		long_front = lerpf(long_front, -skid_f * vf_long, car.lockF)
+		fy_front = lerpf(fy_front, -skid_f * vf_lat, car.lockF)
+		car.slip = maxf(car.slip, 0.4 * car.lockF * absf(uf))
 	if car.lock > 0.0:
 		# Locked, a tyre only drags against the way it's going: it no longer
 		# holds the back of the car in line.
@@ -833,6 +946,16 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	acc.fx -= drag * fx
 	acc.fy -= drag * fy
 	acc.tz -= s.yawDamping * car.yawRate * ground
+	if s.petrol:
+		# The diff's pads drag the inside back wheel round as fast as the outside one,
+		# which holds the car straighter.
+		var held := s.lsdOn * throttle if throttle > 0.0 else s.lsdOff * minf(1.0, 0.4 + brake)
+		var across := minf(0.25 * held * rear.peak, 900.0 * absf(car.yawRate) * s.tr / 2.0 / maxf(1.0, absf(u)))
+		acc.tz -= _sign(car.yawRate) * across * s.tr * ground
+		# And the air presses it down.
+		var press := u * u
+		_push(acc, R[0] * s.a, R[3] * s.a, R[6] * s.a, -s.wingDrag * u * absf(u) * fx, -s.wingDrag * u * absf(u) * fy, s.downF * press)
+		_push(acc, -R[0] * s.b, -R[3] * s.b, -R[6] * s.b, 0.0, 0.0, s.downR * press)
 	car.ax = (car.fxT - drag) / m
 	car.ay = (body_fy_f + fy_rear) / m
 
@@ -841,12 +964,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var at := s.shift + s.ahead # the middle of the body
 	for px: float in [0.15, -0.15]:
 		for py: float in [-0.07, 0.07]:
-			_ground_point(car, R, acc, px * s.long + at, py * s.wide, plate, 1.0, SHELL_FRICTION, bumps, terrain)
+			_ground_point(car, R, acc, px * s.long + at, py * s.wide, plate, s.heavy, SHELL_FRICTION, bumps, terrain)
 	for p: Array in BODY_POINTS:
-		_ground_point(car, R, acc, float(p[0]) * s.long + at, float(p[1]) * s.wide, s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
+		_ground_point(car, R, acc, float(p[0]) * s.long + at, float(p[1]) * s.wide, s.h - float(p[2]), s.heavy, SHELL_FRICTION, bumps, terrain)
 	if dZ < 0.9:
 		for p: Array in SHELL_POINTS:
-			_ground_point(car, R, acc, float(p[0]) * s.long + at, float(p[1]) * s.wide, s.h - float(p[2]), 1.0, SHELL_FRICTION, bumps, terrain)
+			_ground_point(car, R, acc, float(p[0]) * s.long + at, float(p[1]) * s.wide, s.h - float(p[2]) * s.high, s.heavy, SHELL_FRICTION, bumps, terrain)
 	if blend < 1.0:
 		# The lowest point of each tyre's outer face.
 		var len := sqrt(R[6] * R[6] + R[8] * R[8])
@@ -857,7 +980,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			var t := s.tf if is_front else s.tr
 			var by := (t / 2.0 + s.tyre / 2.0) * (-1.0 if i % 2 == 0 else 1.0)
 			var hub := s.h - ride - s.wheel + (s.rideF if is_front else s.rideR)
-			_ground_point(car, R, acc, (s.a if is_front else -s.b) + s.wheel * dx, by, hub + s.wheel * dz, 1.0 - blend, TYRE_SIDE_FRICTION, bumps, terrain)
+			_ground_point(car, R, acc, (s.a if is_front else -s.b) + s.wheel * dx, by, hub + s.wheel * dz, (1.0 - blend) * s.heavy, TYRE_SIDE_FRICTION, bumps, terrain)
 
 	acc.fz += m * G
 
@@ -879,6 +1002,13 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	p += (tbx - (q * lz - r * ly)) / feel.roll_inertia * dt
 	q += (tby - (r * lx - p * lz)) / feel.pitch_inertia * dt
 	r += (tbz - (p * ly - q * lx)) / feel.inertia * dt
+	if s.petrol:
+		car.vz = minf(car.vz, MOST_CLIMB)
+		var tumble := sqrt(p * p + q * q + r * r)
+		if tumble > MOST_SPIN:
+			p *= MOST_SPIN / tumble
+			q *= MOST_SPIN / tumble
+			r *= MOST_SPIN / tumble
 	car.wx = R[0] * p + R[1] * q + R[2] * r
 	car.wy = R[3] * p + R[4] * q + R[5] * r
 	car.yawRate = R[6] * p + R[7] * q + R[8] * r
@@ -954,7 +1084,7 @@ static func resolve_collisions(car: State, colliders) -> void:
 		var q := _closest(segs, circs, is_seg, k, car.x, car.y)
 		var ddx: float = car.x - q[0]
 		var ddy: float = car.y - q[1]
-		if ddx * ddx + ddy * ddy > (CAR_REACH + rb) * (CAR_REACH + rb):
+		if ddx * ddx + ddy * ddy > (car.reach + rb) * (car.reach + rb):
 			continue
 		if colliders.terrain != null and absf(rb - STEP_RADIUS) < 1e-6:
 			top = colliders.terrain.height_at(q[0], q[1])
@@ -1024,7 +1154,7 @@ static func resolve_collisions(car: State, colliders) -> void:
 			mnx += nx * pen
 			mny += ny * pen
 			mnz += nz * pen
-			mmu += (SHELL_SCRAPE if si < 7 else TYRE_SCRAPE) * pen
+			mmu += (SHELL_SCRAPE if si < car.sph.size() / 4 - 4 else TYRE_SCRAPE) * pen
 		if w <= 0.0:
 			continue
 		var nl := sqrt(mnx * mnx + mny * mny + mnz * mnz)
@@ -1110,7 +1240,7 @@ static func collide_cars(a: State, b: State, move_b := true) -> void:
 	var dx0 := a.x - b.x
 	var dy0 := a.y - b.y
 	var dz0 := a.z - b.z
-	if dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > 0.36: # further apart than any spheres can reach
+	if dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > (a.reach + b.reach) * (a.reach + b.reach): # further apart than any spheres can reach
 		return
 	var Ra := _rot(a)
 	var Rb := _rot(b)

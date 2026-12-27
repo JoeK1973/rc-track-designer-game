@@ -37,6 +37,16 @@ func _drive(cls: String, s: CarSetup.Derived, steps := 3000, grass := false) -> 
 	return [c, wildest]
 
 
+## How fast it still is after lifting off at 18 m/s, in the open.
+func _coast(cls: String, s: CarSetup.Derived) -> float:
+	var open := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	c.vx = 18.0
+	for i in 400:
+		CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, open, s)
+	return c.forwardSpeed
+
+
 func _same(a: CarPhysics.State, b: CarPhysics.State) -> bool:
 	return a.x == b.x and a.y == b.y and a.z == b.z and a.yawRate == b.yawRate and a.heading == b.heading
 
@@ -67,13 +77,16 @@ func _init() -> void:
 			var want: CarPhysics.State = _drive(cls, standard, 500)[0]
 			if absf(got.x - want.x) + absf(got.y - want.y) + absf(got.heading - want.heading) > 1e-6:
 				off.append(d.key)
-			if d.min > d[car] or d.max < d[car]:
+			var most := CarFeel.limits(d, car)
+			if most[0] > d[car] or most[1] < d[car]:
 				off.append(d.key + " range")
-			if d.key != "grass_drag" and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: d.max}}), 1500)[0], plain) \
-					and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: d.min}}), 1500)[0], plain):
-				# (the frontie's motor only spins its wheels with more pull)
-				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {"acceleration": 200.0, d.key: v}}), 1500)[0]
-				if d.key != "spin_grip" or _same(hard.call(d.min), hard.call(d.max)):
+			if d.key != "grass_drag" and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: most[1]}}), 1500)[0], plain) \
+					and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: most[0]}}), 1500)[0], plain):
+				# (the frontie's motor only spins its wheels with more pull, and the 1:5 car's brakes only lock with more push)
+				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {("brakes" if d.key == "lock_grip" else "acceleration"): 200.0, d.key: v}}), 1500)[0]
+				if d.key == "drag_brake" and not is_equal_approx(_coast(cls, CarSetup.derive(base, {car: {d.key: most[0]}})), _coast(cls, standard)):
+					continue # (the 1:5 car's engine only slows it while the clutch holds: faster than the box allows)
+				if d.key not in ["spin_grip", "lock_grip"] or _same(hard.call(most[0]), hard.call(most[1])):
 					dead.append(d.key)
 		_check(off.is_empty(), "%s: every slider's standard number is the standard car %s" % [car, off])
 		_check(dead.is_empty(), "%s: every slider does something %s" % [car, dead])

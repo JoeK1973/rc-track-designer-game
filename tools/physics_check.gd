@@ -70,6 +70,12 @@ func _initialize() -> void:
 		CarPhysics.step_car(car7, 1.0 if fmod(s, 2.5) < 1.6 else 0.0, 0.5 if fmod(s, 5.0) > 4.6 else 0.0, sin(s * 1.3) * (1.0 if s > 1.5 else 0.2), "classic", dt, colliders, derived)
 		if i % 500 == 0:
 			print(_fmt(["step7", i, car7.x, car7.y, car7.heading, car7.vx, car7.vy, car7.yawRate, car7.roll, car7.pitch]))
+	var car8 := CarPhysics.create_state(built.start_x, built.start_y, built.start_heading)
+	for i in range(1, 6001):
+		var s := i * dt
+		CarPhysics.step_car(car8, 1.0 if fmod(s, 2.5) < 1.6 else 0.0, 0.8 if fmod(s, 5.0) > 4.6 else 0.0, sin(s * 1.3) * (1.0 if s > 1.5 else 0.2), "tc5", dt, colliders, derived)
+		if i % 500 == 0:
+			print(_fmt(["step8", i, car8.x, car8.y, car8.heading, car8.vx, car8.vy, car8.yawRate, car8.roll, car8.pitch, car8.lock, car8.lockF, car8.spin]))
 	for motor in [["17.5T", 40.0], ["21.5T", 55.0]]:
 		var set5 := CarSetup.default_setup()
 		set5.motor = motor[0]
