@@ -19,6 +19,7 @@ const TrackSets = preload("res://scripts/designer/track_sets.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 const HallPlan = preload("res://scripts/designer/hall_plan.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
@@ -79,6 +80,7 @@ var _settings: PanelContainer
 var _length: SpinBox
 var _width: SpinBox
 var _rostrum_height: SpinBox
+var _hall: OptionButton
 var _rostrum_buttons := {}
 var _margin_rows := {} # side: {on: CheckBox, gap: SpinBox, tables: CheckBox}
 var _margin_note: Label
@@ -324,6 +326,20 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 	row.add_child(box)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
+	head.add_child(_label("Hall", 14, DIM))
+	_hall = OptionButton.new()
+	_hall.add_theme_font_size_override("font_size", 15)
+	_hall.focus_mode = Control.FOCUS_NONE
+	_hall.allow_reselect = true
+	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean one comes at its real size: change the track's size and pick it again to make it fit"
+	for kind: String in HallKind.KINDS:
+		_hall.add_item(HallKind.LABELS[kind])
+	_hall.item_selected.connect(func(i: int) -> void:
+		model.set_hall(HallKind.KINDS[i])
+		_rostrum_height.set_value_no_signal(model.rostrum_height)
+		_mark_dirty()
+		_refresh_all())
+	head.add_child(_hall)
 	head.add_child(_label("Margins between the track and the walls", 14, DIM))
 	_margin_note = _label("", 13, UiStyle.ACCENT)
 	head.add_child(_margin_note)
@@ -928,6 +944,8 @@ func save_design() -> void:
 		var mask := data.keys()
 		if data.visibility == "public":
 			mask.append("ownerEmail") # (deleted, as the website does)
+		if not data.has("hall"):
+			mask.append("hall") # (deleted: back in the club hall)
 		code = await client.firestore_commit("trackDesigns/" + model.website_id, data, mask, ["updatedAt"], true)
 	busy = false
 	if code == 200:
@@ -1696,6 +1714,8 @@ func _refresh_all() -> void:
 	_length.editable = not read_only
 	_width.editable = not read_only
 	_rostrum_height.editable = not read_only
+	_hall.select(HallKind.KINDS.find(model.hall))
+	_hall.disabled = read_only
 	_name.editable = not read_only
 	_save.visible = not read_only
 	_copy.visible = read_only

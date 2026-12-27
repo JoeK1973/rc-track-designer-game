@@ -4,6 +4,7 @@
 extends SceneTree
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
@@ -138,6 +139,22 @@ func _run() -> void:
 			and h / all.size() <= 0.3 and is_equal_approx(all[-1].out, all[-1].deep / 2.0), all)
 		check("staging at %s m keeps its order" % h, RostrumStand.height_at(0.0, h) == 0.0 and RostrumStand.height_at(0.23, h) < RostrumStand.height_at(0.85, h)
 			and is_equal_approx(RostrumStand.height_at(1.0, h), h) and is_equal_approx(RostrumStand.height_at(2.0, h), h + 1.0))
+	# Which hall it's in.
+	check("the club hall unless it says", not data.has("hall") and TrackLoader.normalise({"pieces": []}).hall == "" and TrackLoader.normalise({"pieces": [], "hall": "barn"}).hall == "")
+	var was_height: float = m.rostrum_height
+	for side in HallMargins.SIDES:
+		m.rostrum = side
+		m.set_hall(HallKind.FOD)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("hall round trip", n.hall == "fod" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "fod", n.hall)
+		var room := n.hall_bounds()
+		var ends := Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the Forest of Dean hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(25.9, 29.5) if side in ["top", "bottom"] else Vector2(29.5, 25.9)) < 0.02, ends)
+		m.set_hall(HallKind.CLUB)
+		check("and back to the gaps it had", m.hall_margins == null and m.rostrum_height == was_height and not m.to_dict().has("hall"))
+	var small := HallKind.fod_margins("bottom", 60.0, 40.0)
+	check("a track too big for it still has a hall", small.bottom.gap >= HallMargins.ROSTRUM_ROOM and small.left.gap == 0.0 and small.top.gap == 0.0, small)
+	n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
 	check("no margins until set", not data.has("hallMargins") and n.hall_margins == null)
 	m.hall_margins = HallMargins.none()
 	m.rostrum = "left"

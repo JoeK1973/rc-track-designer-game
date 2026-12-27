@@ -3,7 +3,7 @@
 ## frame (metres, x right, y down the map, the grass at height 0):
 ##   track.json   start line, grid pose, rostrum, timing board, colliders, outline
 ##   height.bin   ground height (m), float32 on a `grid` m grid, row-major in y
-##   surface.bin  uint8 per cell: 0 grass, 1 asphalt, 2 kerb
+##   surface.bin  uint8 per cell: 0 grass, 1 asphalt, 2 kerb, 3 thick grass
 ##   field.bin    float32 signed distance (m) to the racing surface's edge,
 ##                positive on it: the marshal's and the racing line's field
 ## Collider radius conventions (CarPhysics.barrier_height): 0.04 is a tall wall
@@ -39,6 +39,9 @@ const KERB_GRIP := 0.82
 const GRASS_GRIP := 0.38
 const GRASS_DRAG := 0.38
 const GRASS_SPIN := 0.45
+## Thick grass (surface code 3; Joe, of St Anne's): the same, and with only the
+## wheels of one side in it, it draws the car in (CarPhysics.GRASS_SNAG).
+const THICK := 3
 
 var meta: Dictionary = {}
 var dir := ""
@@ -58,6 +61,8 @@ class Terrain:
 	var surface := PackedByteArray()
 	## Ridges added on kerbs; off where height.bin already has the kerbs' shape.
 	var kerb_bumps := true
+	## Has thick grass somewhere: elsewhere the physics needn't look.
+	var thick := false
 	const KERB_DIRS := [Vector2(1.0, 0.0), Vector2(0.5, 0.8660254), Vector2(-0.5, 0.8660254)]
 
 	## Height (m) at x, y, bilinear between grid points; 0 off the grid.
@@ -126,7 +131,7 @@ class Terrain:
 	## (nearest cell).
 	func grip_at(x: float, y: float) -> float:
 		var c := _code(x, y)
-		return ASPHALT_GRIP * (GRASS_GRIP if c == 0 else KERB_GRIP if c == KERB else 1.0)
+		return ASPHALT_GRIP * (GRASS_GRIP if c == 0 or c == THICK else KERB_GRIP if c == KERB else 1.0)
 
 	## Lateral grip a tyre keeps while it spins here.
 	func spin_grip_at(x: float, y: float) -> float:
@@ -140,8 +145,25 @@ class Terrain:
 	func drag_at(x: float, y: float) -> float:
 		return GRASS_DRAG if _grass(x, y) else 0.0
 
+	## How much of a wheel here is in thick grass, 0 to 1 (bilinear, so it
+	## comes on over a cell rather than with a jolt).
+	func thick_at(x: float, y: float) -> float:
+		var fx := x / cell
+		var fy := y / cell
+		if fx < 0.0 or fy < 0.0 or fx >= nx - 1 or fy >= ny - 1:
+			return 0.0
+		var i := int(fx)
+		var j := int(fy)
+		var tx := fx - i
+		var ty := fy - j
+		var k := j * nx + i
+		var a := (1.0 - tx if surface[k] == THICK else 0.0) + (tx if surface[k + 1] == THICK else 0.0)
+		var b := (1.0 - tx if surface[k + nx] == THICK else 0.0) + (tx if surface[k + nx + 1] == THICK else 0.0)
+		return a * (1.0 - ty) + b * ty
+
 	func _grass(x: float, y: float) -> bool:
-		return _code(x, y) == 0
+		var c := _code(x, y)
+		return c == 0 or c == THICK
 
 	func _code(x: float, y: float) -> int:
 		var i := int(round(x / cell))
@@ -178,6 +200,7 @@ func _load(path: String) -> bool:
 	var count := terrain.nx * terrain.ny
 	terrain.height = FileAccess.get_file_as_bytes(dir.path_join("height.bin")).to_float32_array()
 	terrain.surface = FileAccess.get_file_as_bytes(dir.path_join("surface.bin"))
+	terrain.thick = terrain.surface.has(THICK)
 	_field_grid = FileAccess.get_file_as_bytes(dir.path_join("field.bin")).to_float32_array()
 	if terrain.height.size() != count or terrain.surface.size() != count or _field_grid.size() != count:
 		push_warning("Outdoor track data is the wrong size in %s" % dir)
