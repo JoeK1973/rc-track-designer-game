@@ -9,7 +9,7 @@ const HallMargins = preload("res://scripts/hall_margins.gd")
 const CLUB := ""
 const FOD := "fod"
 const KINDS := [CLUB, FOD]
-const LABELS := {CLUB: "Club hall", FOD: "Forest of Dean"}
+const LABELS := {CLUB: "Frome RCCC", FOD: "Forest of Dean"}
 ## The Forest of Dean hall between the gaps' ends (m): stage to far wall, and
 ## across. Measured from photos, with the club's 22 m track for the scale.
 const FOD_ROOM := Vector2(29.2, 25.6)
