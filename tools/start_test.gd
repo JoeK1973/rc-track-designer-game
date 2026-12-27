@@ -30,6 +30,7 @@ const STARTS := {
 	"craigavon": [10, false, 0.0],
 	"brookland": [10, true, 0.0],
 	"wombwell": [10, false, 0.0],
+	"stannes": [10, false, 0.0],
 }
 
 var failed := 0
