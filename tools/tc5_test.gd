@@ -307,5 +307,5 @@ func _outdoors_only() -> void:
 	var board = load("res://scripts/leaderboard_page.gd").new()
 	root.add_child(board)
 	await process_frame
-	_check(not board._class_buttons.has("tc5") and board._class_buttons.has("classic"), "the lap record boards, all indoor tracks, leave it out")
+	_check(not board._classes.has("tc5") and board._classes.has("classic") and board._class.item_count == board._classes.size(), "the lap record boards, all indoor tracks, leave it out")
 	board.queue_free()
