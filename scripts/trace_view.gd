@@ -11,6 +11,7 @@ const Plot = preload("res://scripts/trace_plot.gd")
 const TraceMap = preload("res://scripts/trace_map.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const ReplaysPage = preload("res://scripts/replays_page.gd")
 
 ## "seek" (seconds), "traces" (close them), "settings" (they've changed: save them)
 signal request(what: String, arg)
@@ -25,12 +26,14 @@ const COVER := 0.55 # how much of the height the charts have, and
 const COVER_BIG := 0.86 # when they're made bigger
 
 var settings: Dictionary
+var cloud # ReplayCloud: where other players' shared laps come from
 var replay := {}
 var _line = null
 var _racing := PackedVector2Array()
 var _car := -1
 var _laps: Array = [] # this car's (see Telemetry.laps)
 var _others: Array = [] # what it can be compared with: [{replay, car, from, to, time, name, key}]
+var _shared: Array = [] # and the other players' laps that have been fetched for it, the same
 var _way = null
 var _corners: Array = []
 var _traces := {} # key -> trace, of laps already worked out
@@ -61,6 +64,10 @@ var _bigger: Button
 var _note: Label
 var _list: VBoxContainer
 var _side_title: Label
+var _chooser: PanelContainer # to pick another player's lap
+var _found: VBoxContainer
+var _said: Label
+var _asked := 0
 
 
 func _init(with: Dictionary) -> void:
@@ -83,6 +90,10 @@ func _init(with: Dictionary) -> void:
 	_text("against", row)
 	_key(Plot.OTHER, row)
 	_other_pick = _choice(row, 300, func(i: int) -> void:
+		if _other_pick.get_item_metadata(i) == "more":
+			_fill_others() # (it's still what it was)
+			_open_chooser()
+			return
 		_against = _other_pick.get_item_metadata(i)
 		_choose_other())
 	_ghost = _button("Ghost", "The other lap's car on the track, as far into its lap", row)
@@ -144,6 +155,7 @@ func _init(with: Dictionary) -> void:
 	_map = TraceMap.new()
 	_map.scrub.connect(_scrub)
 	_map_card.add_child(_map)
+	_make_chooser()
 	_plot.zoomed.connect(func() -> void:
 		_whole.disabled = not _plot.is_zoomed()
 		_map.show_part(_plot.from, _plot.to))
@@ -201,6 +213,8 @@ func show_replay(r: Dictionary, line, racing: PackedVector2Array) -> void:
 	settle()
 	BestLaps.settle()
 	replay = r
+	_shared = []
+	_close_chooser()
 	_line = line
 	_racing = racing
 	_car = -1
@@ -211,6 +225,8 @@ func show_replay(r: Dictionary, line, racing: PackedVector2Array) -> void:
 func close() -> void:
 	settle()
 	visible = false
+	_close_chooser()
+	_shared = []
 	replay = {}
 	_car = -1
 	_forget()
@@ -230,6 +246,7 @@ func fit(room: Rect2) -> void:
 	_place(_side, Rect2(14, 14, 350, above))
 	var wide := clampf(above * 1.25, 200.0, 420.0)
 	_place(_map_card, Rect2(size.x - 14 - wide, 14, wide, above))
+	_place(_chooser, Rect2((size.x - 560.0) / 2.0, 14, 560, maxf(260.0, above)))
 	_covered = tall * k / maxf(1.0, get_viewport_rect().size.y) + 1.0 - room.size.y / maxf(1.0, get_viewport_rect().size.y)
 
 
@@ -377,14 +394,21 @@ func _fill_picks() -> void:
 	for i in _laps.size():
 		var l: Dictionary = _laps[i]
 		_lap_pick.add_item("Lap %d · %s" % [l.lap, time_text(l.time)] if l.timed else "Not timed, from %d:%02d" % [int(l.from) / 60, int(l.from) % 60], i)
+	_fill_others()
+
+
+func _fill_others() -> void:
 	_other_pick.clear()
 	_other_pick.add_item("The best to compare with")
 	_other_pick.set_item_metadata(0, "auto")
 	_other_pick.add_item("Nothing")
 	_other_pick.set_item_metadata(1, "none")
-	for o in _others:
+	for o in _others + _shared:
 		_other_pick.add_item("%s · %s" % [o.name, time_text(o.time)])
 		_other_pick.set_item_metadata(_other_pick.item_count - 1, o.key)
+	if cloud != null and cloud.ready_to_use() and _way != null:
+		_other_pick.add_item("Another player's lap…")
+		_other_pick.set_item_metadata(-1, "more")
 	var known := false
 	for i in _other_pick.item_count:
 		if _other_pick.get_item_metadata(i) == _against:
@@ -393,6 +417,11 @@ func _fill_picks() -> void:
 	if not known:
 		_against = "auto"
 		_other_pick.select(0)
+	_name_best()
+
+
+func _name_best() -> void:
+	_other_pick.set_item_text(0, "The best: %s · %s" % [str(_other.name).get_slice(",", 0), time_text(_other.time)] if _against == "auto" and not _other.is_empty() else "The best to compare with")
 
 
 static func time_text(seconds: float) -> String:
@@ -408,7 +437,7 @@ func _choose_other() -> void:
 		return
 	var me := "lap %d" % _laps[_lap].lap
 	if _against != "auto":
-		for o in _others:
+		for o in _others + _shared:
 			if o.key == _against:
 				_other = o
 		return
@@ -448,7 +477,115 @@ func _work() -> void:
 	_map.show_part(_plot.from, _plot.to)
 	_whole.disabled = not _plot.is_zoomed()
 	_show_report()
-	_other_pick.set_item_text(0, "The best: %s · %s" % [str(_other.name).get_slice(",", 0), time_text(_other.time)] if _against == "auto" and not _other.is_empty() else "The best to compare with")
+	_name_best()
+
+
+# --- Another player's lap ----------------------------------------------------------------------
+
+func _make_chooser() -> void:
+	_chooser = _card()
+	_chooser.visible = false
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_chooser.add_child(box)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var title := _text("Compare with another player", row)
+	title.add_theme_font_override("font", UiStyle.FONT_BOLD)
+	title.add_theme_font_size_override("font_size", 20)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	_button("Cancel", "", row).pressed.connect(_close_chooser)
+	_said = _text("", box)
+	_said.add_theme_color_override("font_color", UiStyle.DIM)
+	_said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_found = VBoxContainer.new()
+	_found.size_flags_horizontal = SIZE_EXPAND_FILL
+	_found.add_theme_constant_override("separation", 6)
+	scroll.add_child(_found)
+
+
+func _close_chooser() -> void:
+	_asked += 1
+	_chooser.visible = false
+
+
+## Players' shared laps on this very track, in this class.
+func _open_chooser() -> void:
+	_asked += 1
+	var asked := _asked
+	_chooser.visible = true
+	_chooser.move_to_front()
+	for c in _found.get_children():
+		c.queue_free()
+	if not cloud.signed_in():
+		_said.text = "Sign in from the main menu to compare with the laps other players have shared."
+		return
+	_said.text = "Looking…"
+	var r: Dictionary = await cloud.like(replay)
+	if not is_instance_valid(self) or asked != _asked:
+		return
+	# (not the one that's playing)
+	var found: Array = r.replays.filter(func(e) -> bool: return e.best != null and "shared-" + str(e.id) != str(replay.id))
+	if r.error != "":
+		_said.text = r.error
+	elif found.is_empty():
+		_said.text = "Nobody else has shared a lap of this track in this class yet."
+	else:
+		_said.text = "Their best laps on this track and layout, in the same class, the quickest first."
+	for e in found:
+		var b := _button("%s   %s%s\n%s" % [time_text(float(e.best)), e.owner, " · Test mode" if e.test else "", ReplaysPage._when(e.driven)], "Compare with it (%.1f MB to fetch)" % (float(e.bytes) / 1e6), _found)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.pressed.connect(_fetch.bind(e))
+
+
+func _fetch(e: Dictionary) -> void:
+	var key := "shared " + str(e.id)
+	if not _shared.any(func(o) -> bool: return o.key == key):
+		_asked += 1
+		var asked := _asked
+		for b in _found.get_children():
+			b.disabled = true
+		_said.text = "Getting %s's lap…" % e.owner
+		var got: Dictionary = await cloud.open(e)
+		if not is_instance_valid(self) or asked != _asked:
+			return
+		var lap := {}
+		if got.error == "":
+			lap = await _lap_of(got.replay, _line)
+			if not is_instance_valid(self) or asked != _asked:
+				return
+		if lap.is_empty():
+			_said.text = got.error if got.error != "" else "There isn't a whole lap in that one."
+			for b in _found.get_children():
+				b.disabled = false
+			return
+		lap.name = "%s's lap%s" % [got.replay.by, " (Test mode)" if got.replay.test else ""]
+		lap.key = key
+		_shared.append(lap)
+	_against = key
+	_close_chooser()
+	_fill_others()
+	_choose_other()
+
+
+## The driver's own best lap in a shared replay (or anyone's, if they weren't driving).
+func _lap_of(r: Dictionary, line) -> Dictionary:
+	var out := {}
+	var task := WorkerThreadPool.add_task(func() -> void:
+		var mine := range(r.cars.size()).filter(func(i: int) -> bool: return r.cars[i].you)
+		for i: int in mine if not mine.is_empty() else range(r.cars.size()):
+			var best = Telemetry.quickest(Telemetry.laps(r, i, line))
+			if best != null and (out.is_empty() or best.time < out.time):
+				out.merge({"replay": r, "car": i, "from": best.from, "to": best.to, "time": best.time}, true))
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	return out
 
 
 # --- Showing it -----------------------------------------------------------------------------------
@@ -582,7 +719,7 @@ func _show_report() -> void:
 			return
 	else:
 		var gap: float = _laps[_lap].time - _other.time
-		_side_title.text = "%.3f s %s than %s" % [absf(gap), "slower" if gap > 0.0 else "quicker", str(_other.name).get_slice(",", 0).replace("Lap", "lap").replace("Your", "your").replace("Another day", "your other lap")]
+		_side_title.text = "%.3f s %s than %s" % [absf(gap), "slower" if gap > 0.0 else "quicker", _other.name if str(_other.key).begins_with("shared ") else str(_other.name).get_slice(",", 0).replace("Lap", "lap").replace("Your", "your").replace("Another day", "your other lap")]
 	for c in (Telemetry.report(_a, _b, _corners) if not _b.is_empty() else _corners.map(func(one) -> Dictionary: return {"corner": one, "lost": null, "why": []})):
 		var b := Button.new()
 		b.focus_mode = FOCUS_NONE

@@ -36,7 +36,16 @@ func signed_in() -> bool:
 ## {replays: [{id, owner, mine, created, bytes, driven, what, title, track, class, seconds, cars, best,
 ## setup, test, version}], next (for the ones after), used, most, most_one (bytes), error}
 func fetch(track := "", cls := "", mine := false, after := "") -> Dictionary:
-	var r := await _ask(HTTPClient.METHOD_GET, "/replays?track=%s&class=%s&mine=%s&after=%s" % [track.uri_encode(), cls.uri_encode(), "1" if mine else "", after.uri_encode()])
+	return await _list("track=%s&class=%s&mine=%s&after=%s" % [track.uri_encode(), cls.uri_encode(), "1" if mine else "", after.uri_encode()])
+
+
+## Other players' on the very track, layout and class a replay's of, the quickest lap first (as fetch gives them).
+func like(replay: Dictionary) -> Dictionary:
+	return await _list("course=%s&class=%s" % [SharedReplay.course_of(replay.track), str(replay.speedClass).uri_encode()])
+
+
+func _list(what: String) -> Dictionary:
+	var r := await _ask(HTTPClient.METHOD_GET, "/replays?" + what)
 	var d = JSON.parse_string(r.body.get_string_from_utf8()) if r.error == "" else null
 	if r.error == "" and not (d is Dictionary and d.get("replays") is Array):
 		r.error = "Shared replays aren't answering properly. Try again later."

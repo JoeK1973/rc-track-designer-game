@@ -40,7 +40,7 @@ func _ready() -> void:
 	_setup_row = UiStyle.setting_row(group, "Include my car setup", "Anyone who watches it can save the setup as one of theirs.", _setup)
 	_names = UiStyle.switch(func(_on: bool) -> void: pass)
 	_names_row = UiStyle.setting_row(group, "Show the other drivers' names", "", _names)
-	_label(17, UiStyle.DIM, self).text = "Everyone who's signed in will be able to watch it, with your name on it, and see the track it's on. You can delete it whenever you like, from Shared replays."
+	_label(17, UiStyle.DIM, self).text = "Everyone who's signed in will be able to watch it and compare laps with it, with your name on it, and see the track it's on. You can delete it whenever you like, from Shared replays."
 	_status = _label(19, UiStyle.ACCENT_TEXT, self)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)

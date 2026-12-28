@@ -5125,6 +5125,7 @@ func _show_traces(on: bool) -> void:
 	if on:
 		if traces == null:
 			traces = TraceView.new(settings)
+			traces.cloud = menu.replay_cloud
 			traces.request.connect(func(what: String, arg) -> void:
 				if what == "settings":
 					_save_settings()

@@ -86,6 +86,17 @@ try {
   check("a track's", (await ask("bob", "GET", "/replays?track=indoor")).data.replays.length === 1);
   check("a class's", (await ask("bob", "GET", "/replays?class=club")).data.replays.length === 2);
 
+  // To compare with: the same layout and class, others' only, the quickest first.
+  await ask("boss", "DELETE", `/replays/${(await ask("bob", "GET", "/replays?mine=1")).data.replays[0].id}`);
+  for (const [who, name, best, more] of [["bob", "q1", 9.5, {}], ["bob", "q2", 9.1, {}], ["ann", "q3", 9.0, {}], ["bob", "q4", null, {}], ["bob", "q5", 8, { class: "f1" }], ["bob", "q6", 8, { course: "other" }]]) {
+    r = await share(who, name, 20, { best, course: "c0ffee", ...more });
+    if (r.code !== 200) check("shared to compare", false, r);
+  }
+  r = await ask("ann", "GET", "/replays?course=c0ffee&class=club");
+  check("others' laps to compare with, the quickest first", r.data.replays.map((x) => x.best).join() === "9.1,9.5", r.data);
+  check("and for him, hers", (await ask("bob", "GET", "/replays?course=c0ffee&class=club")).data.replays.map((x) => x.owner).join() === "Ann");
+  check("a bad layout", (await ask("ann", "POST", "/replays", { body: file(100), d: about("x4", { course: "a b" }) })).code === 400);
+
   // So many a day.
   for (let i = 0; i < 7; i++) {
     r = await share("cat", `d${i}`, 10);

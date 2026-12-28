@@ -3,6 +3,7 @@
 // limits in wrangler.jsonc keep it all within what Cloudflare gives free.
 //
 //   GET    /replays?track=&class=&mine=1&after=   the list, newest first, and how much you've used
+//   GET    /replays?course=&class=               other players' on that very layout, the quickest lap first
 //   POST   /replays      the file, with what it is in X-Replay (base64 JSON)
 //   GET    /replays/:id  the file
 //   DELETE /replays/:id  yours, or anyone's for an administrator
@@ -112,6 +113,7 @@ async function list(q, uid, env) {
   if (q.get("track")) add("track = ?", q.get("track"));
   if (q.get("class")) add("class = ?", q.get("class"));
   if (q.get("mine")) add("uid = ?", uid);
+  if (q.get("course")) return quickest(q.get("course"), q.get("class") || "", uid, env);
   const after = /^(\d{1,15})_([0-9a-f-]{36})$/.exec(q.get("after") || "");
   if (after) add("(created < ? OR (created = ? AND id < ?))", +after[1], +after[1], after[2]);
   const [found, used] = await env.DB.batch([
@@ -124,6 +126,13 @@ async function list(q, uid, env) {
     replays, next: found.results.length > PAGE ? `${last.created}_${last.id}` : "",
     used: used.results[0]?.bytes ?? 0, most: +env.MOST_EACH, most_one: +env.MOST_ONE,
   });
+}
+
+// To compare a lap with.
+async function quickest(course, cls, uid, env) {
+  const found = await env.DB.prepare(`SELECT ${SHOWN}, 0 AS mine FROM replays
+    WHERE course = ? AND class = ? AND best IS NOT NULL AND ready = 1 AND uid != ? ORDER BY best, created LIMIT ${PAGE}`).bind(course, cls, uid).all();
+  return Response.json({ replays: found.results, next: "", used: 0, most: +env.MOST_EACH, most_one: +env.MOST_ONE });
 }
 
 // --- Sharing one ------------------------------------------------------------
@@ -152,7 +161,7 @@ function described(header) {
   };
   return {
     replay: word(d.replay), driven: Math.round(number(d.driven, 0, 1e14)), what: tidy(d.what, 60), title: tidy(d.title, 90),
-    track: word(d.track), class: word(d.class), seconds: number(d.seconds, 0, 86400), cars: Math.round(number(d.cars, 1, 40)),
+    course: d.course == null ? "" : word(d.course), track: word(d.track), class: word(d.class), seconds: number(d.seconds, 0, 86400), cars: Math.round(number(d.cars, 1, 40)),
     best: d.best == null ? null : number(d.best, 0.1, 86400), setup: d.setup ? 1 : 0, test: d.test ? 1 : 0, version: tidy(d.version, 30),
   };
 }
@@ -173,13 +182,13 @@ async function share(request, uid, token, env) {
   // Its room is taken first, in one step, so that two at once can't both have the last of it.
   const [, put] = await env.DB.batch([
     env.DB.prepare("DELETE FROM sent WHERE day < ?").bind(day - 1),
-    env.DB.prepare(`INSERT INTO replays (id, uid, owner, replay, created, bytes, driven, what, title, track, class, seconds, cars, best, setup, test, version)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17
+    env.DB.prepare(`INSERT INTO replays (id, uid, owner, replay, created, bytes, driven, what, title, track, class, seconds, cars, best, setup, test, version, course)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?22
       WHERE (SELECT bytes FROM used WHERE who = '*') + ?6 <= ?18 AND coalesce((SELECT bytes FROM used WHERE who = ?2), 0) + ?6 <= ?19
         AND coalesce((SELECT n FROM sent WHERE uid = ?2 AND day = ?20), 0) < ?21
       ON CONFLICT (uid, replay) DO NOTHING`)
       .bind(id, uid, name || "A driver", d.replay, now, bytes, d.driven, d.what, d.title, d.track, d.class, d.seconds, d.cars, d.best, d.setup, d.test, d.version,
-        +env.MOST_IN_ALL, +env.MOST_EACH, day, +env.MOST_A_DAY),
+        +env.MOST_IN_ALL, +env.MOST_EACH, day, +env.MOST_A_DAY, d.course),
   ]);
   if (!put.meta.changes) throw await whyNot(uid, d.replay, bytes, day, env);
 
