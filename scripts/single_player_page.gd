@@ -26,7 +26,7 @@ const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
-const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic", "tc5"]
+const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "lmgt3"]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
@@ -270,13 +270,18 @@ func _build_steps() -> void:
 
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
-	col = cls.get_meta("body")
-	col.add_theme_constant_override("separation", 2)
+	cls.size_flags_stretch_ratio = 1.75 # (two columns of them)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 4)
+	(cls.get_meta("body") as Control).add_child(grid)
 	for c in CLASSES:
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
 		var label: String = str(info.label).get_slice(" (", 0)
 		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		b.custom_minimum_size.y = 40 # (all seven have to fit the menu)
+		b.custom_minimum_size.y = 50 # (all of them have to fit the menu)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var motor := "%dkV" % int(info.kv)
 		if info.get("fwd", false): # (with two motors to choose from, there's only room for the FWD beside the name)
 			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
@@ -286,8 +291,8 @@ func _build_steps() -> void:
 				motor += " FWD"
 		elif info.get("rwd", false):
 			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
-		_two_lines(b, label, ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, roundi(float(info.maxSpeed) * 3.6)])
-		col.add_child(b)
+		_two_lines(b, label, "%s\ntop %d km/h" % [motor, roundi(float(info.maxSpeed) * 3.6)])
+		grid.add_child(b)
 		_class_buttons[c] = b
 		b.set_meta("about", _two_lines_sub(b).text)
 
@@ -387,7 +392,8 @@ func _two_lines(b: Button, title: String, sub: String) -> void:
 	var l := Label.new()
 	l.text = sub
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # (never out of the button)
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_constant_override("line_spacing", -5)
 	l.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)

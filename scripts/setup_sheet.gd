@@ -207,7 +207,7 @@ func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	var minus := Button.new()
 	minus.text = "◀" if f.has("options") else "−"
 	minus.custom_minimum_size = Vector2(36, 0)
-	minus.pressed.connect(func() -> void: _step(f, axle, -1))
+	_steps(minus, f, axle, -1)
 	box.add_child(minus)
 	var value := _label("", 17)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -217,9 +217,25 @@ func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	var plus := Button.new()
 	plus.text = "▶" if f.has("options") else "+"
 	plus.custom_minimum_size = Vector2(36, 0)
-	plus.pressed.connect(func() -> void: _step(f, axle, 1))
+	_steps(plus, f, axle, 1)
 	box.add_child(plus)
 	_values["%s|%s" % [f.key, axle]] = value
+
+
+## A − or + button: a step a press, and where there are a lot of them, more while it's held.
+func _steps(b: Button, f: Dictionary, axle: String, dir: int) -> void:
+	if f.has("options") or not f.has("max") or (float(f.max) - float(f.min)) / float(f.get("step", 1.0)) < 50.0:
+		b.pressed.connect(func() -> void: _step(f, axle, dir))
+		return
+	var held := {"press": 0}
+	b.button_down.connect(func() -> void:
+		held.press += 1
+		var press: int = held.press
+		_step(f, axle, dir)
+		await get_tree().create_timer(0.4).timeout
+		while is_instance_valid(b) and b.is_inside_tree() and b.button_pressed and held.press == press:
+			_step(f, axle, dir)
+			await get_tree().create_timer(0.07).timeout)
 
 
 # --- Values -----------------------------------------------------------------------
@@ -315,14 +331,14 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars and the 1:5 one: their own
+## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars, the 1:5 one and the 1:12 ones: their own
 ## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary) -> bool:
 	if f.get("fourWheel", false) and cls in CarSetup.FRONT_DRIVE:
 		return false
 	if cls in CarSetup.PAN:
-		return f.get(CarSetup.PAN[cls], false) or f.key in CarSetup.shared(cls)
-	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false):
+		return (f.get(CarSetup.PAN[cls], false) and not f.key in CarSetup.TWELFTHS.get(cls, {}).get("fixed", [])) or f.key in CarSetup.shared(cls)
+	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("lmp12", false):
 		return false
 	return f.get("onlyClass", cls) == cls and f.get("onlyMotor", setup.motor) == setup.motor
 
@@ -382,10 +398,12 @@ func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
 		_help_button.text = "Back to setting help"
-		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help"}.get(cls, "handlingHelp")]:
+		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "lmgt3": "lmp12Help"}.get(cls, "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
+				if fix.contains("foams") and CarSetup.TWELFTHS.get(cls, {}).get("fixed", []).has("lmpRearTyre"):
+					continue # (control tyres)
 				if cls in CarSetup.FRONT_DRIVE:
 					if fix.contains("rear diff"):
 						continue

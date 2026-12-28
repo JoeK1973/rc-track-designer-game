@@ -1,0 +1,191 @@
+## The GT12 and the LMGT3, 1:12 pan cars like the LMP12: their gearing, how they
+## handle, their setup sheets and their stand-in bodies.
+##   godot --headless --path . --script res://tools/gt12_test.gd
+extends SceneTree
+
+const Assets = preload("res://scripts/assets.gd")
+const Liveries = preload("res://scripts/liveries.gd")
+const OnlineRace = preload("res://scripts/online/online_race.gd")
+const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
+const CarFeel = preload("res://scripts/car_feel.gd")
+const CarVisual = preload("res://scripts/car_visual.gd")
+const SetupSheet = preload("res://scripts/setup_sheet.gd")
+const TrackColliders = preload("res://scripts/track_colliders.gd")
+const Leaderboard = preload("res://scripts/leaderboard_page.gd")
+const DT := 1.0 / 500.0
+const CARS := ["gt12", "lmgt3"]
+
+var failed := 0
+var open := TrackColliders.new([], []) # nothing to hit
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "FAIL  ") + what)
+	if not ok:
+		failed += 1
+
+
+func _with(cls: String, changes: Dictionary) -> CarSetup.Derived:
+	return CarSetup.derive(CarSetup.for_class({"car": cls, "lmp12": changes}, cls))
+
+
+func _up_to(cls: String, speed: float, s: CarSetup.Derived) -> CarPhysics.State:
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	for i in 10000:
+		if c.forwardSpeed >= speed:
+			break
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
+	return c
+
+
+## Held at that speed in a bend, then the throttle and brake changed: [how much tighter
+## (+) or wider (-) it goes, the biggest slide (degrees), and how hard it was cornering (g)].
+func _bend(cls: String, speed: float, steer: float, throttle: float, brake: float, s: CarSetup.Derived) -> Array:
+	var c := _up_to(cls, speed, s)
+	var sum := 0.0
+	for i in 500:
+		var e := speed - Vector2(c.vx, c.vy).length()
+		sum += e * DT
+		CarPhysics.step_car(c, clampf(e * 0.8 + sum * 2.0 + 0.2, 0.0, 1.0), 0.0, steer, cls, DT, open, s)
+	var v0 := Vector2(c.vx, c.vy).length()
+	var before := c.yawRate / v0
+	var g := absf(c.yawRate) * v0 / 9.81
+	var after := 0.0
+	var slide := 0.0
+	for i in 400:
+		CarPhysics.step_car(c, throttle, brake, steer, cls, DT, open, s)
+		var v := Vector2(c.vx, c.vy)
+		if i == 99:
+			after = c.yawRate / v.length()
+		if v.length() > 1.0:
+			slide = maxf(slide, rad_to_deg(absf(angle_difference(v.angle(), c.heading))))
+	return [after / before - 1.0, slide, g]
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var all := CarSetup.derive_all(CarSetup.baselines())
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json"))
+	var sheet := SetupSheet.new()
+	root.add_child(sheet)
+	await process_frame
+	sheet.set_setups(CarSetup.baselines())
+	var pull := {}
+	var tops := {}
+	var corner := {}
+	for cls: String in ["lmp12", "gt12", "lmgt3"]:
+		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+		for i in 5000:
+			CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, all[cls])
+			if i == 499:
+				pull[cls] = c.forwardSpeed
+		tops[cls] = c.forwardSpeed
+		corner[cls] = _bend(cls, 6.0, 0.8, 1.0, 0.0, all[cls])[2]
+	print("      top %s m/s, after 1 s %s, cornering %s g" % [tops, pull, corner])
+	_check(pull.gt12 < pull.lmp12 and tops.gt12 < tops.lmp12, "17.5 turns on one cell is slower than the LMP12's 13.5")
+	_check(absf(tops.lmgt3 / tops.lmp12 - 1.0) < 0.08 and absf(pull.lmgt3 / pull.lmp12 - 1.0) < 0.1, "25.5 on two is much like it")
+	_check(corner.gt12 < corner.lmp12 and corner.lmgt3 < corner.lmp12, "and neither corners as hard on control tyres")
+	for cls: String in CARS:
+		print(cls)
+		var s: CarSetup.Derived = all[cls]
+		var l := s.of(cls)
+		var base: Dictionary = CarSetup.baseline(cls)
+		var rollout := CarSetup.lmp12_rollout(base.lmp12)
+		var info: Dictionary = CarPhysics.SPEED_CLASSES[cls]
+		_check(absf(rollout - {"gt12": 86.3, "lmgt3": 70.2}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
+		_check(absf(info.maxSpeed - info.kv * {"gt12": 3.85, "lmgt3": 7.7}[cls] / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
+		_check(absf(l.L - 0.2) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].tyre - 0.172) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.86, "lmgt3": 0.9}[cls], "200 mm wheelbase, 172 mm wide, %d g" % roundi(l.feel.mass * 1000.0))
+		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+		for i in 1500:
+			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, open, s)
+		_check(c.wheels_down == 4 and absf(c.z - l.h) < 0.0006 and absf(c.pitch) < 0.01, "it sits level at its ride height")
+		for at: Array in [[3.0, 1.0], [4.5, 0.8], [6.0, 0.6], [8.0, 0.5]]:
+			var on := _bend(cls, at[0], at[1], 1.0, 0.0, s)
+			var off := _bend(cls, at[0], at[1], 0.0, 0.0, s)
+			var brake := _bend(cls, at[0], at[1], 0.0, 0.5, s)
+			_check(absf(on[0]) < 0.35 and off[0] > -0.15 and off[0] < 0.5 and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
+				"at %.1f m/s it holds its line on power (%d%%), off it (%d%%) and on the brakes" % [at[0], roundi(on[0] * 100), roundi(off[0] * 100)])
+		var lean := 0.0
+		for speed: float in [4.0, 6.0, 9.0]:
+			c = _up_to(cls, speed, s)
+			for i in 1000:
+				CarPhysics.step_car(c, 0.4, 0.0, 1.0 if i % 300 < 150 else -1.0, cls, DT, open, s)
+				lean = maxf(lean, absf(c.roll))
+		_check(rad_to_deg(lean) < 12.0, "it doesn't roll over when thrown about (leans %.1f°)" % rad_to_deg(lean))
+		var other := CarPhysics.create_state(0.0, 0.0, 0.0)
+		CarPhysics.fit_remote(other, cls)
+		_check(other.feel.mass == l.feel.mass, "someone else's weighs the same")
+
+		_check((l.rearLock == 1.0) == (cls == "lmgt3") and _with(cls, {"lmpAxleDiff": 1000000.0}).of(cls).rearLock == 1.0 and _with(cls, {"lmpAxleDiff": 10000.0}).of(cls).rearLock < 0.9, "it starts with a %s" % ("solid axle" if cls == "lmgt3" else "diff"))
+		# Its sheet: the LMP12's settings, less what its rules fix.
+		sheet.show_class(cls)
+		_check(sheet._changed_count() == 0 and sheet._class.text == info.label, "its sheet starts at its own baseline")
+		var fields: Array = []
+		for section: Dictionary in data.sections:
+			fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("lmp12", false) and sheet._has(x)))
+		var fixed: Array = CarSetup.TWELFTHS[cls].fixed
+		_check(fields.size() == CarSetup.DEFAULT_SETUP.lmp12.size() - fixed.size() and fields.all(func(x: Dictionary) -> bool: return not x.key in fixed), "with %d settings, and none its rules fix" % fields.size())
+		_check(fields.all(func(x: Dictionary) -> bool: return x.has("options") or (base.lmp12[x.key] >= x.min and base.lmp12[x.key] <= x.max)), "which start within their ranges")
+		var tried: Dictionary = CarSetup.for_class({"car": cls, "lmp12": {"lmpRearTyre": "soft", "lmpTiming": 60.0, "lmpPinion": 50.0}}, cls)
+		_check(tried.lmp12.lmpRearTyre == "medium" and tried.lmp12.lmpPinion == 50.0 and (tried.lmp12.lmpTiming == 40.0) == (cls == "lmgt3"), "nor can a saved setup bring them back")
+		_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(tried)), cls).lmp12.lmpPinion == 50.0 and CarSetup.suits(tried, cls) and not CarSetup.suits(tried, "lmp12"), "it's saved for that class alone")
+		_check(CarSetup.for_class(null, cls).lmp12 == base.lmp12 and CarSetup.baseline("lmp12").lmp12 == CarSetup.DEFAULT_SETUP.lmp12, "the baselines keep apart")
+		sheet._show_help = true
+		sheet._refresh_info()
+		_check(sheet._info.text.contains("side springs") and not sheet._info.text.contains("foams"), "its advice doesn't suggest other tyres")
+		sheet._show_help = false
+		var bad: Array[String] = []
+		for x: Dictionary in fields:
+			for v in ([x.options[0].value, x.options[-1].value] if x.has("options") else [x.min, x.max]):
+				var ds := _with(cls, {x.key: v})
+				var e := CarPhysics.create_state(0.0, 0.0, 0.0)
+				for i in 1000:
+					CarPhysics.step_car(e, 1.0 if i < 500 else 0.4, 0.0, 0.0 if i < 500 else 0.7, cls, DT, open, ds)
+				if not is_finite(e.x) or e.wheels_down < 2 or absf(e.roll) > 0.1 or absf(e.z - ds.of(cls).h) > 0.004 or e.forwardSpeed < 1.8:
+					bad.append("%s %s" % [x.key, v])
+		_check(bad.is_empty(), "each works at both ends of its range %s" % [bad])
+		var now := {"mass": l.feel.mass, "cg_height": l.h * 1000.0, "front_weight": 100.0 * l.b / l.L, "inertia_yaw": l.feel.inertia * 1000.0, "inertia_roll": l.feel.roll_inertia * 1000.0,
+			"inertia_pitch": l.feel.pitch_inertia * 1000.0, "front_on": l.gripF.on * 100.0, "front_off": l.gripF.off * 100.0, "rear_on": l.gripR.on * 100.0, "rear_off": l.gripR.off * 100.0}
+		_check(now.keys().all(func(k: String) -> bool:
+			var r := CarFeel.limits(CarFeel.field(k), cls)
+			return absf(float(CarFeel.field(k)[cls]) - now[k]) < 0.001 and now[k] >= r[0] and now[k] <= r[1]), "Test mode starts from its own numbers")
+
+		# Its body.
+		var car := CarVisual.new()
+		car.livery = "scarlet"
+		root.add_child(car)
+		await process_frame
+		var count := car.get_child_count()
+		for hi: bool in [false, true]:
+			car.set_detail(hi)
+			car.set_car(cls)
+			await process_frame
+			_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - l.a) < 0.0005 and absf(car.pivots[2].position.x + l.b) < 0.0005 and absf(car.pivot_heights[0] - l.wheel) < 0.0005, "its wheels are where the physics has them")
+			var painted := 0
+			var high := 0.0
+			for mi: MeshInstance3D in Assets.meshes(car._body):
+				high = maxf(high, mi.mesh.get_aabb().end.y)
+				for i in mi.mesh.get_surface_count():
+					painted += int(mi.get_surface_override_material(i) == car._body_material)
+			_check(painted == 1 and high > 0.08, "one painted part, and over the 80 mm it has to be (%.0f)" % (high * 1000.0))
+			for id: String in Liveries.STOCK:
+				car.set_livery(id)
+				_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % [cls, id]), "it has %s paint" % id)
+			car.set_livery("scarlet")
+			car.set_car("tc")
+			car.set_detail(false)
+			await process_frame
+			_check(car.get_child_count() == count, "back to the touring car, with nothing left over")
+		car.queue_free()
+	sheet.queue_free()
+	_check(OnlineRace.CAR_IDS.find("lmp12") == 6 and OnlineRace.CAR_IDS.find("gt12") == 7 and OnlineRace.CAR_IDS.find("lmgt3") == 8, "the older cars keep their places online")
+	var board := Leaderboard.new()
+	_check(CARS.all(func(c: String) -> bool: return not board._classes.has(c)), "and their laps aren't on the leaderboards")
+	board.free()
+	await process_frame
+	print("FAILED %d" % failed if failed else "all passed")
+	quit(1 if failed else 0)

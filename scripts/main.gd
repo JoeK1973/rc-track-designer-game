@@ -285,6 +285,9 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"f1_livery": "speckle", # and the F1 car's
 	"classic_livery": "ember", # and the Formula Classic's
 	"tc5_livery": "apex", # and the 1:5 car's
+	"lmp12_livery": "blaze", # and the LMP12's
+	"gt12_livery": "blaze", # and the GT12's
+	"lmgt3_livery": "scarlet", # and the LMGT3's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -579,7 +582,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "lmgt3"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1414,7 +1417,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "lmp12": "lmp12_livery", "gt12": "gt12_livery", "lmgt3": "lmgt3_livery"}
 
 
 func _my_livery() -> String:
@@ -1530,7 +1533,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "lmp12_livery", "gt12_livery", "lmgt3_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -3419,7 +3422,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	voice.quiet()
 	record_track = ""
 	record_best = INF
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in():
+	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not CarPhysics.SPEED_CLASSES[speed_class].get("trial", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line

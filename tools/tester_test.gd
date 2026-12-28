@@ -21,14 +21,14 @@ func _check(ok: bool, what: String) -> void:
 
 
 ## A drive that uses everything: power, lifts, brakes, both ways, and walls.
-func _drive(cls: String, s: CarSetup.Derived, steps := 3000, grass := false) -> Array:
+func _drive(cls: String, s: CarSetup.Derived, steps := 3000, grass := false, box = walls) -> Array:
 	var c := CarPhysics.create_state(-2.0, 1.0, 0.0)
 	var wildest := 0.0
 	for i in steps:
 		var t := i * DT
 		var power := 1.0 if fmod(t, 1.4) < 0.9 else 0.0
 		var brake := 0.7 if fmod(t, 2.8) > 2.5 else 0.0
-		CarPhysics.step_car(c, 0.0 if brake > 0.0 else power, brake, sin(t * 2.3) if t > 0.4 else 0.0, cls, DT, walls, s)
+		CarPhysics.step_car(c, 0.0 if brake > 0.0 else power, brake, sin(t * 2.3) if t > 0.4 else 0.0, cls, DT, box, s)
 		CarPhysics.update_tipped(c, DT)
 		var most := maxf(maxf(absf(c.vx), absf(c.vy)), maxf(absf(c.vz) * 3.0, absf(c.yawRate) / 5.0))
 		if not is_finite(most + c.x + c.y + c.z + c.qw):
@@ -63,6 +63,10 @@ func _init() -> void:
 	# Each slider set to its standard number is the standard car, and moving it changes the drive.
 	for car: String in CarFeel.CARS:
 		var cls := Tester._class_for(car, "club")
+		base = CarSetup.baseline(cls) if CarSetup.TWELFTHS.has(car) else CarSetup.default_setup() # (the 1:12 cars share settings, but not where they start)
+		if CarSetup.TWELFTHS.has(car):
+			base.lmp12.lmpRearDrag = 5.0 # (the GT12 starts with none, for its slider to change)
+		standard = CarSetup.derive(base)
 		var part := standard.of(car)
 		var plain: CarPhysics.State = _drive(cls, standard, 1500)[0]
 		var off := []
@@ -86,6 +90,12 @@ func _init() -> void:
 				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {("brakes" if d.key == "lock_grip" else "acceleration"): 200.0, d.key: v}}), 1500)[0]
 				if d.key == "drag_brake" and not is_equal_approx(_coast(cls, CarSetup.derive(base, {car: {d.key: most[0]}})), _coast(cls, standard)):
 					continue # (the 1:5 car's engine only slows it while the clutch holds: faster than the box allows)
+				if CarSetup.TWELFTHS.has(car): # (small and slow away, they can be stopped at a wall when the brakes come on)
+					var room := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
+					var ends := [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v, "brakes": 200.0}}), 3000, false, room)[0]) \
+							if d.key == "lock_grip" else [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v}}), 3000, false, room)[0])
+					if not _same(ends[0], ends[1]):
+						continue
 				if d.key not in ["spin_grip", "lock_grip"] or _same(hard.call(most[0]), hard.call(most[1])):
 					dead.append(d.key)
 		_check(off.is_empty(), "%s: every slider's standard number is the standard car %s" % [car, off])
@@ -94,6 +104,8 @@ func _init() -> void:
 			and absf(part.gripF.on * 100.0 - CarFeel.field("front_on")[car]) < 1e-6 and absf(part.gripF.off * 100.0 - CarFeel.field("front_off")[car]) < 1e-6
 			and absf(part.gripR.on * 100.0 - CarFeel.field("rear_on")[car]) < 1e-6 and absf(part.gripR.off * 100.0 - CarFeel.field("rear_off")[car]) < 1e-6, "%s: the numbers shown are the car's real ones" % car)
 
+	base = CarSetup.default_setup()
+	standard = CarSetup.derive(base)
 	var small := CarFeel.STANDARD_MTC
 	_check(small.mass == CarFeel.field("mass").mtc and is_equal_approx(small.inertia * 1000.0, CarFeel.field("inertia_yaw").mtc) and is_equal_approx(small.roll_inertia * 1000.0, CarFeel.field("inertia_roll").mtc)
 		and is_equal_approx(small.pitch_inertia * 1000.0, CarFeel.field("inertia_pitch").mtc) and small.share_front == CarPhysics.FWD_SHARE, "the MTC's start from its own weight")

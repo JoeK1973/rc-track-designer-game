@@ -17,7 +17,7 @@ var _top: HBoxContainer
 var _sub: Label
 var _class: OptionButton
 var _classes: Array = CarPhysics.SPEED_CLASSES.keys().filter(func(c: String) -> bool: # (these are the website's tracks, all indoors)
-	return not CarPhysics.SPEED_CLASSES[c].get("outdoor", false))
+	return not CarPhysics.SPEED_CLASSES[c].get("outdoor", false) and not CarPhysics.SPEED_CLASSES[c].get("trial", false))
 var _table: RichTextLabel
 var _records: Array = []
 var _loading := false

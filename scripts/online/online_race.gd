@@ -42,7 +42,7 @@ signal event_save
 signal track_changed(room_track: Dictionary)
 
 ## The car byte: older versions know only the frontie, and draw the rest as touring cars.
-const CAR_IDS := ["tc", "fwd", "mtc", "f1", "classic", "tc5"]
+const CAR_IDS := ["tc", "fwd", "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "lmgt3"]
 ## (After the first five, the MTC's: older versions show those blue. Only ever add to
 ## the end, the same as LIVERIES in the website's carModel.ts.)
 const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange", "lime", "teal", "sky", "purple", "pink", "white",

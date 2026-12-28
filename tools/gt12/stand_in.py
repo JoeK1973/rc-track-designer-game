@@ -1,0 +1,143 @@
+"""The GT12's and LMGT3's stand-in bodies: simple GT racers of our own, the right size, until
+proper shells and chassis are made. The GT12 is a long-bonneted coupe; the LMGT3 has its
+engine behind the driver.
+
+    python tools/gt12/stand_in.py      (needs numpy and Pillow; run from the project)
+
+Writes assets/models/<car>_car.glb and assets/textures/livery/<car>_<colour>.jpg. It shares
+its wheels, paint and file writing with tools/lmp12/stand_in.py, which says how they're laid out.
+"""
+import sys
+from pathlib import Path
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lmp12"))
+sys.dont_write_bytecode = True
+import stand_in as base
+from stand_in import FRONT, REAR, WHEEL, ROOT, Mesh, add_top, bump, grid, smooth
+
+HALF = 0.0858
+# About 350 mm long, as 1:12 GT shells are, and over the 80 mm they have to be high.
+# x: nose, tail; the windscreen's foot and top, the roof's end and the back glass's foot.
+SHAPES = {
+    "gt12": {"nose": 0.183, "tail": -0.160, "screen": (0.050, 0.004), "back": (-0.050, -0.116), "roof": 0.0905, "bonnet": 0.050, "deck": 0.057, "wing": 0.090, "cab": 0.056},
+    "lmgt3": {"nose": 0.180, "tail": -0.162, "screen": (0.086, 0.024), "back": (-0.030, -0.134), "roof": 0.0865, "bonnet": 0.043, "deck": 0.060, "wing": 0.092, "cab": 0.054},
+}
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def deck_height(c, x):
+    """The body without its cabin, along the middle."""
+    y = lerp(c["bonnet"], c["deck"], smooth(0.04, -0.06, x))
+    y = y - 0.020 * smooth(0.095, c["nose"], x) ** 1.4
+    return y - 0.004 * smooth(-0.125, c["tail"], x)
+
+
+def half_width(c, x):
+    waist = 0.0045 * bump(x, 0.008, 0.062)
+    return HALF - waist - 0.017 * smooth(0.135, c["nose"], x) ** 2 - 0.006 * smooth(-0.135, c["tail"], x) ** 2
+
+
+def cabin(c, x):
+    """0 at the deck to 1 at the roof."""
+    return smooth(c["screen"][0], c["screen"][1], x) * smooth(c["back"][1], c["back"][0], x)
+
+
+def top(c, x, s, half):
+    z = np.abs(s) * half
+    deck = deck_height(c, x)
+    arches = 0.0075 * bump(x, FRONT, 0.050) * bump(z, 0.066, 0.034) + 0.0055 * bump(x, REAR, 0.056) * bump(z, 0.066, 0.034)
+    y = deck + arches - 0.0075 * np.clip((np.abs(s) - 0.80) / 0.20, 0, 1) ** 2.2
+    # The cabin's sides lean in towards the roof.
+    low, high = c["cab"] + 0.010, c["cab"] - 0.012
+    side = smooth(low, high, z)
+    crown = 1 - 0.05 * (z / low) ** 2
+    return y + (c["roof"] * crown - deck) * cabin(c, x) * side
+
+
+def glass(c, V):
+    """Above 0 where the windows are: screen, side and back glass, with pillars between."""
+    x, y, z = V.T
+    up = cabin(c, x)
+    deck = deck_height(c, x)
+    rise = (y - deck) / (c["roof"] - deck)
+    az = np.abs(z)
+    foot, head = c["screen"]; end, tail = c["back"]
+    screen = np.minimum.reduce([x - lerp(foot, head, 0.86), lerp(foot, head, 0.17) - x, c["cab"] - 0.013 - az])
+    back = np.minimum.reduce([lerp(end, tail, 0.12) - x, x - lerp(end, tail, 0.62), c["cab"] - 0.017 - az])
+    sides = np.minimum.reduce([(rise - 0.20) * 0.03, (0.86 - rise) * 0.03, az - (c["cab"] - 0.0105), lerp(foot, head, 0.60) - x, x - lerp(end, tail, 0.30)])
+    return np.maximum.reduce([screen, back, sides])
+
+
+def body(c):
+    m = Mesh()
+    nose, tail = c["nose"], c["tail"]
+    x = np.linspace(tail, nose, 110)
+    s = np.sin(np.linspace(-1, 1, 65) * np.pi / 2) * 0.35 + np.linspace(-1, 1, 65) * 0.65
+    half = half_width(c, x)[:, None]
+    X = np.repeat(x[:, None], len(s), 1); Z = half * s[None]
+    Y = top(c, X, np.repeat(s[None], len(x), 0), half)
+    V = np.stack([X, Y, Z], -1).reshape(-1, 3)
+    F = grid(len(x), len(s))
+    uv = lambda v: np.stack([(v[:, 0] - tail) / (nose - tail), 0.5 + v[:, 2] / 0.19], 1)
+    add_top(m, V, F, glass(c, V), uv)
+    under = V.copy(); under[:, 1] -= 0.001
+    m.add("Underside", under, F[:, ::-1])
+    # Sides (cut out over the wheels), nose and tail.
+    fine = np.linspace(tail, nose, 330)
+    low = np.full_like(fine, 0.005)
+    for at in (FRONT, REAR):
+        r = WHEEL + 0.0035
+        low = np.where(np.abs(fine - at) < r, WHEEL + np.sqrt(np.maximum(0, r * r - (fine - at) ** 2)), low)
+    low = np.maximum(low, 0.005 + 0.010 * smooth(-0.122, tail, fine))
+    h = half_width(c, fine)
+    crest = np.interp(fine, x, Y[:, 0])
+    for side in (-1, 1):
+        rows = []
+        for t in np.linspace(0, 1, 5):  # (a little rounder in the middle)
+            rows.append(np.stack([fine, lerp(crest, np.minimum(low, crest - 0.0005), t), side * (h + 0.0012 * np.sin(np.pi * t))], 1))
+        W = np.stack(rows, 1).reshape(-1, 3)
+        m.add("LmpLivery", W, grid(len(fine), 5, side == -1), uv(W))
+    for end, foot, mid in ((0, 0.015, "Underside"), (-1, 0.0055, "Underside")):
+        edge = np.stack([X[end], Y[end], Z[end]], 1)
+        a = edge.copy(); a[:, 1] = lerp(edge[:, 1], foot, 0.42 if end == 0 else 0.5)
+        b = edge.copy(); b[:, 1] = foot
+        for mat, W in (("LmpLivery", np.stack([edge, a], 1).reshape(-1, 3)), (mid, np.stack([a, b], 1).reshape(-1, 3))):
+            f = grid(len(s), 2)
+            way = np.cross(W[f[:, 1]] - W[f[:, 0]], W[f[:, 2]] - W[f[:, 0]])[:, 0].sum()
+            m.add(mat, W, f if (way > 0) == (end == -1) else f[:, ::-1], uv(W))  # (facing out)
+    # Lights, splitter, diffuser, wing and mirrors.
+    for side in (-1, 1):
+        for at, w, mat in ((nose - 0.016, 0.013, "Lamp"),):
+            z = side * 0.048
+            y0 = np.interp(at, x, Y[:, int(round((0.5 + side * 0.28) * (len(s) - 1)))])
+            m.box(mat, (at - 0.007, y0 - 0.002, z - w), (at + 0.006, y0 + 0.0012, z + w))
+        y1 = lerp(Y[0, 0], 0.015, 0.2)
+        m.box("Tail", (tail - 0.0012, y1 - 0.003, side * 0.055 - 0.016), (tail + 0.002, y1 + 0.002, side * 0.055 + 0.016))
+        zc = side * (c["cab"] + 0.012); xm = lerp(*c["screen"], 0.30)
+        ym = float(deck_height(c, np.array(xm))) + 0.013
+        m.box("LmpLivery", (xm - 0.004, ym - 0.004, zc - 0.006), (xm + 0.004, ym + 0.004, zc + 0.006))
+        m.box("Underside", (xm - 0.001, ym - 0.012, zc - 0.002), (xm + 0.001, ym - 0.003, zc + 0.002))
+        zp = side * 0.032
+        m.box("Underside", (tail + 0.012, float(deck_height(c, np.array(tail + 0.02))) - 0.004, zp - 0.0008), (tail + 0.026, c["wing"] - 0.001, zp + 0.0008))
+        m.box("LmpLivery", (tail - 0.006, c["wing"] - 0.012, side * 0.0830 - 0.0008), (tail + 0.026, c["wing"] + 0.006, side * 0.0830 + 0.0008))
+        m.box("Underside", (tail - 0.003, 0.0055, side * 0.030 - 0.0006), (tail + 0.030, 0.0150, side * 0.030 + 0.0006))
+    m.box("LmpLivery", (tail - 0.003, c["wing"], -0.0825), (tail + 0.022, c["wing"] + 0.0022, 0.0825))
+    m.box("Underside", (nose - 0.040, 0.0042, -0.066), (nose + 0.002, 0.0056, 0.066))
+    return m
+
+
+COLOURS = (("blaze", "#1f56d1", "#f4f6f8", "#0c1f52"), ("venom", "#2bbd3e", "#f4f6f8", "#0c3216"), ("scarlet", "#d91f26", "#f4f6f8", "#4a090c"),
+           ("sunburst", "#ffc412", "#141416", "#e0520c"), ("silver", "#b4bac1", "#d91f26", "#2a2d32"))
+
+if __name__ == "__main__":
+    base.MATERIALS.update({"Lamp": ([0.85, 0.88, 0.92], 0.1, 0.15), "Tail": ([0.5, 0.01, 0.01], 0, 0.3)})
+    zf, zr = 0.0835 - base.WIDE_F / 2, 0.0835 - base.WIDE_R / 2
+    for car, shape in SHAPES.items():
+        base.save(ROOT / f"assets/models/{car}_car.glb", {"Body": body(shape), "Floor": base.floor(), "Wheel": base.wheel(base.WIDE_F), "WheelRear": base.wheel(base.WIDE_R)},
+                  {"WheelFR": (FRONT, WHEEL, zf), "WheelFL": (FRONT, WHEEL, -zf), "WheelRR": (REAR, WHEEL, zr), "WheelRL": (REAR, WHEEL, -zr)})
+        for colour in COLOURS:
+            base.paint(*colour, car=car)

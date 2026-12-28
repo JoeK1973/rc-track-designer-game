@@ -48,16 +48,19 @@ var hi_detail := false
 ## car; "fwd", the "frontie" hatchback (frontie_car.glb, made by tools/frontie/);
 ## "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/);
 ## "f1", the open-wheeler (f1_car.glb, made by tools/f1/); "classic", the older
-## kind (classic_car.glb, made by tools/classic/); or "tc5", the big 1:5 touring car
-## (tc5_car.glb, made by tools/tc5/).
+## kind (classic_car.glb, made by tools/classic/); "tc5", the big 1:5 touring car
+## (tc5_car.glb, made by tools/tc5/); or the 1:12 pan cars, "lmp12", "gt12" and
+## "lmgt3" (stand-ins made by tools/lmp12/ and tools/gt12/, with no detailed body or chassis yet).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b", Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car"}
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "lmgt3": "lmgt3_car"}
 const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis"}
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5"}
+## Those with only the one body so far: no detailed one, and no chassis of their own.
+const STAND_INS := ["lmp12", "gt12", "lmgt3"]
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "lmp12": "lmp12", "gt12": "gt12", "lmgt3": "lmgt3"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -74,6 +77,7 @@ var _lift: Tween
 const LIFT := 0.16 # how far the shell rises before it's gone (m, on a 1:10 car)
 ## How big the 1:5 car is against the others: its shadow, and the cameras that follow it.
 const BIG := 2.1
+const SMALL := 0.88 # and the 1:12 ones
 var wheelbase := 0.0 # its wheelbase as set (m): the wheels move, half of it each end (0: as the model is)
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
@@ -90,7 +94,7 @@ var spinners: Array[Node3D] = []
 
 ## Its size against a 1:10 car.
 static func size_of(id: String) -> float:
-	return BIG if id == "tc5" else 1.0
+	return BIG if id == "tc5" else (SMALL if id in STAND_INS else 1.0)
 
 
 ## The 1:5 car's wheelbase, from its setup sheet.
@@ -137,7 +141,7 @@ func _rebuild() -> void:
 
 ## The body model: the game's, or the detailed one.
 func _model(hi: bool) -> Node3D:
-	var model := Assets.scene("res://assets/models/%s%s.glb" % [MODELS[_shell], "_hi" if hi else ""])
+	var model := Assets.scene("res://assets/models/%s%s.glb" % [MODELS[_shell], "_hi" if hi and not _shell in STAND_INS else ""])
 	if car != "tc" and model != null:
 		# Its posts, clips and underside: black plastic that hardly shines (the
 		# import leaves the model's own setting for that out).
@@ -345,7 +349,7 @@ func _fit_chassis(model: Node3D) -> void:
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
-	var chassis_model := Assets.scene("res://assets/models/%s.glb" % CHASSIS[car])
+	var chassis_model := Assets.scene("res://assets/models/%s.glb" % CHASSIS[car]) if CHASSIS.has(car) else null
 	if chassis_model == null:
 		var under := model.find_child("Floor", true, false) as Node3D
 		if under != null:
@@ -516,7 +520,7 @@ const MODEL_RIM_DIAMETER := 0.0472
 
 
 ## The touring body's surfaces no livery paints over.
-const UNPAINTED := ["Underside", "Glass", "Clip", "Bolt", "ClearWing", "Dark", "Nut"]
+const UNPAINTED := ["Underside", "Glass", "Clip", "Bolt", "ClearWing", "Dark", "Nut", "Lamp", "Tail"]
 
 
 func _real_rims(model: Node3D) -> void:
