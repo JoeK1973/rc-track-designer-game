@@ -103,6 +103,18 @@ func _format() -> void:
 	check("it comes back", got.error == "" and not g.is_empty(), got.error)
 	check("with everything", g.frames == r.frames and g.fine == r.fine and g.events.size() == r.events.size() and absf(g.seconds - r.seconds) < 0.06 and g.cars[0].name == "Ann" and g.cars[0].you, [g.seconds, r.seconds])
 	check("on the same track, by its laps", Ghost.key_for(g.track, "club") == Ghost.key_for(r.track, "club"), [Ghost.key_for(g.track, "club"), Ghost.key_for(r.track, "club")])
+	check("and by its layout", SharedReplay.course_of(g.track) == SharedReplay.course_of(r.track))
+	var bent := sample.duplicate(true)
+	bent.pieces.append({"type": "arc", "length": 4.0, "x": 31.25, "y": 44.4, "rotation": 30.0, "bend": 0.8})
+	bent.name = "Mine"
+	bent.id = "another"
+	var after = SharedReplay.track_of(JSON.parse_string(JSON.stringify(Main._room_track(bent)))).track
+	check("a curve makes it another, and it's the same after being sent", SharedReplay.course_of(bent) != SharedReplay.course_of(sample) and SharedReplay.course_of(after) == SharedReplay.course_of(bent))
+	var moved := bent.duplicate(true)
+	moved.pieces[0].x += 0.5
+	var turned := bent.duplicate(true)
+	turned.directionArrow = {"x": 50.0, "y": 50.0, "rotation": 180.0} if not (bent.directionArrow is Dictionary) else {"x": bent.directionArrow.x, "y": bent.directionArrow.y, "rotation": bent.directionArrow.rotation + 180.0}
+	check("a barrier moved, or the other way round, is another", SharedReplay.course_of(moved) != SharedReplay.course_of(bent) and SharedReplay.course_of(turned) != SharedReplay.course_of(bent))
 	check("its setup", g.setup.punch == 7 and g.setup.name == "Quick one" and _apart(g.setup, CarSetup.for_class(r.setup, "club")).is_empty(), _apart(g.setup, CarSetup.for_class(r.setup, "club")))
 	var about := SharedReplay.about(r, true)
 	check("what the list says", about.track == "indoor" and about["class"] == "club" and absf(about.best - 3.8) < 0.31 and about.cars == 3, about)
@@ -111,9 +123,13 @@ func _format() -> void:
 	var bad := []
 	for t in TrackLoader.outdoor_tracks():
 		var back := SharedReplay.track_of(Main._room_track(t))
-		if back.error != "" or back.note != "" or Ghost.key_for(back.track, "club") != Ghost.key_for(t, "club"):
+		if back.error != "" or back.note != "" or Ghost.key_for(back.track, "club") != Ghost.key_for(t, "club") or SharedReplay.course_of(back.track) != SharedReplay.course_of(t):
 			bad.append([t.name, back.error, back.note])
 	check("every outdoor track", bad.is_empty(), bad)
+	var courses := {}
+	for t in TrackLoader.outdoor_tracks():
+		courses[SharedReplay.course_of(t)] = true
+	check("each a layout of its own", courses.size() == TrackLoader.outdoor_tracks().size(), courses.size())
 	var old: Dictionary = Main._room_track(TrackLoader.outdoor_tracks()[0])
 	old.outdoor.version = "000"
 	check("a track that's changed: watched, and it says so", SharedReplay.track_of(old).error == "" and SharedReplay.track_of(old).note != "")
@@ -294,6 +310,39 @@ func _game(store: Dictionary) -> void:
 	await _until("the setup's with his", func() -> bool: return page._status.text.begins_with("Saved as"))
 	print("      ", page._status.text)
 	check("under her name", menu._pages.setup.saved.any(func(s) -> bool: return s.name == "Ann, Quick one" and CarSetup.suits(s, "tc5")), menu._pages.setup.saved.map(func(s) -> String: return s.name))
+
+	# His own replay there, with her lap beside his.
+	menu.back()
+	var his := _replay(mendip, Vector3(line.a[0], 0.3, line.a[1]), 1, "tc5")
+	ReplayStore.save(his)
+	main._open_replay(his.id)
+	await _until("his own plays", func() -> bool: return main._replaying() and main.replay.id == his.id, 40.0)
+	main._on_replay_request("seek", 12.0)
+	main._on_replay_request("traces", null)
+	var tr = main.traces
+	var worked := func() -> bool: return not tr._a.is_empty() and tr._job < 0
+	await _until("his traces", worked)
+	var last: int = tr._other_pick.item_count - 1
+	check("another player's lap is offered", tr._other_pick.get_item_metadata(last) == "more", tr._other_pick.get_item_text(last))
+	tr._other_pick.select(last)
+	tr._other_pick.item_selected.emit(last)
+	await _until("her lap's listed", func() -> bool: return tr._found.get_child_count() == 1 and tr._said.text.begins_with("Their best"))
+	await _shot("10-choose")
+	tr._found.get_child(0).pressed.emit()
+	await _until("it's fetched and picked", func() -> bool: return str(tr._against).begins_with("shared ") and worked.call())
+	check("her lap's beside his", tr._other.replay.by == "Ann" and not tr._b.is_empty() and not tr._chooser.visible and tr._side_title.text.contains("Ann's lap") and tr._other_pick.get_item_text(tr._other_pick.selected).begins_with("Ann's lap"), tr._side_title.text)
+	await _shot("11-against-hers")
+	be.call("", "")
+	tr._open_chooser()
+	check("signed out, it says so", tr._said.text.begins_with("Sign in"))
+	main._on_replay_request("traces", null)
+	check("closing it lets them go", tr._shared.is_empty() and not tr._chooser.visible)
+	main._on_replay_request("close", null)
+	be.call("ann", "Ann")
+	var alone: Dictionary = await cloud.like(his)
+	check("she isn't offered her own", alone.error == "" and alone.replays.is_empty(), alone)
+	be.call("bob", "Bob")
+	menu.go("shared_replays")
 
 	# Gone while he looked; an administrator; her own.
 	be.call("boss", "Boss", true)

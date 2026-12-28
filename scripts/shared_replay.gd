@@ -11,6 +11,8 @@ const CarSetup = preload("res://scripts/car_setup.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
+const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const Ghost = preload("res://scripts/ghost.gd")
 
 const FORMAT := 1
 const MOST_CARS := 40
@@ -36,6 +38,20 @@ static func best(replay: Dictionary) -> float:
 		if float(e.time) > 0.0 and (mine.is_empty() or int(e.car) in mine) and (out <= 0.0 or float(e.time) < out):
 			out = float(e.time)
 	return out
+
+
+## The very same track, layout and way round, whoever's copy of it it is and whatever it's called.
+static func course_of(track: Dictionary) -> String:
+	if OutdoorRooms.id_of(track) != "":
+		return Ghost.key_for(track, "").md5_text()
+	# (to the centimetre and the degree: they're not quite the same after being sent)
+	var say := func(from, keys: Array) -> String:
+		return ",".join(keys.map(func(k: String) -> String: return str(roundi(float(from.get(k, 0.0)) * (1.0 if k == "rotation" else 100.0))))) if from is Dictionary else "-"
+	var pieces: Array = track.get("pieces", []).map(func(p: Dictionary) -> String: return str(p.type) + ":" + say.call(p, ["length", "x", "y", "rotation", "bend"]))
+	pieces.sort()
+	var line = TrackGeometry.clean_start_line(track.get("startLine"))
+	return "|".join([say.call(track, ["trackLength", "trackWidth"]), say.call(track.get("directionArrow"), ["x", "y", "rotation"]),
+		say.call(line.a, ["x", "y"]) + "," + say.call(line.b, ["x", "y"]) if line != null else "-"] + pieces).md5_text()
 
 
 ## room_track: the track as a room carries it. you: the name to go by.
@@ -67,7 +83,7 @@ static func about(replay: Dictionary, with_setup: bool) -> Dictionary:
 	var outdoor: String = OutdoorRooms.id_of(replay.track)
 	var lap := best(replay)
 	return {"replay": str(replay.id), "driven": int(replay.at), "what": str(replay.what), "title": str(replay.track.get("name", "")),
-		"track": outdoor if outdoor != "" else "indoor", "class": str(replay.speedClass), "seconds": float(replay.seconds), "cars": replay.cars.size(),
+		"track": outdoor if outdoor != "" else "indoor", "course": course_of(replay.track), "class": str(replay.speedClass), "seconds": float(replay.seconds), "cars": replay.cars.size(),
 		"best": lap if lap > 0.0 else null, "setup": with_setup and replay.get("setup") is Dictionary, "test": bool(replay.get("test", false)), "version": str(replay.get("version", ""))}
 
 
