@@ -250,6 +250,7 @@ const COLOUR_LOOKS := {
 	"agx": {"exposure": 1.35, "contrast": 1.0, "saturation": 1.15},
 }
 const ProgramUpdate = preload("res://scripts/program_update.gd")
+const TrackPacks = preload("res://scripts/track_packs.gd")
 const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
 const RaceEnd = preload("res://scripts/race_end.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
@@ -351,12 +352,13 @@ var _was_waiting := false
 
 func _ready() -> void:
 	get_window().title = Version.NAME
-	if ProgramUpdate.should_look(): # a new engine? (before VR starts)
+	if ProgramUpdate.should_look(): # a new engine, or new tracks? (before VR starts)
 		set_process(false)
 		set_process_input(false)
 		set_process_unhandled_input(false)
 		get_tree().change_scene_to_file.call_deferred("res://update.tscn")
 		return
+	TrackPacks.load_packs()
 	_load_settings()
 	if _relaunch_for_runtime():
 		return
