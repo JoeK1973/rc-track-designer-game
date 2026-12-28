@@ -289,7 +289,8 @@ func _draw_over() -> void:
 		var rect: Rect2 = rects[i]
 		var y := rect.position.y + minf(15.0, rect.size.y * 0.5 + 5.0)
 		_over.draw_string(UiStyle.FONT_SEMIBOLD, Vector2(8, y), lane.title, HORIZONTAL_ALIGNMENT_LEFT, GUTTER - 88, 16, UiStyle.TEXT)
-		if x < 0.0 or lane.a.is_empty():
+		# (numbers only for a place that's in view: any other's would match nothing here)
+		if x < from or x > to or lane.a.is_empty():
 			continue
 		var line := 0
 		for one in [[lane.a, LAP], [lane.b, OTHER]]:

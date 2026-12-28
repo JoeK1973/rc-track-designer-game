@@ -17,7 +17,7 @@ signal request(what: String, arg)
 
 ## The charts there are, in the order they're shown.
 const ALL := ["gap", "speed", "pedals", "steering", "side_g", "long_g", "revs", "balance", "turning", "suspension"]
-const NAMES := {"gap": "Time gap", "speed": "Speed", "pedals": "Pedals: throttle and brake", "steering": "Steering", "side_g": "Cornering g",
+const NAMES := {"gap": "Time gap", "speed": "Speed", "pedals": "Throttle/brake", "steering": "Steering", "side_g": "Cornering g",
 	"long_g": "Speeding up and braking g", "revs": "Motor revs", "balance": "Understeer and oversteer", "turning": "How fast it's turning", "suspension": "Suspension"}
 const USUAL := ["gap", "speed", "pedals", "steering"]
 const BACK := Color(0.055, 0.062, 0.08, 0.93)
@@ -531,7 +531,7 @@ func _show_lanes(keep: bool) -> void:
 					for i in v.size():
 						v[i] -= ch.brake[i]
 					return v)
-				out.append(_lane("Pedals", p[0], p[1], func(v: float) -> String:
+				out.append(_lane("Throttle/brake", p[0], p[1], func(v: float) -> String:
 					return "Throttle %.0f%%" % (v * 100.0) if v > 0.004 else ("Brake %.0f%%" % (-v * 100.0) if v < -0.004 else "Neither"),
 					{"both": true, "least": 1.0, "up": "throttle", "down": "brake"}))
 			"steering":

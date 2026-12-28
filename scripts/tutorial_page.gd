@@ -53,7 +53,7 @@ const SECTIONS := [
 		"try": ["Open Replays", "replays"], "steps": [
 		["Replays", "Every session is saved by itself. The last 10 stay, and any you keep stay until you delete them. You can watch from the rostrum or trackside, follow any car, and slow it right down."],
 		["Lap times", "Lap times, in Single player and on the pause menu, has every lap since you started the game, and can save them to a file. On tracks from the website, Leaderboard has everyone's best laps."],
-		["Traces", "On a monitor, press Traces while you watch one. The charts show your speed, pedals, steering and more all the way round, against your best lap, and a list says which corners you gained or lost time in. Click a chart to jump there, and turn the mouse wheel to zoom."]]},
+		["Traces", "On a monitor, press Traces while you watch one. The charts show your speed, throttle, brake, steering and more all the way round, against your best lap, and a list says which corners you gained or lost time in. Click a chart to jump there, and turn the mouse wheel to zoom."]]},
 	{"id": "graphics", "title": "Graphics and VR", "note": "Smooth running, and driving in a headset", "icon": "cardboards",
 		"try": ["Open Options", "options"], "steps": [
 		["Look and speed", "If the game isn't smooth, turn Detail down first, in Options under Graphics. On a monitor, Upscaling helps too. The FPS counter shows how fast it's running."],

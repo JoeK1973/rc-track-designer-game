@@ -127,6 +127,8 @@ func _run() -> void:
 	var c: Dictionary = tr._corners[mini(2, tr._corners.size() - 1)]
 	tr._plot.show_part(c.start, c.end)
 	await _shot("4-corner")
+	tr._scrub((c.from + c.apex) / 2.0)
+	await _shot("4-corner-there")
 	tr._plot.show_part(0, tr._plot.length)
 	main.settings.traces = tr.ALL.duplicate()
 	tr._bigger.button_pressed = true
