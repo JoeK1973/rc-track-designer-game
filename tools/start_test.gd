@@ -31,6 +31,7 @@ const STARTS := {
 	"brookland": [10, true, 0.0],
 	"wombwell": [10, false, 0.0],
 	"coastal": [10, false, 0.0],
+	"stonehaven": [10, false, 4.45],
 	"stannes": [10, false, 0.0],
 }
 
