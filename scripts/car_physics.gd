@@ -644,6 +644,15 @@ static func _update_angles(car: State, R: PackedFloat64Array) -> void:
 	car.upright = R[8]
 
 
+## Thick grass with only one side's wheels in it (St Anne's Park): each caught
+## wheel is held back by this share of the load on it, which swings the car
+## round towards the grass, and the front ones are tugged that way by this share
+## of the steering a tyre can use, as the servo saver gives. So it draws a car
+## in, and the driver has to hold it off.
+const GRASS_SNAG := 0.18
+const GRASS_TUG := 0.115
+
+
 ## One physics step. `colliders` is a TrackColliders (broad-phase grid over
 ## the track's segments and circles).
 static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer_in: float,
@@ -797,6 +806,16 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var servo_rate := feel.servo_rate # 10.5 rad/s: a 0.10 s/60° servo
 	car.steer += clampf(target_steer - car.steer, -servo_rate * dt, servo_rate * dt)
 	var delta := car.steer
+	var caught: Array = [] # how much more each wheel's in thick grass than the one across from it
+	if terrain != null and terrain.thick and blend > 0.0 and feel.grass_pull > 0.0:
+		var deep: Array = [0.0, 0.0, 0.0, 0.0]
+		for i in 4:
+			if float(loads[i]) > 0.0:
+				deep[i] = terrain.thick_at(car.x + float(arm[i * 3]), car.y + float(arm[i * 3 + 1]))
+		if float(deep[0]) != float(deep[1]) or float(deep[2]) != float(deep[3]):
+			for i in 4:
+				caught.append(maxf(0.0, float(deep[i]) - float(deep[i + 1 if i % 2 == 0 else i - 1])) * feel.grass_pull)
+			delta += (float(caught[1]) - float(caught[0])) * GRASS_TUG * minf(steer_limit, peak_slip * feel.steer_fast) * _sign(u) * minf(1.0, absf(u))
 
 	# Handling phase from the car's longitudinal acceleration.
 	var on_power := clampf(car.ax / 3.0, 0.0, 1.0)
@@ -946,6 +965,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	else:
 		fy_rear = 0.0
 		long_rear = 0.0
+	for i in caught.size():
+		if float(caught[i]) > 0.0:
+			var wx := car.vx - car.yawRate * float(arm[i * 3 + 1])
+			var wy := car.vy + car.yawRate * float(arm[i * 3])
+			var held_back := GRASS_SNAG * float(caught[i]) * float(loads[i]) / maxf(sqrt(wx * wx + wy * wy), 0.5)
+			_push(acc, arm[i * 3], arm[i * 3 + 1], arm[i * 3 + 2], -held_back * wx, -held_back * wy, 0.0)
 	car.fyF = body_fy_f
 	car.fyR = fy_rear
 	car.fxT = body_fx_f + long_rear

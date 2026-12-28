@@ -24,6 +24,9 @@ uniform float ridge = 8.0;
 uniform float lamp_rows = 24.0; // for each wall
 uniform float bounced = 0.05;
 uniform float lamps = 1.8;
+// 1: blocks painted white all over, with faint joints and no grey band (the
+// Forest of Dean hall).
+uniform float painted = 0.0;
 
 varying flat float wall_id;
 varying flat float wall_row;
@@ -53,8 +56,8 @@ float joint(float x, float w, float half_width) {
 
 void fragment() {
 	vec2 p = UV;
-	float above = step(band_bottom + band_height, p.y);
-	float in_band = step(band_bottom, p.y) * (1.0 - above) * (1.0 - step(0.5, tint.r));
+	float above = step(band_bottom + band_height, p.y) * (1.0 - painted);
+	float in_band = step(band_bottom, p.y) * (1.0 - painted) * (1.0 - above) * (1.0 - step(0.5, tint.r));
 	float lintel = step(0.5, tint.r);
 
 	// Courses are counted from the floor, and again from the top of the band.
@@ -106,10 +109,12 @@ void fragment() {
 
 	vec3 mortar_colour = vec3(0.62, 0.55, 0.43) * (0.85 + 0.3 * grain);
 	vec3 albedo = mix(base, mortar_colour, mortar);
+	vec3 white = vec3(0.83, 0.82, 0.795) * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar);
+	albedo = mix(albedo, white, painted);
 
 	// Grime and scuffs along the bottom.
 	float scuff = texture(macro_noise, vec2(p.x / 0.9, p.y / 0.25) + vec2(0.13, 0.4)).r;
-	albedo *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.8, p.y)) * smoothstep(0.35, 0.75, scuff);
+	albedo *= 1.0 - mix(0.2, 0.1, painted) * (1.0 - smoothstep(0.0, 0.8, p.y)) * smoothstep(0.35, 0.75, scuff);
 	// Bright pools high up beside the columns, where the lamps are nearest.
 	// A lintel's UV starts at its own edge; its wall_id says where that is.
 	float along = lintel > 0.5 ? p.x + wall_id - 5.0 : p.x;

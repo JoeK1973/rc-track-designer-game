@@ -181,7 +181,7 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 		var spot := Vector2(m.car.x, m.car.y)
 		var off: float = absf(CarPhysics.view_origin(m.car).y - m._ground_height(spot.x, spot.y))
 		check("on the ground on the grid (%.1f cm off)" % (off * 100.0), off < 0.03)
-	check("in their own places", Vector2(h.car.x, h.car.y).distance_to(Vector2(g.car.x, g.car.y)) > 0.5)
+	check("in their own places", Vector2(h.car.x, h.car.y).distance_to(Vector2(g.car.x, g.car.y)) > 0.4) # (Stonehaven's painted boxes are 43 cm apart)
 	var line = Ai.RacingLine.new()
 	h._join_field_thread()
 	line.build(h.field, h.built)
@@ -209,6 +209,8 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 			var a: Vector2 = line.points[i]
 			var b: Vector2 = line.points[(i + 1) % n]
 			var p := a.lerp(b, at[m] - i)
+			if m.previous_side >= 0.0 and m._line_side(p.x, p.y) < 0.0 and m._within_line(p.x, p.y):
+				continue # (it's just run over the line by itself: put back behind it, the lap wouldn't count)
 			var c = m._new_car(p.x, p.y, (b - a).angle())
 			for key in ["x", "y", "heading", "z", "roll", "pitch"]:
 				m.car.set(key, c.get(key))

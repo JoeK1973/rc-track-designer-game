@@ -14,6 +14,7 @@ const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
@@ -53,6 +54,10 @@ const ViewPoints = preload("res://scripts/view_points.gd")
 const Replay = preload("res://scripts/replay.gd")
 const ReplayStore = preload("res://scripts/replay_store.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
+const Telemetry = preload("res://scripts/telemetry.gd")
+const BestLaps = preload("res://scripts/best_laps.gd")
+const TraceView = preload("res://scripts/trace_view.gd")
+const PedalsView = preload("res://scripts/pedals_view.gd")
 const People = preload("res://scripts/people.gd")
 const GrassTufts = preload("res://scripts/grass_tufts.gd")
 const CarDust = preload("res://scripts/car_dust.gd")
@@ -249,6 +254,7 @@ const COLOUR_LOOKS := {
 	"agx": {"exposure": 1.35, "contrast": 1.0, "saturation": 1.15},
 }
 const ProgramUpdate = preload("res://scripts/program_update.gd")
+const TrackPacks = preload("res://scripts/track_packs.gd")
 const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
 const RaceEnd = preload("res://scripts/race_end.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
@@ -278,6 +284,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	# What a new player hasn't been asked yet (welcome.gd: 2 is nothing), and the
 	# sections of the tutorial that have been seen.
 	"welcome": 2, "tutorial_seen": [],
+	"traces": TraceView.USUAL.duplicate(), "trace_ghost": true, # the charts shown with a replay
 	"auto_update": true, # check GitHub for a new version at start-up (scripts/boot.gd)
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
 	"frontie_livery": "blaze", # and the same for the front-wheel drive car, which has a different layout
@@ -353,12 +360,13 @@ var _was_waiting := false
 
 func _ready() -> void:
 	get_window().title = Version.NAME
-	if ProgramUpdate.should_look(): # a new engine? (before VR starts)
+	if ProgramUpdate.should_look(): # a new engine, or new tracks? (before VR starts)
 		set_process(false)
 		set_process_input(false)
 		set_process_unhandled_input(false)
 		get_tree().change_scene_to_file.call_deferred("res://update.tscn")
 		return
+	TrackPacks.load_packs()
 	_load_settings()
 	if _relaunch_for_runtime():
 		return
@@ -433,13 +441,17 @@ func _ready() -> void:
 		_take_screenshot(args["screenshot"], float(args.get("drive", "0")))
 
 
-## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase]
+## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase] [--traces=1]
 ## drives forward (with a little steer) for the given time, saves a frame and quits.
 func _take_screenshot(file: String, drive_seconds: float) -> void:
 	if drive_seconds > 0.0:
 		autopilot = true
 		await get_tree().create_timer(drive_seconds).timeout
 		autopilot = false
+	if _args().has("traces"): # (watched back, with the traces open)
+		_watch_replay("pause")
+		_show_traces(true)
+		await get_tree().create_timer(2.0).timeout
 	for i in 30:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -452,6 +464,9 @@ func _exit_tree() -> void:
 	_join_field_thread()
 	_end_recording()
 	ReplayStore.settle_all()
+	BestLaps.settle()
+	if traces != null and is_instance_valid(traces):
+		traces.settle()
 
 
 func _notification(what: int) -> void:
@@ -536,6 +551,10 @@ func _load_settings() -> void:
 					settings.single[k] = data.single[k]
 			for k in ["minutes", "ai", "race_laps"]:
 				settings.single[k] = int(settings.single[k])
+		if data.get("traces") is Array:
+			settings.traces = data.traces.filter(func(k) -> bool: return k in TraceView.ALL)
+		if data.get("trace_ghost") is bool:
+			settings.trace_ghost = data.trace_ghost
 		if data.get("vr_drive") is bool:
 			settings.vr_drive = data.vr_drive
 		if data.get("fullscreen") is bool:
@@ -1050,6 +1069,9 @@ func _build_scene_graph() -> void:
 	replay_bar = ReplayBar.new()
 	replay_bar.request.connect(_on_replay_request)
 	replay_panel.add_child(replay_bar)
+	pedals = PedalsView.new()
+	pedals.visible = false
+	layer.add_child(pedals)
 	toast_label = Label.new()
 	toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toast_label.offset_top = 60
@@ -1894,7 +1916,7 @@ func _build_world(track: Dictionary) -> void:
 	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, Rect2(0, 0, track_length, track_width)))
 
 	var builder := HallBuilder.new()
-	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck)
+	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck, HallKind.normalise(track.get("hall")))
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
 	marks = TyreMarks.new()
@@ -2374,6 +2396,8 @@ func _process(delta: float) -> void:
 	var own := _own_car()
 	if own != derived:
 		_keep_test_laps_out()
+		if recorder.on():
+			recorder.info.test = true
 	while accumulator >= PHYSICS_DT:
 		prev_x = car.x
 		prev_y = car.y
@@ -2441,6 +2465,7 @@ func _process(delta: float) -> void:
 		car_visual.pose_wheels(car.steer, car.wheelSpin, car.travel)
 	_draw_ghost_and_ai(alpha)
 	_update_racing_line()
+	_rec_input = input
 	_record(dt)
 	_update_view(dt, delta, input[1])
 
@@ -2579,6 +2604,8 @@ func _menu_key() -> void:
 	if _replaying() and not menu_open:
 		if in_vr:
 			_set_menu(true, "replay")
+		elif _tracing():
+			_show_traces(false)
 		else:
 			_stop_replay()
 		return
@@ -2949,6 +2976,9 @@ func _update_camera(dt: float) -> void:
 			# (about 15 m out) so the far side of an outdoor track isn't tiny.
 			var distance := desk_cam.position.distance_to(cam_look)
 			desk_cam.fov = clampf(rad_to_deg(2.0 * atan(2.6 / distance)), 20.0, 62.0 if point.is_empty() else 72.0)
+			if _tracing(): # (the car in the middle of what's left above the charts)
+				desk_cam.fov = minf(75.0, desk_cam.fov * 1.2)
+				desk_cam.rotate_object_local(Vector3.RIGHT, -atan(tan(deg_to_rad(desk_cam.fov) / 2.0) * traces.covered()))
 		"chase":
 			var pos := Vector3(view_x - fx * 0.85 * k, gy + 0.42 * k, view_y - fz * 0.85 * k)
 			var look := Vector3(view_x + fx * 0.6, gy + 0.05, view_y + fz * 0.6)
@@ -3685,7 +3715,7 @@ static func _room_track(t: Dictionary) -> Dictionary:
 	if OutdoorRooms.id_of(t) != "":
 		return OutdoorRooms.to_room(t)
 	var arrow = t.directionArrow
-	return {
+	var out := {
 		"name": str(t.name).strip_edges() if str(t.name).strip_edges() != "" else "RC track",
 		"trackLength": float(t.trackLength),
 		"trackWidth": float(t.trackWidth),
@@ -3700,6 +3730,9 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"gridPositions": TrackGeometry.clean_grid(t.get("gridPositions")),
 		"pieces": ArcPiece.for_room(t.pieces, float(t.trackLength), float(t.trackWidth)),
 	}
+	if HallKind.normalise(t.get("hall")) != HallKind.CLUB: # (older versions draw the club hall round it)
+		out["hall"] = t.hall
+	return out
 
 
 ## cfg: the single player page's {track, speed_class, ...} (picked to host on).
@@ -4261,12 +4294,13 @@ func _ai_laps(d) -> void:
 	var crossed: bool = within and d.previous_side < 0.0 and side >= 0.0
 	# One that slid off and rejoined past the line without crossing it (the
 	# inside of Tibshelf's hairpin) has still been round; and a lap has to go
-	# round: going back over the line and on again isn't one.
+	# round: going back over the line and on again isn't one. The same for one
+	# shoved wide of the line at the start (Stonehaven's grid is eight abreast).
 	var n: int = ai_line.points.size()
 	var part: float = float((maxi(d.index, 0) - d.start_index + n) % n) / n
 	if part > 0.3 and part < 0.7:
 		d.been_round = true
-	if d.last_part > 0.8 and part < 0.2 and d.been_round and not (within and absf(side) < 1.5):
+	if d.last_part > 0.8 and part < 0.2 and (d.been_round or d.lap_start == null) and not (within and absf(side) < 1.5):
 		crossed = true
 	d.last_part = part
 	if crossed:
@@ -4523,6 +4557,7 @@ var _rec_cars: Array = [] # its cars
 var _rec_laps: Array = [] # (a room's other drivers) laps recorded, and
 var _rec_cross: Array = [] # when the last one ended
 var _rec_clock := 0.0 # on your own: seconds of session (it stops with the menu open)
+var _rec_input: Array = [0.0, 0.0, 0.0] # your throttle, brake and steering this frame
 
 var replay := {} # the one being watched
 var replay_t := 0.0
@@ -4534,6 +4569,9 @@ var replay_visuals: Array = []
 var replay_back := "" # the menu page it was opened from
 var replay_panel: PanelContainer
 var replay_bar: ReplayBar
+var pedals: PedalsView # the followed car's controls, above the bar
+var traces: TraceView # the charts (the monitor only), once opened
+var trace_ghost: CarVisual # the lap they're comparing with, on the track beside it
 
 
 func _replaying() -> bool:
@@ -4582,6 +4620,9 @@ func _watch_key(event: InputEventKey) -> bool:
 		return true
 	if not _replaying():
 		return false
+	if (key == KEY_COMMA or key == KEY_PERIOD) and event.echo:
+		_on_replay_request("step", 1 if key == KEY_PERIOD else -1)
+		return true
 	if key == KEY_LEFT or key == KEY_RIGHT:
 		_on_replay_request("seek", replay_t + (5.0 if key == KEY_RIGHT else -5.0))
 		return true
@@ -4594,6 +4635,10 @@ func _watch_key(event: InputEventKey) -> bool:
 			_on_replay_request("seek", 0.0)
 		KEY_F:
 			_follow_next()
+		KEY_T:
+			_on_replay_request("traces", null)
+		KEY_COMMA, KEY_PERIOD:
+			_on_replay_request("step", 1 if key == KEY_PERIOD else -1)
 		_:
 			# Leaving, the camera key and the sound work as they do driving.
 			var action := _key_action(key)
@@ -4649,7 +4694,22 @@ func _read_watch_controls() -> void:
 
 ## In a room, the room's clock: it never stops.
 func _record_clock() -> float:
-	return RoomConnection.now_ms() / 1000.0 if online != null else _rec_clock
+	return _rec_clock
+
+
+## It goes on by what each frame moved the cars by, and is only eased towards the room's
+## clock: that one's small unevenness would show in slow motion.
+func _run_record_clock(dt: float) -> void:
+	if online == null:
+		if not menu_open:
+			_rec_clock += dt
+		return
+	var room := RoomConnection.now_ms() / 1000.0
+	_rec_clock += dt
+	if absf(room - _rec_clock) > 0.15:
+		_rec_clock = room
+	else:
+		_rec_clock += (room - _rec_clock) * minf(1.0, dt)
 
 
 func _recorded_self() -> int:
@@ -4661,8 +4721,7 @@ func _recorded_self() -> int:
 
 ## Called once the cars are drawn.
 func _record(dt: float) -> void:
-	if online == null and not menu_open:
-		_rec_clock += dt
+	_run_record_clock(dt)
 	var key := ""
 	var to_start := 0.0 # seconds to the start signal
 	if online != null:
@@ -4687,8 +4746,15 @@ func _record(dt: float) -> void:
 	if to_start > 0.0:
 		recorder.set_start(clock + to_start)
 	var poses := PackedFloat32Array()
+	var fine := PackedFloat32Array()
+	var kind := CarPhysics.car_of(speed_class)
 	for i in _rec_cars.size():
 		var c: Dictionary = _rec_cars[i]
+		if c.you:
+			fine.append_array(Telemetry.row(car, car_visual, _rec_input, speed_class, _own_part(), setup))
+		elif online == null and i <= ai_cars.size():
+			var d = ai_cars[i - 1]
+			fine.append_array(Telemetry.row(d.car, d.visual, d.ctl, speed_class, derived.of(kind), setup))
 		var visual = null
 		var wheels := [0.0, 0.0]
 		if c.you:
@@ -4708,7 +4774,7 @@ func _record(dt: float) -> void:
 		var p: Vector3 = visual.position
 		var q: Quaternion = visual.quaternion
 		poses.append_array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, wheels[0], wheels[1], 1.0 if visual.visible else 0.0])
-	recorder.sample(clock, poses)
+	recorder.sample(clock, poses, fine)
 	if online != null:
 		_record_others(clock)
 
@@ -4757,8 +4823,12 @@ func _begin_recording() -> void:
 	_rec_laps = _rec_cars.map(func(_c) -> int: return 0)
 	_rec_cross = _rec_cars.map(func(_c) -> float: return 0.0)
 	if not _rec_cars.is_empty():
-		recorder.begin({"what": what, "track": current_track.duplicate(true), "speedClass": speed_class, "minutes": minutes, "laps": over, "cars": _rec_cars},
-			Replay.LONGEST if session_mode == "open" else 0.0)
+		var info := {"what": what, "track": current_track.duplicate(true), "speedClass": speed_class, "minutes": minutes, "laps": over, "cars": _rec_cars,
+			"fine_cars": range(_rec_cars.size()).filter(func(i) -> bool: return online == null or _rec_cars[i].you),
+			"setup": setup.duplicate(true), "version": Version.current(), "test": _testing()}
+		if built.has_start_line:
+			info.line = [built.line_cx, built.line_cy, built.line_dx, built.line_dy]
+		recorder.begin(info, Replay.LONGEST if session_mode == "open" else 0.0)
 
 
 func _end_recording() -> void:
@@ -4773,6 +4843,7 @@ func _store_replay(r: Dictionary) -> void:
 	last_replay = r
 	if not ReplayStore.save(r):
 		_toast("Couldn't save the replay")
+	BestLaps.add(r)
 
 
 # Playing one back
@@ -4850,6 +4921,8 @@ func _start_replay(r: Dictionary, back: String) -> void:
 func _clear_replay() -> void:
 	if not _replaying():
 		return
+	_show_traces(false)
+	pedals.visible = false
 	replay = {}
 	_clear_dust()
 	if marks != null and is_instance_valid(marks):
@@ -4895,6 +4968,11 @@ func _on_replay_request(what: String, arg) -> void:
 			_clear_dust()
 		"speed":
 			replay_speed = float(arg)
+		"step": # a fiftieth of a second, standing still
+			replay_playing = false
+			replay_t = clampf(replay_t + int(arg) / float(Replay.FINE_HZ), 0.0, replay.seconds)
+		"traces":
+			_show_traces(not _tracing())
 		"follow":
 			replay_follow = int(arg)
 			cam_initialised = false
@@ -4912,6 +4990,66 @@ func _on_replay_request(what: String, arg) -> void:
 	hud_timer = 1.0
 
 
+func _tracing() -> bool:
+	return traces != null and is_instance_valid(traces) and traces.visible
+
+
+## The traces, over the bottom of the replay. Only on the monitor.
+func _show_traces(on: bool) -> void:
+	if in_vr or not _replaying():
+		on = false
+	if on:
+		if traces == null:
+			traces = TraceView.new(settings)
+			traces.request.connect(func(what: String, arg) -> void:
+				if what == "settings":
+					_save_settings()
+				else:
+					_on_replay_request(what, arg))
+			replay_panel.get_parent().add_child(traces)
+			replay_panel.get_parent().move_child(traces, replay_panel.get_index())
+		traces.show_replay(replay, Telemetry.line_of(replay) if replay.has("line") else
+			({"c": Vector2(built.line_cx, built.line_cy), "d": Vector2(built.line_dx, built.line_dy)} if built.has_start_line else null), _racing_line_round())
+	elif traces != null:
+		traces.close()
+	if not on and trace_ghost != null:
+		if is_instance_valid(trace_ghost):
+			trace_ghost.queue_free()
+		trace_ghost = null
+
+
+## The racing line, once round from the start line (empty: there's none, or it isn't worked out yet).
+func _racing_line_round() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if outdoor == null: # (that's quick)
+		_join_field_thread()
+	if ai_line == null or ai_line_built != built or not ai_line.ok:
+		return out
+	var from: int = ai_line.nearest(Vector2(built.line_cx, built.line_cy))
+	for i in ai_line.points.size() + 1:
+		out.append(ai_line.points[(from + i) % ai_line.points.size()])
+	return out
+
+
+## The other lap's car, see-through, as far into its lap as this one is.
+func _show_trace_ghost() -> void:
+	var pose := traces.other_pose(replay_t) if _tracing() and settings.trace_ghost else PackedFloat32Array()
+	if pose.is_empty():
+		if trace_ghost != null and is_instance_valid(trace_ghost):
+			trace_ghost.visible = false
+		return
+	if trace_ghost == null or not is_instance_valid(trace_ghost):
+		trace_ghost = CarVisual.new()
+		trace_ghost.livery = "silver"
+		trace_ghost.car = CarPhysics.car_of(str(replay.speedClass))
+		world.add_child(trace_ghost)
+		Ghost.see_through(trace_ghost)
+	trace_ghost.visible = true
+	trace_ghost.position = Vector3(pose[0], pose[1], pose[2])
+	trace_ghost.quaternion = Quaternion(pose[3], pose[4], pose[5], pose[6]).normalized()
+	trace_ghost.pose_wheels(pose[7], pose[8])
+
+
 ## The car the cameras follow: the one chosen, or whoever leads.
 func _followed() -> int:
 	return replay_follow if replay_follow >= 0 else int(Replay.places(replay, replay_t)[0].index)
@@ -4924,6 +5062,10 @@ func _play_replay(dt: float) -> void:
 		if replay_t >= replay.seconds:
 			replay_t = replay.seconds
 			replay_playing = false
+		if _tracing():
+			var again := traces.repeat_from(replay_t)
+			if again >= 0.0:
+				_on_replay_request("seek", again)
 	accumulator = 0.0
 	car_visual.visible = false
 	if ghost.visual != null and is_instance_valid(ghost.visual):
@@ -4931,12 +5073,14 @@ func _play_replay(dt: float) -> void:
 	for d in ai_cars:
 		d.visual.visible = false
 	for i in replay_visuals.size():
-		var p := Replay.pose(replay, i, replay_t)
+		var p := Replay.smooth_pose(replay, i, replay_t)
+		var row := Replay.fine_row(replay, i, replay_t)
 		var v = replay_visuals[i]
 		v.position = Vector3(p[0], p[1], p[2])
 		v.quaternion = Quaternion(p[3], p[4], p[5], p[6]).normalized()
 		v.visible = p[9] > 0.5
-		v.pose_wheels(p[7], p[8])
+		v.pose_wheels(p[7], p[8], [] if row.is_empty() else [row[F_TRAVEL], row[F_TRAVEL + 1], row[F_TRAVEL + 2], row[F_TRAVEL + 3]])
+	_show_trace_ghost()
 	var at = replay_visuals[_followed()]
 	var nose: Vector3 = at.quaternion * Vector3.RIGHT
 	view_x = at.position.x
@@ -4945,11 +5089,13 @@ func _play_replay(dt: float) -> void:
 	if menu_open and in_vr:
 		_update_vr_pointer()
 	hud.visible = in_vr
-	race_hud.visible = not in_vr
+	if in_vr and _tracing():
+		_show_traces(false)
+	race_hud.visible = not in_vr and not _tracing()
 	help_label.visible = false
 	replay_panel.visible = not in_vr
 	var view := {"id": replay.id, "t": replay_t, "seconds": replay.seconds, "playing": replay_playing, "speed": replay_speed, "follow": replay_follow,
-		"cars": replay.cars, "place": watch_at, "places": watch_places, "kept": replay_kept, "close": "Replays" if replay_back == "replays" else "Leave the replay"}
+		"cars": replay.cars, "place": watch_at, "places": watch_places, "kept": replay_kept, "close": "Replays" if replay_back == "replays" else "Leave the replay", "tracing": _tracing()}
 	if replay_panel.visible:
 		replay_bar.show_view(view)
 		var window := get_viewport().get_visible_rect().size
@@ -4957,6 +5103,15 @@ func _play_replay(dt: float) -> void:
 		var k := clampf(minf(window.y / RaceHud.HEIGHT, (window.x - race_hud.side * 2.0) / 1000.0), 0.6, 2.5)
 		replay_panel.scale = Vector2(k, k)
 		replay_panel.position = Vector2((window.x - replay_panel.size.x * k) / 2.0, window.y - (replay_panel.size.y + 14.0) * k)
+		var now := Replay.fine_row(replay, _followed(), replay_t)
+		pedals.visible = not now.is_empty() and not _tracing()
+		if pedals.visible:
+			pedals.show_controls(now[F_THROTTLE], now[F_THROTTLE + 1], now[F_THROTTLE + 2])
+			pedals.scale = Vector2(k, k)
+			pedals.position = Vector2((window.x - pedals.size.x * k) / 2.0, replay_panel.position.y - (pedals.size.y + 10.0) * k)
+		if _tracing():
+			traces.fit(Rect2(race_hud.side, 0.0, window.x - race_hud.side * 2.0, replay_panel.position.y - 8.0))
+			traces.follow(_followed(), replay_t)
 	elif menu_open:
 		menu.show_replay(view)
 
@@ -4965,6 +5120,9 @@ func _replay_class() -> Dictionary:
 	return CarPhysics.SPEED_CLASSES[replay.speedClass if CarPhysics.SPEED_CLASSES.has(replay.speedClass) else "club"]
 
 
+## Where these are in a row of Replay.FINE.
+static var F_THROTTLE := Replay.FINE.find("throttle")
+static var F_TRAVEL := Replay.FINE.find("fl")
 var _heard_speed := 0.0
 var _heard_gain := 0.0
 
@@ -4986,8 +5144,16 @@ func _replay_sound(dt: float) -> void:
 		heard.throttle = clampf(0.3 + _heard_gain * 0.15, 0.0, 1.0) if speed > 0.3 else 0.0
 		audio.wheel_radius = part.wheel
 		engine = CarPhysics.engine_revs(speed, heard.throttle, top, part.engage) / 60.0
+	# What the driver was really doing, if it was recorded.
+	var row := Replay.fine_row(replay, _followed(), replay_t)
+	var brake := 0.0
+	if not row.is_empty() and replay_playing and not menu_open:
+		heard.throttle = row[F_THROTTLE]
+		brake = row[F_THROTTLE + 1]
+		if part != null:
+			engine = row[Replay.FINE.find("rpm")] / 60.0 * minf(1.0, replay_speed)
 	_heard_speed = speed
-	audio.update(heard, Vector3(view_x, replay_visuals[_followed()].position.y, view_y), top, float(setup.fdr), 0.0, dt, engine)
+	audio.update(heard, Vector3(view_x, replay_visuals[_followed()].position.y, view_y), top, float(setup.fdr), brake, dt, engine)
 
 
 func _show_replay_hud() -> void:

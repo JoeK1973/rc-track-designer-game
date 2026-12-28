@@ -84,7 +84,7 @@ func _init() -> void:
 			var most := CarFeel.limits(d, car)
 			if most[0] > d[car] or most[1] < d[car]:
 				off.append(d.key + " range")
-			if d.key != "grass_drag" and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: most[1]}}), 1500)[0], plain) \
+			if d.key not in ["grass_drag", "grass_pull"] and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: most[1]}}), 1500)[0], plain) \
 					and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: most[0]}}), 1500)[0], plain):
 				# (the frontie's motor only spins its wheels with more pull, and the 1:5 car's brakes only lock with more push)
 				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {("brakes" if d.key == "lock_grip" else "acceleration"): 200.0, d.key: v}}), 1500)[0]

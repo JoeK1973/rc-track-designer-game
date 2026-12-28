@@ -67,6 +67,11 @@ func _map(name: String, path: String):
 	var tnx := int(o.nx)
 	var tny := int(o.ny)
 	var terrain := FileAccess.get_file_as_bytes(dir.path_join("height.bin")).to_float32_array()
+	# (nothing wholly above this can count: leaves and roofs took most of the time)
+	var too_high := -INF
+	for y in terrain:
+		too_high = maxf(too_high, y)
+	too_high += NEAR_GROUND + 0.001
 	var w := int(ceil(tnx * grid / CELL))
 	var h := int(ceil(tny * grid / CELL))
 	var ground := func(x: float, y: float) -> float:
@@ -125,6 +130,8 @@ func _map(name: String, path: String):
 			for k in verts.size():
 				world[k] = xf * verts[k]
 			for k in range(0, idx.size() - 2, 3):
+				if minf(world[idx[k]].y, minf(world[idx[k + 1]].y, world[idx[k + 2]].y)) > too_high:
+					continue
 				_triangle(world, idx[k], idx[k + 1], idx[k + 2], grass_top if is_grass or _photo != null else other_top, other_top, w, h, ground, not is_grass and _photo == null)
 
 	# Grass where it is on top; fences and walls (the colliders) are edges too.

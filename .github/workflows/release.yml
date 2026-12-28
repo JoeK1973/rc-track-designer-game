@@ -93,6 +93,10 @@ jobs:
         run: |
           "$RUNNER_TEMP/godot" --headless --path . --import || true
 
+      # Which tracks each release had: players only download what's changed since theirs.
+      - name: Get the release tags
+        run: git fetch -q --depth=1 --filter=blob:none origin 'refs/tags/v*:refs/tags/v*'
+
       - name: Build
         run: |
           if [ "$(python3 -c 'import json; print(json.load(open("version.json"))["exe"])')" != "1" ]; then

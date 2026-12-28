@@ -127,6 +127,8 @@ const FIELDS := [
 		"up": "Knocks lean it over more.", "down": "Stays flat when it touches a barrier."},
 	{"key": "grass_drag", "group": 5, "label": "Slowed by grass", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 100.0, "gt12": 100.0, "lmgt3": 100.0,
 		"up": "Grass slows it more.", "down": "Runs across grass more easily."},
+	{"key": "grass_pull", "group": 5, "label": "Pulled in by thick grass", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0,
+		"up": "With one side's wheels in thick grass (St Anne's Park), it's drawn in harder.", "down": "Easier to steer back out."},
 ]
 
 
@@ -176,6 +178,7 @@ class Feel:
 	var scrape := 1.0
 	var roll_hit := 1.0
 	var grass_drag := 1.0
+	var grass_pull := 1.0
 
 
 ## The standard cars' (shared: never change them).
@@ -318,6 +321,7 @@ static func make(values: Dictionary, car: String) -> Feel:
 			"scrape": f.scrape = v / 100.0
 			"roll_hit": f.roll_hit = v / 100.0
 			"grass_drag": f.grass_drag = v / 100.0
+			"grass_pull": f.grass_pull = v / 100.0
 	return f
 
 

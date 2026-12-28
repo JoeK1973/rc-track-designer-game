@@ -1,15 +1,20 @@
 ## Start-up scene: in an exported build, checks GitHub for a newer release,
-## downloads its game data (and the tracks, when they changed), loads the
-## newest data it has and then starts the game (main.tscn).
+## downloads its game data, loads the newest data it has and then starts the
+## game (main.tscn), which gets any new tracks (track_packs.gd).
+##
+## The one that runs is always the installed program's own, so a change here
+## reaches only fresh installs and whole-program updates: what's in a release
+## has to suit every boot.gd since 0.32.0.
 ##
 ## A release (made by .github/workflows/release.yml) has these files:
 ##   release.json   {"version", "exe", "game": {"file", "sha256", "size"},
-##                  "tracks": {"file", "sha256", "size", "id"},
+##                  "track_packs": {track: {"id", "name", "file", "sha256", "size"}},
 ##                  "program": {"file", "sha256", "size"}}
-## (the tracks' id is the git hash of tracks/: they're only downloaded again
-## when it changes)
-##   game.pck       everything but the tracks
-##   tracks.pck     the tracks
+##   game.pck          everything but the tracks
+##   track-<name>.pck  each track
+## (before 0.55.0: one tracks.pck, and "tracks" with its "id", the git hash of
+## tracks/. This still knows about that, and still has one in user://updates if
+## it downloaded one then)
 ##   the full zip   for a fresh install, or a whole new program
 ##   manifest.json  what versions before 0.9.1 read instead of release.json
 ## Downloads go to user://updates and are only used once their SHA-256
