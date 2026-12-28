@@ -1,8 +1,10 @@
 ## Shown before the game when a release needs a whole new program: downloads it
-## and restarts into it (program_update.gd). Otherwise straight on to the game.
+## and restarts into it (program_update.gd). Otherwise gets any tracks that are
+## new or changed (track_packs.gd), then goes on to the game.
 extends Control
 
 const ProgramUpdate = preload("res://scripts/program_update.gd")
+const TrackPacks = preload("res://scripts/track_packs.gd")
 const Version = preload("res://scripts/version.gd")
 
 var _label: Label
@@ -31,6 +33,14 @@ func _run() -> void:
 			print("Program update stopped: ", why)
 			_progress(why, -1.0)
 			await get_tree().create_timer(5.0).timeout
+	elif release is Dictionary:
+		_later.visible = true
+		var why: String = await TrackPacks.fetch(self, release, _progress)
+		_later.visible = false
+		if why != "" and why != "cancelled":
+			print("Tracks: ", why)
+			_progress(why, -1.0)
+			await get_tree().create_timer(3.0).timeout
 	get_tree().change_scene_to_file("res://main.tscn")
 
 
