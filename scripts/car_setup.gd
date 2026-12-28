@@ -374,6 +374,19 @@ static func for_class(value, cls: String) -> Dictionary:
 	return s
 
 
+## A setup as a race meeting's rules let it be raced (race_event.gd's limits):
+## the sheet itself isn't changed. The website's heldTo is the same.
+static func held_to(setup: Dictionary, cls: String, limits: Dictionary) -> Dictionary:
+	var least = limits.get("minFdr")
+	if (least is float or least is int) and not cls in PAN and float(setup.fdr) < float(least):
+		setup = setup.duplicate(true)
+		setup.fdr = float(least)
+	if cls == "classic" and limits.get("tyres") in ["foam", "rubber"] and setup.classic.tyreKind != limits.tyres:
+		setup = setup.duplicate(true)
+		setup.classic.tyreKind = limits.tyres
+	return setup
+
+
 ## Every class at the baseline.
 ## A class's car as it comes, worked out once (for a replay's sound).
 static var _baseline_parts := {}
