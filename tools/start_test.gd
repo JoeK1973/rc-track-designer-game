@@ -33,6 +33,7 @@ const STARTS := {
 	"coastal": [10, false, 0.0],
 	"stonehaven": [10, false, 4.45],
 	"stannes": [10, false, 0.0],
+	"stalbans": [10, false, 2.0],
 }
 
 var failed := 0
