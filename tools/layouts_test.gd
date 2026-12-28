@@ -75,7 +75,7 @@ func _run() -> void:
 func _built_in() -> void:
 	var every := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return t.has("layout"))
 	var club := every.filter(func(t) -> bool: return t.name == "Eastbourne: Club")
-	check("Eastbourne's Club is built in", every.size() == 6 and club.size() == 1 and club[0].layout.barriers.size() == 4 and club[0].official, every.size())
+	check("Eastbourne's Club is built in", every.size() == 3 and club.size() == 1 and club[0].layout.barriers.size() == 4 and club[0].official, every.size())
 	var short := LayoutEditor.find_lap(OutdoorTrack.open(str(club[0].outdoor)), "eastbourne", club[0].layout.barriers)
 	check("round the shorter way (%.1f m)" % short.length, not short.blocked and short.length > 120.0 and short.length < 137.0, short.length)
 	# A layout that closes off part of a track: only the painted places left on its lap are used.
@@ -91,14 +91,7 @@ func _built_in() -> void:
 	var whole := LayoutEditor.find_lap(b, "brookland", long[0].layout.barriers)
 	check("past the infield loop (%.1f m)" % whole.length, not whole.blocked and whole.length > 240.0 and whole.length < 285.0, whole.length)
 	check("with all ten painted places", b.with_layout(long[0].layout).meta.grid.size() == 10)
-	var north := every.filter(func(t) -> bool: return t.name.begins_with("Stonehaven: ") and t.has("layout"))
-	var s = OutdoorTrack.open(OutdoorLayout.path_of("stonehaven"))
-	check("Stonehaven's other three are built in", north.size() == 3 and north.all(func(t) -> bool: return t.official), north.size())
-	for t in north: # (the club's own lengths: 254, 177 and 201 m, down the middle of the lane)
-		var n := LayoutEditor.find_lap(s, "stonehaven", t.layout.barriers)
-		var club_says: float = {"Long straight with the loop": 254.0, "Short straight": 177.0, "Short straight with the loop": 201.0}[t.layout.name]
-		check("%s (%.1f m), with all ten places" % [t.name, n.length], not n.blocked and absf(n.length - club_says) < 25.0 and s.with_layout(t.layout).meta.grid.size() == 10, n.length)
-	var list := every.filter(func(t) -> bool: return not club.has(t) and not long.has(t) and not north.has(t))
+	var list := every.filter(func(t) -> bool: return not club.has(t) and not long.has(t))
 	check("Mendip's Standard is built in", list.size() == 1 and list[0].name == "Mendip Raceway: Standard" and list[0].layout.barriers.size() == 3 and list[0].official, list)
 	var t = OutdoorTrack.open(str(list[0].outdoor))
 	var lap := LayoutEditor.find_lap(t, "mendip", list[0].layout.barriers)
@@ -376,7 +369,7 @@ func _browser() -> void:
 		page._list.select(i)
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short straight": true, "Brookland: Long straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven: Long straight": true, "Stonehaven: Long straight with the loop": true, "Stonehaven: Short straight": true, "Stonehaven: Short straight with the loop": true}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short straight": true, "Brookland: Long straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame
