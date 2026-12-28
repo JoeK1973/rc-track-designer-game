@@ -1483,6 +1483,12 @@ func _on_menu_action(what: String, arg) -> void:
 			_watch_replay(menu.current_page())
 		"replay_file":
 			_open_replay(str(arg))
+		"shared_send":
+			_share_replay(arg)
+		"shared_watch":
+			_watch_shared(arg)
+		"shared_setup":
+			_save_shared_setup(arg)
 		"replay_control":
 			_on_replay_request(arg[0], arg[1])
 		"restart":
@@ -4872,6 +4878,58 @@ func _open_replay(id: String) -> void:
 	_start_replay(r, "replays")
 
 
+## Shares one of yours: {id, setup, names}.
+func _share_replay(what: Dictionary) -> void:
+	var page = menu.share_replay
+	page.sending()
+	var r := ReplayStore.open(what.id)
+	var error := "That replay can't be read"
+	if not r.is_empty():
+		if OutdoorRooms.id_of(r.track) != "":
+			OutdoorRooms.prepare()
+			while not OutdoorRooms.ready():
+				await get_tree().process_frame
+		error = await menu.replay_cloud.share(r, _room_track(r.track), client.username if client.username != "" else "A driver", what.setup, what.names)
+	page.sent(error)
+	if error == "":
+		menu.shared_replays.forget()
+
+
+## One from the shared list: fetched, checked, and {} if that didn't work (the page says why).
+func _fetch_shared(entry: Dictionary) -> Dictionary:
+	menu.shared_replays.fetching(entry.id)
+	var got: Dictionary = await menu.replay_cloud.open(entry)
+	menu.shared_replays.fetching("", got.error)
+	if got.note != "":
+		_toast(got.note)
+	return got.replay
+
+
+func _watch_shared(entry: Dictionary) -> void:
+	if online != null:
+		_toast("Leave the room to watch a replay")
+		return
+	var r := await _fetch_shared(entry)
+	# (gone somewhere else while it came)
+	if r.is_empty() or online != null or _replaying() or not menu_open or menu.current_page() != "shared_replays":
+		return
+	if r.track != current_track:
+		_build_world(r.track)
+	_start_replay(r, "shared_replays")
+
+
+func _save_shared_setup(entry: Dictionary) -> void:
+	var r := await _fetch_shared(entry)
+	if r.is_empty():
+		return
+	if not r.has("setup"):
+		menu.shared_replays.fetching("", "There's no setup with that one.")
+		return
+	var theirs := str(r.setup.name) if str(r.setup.name) != "" else "Setup"
+	var under: String = menu._pages.setup.add_saved(r.setup, "%s, %s" % [r.by, theirs], r.speedClass)
+	menu.shared_replays.fetching("", "Saved as \"%s\". Choose it with Load on the %s setup sheet." % [under, CarSetup.CLASSES[r.speedClass]])
+
+
 func _start_replay(r: Dictionary, back: String) -> void:
 	_clear_replay()
 	voice.quiet()
@@ -4943,6 +5001,10 @@ func _stop_replay() -> void:
 	if back == "replays":
 		_set_menu(true, "home")
 		menu.go_replays()
+	elif back == "shared_replays":
+		_set_menu(true, "home")
+		menu.go_replays()
+		menu.go(back)
 	else:
 		_set_menu(true, back)
 
@@ -4978,6 +5040,8 @@ func _on_replay_request(what: String, arg) -> void:
 			cam_initialised = false
 		"keep":
 			replay_kept = bool(arg)
+			if replay_kept and replay.has("by") and not ReplayStore.save(replay): # (somebody else's: it isn't with yours yet)
+				_toast("Couldn't save the replay")
 			ReplayStore.keep(replay.id, replay_kept)
 		"close":
 			_stop_replay()

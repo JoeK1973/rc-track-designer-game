@@ -483,6 +483,19 @@ func _save_current() -> void:
 	_push_cloud()
 
 
+## Puts somebody else's with yours, for its class: the name it's under. (One you have already isn't added again.)
+func add_saved(theirs: Dictionary, wanted: String, for_which: String) -> String:
+	var name_now := name_for(saved, wanted, for_which)
+	var entry := theirs.duplicate(true)
+	entry.name = name_now
+	saved = saved.filter(func(item) -> bool: return str(item.name) != name_now) + [entry]
+	saved.sort_custom(func(a, b) -> bool: return str(a.name).naturalnocasecmp_to(str(b.name)) < 0)
+	_store_saved()
+	_refresh_tools()
+	_push_cloud()
+	return name_now
+
+
 func _load_index(i: int) -> void:
 	if i < 0 or i >= saved.size():
 		return

@@ -193,7 +193,7 @@ func _pages() -> void:
 		main._set_menu(true, "options")
 		menu._options.show_tab(i)
 		await _look("options %d" % (i + 1), menu)
-	for page in ["signin", "pause", "session_results", "multi", "layouts", "public_layouts", "results", "leaderboard", "lap_times", "replays", "tester"]:
+	for page in ["signin", "pause", "session_results", "multi", "layouts", "public_layouts", "results", "leaderboard", "lap_times", "replays", "shared_replays", "share_replay", "tester"]:
 		await _page(page)
 	# Test mode, unlocked, for each car.
 	var t = menu.tester.tester
