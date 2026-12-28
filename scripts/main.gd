@@ -438,13 +438,17 @@ func _ready() -> void:
 		_take_screenshot(args["screenshot"], float(args.get("drive", "0")))
 
 
-## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase]
+## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase] [--traces]
 ## drives forward (with a little steer) for the given time, saves a frame and quits.
 func _take_screenshot(file: String, drive_seconds: float) -> void:
 	if drive_seconds > 0.0:
 		autopilot = true
 		await get_tree().create_timer(drive_seconds).timeout
 		autopilot = false
+	if _args().has("traces"): # (watched back, with the traces open)
+		_watch_replay("pause")
+		_show_traces(true)
+		await get_tree().create_timer(2.0).timeout
 	for i in 30:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
