@@ -121,6 +121,17 @@ func _save_account() -> void:
 		f.store_string(JSON.stringify({"uid": uid, "email": email, "username": username, "refreshToken": _refresh_token}))
 
 
+## For the game's own services: who you are, for an hour ("" if that can't be had).
+func token() -> String:
+	return await _token()
+
+
+## Does your account look after the site? (Asked for each time.)
+func is_admin() -> bool:
+	var profile = await _get_document("profiles/" + uid) if is_signed_in() else null
+	return profile is Dictionary and profile.get("role") == "admin"
+
+
 ## A fresh ID token (they last an hour), or "" if signed out / it failed.
 func _token() -> String:
 	if not is_signed_in():

@@ -17,6 +17,9 @@ const ResultsPage = preload("res://scripts/results_page.gd")
 const LeaderboardPage = preload("res://scripts/leaderboard_page.gd")
 const OptionsPage = preload("res://scripts/options_page.gd")
 const ReplaysPage = preload("res://scripts/replays_page.gd")
+const SharedReplaysPage = preload("res://scripts/shared_replays_page.gd")
+const ShareReplayPage = preload("res://scripts/share_replay_page.gd")
+const ReplayCloud = preload("res://scripts/replay_cloud.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
 const TesterPage = preload("res://scripts/tester_page.gd")
 const Welcome = preload("res://scripts/welcome.gd")
@@ -74,6 +77,9 @@ var _leaderboard: LeaderboardPage
 var _options: OptionsPage
 var _lap_times: LapTimesPage
 var _replays: ReplaysPage
+var replay_cloud: ReplayCloud
+var shared_replays: SharedReplaysPage
+var share_replay: ShareReplayPage
 var tester: TesterPage
 var tester_store # Tester, set by the main scene
 var _pause_tester: Button
@@ -208,12 +214,18 @@ func _ready() -> void:
 	_lap_times.request.connect(func(_what: String, _arg) -> void: back())
 	_add_page(stack, "lap_times", _lap_times)
 	_replays = ReplaysPage.new()
-	_replays.request.connect(func(what: String, arg) -> void:
-		if what == "back":
-			back()
-		else:
-			action.emit("replay_file", arg))
+	_replays.request.connect(_on_replays_request)
 	_add_page(stack, "replays", _replays)
+	replay_cloud = ReplayCloud.new()
+	add_child(replay_cloud)
+	shared_replays = SharedReplaysPage.new()
+	shared_replays.cloud = replay_cloud
+	shared_replays.request.connect(_on_shared_request)
+	_add_page(stack, "shared_replays", shared_replays)
+	share_replay = ShareReplayPage.new()
+	share_replay.cloud = replay_cloud
+	share_replay.request.connect(_on_shared_request)
+	_add_page(stack, "share_replay", share_replay)
 	tester = TesterPage.new()
 	tester.tester = tester_store
 	tester.request.connect(_on_tester_request)
@@ -340,6 +352,10 @@ func _show_page(page_name: String) -> void:
 		_layouts.refresh()
 	if page_name == "public_layouts":
 		_public_layouts.refresh()
+	if page_name == "shared_replays":
+		shared_replays.refresh()
+	if page_name == "share_replay":
+		share_replay.refresh()
 	if page_name == "wizard" or page_name == "test":
 		# Controller buttons pressed during setup mustn't click a focused button.
 		get_viewport().gui_release_focus()
@@ -546,6 +562,32 @@ func _on_layouts_request(what: String, arg) -> void:
 			_public_layouts.layouts_changed()
 
 
+func _on_replays_request(what: String, arg) -> void:
+	match what:
+		"back":
+			back()
+		"shared":
+			go("shared_replays")
+		"share":
+			share_replay.show_replay(str(arg))
+			go("share_replay")
+		_:
+			action.emit("replay_file", arg)
+
+
+func _on_shared_request(what: String, arg) -> void:
+	match what:
+		"back":
+			back()
+		"sign_in":
+			go("signin")
+		"shared":
+			back() # (Back from there goes to Replays, not to the one that's been shared)
+			go("shared_replays")
+		_: # ("send", "watch" or "setup")
+			action.emit("shared_" + what, arg)
+
+
 func _on_public_layouts_request(what: String, arg) -> void:
 	match what:
 		"back":
@@ -602,6 +644,9 @@ func refresh_account() -> void:
 	_layouts.clear_online()
 	_public_layouts.client = client
 	_public_layouts.clear_online()
+	replay_cloud.client = client
+	shared_replays.forget()
+	share_replay.refresh()
 	_single.clear_online()
 	_single.refresh()
 	_multi.client = client
@@ -717,6 +762,7 @@ func _on_single_request(what: String, arg) -> void:
 
 
 func go_replays() -> void:
+	_replays.can_share = replay_cloud.ready_to_use()
 	go("replays")
 	_replays.refresh()
 

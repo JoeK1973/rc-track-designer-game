@@ -1,0 +1,35 @@
+# Shared replays
+
+A Cloudflare Worker (`src/index.js`) that keeps the replays players share. The files are in R2, the list of
+them in D1. Players use their ordinary RC Track Designer account: the game sends its Firebase ID token, and
+the Worker checks Google signed it for this project. No passwords or secret keys are kept here.
+
+The game's side: `scripts/replay_cloud.gd` (asking), `scripts/shared_replay.gd` (what's sent, and checking what
+comes), `shared_replays_page.gd` and `share_replay_page.gd`. The Worker's address is in `data/replay_server.json`;
+while that's empty, sharing is hidden in the game.
+
+## Limits (`wrangler.jsonc`)
+
+R2 is free up to 10 GB and can't be told to stop there, so the Worker stops taking replays at 9 GB in all. Each player
+has 50 MB and 30 a day; one replay is 20 MB at most. The free Workers plan stops at 100,000 requests a day, which
+also keeps R2's own operations within what's free. Each count is changed in the same step as the list, by the database.
+
+An administrator (`role: "admin"` in their Firestore profile, as on the website) can delete anyone's.
+
+## Trying it
+
+    npm install
+    npm test            # its own checks, with pretend storage, keys and players
+    npm run pretend     # leaves the pretend one running for the game: see tools/sharing_test.gd
+
+Nothing leaves the computer in either.
+
+## Putting it live (with Joe's OK; R2 has to be turned on in his Cloudflare account)
+
+    npx wrangler login
+    npx wrangler r2 bucket create rc-shared-replays
+    npx wrangler d1 create rc-shared-replays         # its id goes in wrangler.jsonc
+    npx wrangler d1 migrations apply rc-shared-replays --remote
+    npx wrangler deploy                              # its address goes in data/replay_server.json
+
+Leave the bucket private: players only ever get at it through the Worker.

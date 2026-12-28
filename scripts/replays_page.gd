@@ -2,19 +2,25 @@
 ## in-app menu (the website: components/sim/Replays.tsx).
 extends VBoxContainer
 
-signal request(what: String, arg) # "back", "watch" (a replay's id)
+signal request(what: String, arg) # "back", "watch" or "share" (a replay's id), "shared" (other players')
 
 const ReplayStore = preload("res://scripts/replay_store.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
+var can_share := false # (there's somewhere to)
 var _list: VBoxContainer
+var _shared: Button
 var _sure := "" # the one about to be deleted
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 10)
-	UiStyle.header(self, "Replays", "player-play", func() -> void: request.emit("back", null))
+	var top := UiStyle.header(self, "Replays", "player-play", func() -> void: request.emit("back", null))
+	_shared = _button("Shared replays", func() -> void: request.emit("shared", null), top)
+	_shared.icon = UiStyle.icon("users")
+	top.move_child(_shared, top.get_child_count() - 2) # (Back is always at the end)
+	_shared.tooltip_text = "The ones other players have shared"
 	var hint := _label("Every session you drive, and every race you drive or watch in a room, is saved here by itself. The last %d stay, and any you keep stay until you delete them." % ReplayStore.RECENT, 17, UiStyle.DIM, self)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var scroll := ScrollContainer.new()
@@ -54,6 +60,7 @@ static func _when(at: float) -> String:
 
 ## On opening, and after a change.
 func refresh() -> void:
+	_shared.visible = can_share
 	for c in _list.get_children():
 		c.queue_free()
 	var entries := ReplayStore.list()
@@ -73,7 +80,9 @@ func refresh() -> void:
 		var title := _label("%s · %s" % [e.what, e.track if str(e.track) != "" else "Untitled track"], 21, Color.WHITE, names)
 		title.clip_text = true
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_label("%s · %s%s" % [_when(e.at), ReplayBar.clock(e.seconds), " · %d cars" % e.cars if e.cars > 1 else ""], 16, UiStyle.DIM, names)
+		_label("%s · %s%s" % [_when(e.at), ReplayBar.clock(e.seconds), " · %d cars" % e.cars if e.cars > 1 else ""] + (" · shared by %s" % e.by if str(e.get("by", "")) != "" else ""), 16, UiStyle.DIM, names)
+		if can_share and str(e.get("by", "")) == "":
+			_button("Share", func() -> void: request.emit("share", e.id), row)
 		var keep := _button("Kept" if e.kept else "Keep", func() -> void:
 			ReplayStore.keep(e.id, not e.kept)
 			refresh(), row)

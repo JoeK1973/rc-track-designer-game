@@ -1,0 +1,20 @@
+// The Worker that keeps players' shared replays (see README.md).
+{
+  "name": "rc-shared-replays",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "PROJECT": "rc-track-sim-2519",
+    "KEYS_URL": "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+    "PROFILES_URL": "https://firestore.googleapis.com/v1/projects/rc-track-sim-2519/databases/(default)/documents/profiles/",
+    // Bytes. R2 is free up to 10 GB, and can't be told to stop there: this is what does.
+    "MOST_IN_ALL": 9000000000,
+    "MOST_EACH": 50000000,
+    "MOST_ONE": 20000000,
+    "MOST_A_DAY": 30
+  },
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "rc-shared-replays" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "rc-shared-replays", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }]
+}
