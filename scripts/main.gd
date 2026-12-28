@@ -40,6 +40,11 @@ const DesignStore = preload("res://scripts/designer/design_store.gd")
 const LayoutEditor = preload("res://scripts/layout_editor.gd")
 const Ghost = preload("res://scripts/ghost.gd")
 const Ai = preload("res://scripts/ai_driver.gd")
+const OutdoorDriver = preload("res://scripts/outdoor_driver.gd")
+const DriverCharacter = preload("res://scripts/driver_character.gd")
+const RacingLanes = preload("res://scripts/racing_lanes.gd")
+const Racecraft = preload("res://scripts/racecraft.gd")
+const Traffic = preload("res://scripts/traffic.gd")
 const RacingLineView = preload("res://scripts/racing_line_view.gd")
 const CarpetWear = preload("res://scripts/carpet_wear.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
@@ -346,6 +351,9 @@ var ai_line_built = null # the built track it was traced on
 var carpet_material: ShaderMaterial
 var _wear_image: Image # made on the field thread, applied when it's joined
 var ai_tick := 0
+var ai_traffic = null # Traffic: where everyone in the race is, for the computer drivers
+var ai_cast: Array = [] # their characters (DriverCharacter), in grid order: new ones each race
+var _keep_cast := false # the race is being restarted: the same drivers again
 var race_laps := 0 # laps in a race against the computer
 var record_track := "" # a website track's id while its lap records count
 var record_best := INF # our record there (this speed class)
@@ -1493,7 +1501,9 @@ func _on_menu_action(what: String, arg) -> void:
 			_on_replay_request(arg[0], arg[1])
 		"restart":
 			if not session.is_empty():
+				_keep_cast = session_state != "done" # ("Drive again" after the results is a new race)
 				_start_session(session)
+				_keep_cast = false
 		"main_menu":
 			if online != null:
 				await _leave_room()
@@ -2176,15 +2186,14 @@ func _build_outdoor_world(track: Dictionary) -> void:
 func _build_outdoor_line(b) -> void:
 	var line := Ai.RacingLine.new()
 	var t0 := Time.get_ticks_msec()
-	# Worked out beforehand for the track and its club's other layouts; for a
-	# player's own layout, kept from last time (a long lap takes 15 s).
-	var file: String = outdoor.dir.path_join("racing_line.json")
+	# Worked out beforehand (tools/make_racing_lines.gd) for the track and its club's
+	# other layouts; for a player's own layout, kept from last time (it takes some seconds).
+	var file := OutdoorDriver.line_file(outdoor)
 	var kept := ""
 	if outdoor._layout != null:
-		file = outdoor.dir.path_join("racing_line_%s.json" % str(outdoor._layout.name).to_lower().validate_filename())
-		kept = "user://racing_line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
+		kept = "user://line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
 	if not line.load_ready(file, field, b) and not (kept != "" and line.load_ready(kept, field, b)):
-		line.build(field, b)
+		OutdoorDriver.build_line(line, field, b, outdoor.terrain)
 		if line.ok and kept != "":
 			line.save(kept, field, b)
 	if line.ok:
@@ -3223,7 +3232,8 @@ func _hud_state(current) -> Dictionary:
 				out.note = RaceEnd.note(race_done, _still_racing(), _race_left())
 			out.total = race_laps
 			out.places = _solo_cars().map(func(c) -> Dictionary:
-				return {"car": c.car, "name": c.name, "laps": c.laps, "finished": c.finished, "you": c.car == 1})
+				return {"car": c.car, "name": c.name, "laps": c.laps, "finished": c.finished, "you": c.car == 1,
+					"about": ai_cars[c.car - 2].who.words() if waiting and c.car > 1 else ""})
 	return out
 
 
@@ -3317,7 +3327,9 @@ func _line_for_class():
 	if CarPhysics.car_of(speed_class) != "tc5":
 		return ai_line
 	if _wide_line_for != ai_line:
-		_wide_line = ai_line.widened(field, 0.36, outdoor.terrain if outdoor != null else null)
+		_wide_line = Ai.RacingLine.new()
+		if outdoor == null or not _wide_line.load_ready(OutdoorDriver.line_file(outdoor, true), field, built):
+			_wide_line = ai_line.widened(field, 0.36, outdoor.terrain if outdoor != null else null)
 		_wide_line_for = ai_line
 	return _wide_line
 
@@ -3508,6 +3520,7 @@ func _update_session(dt: float) -> void:
 		if countdown <= -start_pause:
 			session_state = "running"
 			go_time = sim_time
+			_show_about(false)
 			end_time = go_time + session.minutes * 60.0 if session_mode == "timed" else INF
 			if session_mode == "race":
 				# From a grid past the line the race clock runs from GO, so
@@ -4201,21 +4214,33 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	race_laps = int(cfg.get("race_laps", 5))
 	var skill: Dictionary = Ai.SKILLS.get(str(cfg.get("skill", "medium")), Ai.SKILLS.medium)
 	var count := clampi(int(cfg.get("ai", 3)), 1, 5)
-	var start_index: int = ai_line.nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
+	var start_index: int = _line_for_class().nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
 	var spots := _start_spots(count + 1, false)
 	ai_grid_ahead = spots.ahead[count]
-	# A spread of abilities, weakest to best, in a random grid order.
-	var abilities: Array = []
-	for i in count:
-		abilities.append((float(i) + randf_range(0.0, 1.0)) / float(count))
-	abilities.shuffle()
+	var level := str(cfg.get("skill", "medium"))
+	if not _keep_cast or ai_cast.size() != count or ai_cast[0].level != level:
+		_cast_drivers(level, count)
+	var lanes := RacingLanes.new(_line_for_class(), field, outdoor.terrain if outdoor != null else null, CarPhysics.car_of(speed_class) == "tc5")
+	ai_traffic = Traffic.new(lanes, start_index)
+	var can = null # what the car can do, and the ground along the line (outdoors)
+	var ground = null
+	if outdoor != null:
+		can = OutdoorDriver.car_for(derived, speed_class)
+		ground = OutdoorDriver.Ground.new(_line_for_class().points, outdoor.terrain)
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
 		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.car_of(speed_class)).maxSpeedFactor * 0.92
-		var d := Ai.AiDriver.new(_line_for_class(), skill, abilities[i], top, CarSetup.CARS[CarPhysics.car_of(speed_class)])
+		var size: Dictionary = CarSetup.CARS[CarPhysics.car_of(speed_class)]
+		var d: Ai.AiDriver
+		if outdoor != null:
+			d = OutdoorDriver.new(_line_for_class(), skill, ai_cast[i].ability, can, ground, size)
+		else:
+			d = Ai.AiDriver.new(_line_for_class(), skill, ai_cast[i].ability, top, size)
 		d.name = AI_NAMES[i]
 		d.livery = AI_LIVERIES[i]
 		d.start_index = start_index
+		d.race(ai_cast[i], lanes)
+		d.craft = Racecraft.new(d, lanes, d.who, i + 1)
 		var pose: Dictionary = spots.poses[i]
 		d.grid_ahead = spots.ahead[i]
 		d.car = _new_car(pose.x, pose.y, pose.heading)
@@ -4238,6 +4263,16 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		visual.add_child(tag)
 		d.visual = visual
 		d.tag = tag
+		# What they're like, on the grid only.
+		var about := Label3D.new()
+		about.text = d.who.words()
+		about.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		about.font_size = 30
+		about.outline_size = 8
+		about.pixel_size = 0.0022
+		about.position = tag.position - Vector3(0, 0.095, 0)
+		visual.add_child(about)
+		d.about = about
 		ai_cars.append(d)
 	# The player starts at the back of the grid.
 	var mine: Dictionary = spots.poses[count]
@@ -4249,7 +4284,26 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	return true
 
 
+## New drivers for a race: a spread of speeds, slowest to quickest, in a random grid order,
+## each with their own strengths and weaknesses.
+func _cast_drivers(level: String, count: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	var speeds: Array = []
+	for i in count:
+		speeds.append((float(i) + rng.randf()) / float(count))
+	speeds.shuffle()
+	ai_cast = speeds.map(func(quickness: float): return DriverCharacter.make(level, quickness, rng))
+
+
+## Shows or hides what each computer driver is like (on the grid only).
+func _show_about(on: bool) -> void:
+	for d in ai_cars:
+		if is_instance_valid(d.about):
+			d.about.visible = on
+
+
 func _clear_ai() -> void:
+	ai_traffic = null
 	for d in ai_cars:
 		if is_instance_valid(d.visual):
 			d.visual.queue_free()
@@ -4274,6 +4328,14 @@ func _collide_cars() -> void:
 
 func _step_ai(dt: float) -> void:
 	ai_tick += 1
+	if ai_tick % 25 == 1 and ai_traffic != null:
+		var cars := [{"id": 0, "car": car, "laps": laps, "started": lap_start != null}]
+		for i in ai_cars.size():
+			cars.append({"id": i + 1, "car": ai_cars[i].car, "laps": ai_cars[i].laps, "started": ai_cars[i].lap_start != null})
+		ai_traffic.update(cars)
+		for d in ai_cars:
+			if d.craft != null:
+				d.craft.think(ai_traffic)
 	for d in ai_cars:
 		if ai_tick % 5 == 0:
 			d.ctl = d.control(dt * 5.0)
@@ -4299,7 +4361,7 @@ func _ai_laps(d) -> void:
 	# inside of Tibshelf's hairpin) has still been round; and a lap has to go
 	# round: going back over the line and on again isn't one. The same for one
 	# shoved wide of the line at the start (Stonehaven's grid is eight abreast).
-	var n: int = ai_line.points.size()
+	var n: int = d.line.points.size()
 	var part: float = float((maxi(d.index, 0) - d.start_index + n) % n) / n
 	if part > 0.3 and part < 0.7:
 		d.been_round = true
@@ -4329,8 +4391,9 @@ func _ai_laps(d) -> void:
 ## How far round a car is: laps, plus the way round this lap (the grid,
 ## before the first crossing, counts as just short of the line).
 func _progress(c, car_laps: int, started: bool, around := -1) -> float:
-	var n: int = ai_line.points.size()
-	var i: int = ai_line.nearest(Vector2(c.x, c.y), around)
+	var line = ai_cars[0].line # (the one their places on it are measured along)
+	var n: int = line.points.size()
+	var i: int = line.nearest(Vector2(c.x, c.y), around)
 	var frac := float((i - ai_cars[0].start_index + n) % n) / n
 	# Right by the line, which side it's on decides: the nearest point can be
 	# just over the line before the car is, or just short of it after. (Only at

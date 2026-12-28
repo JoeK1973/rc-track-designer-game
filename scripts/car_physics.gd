@@ -232,6 +232,7 @@ class State:
 	## Collision spheres in the body frame: x, y, z (down), radius.
 	var sph := PackedFloat64Array()
 	var steer := 0.0
+	var steer_most := MAX_STEER # as far as the front wheels go at this speed (the outdoor computer drivers read it)
 	var forwardSpeed := 0.0
 	var wheelSpin := 0.0
 	var impact := 0.0
@@ -797,6 +798,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	if front_now.peak <= 1e-6:
 		steer_limit = max_steer
 	var target_steer := clampf(steer_in, -1.0, 1.0) * steer_limit * float(cls.steer)
+	car.steer_most = steer_limit * float(cls.steer)
 	var servo_rate := feel.servo_rate # 10.5 rad/s: a 0.10 s/60° servo
 	car.steer += clampf(target_steer - car.steer, -servo_rate * dt, servo_rate * dt)
 	var delta := car.steer
