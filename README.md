@@ -60,6 +60,9 @@ Change the keys in **Options → Controls**.
 controller needs a quick one-off setup. Plug it in, open
 **Options → Controls**, choose **Set up** next to it and follow the steps.
 
+**Cutting the track:** a lap only counts if you drive all of it. Miss part out and the game says so at once:
+call the marshal and you're put back on the racing line where you left the track, with the clock still running.
+
 ## What you can do
 
 - **Single player**: open practice, timed practice, or a race against up to
