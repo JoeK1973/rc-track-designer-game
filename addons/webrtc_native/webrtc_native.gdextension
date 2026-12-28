@@ -1,6 +1,6 @@
 ; Official Godot WebRTC plugin (godotengine/webrtc-native 1.2.2-stable),
 ; trimmed to Windows (desktop) and Android arm64 (Quest standalone). The Mac
-; ones are put in by .github/workflows/mac-trial.yml.
+; ones are put in by .github/workflows/mac-build.yml.
 [configuration]
 
 entry_symbol = "webrtc_extension_init"

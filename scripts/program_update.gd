@@ -7,6 +7,8 @@
 ##   3. that copy waits for this one to close, puts its own files in its place
 ##      (finish, called by boot.gd) and starts it
 ## If anything goes wrong the old program is left as it was.
+## On a Mac the program is one folder (the .app), which can be moved while it's
+## running, so there this copy puts the new one in its place itself (_swap_app).
 extends RefCounted
 
 const Version = preload("res://scripts/version.gd")
@@ -36,15 +38,13 @@ static func update_url() -> String:
 	return RELEASES
 
 
-## The releases are Windows programs and data, so a Mac copy never takes one.
-static func possible() -> bool:
-	return OS.get_name() != "macOS"
+## What this kind of computer reads: a Mac has its own files in a release.
+static func manifest() -> String:
+	return "release-mac.json" if OS.get_name() == "macOS" else MANIFEST
 
 
 ## Not from the editor or source, with --no-update, or when it's off in Options.
 static func should_check() -> bool:
-	if not possible():
-		return false
 	if _args().has("--no-update") or not OS.has_feature("template"):
 		return false
 	var settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH)) if FileAccess.file_exists(SETTINGS_PATH) else null
@@ -64,8 +64,14 @@ static func needed(release) -> bool:
 		and int(release.get("exe", -1)) != int(Version.info().exe)
 
 
+## The folder the program is in; on a Mac, the one the .app is in.
 static func install_dir() -> String:
-	return OS.get_executable_path().get_base_dir()
+	return app_path().get_base_dir() if OS.get_name() == "macOS" else OS.get_executable_path().get_base_dir()
+
+
+## The Mac program: "…/RC Track Designer.app".
+static func app_path() -> String:
+	return OS.get_executable_path().get_base_dir().get_base_dir().get_base_dir()
 
 
 static func fetch_json(host: Node, url: String):
@@ -90,6 +96,9 @@ static func fetch(host: Node, release: Dictionary, progress: Callable) -> String
 	var info: Dictionary = release.program
 	var size := int(info.get("size", 0))
 	clean()
+	# A Mac runs a program that's still where it was downloaded from a hidden copy.
+	if OS.get_name() == "macOS" and (app_path().contains("/AppTranslocation/") or not _can_write(install_dir())):
+		return "To update, close the game, drag it into your Applications folder and start it from there."
 	if not _can_write(install_dir()):
 		return "The game can't change its own folder. Download the new zip from GitHub, or move the game out of Program Files."
 	DirAccess.make_dir_recursive_absolute(DIR)
@@ -126,6 +135,8 @@ static func fetch(host: Node, release: Dictionary, progress: Callable) -> String
 	if not done[1] or FileAccess.get_sha256(zip) != str(info.get("sha256", "")):
 		clean()
 		return "The update didn't download."
+	if OS.get_name() == "macOS":
+		return await _swap_app(host, zip, progress)
 	var staged: String = await _unpack(host, zip, progress)
 	DirAccess.remove_absolute(zip)
 	if staged == "":
@@ -135,6 +146,65 @@ static func fetch(host: Node, release: Dictionary, progress: Callable) -> String
 	await host.get_tree().process_frame
 	var pid := OS.create_process(staged, PackedStringArray(["--xr-mode", "off", "--", ARG + install_dir()]))
 	if pid <= 0:
+		clean()
+		return "The update couldn't start."
+	return ""
+
+
+## Runs one of the Mac's own tools without holding the screen up: whether it worked.
+static func _tool(host: Node, path: String, args: PackedStringArray) -> bool:
+	var pid := OS.create_process(path, args)
+	if pid <= 0:
+		return false
+	while OS.is_process_running(pid):
+		await host.get_tree().create_timer(0.1).timeout
+	return OS.get_process_exit_code(pid) == 0
+
+
+## (Mac) Unpacks the zip, checks the program in it is whole, puts it where this
+## one is and starts it. Returns "", or why it couldn't, with this one back in place.
+static func _swap_app(host: Node, zip: String, progress: Callable) -> String:
+	var dir := ProjectSettings.globalize_path(DIR)
+	var app := app_path()
+	progress.call("Unpacking…", -1.0)
+	# ditto keeps the links and permissions inside an .app, which ZIPReader doesn't.
+	var ok := await _tool(host, "/usr/bin/ditto", ["-x", "-k", ProjectSettings.globalize_path(zip), dir.path_join("new")])
+	DirAccess.remove_absolute(zip)
+	var found := ""
+	if ok:
+		for d in DirAccess.get_directories_at(dir.path_join("new")):
+			if d.ends_with(".app"):
+				found = dir.path_join("new").path_join(d)
+	if found == "" or not await _tool(host, "/usr/bin/codesign", ["--verify", "--deep", "--strict", found]):
+		clean()
+		return "The update couldn't be unpacked."
+	progress.call("Installing…", -1.0)
+	# Beside this one first: that's the slow part if it's on another disk.
+	var fresh := app + ".new"
+	var old := app + ".old"
+	await _tool(host, "/bin/rm", ["-rf", fresh, old])
+	if not await _tool(host, "/bin/mv", [found, fresh]):
+		await _tool(host, "/bin/rm", ["-rf", fresh])
+		clean()
+		return "There isn't room to install the update."
+	if DirAccess.rename_absolute(app, old) != OK:
+		await _tool(host, "/bin/rm", ["-rf", fresh])
+		clean()
+		return "The Mac wouldn't let the game replace itself. Download the new version from GitHub."
+	if DirAccess.rename_absolute(fresh, app) != OK:
+		DirAccess.rename_absolute(old, app)
+		await _tool(host, "/bin/rm", ["-rf", fresh])
+		clean()
+		return "The update couldn't replace the old files."
+	progress.call("Restarting…", -1.0)
+	var args := PackedStringArray(["-n", app])
+	if not OS.get_cmdline_user_args().is_empty():
+		args.append_array(["--args", "--"])
+		args.append_array(OS.get_cmdline_user_args())
+	if not await _tool(host, "/usr/bin/open", args):
+		DirAccess.rename_absolute(app, fresh)
+		DirAccess.rename_absolute(old, app)
+		await _tool(host, "/bin/rm", ["-rf", fresh])
 		clean()
 		return "The update couldn't start."
 	return ""
@@ -188,6 +258,9 @@ static func _can_write(dir: String) -> bool:
 ## Removes what's left of an update. The copy that finished one may still be
 ## closing, so some of it can stay until next time.
 static func clean() -> void:
+	if OS.get_name() == "macOS": # (an .app has links in it: leave those to the Mac's own rm)
+		OS.execute("/bin/rm", ["-rf", ProjectSettings.globalize_path(DIR), app_path() + ".old"])
+		return
 	_remove_tree(ProjectSettings.globalize_path(DIR))
 
 
