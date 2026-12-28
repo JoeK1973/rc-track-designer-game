@@ -181,7 +181,7 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 		var spot := Vector2(m.car.x, m.car.y)
 		var off: float = absf(CarPhysics.view_origin(m.car).y - m._ground_height(spot.x, spot.y))
 		check("on the ground on the grid (%.1f cm off)" % (off * 100.0), off < 0.03)
-	check("in their own places", Vector2(h.car.x, h.car.y).distance_to(Vector2(g.car.x, g.car.y)) > 0.5)
+	check("in their own places", Vector2(h.car.x, h.car.y).distance_to(Vector2(g.car.x, g.car.y)) > 0.4) # (Stonehaven's painted boxes are 43 cm apart)
 	var line = Ai.RacingLine.new()
 	h._join_field_thread()
 	line.build(h.field, h.built)
