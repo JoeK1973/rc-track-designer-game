@@ -13,6 +13,8 @@
 ##
 ## It's not in boot.gd because that never changes once the game's installed: the
 ## one that runs is always the installed program's own, not a downloaded one.
+## The same goes for the scripts it preloads, program_update.gd and version.gd:
+## Godot has them already, so nothing here can use anything added to those since 0.32.0.
 extends RefCounted
 
 const ProgramUpdate = preload("res://scripts/program_update.gd")
@@ -136,7 +138,7 @@ static func fetch(host: Node, release: Dictionary, progress: Callable) -> String
 		var what := "Downloading %s" % info.get("name", track)
 		if jobs.size() > 1:
 			what += " (track %d of %d)" % [i + 1, jobs.size()]
-		var ok: bool = await ProgramUpdate.download(host, ProgramUpdate.update_url() + str(info.get("file", "")), path + ".part",
+		var ok: bool = await _download(host, ProgramUpdate.update_url() + str(info.get("file", "")), path + ".part",
 			func(got: int) -> void: progress.call("%s  %d / %d MB" % [what, (before + got) >> 20, total >> 20], float(before + got) / maxf(1.0, total)))
 		if ProgramUpdate.cancelled:
 			DirAccess.remove_absolute(path + ".part")
@@ -154,3 +156,26 @@ static func fetch(host: Node, release: Dictionary, progress: Callable) -> String
 	if failed > 0:
 		return "%s didn't download. The game will try again next time." % ("1 track" if failed == 1 else "%d tracks" % failed)
 	return ""
+
+
+## Downloads a file, telling progress(bytes so far), until it's done or stopped.
+static func _download(host: Node, url: String, path: String, progress: Callable) -> bool:
+	var http := HTTPRequest.new()
+	http.use_threads = true
+	http.download_file = path
+	http.download_chunk_size = 1 << 20
+	host.add_child(http)
+	var done := [false, false]
+	http.request_completed.connect(func(r: int, code: int, _h, _b) -> void:
+		done[0] = true
+		done[1] = r == HTTPRequest.RESULT_SUCCESS and code == 200)
+	if http.request(url) != OK:
+		http.queue_free()
+		return false
+	while not done[0] and not ProgramUpdate.cancelled:
+		progress.call(http.get_downloaded_bytes())
+		await host.get_tree().process_frame
+	if ProgramUpdate.cancelled:
+		http.cancel_request()
+	http.queue_free()
+	return done[1] and not ProgramUpdate.cancelled

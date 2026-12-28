@@ -91,15 +91,32 @@ static func fetch(host: Node, release: Dictionary, progress: Callable) -> String
 		return "There isn't enough room on the disk to update."
 	var zip := DIR + "/update.zip"
 	var what := "Downloading version %s" % release.version
-	var arrived: bool = await download(host, update_url() + str(info.get("file", "")), zip, func(got: int) -> void:
-		progress.call("%s  %d / %d MB" % [what, got >> 20, size >> 20], float(got) / maxf(1.0, size)))
+	var http := HTTPRequest.new()
+	http.use_threads = true
+	http.download_file = zip
+	http.download_chunk_size = 1 << 20
+	host.add_child(http)
+	var done := [false, false]
+	http.request_completed.connect(func(r: int, code: int, _h, _b) -> void:
+		done[0] = true
+		done[1] = r == HTTPRequest.RESULT_SUCCESS and code == 200)
+	if http.request(update_url() + str(info.get("file", ""))) != OK:
+		http.queue_free()
+		return "The update didn't download."
+	while not done[0] and not cancelled:
+		var got := http.get_downloaded_bytes()
+		progress.call("%s  %d / %d MB" % [what, got >> 20, size >> 20], float(got) / maxf(1.0, size))
+		await host.get_tree().process_frame
+	if cancelled:
+		http.cancel_request()
+	http.queue_free()
 	if cancelled:
 		clean()
 		return "cancelled"
 	progress.call("Checking the download…", -1.0)
 	await host.get_tree().process_frame
 	await host.get_tree().process_frame
-	if not arrived or FileAccess.get_sha256(zip) != str(info.get("sha256", "")):
+	if not done[1] or FileAccess.get_sha256(zip) != str(info.get("sha256", "")):
 		clean()
 		return "The update didn't download."
 	var staged: String = await _unpack(host, zip, progress)
@@ -114,29 +131,6 @@ static func fetch(host: Node, release: Dictionary, progress: Callable) -> String
 		clean()
 		return "The update couldn't start."
 	return ""
-
-
-## Downloads a file, telling progress(bytes so far), until it's done or `cancelled`.
-static func download(host: Node, url: String, path: String, progress: Callable) -> bool:
-	var http := HTTPRequest.new()
-	http.use_threads = true
-	http.download_file = path
-	http.download_chunk_size = 1 << 20
-	host.add_child(http)
-	var done := [false, false]
-	http.request_completed.connect(func(r: int, code: int, _h, _b) -> void:
-		done[0] = true
-		done[1] = r == HTTPRequest.RESULT_SUCCESS and code == 200)
-	if http.request(url) != OK:
-		http.queue_free()
-		return false
-	while not done[0] and not cancelled:
-		progress.call(http.get_downloaded_bytes())
-		await host.get_tree().process_frame
-	if cancelled:
-		http.cancel_request()
-	http.queue_free()
-	return done[1] and not cancelled
 
 
 ## Unpacks into DIR/new; returns the new program's path, or "".
