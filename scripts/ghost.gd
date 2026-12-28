@@ -115,10 +115,15 @@ func make_visual(parent: Node) -> CarVisual:
 	visual = CarVisual.new()
 	visual.livery = "silver"
 	parent.add_child(visual)
-	_see_through(visual)
-	visual.child_entered_tree.connect(func(_n: Node) -> void: _see_through.call_deferred(visual))
+	see_through(visual)
 	visual.visible = false
 	return visual
+
+
+## A car drawn see-through, with whatever's added to it later.
+static func see_through(shown: CarVisual) -> void:
+	_see_through(shown)
+	shown.child_entered_tree.connect(func(_n: Node) -> void: _see_through.call_deferred(shown))
 
 
 static func _see_through(node: Node) -> void:

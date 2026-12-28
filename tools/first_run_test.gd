@@ -125,7 +125,7 @@ func _tutorial(main) -> void:
 			fits = false
 			print("      too big: ", file, " ", t._words.get_content_height(), " in ", t._words.size.y, ", menu ", menu.size)
 		t._next.pressed.emit()
-	_check(good and steps == 21, "all %d steps have a picture, and their keys filled in" % steps)
+	_check(good and steps == 22, "all %d steps have a picture, and their keys filled in" % steps)
 	_check(fits, "and fit the page")
 	_check(main.settings.tutorial_seen.size() == TutorialPage.SECTIONS.size() and t._list.visible and t._start.disabled, "then it's back at the list, every section seen")
 	t._switches[2].button_pressed = true
