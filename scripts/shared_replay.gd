@@ -247,3 +247,14 @@ static func setup_of(got: Dictionary, cls: String) -> Dictionary:
 				to[field.key] = clampf(float(v), float(field.min), float(field.max))
 	out.name = _words(got.get("name"), 40)
 	return CarSetup.for_class(out, cls)
+
+
+## A setup from the shared list, tidied: {} if it isn't one.
+static func setup_entry(got) -> Dictionary:
+	if not (got is Dictionary and got.get("id") is String and (got.get("created") is float or got.get("created") is int)):
+		return {}
+	var e := {"id": got.id, "created": got.created, "mine": bool(got.get("mine", false)), "class": str(got.get("class", "")), "track": _words(got.get("track"), 40),
+		"owner": _words(got.get("owner"), 24), "name": _words(got.get("name"), 60), "title": _words(got.get("title"), 90), "note": _words(got.get("note"), 120), "setup": {}}
+	if CarSetup.CLASSES.has(e["class"]) and got.get("setup") is Dictionary:
+		e.setup = setup_of(got.setup, e["class"])
+	return e

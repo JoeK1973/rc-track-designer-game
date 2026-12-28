@@ -173,6 +173,16 @@ func _format() -> void:
 		and not o.has("fine") and not o.has("line") and o.what == "" and o.id == "shared-x" and not o.has("more"), [odd.error, o.get("cars")])
 	check("a setup within what the sheet allows", o.setup.punch <= 100 and o.setup.front is Dictionary and o.setup.motor is String and not o.setup.has("extra"), o.setup)
 	CarSetup.derive(o.setup)
+	var one := {"id": "a", "created": 5.0, "owner": "Bad\n", "name": "N" + "x".repeat(99), "class": "f1", "track": "", "title": 5, "setup": {"pan": {"frontRide": 1e9}, "extra": 1}}
+	var e := SharedReplay.setup_entry(one)
+	check("a shared setup, tidied", e.owner == "Bad" and e.name.length() == 60 and e.title == "" and e.note == "" and e.setup.pan.frontRide <= 6.5 and not e.setup.has("extra") and e.setup.car == "f1", e)
+	one["class"] = "rocket"
+	check("one of a class there isn't has nothing to use", SharedReplay.setup_entry(one).setup.is_empty() and SharedReplay.setup_entry(5).is_empty() and SharedReplay.setup_entry({"id": 4}).is_empty())
+	var same := []
+	for cls: String in CarSetup.CLASSES:
+		var b := CarSetup.baseline(cls)
+		same.append_array(_apart(SharedReplay.setup_of(JSON.parse_string(JSON.stringify(SharedReplay.setup_of(b, cls))), cls), b))
+	check("every class's setup comes back the same", same.is_empty(), same)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_buffer("GCPF".to_ascii_buffer())
 	for v in [2, 4096, 0xFFFFFFF0, 0, 0]:
@@ -239,6 +249,9 @@ func _game(store: Dictionary) -> void:
 		main.client.username = name # (what the game calls you)
 		menu.shared_replays.forget()
 		menu.share_replay.refresh()
+		menu.shared_setups.forget()
+		menu.share_setup.refresh()
+	await _setups(be)
 	be.call("", "")
 	var tracks := TrackLoader.outdoor_tracks()
 	var mendip: Dictionary = tracks.filter(func(t) -> bool: return str(t.name).contains("Standard"))[0]
@@ -297,13 +310,21 @@ func _game(store: Dictionary) -> void:
 	check("with its traces", main._tracing())
 	await _shot("6-traces")
 	main._on_replay_request("traces", null)
-	main._on_replay_request("keep", true)
+	main.replay_bar._keep.button_pressed = true # (as a click does)
+	main.replay_bar._keep.pressed.emit()
+	check("saved, and it says where", main.toast_label.text.contains("Saved in Replays") and main.replay_bar._keep != null, main.toast_label.text)
+	await _shot("12-saved")
 	main._on_replay_request("close", null)
 	check("back to the list", menu.current_page() == "shared_replays", menu.current_page())
 	menu.back()
 	menu._replays.refresh()
 	var kept := ReplayStore.list().filter(func(e) -> bool: return e.kept)
 	check("kept with his, and whose it is", kept.size() == 1 and kept[0].by == "Ann" and not ReplayStore.open(kept[0].id).is_empty(), kept)
+	_press("Saved", menu._replays)
+	check("let go again, and it says so", menu._replays._hint.text.begins_with("Not saved"), menu._replays._hint.text)
+	await process_frame
+	_press("Save", menu._replays)
+	check("saved from the list, and it says where", menu._replays._hint.text.begins_with("Saved here"), menu._replays._hint.text)
 	await _shot("7-kept")
 	menu.go("shared_replays")
 	page.request.emit("setup", outdoor)
@@ -368,6 +389,93 @@ func _game(store: Dictionary) -> void:
 	menu._pages.setup.saved = menu._pages.setup.saved.filter(func(s) -> bool: return not str(s.name).begins_with("Ann,"))
 	menu._pages.setup._store_saved()
 	ended = true
+
+
+## Sharing a setup from the pause menu and the sheet, and using somebody else's.
+func _setups(be: Callable) -> void:
+	var menu = main.menu
+	var sheet = menu._pages.setup
+	var page = menu.shared_setups
+	var share = menu.share_setup
+	var listed := func() -> bool: return page._found != null and not page._loading
+	be.call("ann", "Ann")
+	var mendip: Dictionary = TrackLoader.outdoor_tracks().filter(func(t) -> bool: return str(t.name).contains("Standard"))[0]
+	main._start_session({"track": mendip, "mode": "open", "minutes": 5, "speed_class": "club"}, false)
+	main._set_menu(true, "pause")
+	var mine := CarSetup.baseline("club")
+	mine.name = "Mendip dry"
+	mine.punch = 9
+	mine.front.camber = -2.5
+	main._on_menu_action("setup", mine)
+	menu.refresh(main._menu_state())
+	await _shot("s1-pause")
+	_press("Share setup…", menu._pages.pause)
+	check("setups: its page, with its name and the track", menu.current_page() == "share_setup" and share._name.text == "Mendip dry" and share._track.get_selected_metadata()[0] == "mendip" and share._about.text.contains("2 settings"), [share._name.text, share._about.text])
+	share._note.text = "For a dry day, medium grip"
+	_press("Share it", share)
+	await _until("setups: it's shared", func() -> bool: return share._status.text == "It's shared.")
+	print("      ", share._status.text)
+	await _shot("s2-shared")
+	menu.back()
+	check("setups: Back is the pause menu", menu.current_page() == "pause")
+	_press("Setup sheet…", menu._pages.pause)
+	await _shot("s3-sheet")
+	_press("Share…", sheet)
+	share._name.text = "From the sheet"
+	_press("Share it", share)
+	await _until("setups: and one from the sheet", func() -> bool: return share._status.text == "It's shared.")
+	_press("See shared setups", share)
+	await _until("setups: the list", listed)
+	check("setups: both hers", page._found.size() == 2 and page._found.all(func(e) -> bool: return e.mine and e["class"] == "club"), page._found)
+	menu.back()
+	check("setups: Back is the sheet", menu.current_page() == "setup")
+
+	# Somebody else uses one.
+	be.call("bob", "Bob")
+	sheet.saved = []
+	var his := CarSetup.baseline("club")
+	his.name = "His"
+	his.punch = 4
+	main._on_menu_action("setup", his)
+	menu.refresh(main._menu_state())
+	_press("Shared setups…", sheet)
+	await _until("setups: his list", listed)
+	check("setups: hers, and not his to delete", page._found.size() == 2 and page._found.all(func(e) -> bool: return not e.mine and e.owner == "Ann"), page._found)
+	await _shot("s4-list")
+	_press("Save", page)
+	check("setups: kept, and his car's as it was", sheet.saved.size() == 1 and sheet.saved[0].name.begins_with("Ann, ") and main.setup.punch == 4 and page._status.text.begins_with("Saved as"), page._status.text)
+	_press("Use it", page)
+	check("setups: it asks before losing his changes", main.setup.punch == 4 and page._status.text.contains("haven't saved"), page._status.text)
+	await _shot("s5-asks")
+	_press("Lose my changes?", page)
+	check("setups: then it's on his car, and on the sheet", main.setup.punch == 9 and main.setup.front.camber == -2.5 and menu.current_page() == "setup" and sheet._name.text.begins_with("Ann, "), [main.setup.punch, menu.current_page()])
+	await _shot("s6-used")
+	check("setups: kept already, so nothing to lose", sheet.unsaved("club") == (sheet._name.text != "Ann, From the sheet") or not sheet.unsaved("club"))
+	page._classes.select(0)
+	menu.back()
+	_press("Shared setups…", menu._pages.pause)
+	await _until("setups: from the pause menu", listed)
+	page.forget()
+	page._classes.select(3)
+	page._classes.item_selected.emit(3)
+	await _until("setups: another class's", func() -> bool: return listed.call() and page._found.is_empty())
+	be.call("", "")
+	await _shot("s7-signed-out")
+	check("setups: signed out, it says so", page._status.text.begins_with("Sign in") and page._sign_in.visible)
+	be.call("ann", "Ann")
+	page._classes.select(0)
+	page.forget()
+	await _until("setups: hers again", func() -> bool: return listed.call() and page._found.size() == 2)
+	for left in [1, 0]:
+		_press("Delete", page)
+		_press("Really delete?", page)
+		await _until("setups: deleted", func() -> bool: return listed.call() and page._found.size() == left)
+	sheet.saved = []
+	sheet._store_saved()
+	for c in ["club"]:
+		main._on_menu_action("setup", CarSetup.baseline(c))
+	main._on_menu_action("main_menu", null)
+	await _shot("s8-main-menu")
 
 
 func _run() -> void:

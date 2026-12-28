@@ -11,7 +11,7 @@ const about = (replay, more = {}) => ({ replay, driven: 1798459743905, what: "Ra
   setup: true, test: false, version: "0.58.0", ...more });
 
 // Small limits, so they can all be reached.
-const s = await start(8791, { MOST_ONE: 5000, MOST_EACH: 10000, MOST_IN_ALL: 18000, MOST_A_DAY: 8 });
+const s = await start(8791, { MOST_ONE: 5000, MOST_EACH: 10000, MOST_IN_ALL: 18000, MOST_A_DAY: 8, SETUPS_EACH: 3, SETUPS_IN_ALL: 5, SETUPS_A_DAY: 7 });
 async function ask(who, method, path, { body, d, auth, headers = {} } = {}) {
   const r = await fetch(s.url + path, { method, body, headers: { Authorization: `Bearer ${auth ?? token(who)}`,
     ...(d ? { "X-Replay": Buffer.from(typeof d === "string" ? d : JSON.stringify(d)).toString("base64") } : {}), ...headers } });
@@ -124,6 +124,46 @@ try {
   check("65 over three pages, none twice", seen.length === 65 && new Set(seen).size === 65 && pages === 2, [seen.length, pages]);
   const sums = s.sql("SELECT (SELECT sum(bytes) FROM replays) AS a, (SELECT bytes FROM used WHERE who = '*') AS b")[0];
   check("the count matches what's there", sums.a === sums.b, sums);
+
+  // Setup sheets.
+  const send = (who, name, more = {}) => ask(who, "POST", "/setups", { body: JSON.stringify({ name, class: "club", track: "cotswold", title: "Cotswold MCC", note: "For a\nhot day", setup: { punch: 7, front: { camber: 1.5 } }, version: "1", ...more }) });
+  const sheets = async (who, q = "") => (await ask(who, "GET", `/setups${q}`)).data.setups;
+  check("setups: refused without signing in", (await ask("", "GET", "/setups", { auth: "" })).code === 401);
+  check("setups: shared", (await send("ann", "Fast \u202eone")).code === 200);
+  let got = await sheets("bob");
+  check("setups: others see it whole", got.length === 1 && got[0].owner === "Ann" && got[0].name === "Fast one" && got[0].note === "For ahot day" && got[0].setup.front.camber === 1.5 && got[0].mine === 0 && !("uid" in got[0]), got);
+  await send("ann", "Fast one", { setup: { punch: 9 } });
+  got = await sheets("ann");
+  check("setups: the same name again replaces it", got.length === 1 && got[0].setup.punch === 9 && got[0].mine === 1, got);
+  await send("ann", "Fast one", { class: "f1", track: "" });
+  check("setups: another class's is another", (await sheets("ann")).length === 2 && (await sheets("bob", "?class=f1")).length === 1 && (await sheets("bob", "?track=cotswold")).length === 1 && (await sheets("bob", "?mine=1")).length === 0);
+  for (const [what, more] of [["no name", { name: " " }], ["a bad class", { class: "A b" }], ["a bad track", { track: "../x" }], ["no sheet", { setup: [1] }], ["one that's huge", { setup: { a: "x".repeat(9000) } }], ["one that's enormous", { setup: { a: "x".repeat(20000) } }]])
+    check(`setups: refused: ${what}`, (await send("bob", "B", more)).code === 400);
+  check("setups: refused: rubbish", (await ask("bob", "POST", "/setups", { body: "{" })).code === 400);
+  await send("ann", "Three");
+  r = await send("ann", "Four");
+  check("setups: three each", r.code === 507 && /Delete one/.test(r.data.error), r);
+  check("setups: but one of the three can be replaced", (await send("ann", "Three")).code === 200);
+  await send("ann", "Three");
+  r = await send("ann", "Three");
+  check("setups: seven times a day", r.code === 429, r);
+  await send("bob", "B1");
+  await send("bob", "B2");
+  r = await send("cat", "C1");
+  check("setups: five in all", r.code === 507 && /full for now/.test(r.data.error), r);
+  const hers = (await sheets("ann", "?class=f1"))[0].id;
+  check("setups: not somebody else's to delete", (await ask("bob", "DELETE", `/setups/${hers}`)).code === 403);
+  check("setups: deleted by her, and by an administrator", (await ask("ann", "DELETE", `/setups/${hers}`)).code === 200 && (await ask("boss", "DELETE", `/setups/${(await sheets("bob", "?mine=1"))[0].id}`)).code === 200 && (await ask("ann", "DELETE", `/setups/${hers}`)).code === 404);
+  check("setups: and there's room again", (await send("cat", "C1")).code === 200 && (await sheets("cat")).length === 4);
+  s.sql(`INSERT INTO setups VALUES ${Array.from({ length: 65 }, (_, i) => `('${uuid(i)}','zed','Z',${1000 + (i >> 2)},'n${i}','mtc','','','','{}','1')`).join()}`);
+  const all = [];
+  let from = "";
+  do {
+    r = await ask("bob", "GET", `/setups?class=mtc&after=${from}`);
+    all.push(...r.data.setups.map((x) => x.id));
+    from = r.data.next;
+  } while (from && all.length < 200);
+  check("setups: 65 in pages, none twice", all.length === 65 && new Set(all).size === 65, all.length);
 } catch (e) {
   check("no errors", false, e.stack);
   console.log(s.log().slice(-3000));

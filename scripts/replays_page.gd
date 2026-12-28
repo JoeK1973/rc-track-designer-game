@@ -1,4 +1,4 @@
-## The replays saved on this computer, to watch, keep or delete. A page of the
+## The replays saved on this computer, to watch, save for good or delete. A page of the
 ## in-app menu (the website: components/sim/Replays.tsx).
 extends VBoxContainer
 
@@ -8,9 +8,13 @@ const ReplayStore = preload("res://scripts/replay_store.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
+const HINT := "Your last %d sessions and races, driven or watched in a room, are here by themselves. Save one and it stays until you delete it." % ReplayStore.RECENT
+
 var can_share := false # (there's somewhere to)
 var _list: VBoxContainer
 var _shared: Button
+var _hint: Label
+var _says := 0 # which message is showing
 var _sure := "" # the one about to be deleted
 
 
@@ -21,8 +25,9 @@ func _ready() -> void:
 	_shared.icon = UiStyle.icon("users")
 	top.move_child(_shared, top.get_child_count() - 2) # (Back is always at the end)
 	_shared.tooltip_text = "The ones other players have shared"
-	var hint := _label("Every session you drive, and every race you drive or watch in a room, is saved here by itself. The last %d stay, and any you keep stay until you delete them." % ReplayStore.RECENT, 17, UiStyle.DIM, self)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint = _label(HINT, 17, UiStyle.DIM, self)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size.y = 50 # (two lines, so that the list doesn't move when it says something else)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -58,6 +63,18 @@ static func _when(at: float) -> String:
 	return "%d %s %d, %02d:%02d" % [d.day, months[d.month - 1], d.year, d.hour, d.minute]
 
 
+## For a few seconds, in place of the hint.
+func _say(what: String) -> void:
+	_says += 1
+	var mine := _says
+	_hint.text = what
+	_hint.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
+	await get_tree().create_timer(4.0).timeout
+	if mine == _says:
+		_hint.text = HINT
+		_hint.add_theme_color_override("font_color", UiStyle.DIM)
+
+
 ## On opening, and after a change.
 func refresh() -> void:
 	_shared.visible = can_share
@@ -83,9 +100,10 @@ func refresh() -> void:
 		_label("%s · %s%s" % [_when(e.at), ReplayBar.clock(e.seconds), " · %d cars" % e.cars if e.cars > 1 else ""] + (" · shared by %s" % e.by if str(e.get("by", "")) != "" else ""), 16, UiStyle.DIM, names)
 		if can_share and str(e.get("by", "")) == "":
 			_button("Share", func() -> void: request.emit("share", e.id), row)
-		var keep := _button("Kept" if e.kept else "Keep", func() -> void:
+		var keep := _button("Saved" if e.kept else "Save", func() -> void:
 			ReplayStore.keep(e.id, not e.kept)
-			refresh(), row)
+			refresh()
+			_say("Not saved now: it goes once there are %d newer ones." % ReplayStore.RECENT if e.kept else "Saved here in Replays. It stays until you delete it."), row)
 		keep.toggle_mode = true
 		keep.set_pressed_no_signal(e.kept)
 		_button("Really delete?" if _sure == e.id else "Delete", func() -> void:

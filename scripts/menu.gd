@@ -19,6 +19,8 @@ const OptionsPage = preload("res://scripts/options_page.gd")
 const ReplaysPage = preload("res://scripts/replays_page.gd")
 const SharedReplaysPage = preload("res://scripts/shared_replays_page.gd")
 const ShareReplayPage = preload("res://scripts/share_replay_page.gd")
+const SharedSetupsPage = preload("res://scripts/shared_setups_page.gd")
+const ShareSetupPage = preload("res://scripts/share_setup_page.gd")
 const ReplayCloud = preload("res://scripts/replay_cloud.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
 const TesterPage = preload("res://scripts/tester_page.gd")
@@ -80,6 +82,9 @@ var _replays: ReplaysPage
 var replay_cloud: ReplayCloud
 var shared_replays: SharedReplaysPage
 var share_replay: ShareReplayPage
+var shared_setups: SharedSetupsPage
+var share_setup: ShareSetupPage
+var _pause_sharing := [] # the pause menu's buttons for setups
 var tester: TesterPage
 var tester_store # Tester, set by the main scene
 var _pause_tester: Button
@@ -186,6 +191,8 @@ func _ready() -> void:
 	var sheet := SetupSheet.new()
 	sheet.changed.connect(func(s: Dictionary) -> void: action.emit("setup", s))
 	sheet.done.connect(back)
+	sheet.share.connect(func() -> void: _go_share_setup(sheet.cls))
+	sheet.others.connect(func() -> void: _go_shared_setups(sheet.cls))
 	_add_page(stack, "setup", sheet)
 	_single = SinglePlayerPage.new()
 	_single.request.connect(_on_single_request)
@@ -226,6 +233,14 @@ func _ready() -> void:
 	share_replay.cloud = replay_cloud
 	share_replay.request.connect(_on_shared_request)
 	_add_page(stack, "share_replay", share_replay)
+	share_setup = ShareSetupPage.new()
+	shared_setups = SharedSetupsPage.new()
+	for page in [share_setup, shared_setups]:
+		page.cloud = replay_cloud
+		page.sheet = sheet
+		page.request.connect(_on_setups_request)
+	_add_page(stack, "share_setup", share_setup)
+	_add_page(stack, "shared_setups", shared_setups)
 	tester = TesterPage.new()
 	tester.tester = tester_store
 	tester.request.connect(_on_tester_request)
@@ -356,6 +371,10 @@ func _show_page(page_name: String) -> void:
 		shared_replays.refresh()
 	if page_name == "share_replay":
 		share_replay.refresh()
+	if page_name == "shared_setups":
+		shared_setups.refresh()
+	if page_name == "share_setup":
+		share_setup.refresh()
 	if page_name == "wizard" or page_name == "test":
 		# Controller buttons pressed during setup mustn't click a focused button.
 		get_viewport().gui_release_focus()
@@ -398,6 +417,32 @@ func _go_single() -> void:
 func _go_setup(cls: String) -> void:
 	_pages.setup.show_class(cls)
 	go("setup")
+
+
+func _go_share_setup(cls: String) -> void:
+	share_setup.show_setup(cls, state.get("here", {}))
+	go("share_setup")
+
+
+func _go_shared_setups(cls: String) -> void:
+	shared_setups.show_class(cls)
+	go("shared_setups")
+
+
+func _on_setups_request(what: String, arg) -> void:
+	match what:
+		"back":
+			back()
+		"sign_in":
+			go("signin")
+		"shared":
+			var cls := share_setup._cls
+			back() # (Back from there goes to where Share was pressed)
+			_go_shared_setups(cls)
+		"used":
+			back()
+			if current_page() != "setup":
+				_go_setup(str(arg))
 
 
 func back() -> void:
@@ -647,6 +692,8 @@ func refresh_account() -> void:
 	replay_cloud.client = client
 	shared_replays.forget()
 	share_replay.refresh()
+	shared_setups.forget()
+	share_setup.refresh()
 	_single.clear_online()
 	_single.refresh()
 	_multi.client = client
@@ -878,9 +925,13 @@ func _build_pause(p: VBoxContainer) -> void:
 	_recentre_button = _button("Recentre view", func() -> void: action.emit("recentre", null), r)
 	_section(p, "Camera")
 	_camera_buttons = _row(p)
-	_spacer(p)
+	_section(p, "Car setup")
 	r = _row(p)
 	_button("Setup sheet…", func() -> void: _go_setup(str(state.get("speed_class", "club"))), r)
+	_pause_sharing = [_button("Share setup…", func() -> void: _go_share_setup(str(state.get("speed_class", "club"))), r),
+		_button("Shared setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
+	_spacer(p)
+	r = _row(p)
 	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
@@ -1003,6 +1054,9 @@ func refresh(s: Dictionary) -> void:
 	_tutorial.refresh(s)
 	if s.has("setups"):
 		_pages.setup.set_setups(s.setups)
+	_pages.setup.can_share(replay_cloud.ready_to_use())
+	for b: Button in _pause_sharing:
+		b.visible = replay_cloud.ready_to_use()
 	_single.local_tracks = s.tracks
 	_single.designs = s.get("designs", [])
 	_lap_times.log_ = s.lap_log
