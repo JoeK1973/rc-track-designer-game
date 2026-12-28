@@ -4170,7 +4170,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	race_laps = int(cfg.get("race_laps", 5))
 	var skill: Dictionary = Ai.SKILLS.get(str(cfg.get("skill", "medium")), Ai.SKILLS.medium)
 	var count := clampi(int(cfg.get("ai", 3)), 1, 5)
-	var start_index: int = ai_line.nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
+	var start_index: int = _line_for_class().nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
 	var spots := _start_spots(count + 1, false)
 	ai_grid_ahead = spots.ahead[count]
 	# A spread of abilities, weakest to best, in a random grid order.
@@ -4277,7 +4277,7 @@ func _ai_laps(d) -> void:
 	# One that slid off and rejoined past the line without crossing it (the
 	# inside of Tibshelf's hairpin) has still been round; and a lap has to go
 	# round: going back over the line and on again isn't one.
-	var n: int = ai_line.points.size()
+	var n: int = d.line.points.size()
 	var part: float = float((maxi(d.index, 0) - d.start_index + n) % n) / n
 	if part > 0.3 and part < 0.7:
 		d.been_round = true
@@ -4307,8 +4307,9 @@ func _ai_laps(d) -> void:
 ## How far round a car is: laps, plus the way round this lap (the grid,
 ## before the first crossing, counts as just short of the line).
 func _progress(c, car_laps: int, started: bool, around := -1) -> float:
-	var n: int = ai_line.points.size()
-	var i: int = ai_line.nearest(Vector2(c.x, c.y), around)
+	var line = ai_cars[0].line # (the one their places on it are measured along)
+	var n: int = line.points.size()
+	var i: int = line.nearest(Vector2(c.x, c.y), around)
 	var frac := float((i - ai_cars[0].start_index + n) % n) / n
 	# Right by the line, which side it's on decides: the nearest point can be
 	# just over the line before the car is, or just short of it after. (Only at

@@ -4,7 +4,7 @@
 ## And each track's grid and start line are where they should be. With
 ## --race=<track folder> (and Godot's --fixed-fps 60, before the --, to hurry it
 ## along) it runs a 2-lap race there instead, to check that laps count (club cars;
-## --car-class=mtc and so on for another class).
+## --car-class=mtc and so on for another class, --skill=hard for another level).
 ## With --reverse as well, the other way round, as a layout (tracks with loose barriers).
 ## (Runs the game itself: give config/name a test name first.)
 extends SceneTree
@@ -153,13 +153,16 @@ func _check_starts(main, name: String) -> void:
 func _race(main, name: String) -> void:
 	var track: Dictionary = main.outdoor_tracks.filter(func(t): return str(t.outdoor).get_base_dir().get_file() == name.get_slice(":", 0) and (not name.contains(":") or str(t.name).ends_with(name.get_slice(":", 1))))[0] # ("mendip:Standard" for a club's other layout)
 	var cls := "club"
+	var skill := "medium"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--car-class="):
 			cls = arg.get_slice("=", 1)
+		elif arg.begins_with("--skill="):
+			skill = arg.get_slice("=", 1)
 	if OS.get_cmdline_user_args().has("--reverse"):
 		var laid: Array = track.layout.barriers if track.has("layout") else OutdoorLayout.standard(name)
 		track = OutdoorLayout.entry(track, OutdoorLayout.clean({"track": name.get_slice(":", 0), "name": "Turned", "barriers": laid, "reverse": true}))
-	main._start_session({"track": track, "mode": "race", "minutes": 5, "speed_class": cls, "ai": 5, "skill": "medium", "race_laps": 2})
+	main._start_session({"track": track, "mode": "race", "minutes": 5, "speed_class": cls, "ai": 5, "skill": skill, "race_laps": 2})
 	main.countdown = 0.0
 	var parked := OS.get_cmdline_user_args().has("--parked") # (yours stays on the grid, in the way)
 	var places := {}
