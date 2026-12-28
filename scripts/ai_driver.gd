@@ -509,6 +509,7 @@ class AiDriver:
 	var grid_ahead := false # it started the race past the line
 	var best_lap = null
 	var previous_side := 0.0
+	var about = null # the words over it on the grid (main.gd)
 	var finished := false
 	var last_cross := -1.0 # race time at its last line crossing
 	var prev := Vector3.ZERO # x, y, heading before the last step
@@ -536,6 +537,22 @@ class AiDriver:
 	var big := false # the 1:5 car
 	var pedal := 1.0 # the hardest it presses the brake (less in a corner)
 	var pace_cap := 1.0 # the fastest an ordinary corner gets (speed factor)
+	var size: Dictionary # its car (CarSetup.CARS)
+	var top := 12.0
+	# Who they are, and racing other cars (race()).
+	var who = null # DriverCharacter
+	var craft = null # Racecraft
+	var lanes = null # RacingLanes
+	var lane_speeds := [PackedFloat32Array(), PackedFloat32Array()] # down the lane on the - side, and the +
+	var lunge_speeds := [PackedFloat32Array(), PackedFloat32Array()] # the same, passing someone: later on the brakes
+	var corners: Array = [] # {turn, apex (line points), way (the side its inside is on)}
+	var q := 0.0 # where across the track it is (see RacingLanes)
+	var _q_going := 0.0
+	var form := 0.0 # how this lap is going (speed, + quicker)
+	var _drift_to := 0.0
+	var _drift_for := 0.0
+	var wait := 0.0 # s before it reacts to the start
+	var _away := 1.0 # how well it pulls away
 
 	## top_speed: the fastest the car gets on a straight (m/s). driver_ability:
 	## 0 to 1, the weakest to the best at this level. car_size: its car (CarSetup.CARS).
@@ -547,6 +564,8 @@ class AiDriver:
 		var grip: float = _level("grip")
 		pace_cap = sqrt(LIMIT_G / grip)
 		grip *= float(car_size.grip)
+		size = car_size
+		top = top_speed
 		wheelbase = car_size.length
 		big = wheelbase > 0.4
 		pedal = car_size.get("pedal", 1.0)
@@ -556,20 +575,127 @@ class AiDriver:
 		mistake_rate = _level("mistake")
 		mistake_size = _level("mistake_size")
 		# Speed for every point: corner limit, then braking distance backwards.
-		var n := line.points.size()
-		var a_lat: float = CarPhysics.G * grip
-		speeds.resize(n)
-		var capped := line.grip_cap.size() == n
+		_plan_grip = CarPhysics.G * grip
+		_plan_brake = brake
+		speeds = _plan(line)
+		_find_corners()
+
+	var _plan_grip := 15.0
+	var _plan_brake := 6.0
+
+	func _plan(on_line: RacingLine, harder := 0.0) -> PackedFloat32Array:
+		var brake := _plan_brake * (1.0 + 0.45 * harder)
+		var grip := minf(_plan_grip * (1.0 + 0.12 * harder), maxf(_plan_grip, CarPhysics.G * LIMIT_G * float(size.grip)))
+		var n := on_line.points.size()
+		var out := PackedFloat32Array()
+		out.resize(n)
+		var capped := on_line.grip_cap.size() == n
 		for i in n:
-			var a := minf(a_lat, CarPhysics.G * line.grip_cap[i]) if capped else a_lat
-			speeds[i] = minf(top_speed, sqrt(a / maxf(line.curvature[i], 1e-3)))
+			var a := minf(grip, CarPhysics.G * on_line.grip_cap[i]) if capped else grip
+			out[i] = minf(top, sqrt(a / maxf(on_line.curvature[i], 1e-3)))
 		for lap in 2:
 			for k in n:
 				var i := n - 1 - k
 				var j := (i + 1) % n
-				var ds := line.points[i].distance_to(line.points[j])
-				speeds[i] = minf(speeds[i], sqrt(speeds[j] * speeds[j] + 2.0 * brake * ds))
-		_find_corners()
+				var ds := on_line.points[i].distance_to(on_line.points[j])
+				out[i] = minf(out[i], sqrt(out[j] * out[j] + 2.0 * brake * ds))
+		return out
+
+	## The speeds down one of the lanes (0: the - side, 1: the +).
+	## harder: 0 as usual, 1 as hard as anyone dares.
+	func _plan_lane(w: int, harder := 0.0) -> PackedFloat32Array:
+		return _plan(lanes.lanes[w], harder)
+
+	## Gives them a character, and other cars to race: craft is their Racecraft (make it
+	## after this), racing_lanes the track's.
+	func race(character, racing_lanes) -> void:
+		who = character
+		lanes = racing_lanes
+		var steady: float = who.of("steady")
+		line_noise = lerpf(0.105, 0.01, who.of("line"))
+		pace_noise = lerpf(0.1, 0.012, steady)
+		mistake_rate = 0.3 * pow(1.0 - steady, 1.25)
+		mistake_size = lerpf(0.38, 0.06, steady)
+		wait = lerpf(0.42, 0.1, (who.of("reactions") + who.of("starts")) * 0.5) + rng.randf_range(0.0, 0.08)
+		_away = lerpf(0.82, 1.0, who.of("starts"))
+		for w in 2:
+			lane_speeds[w] = _plan_lane(w)
+			lunge_speeds[w] = _plan_lane(w, lerpf(0.3, 1.0, who.of("aggression")))
+		_new_lap()
+		_find_apexes()
+
+	## The corners to race over: every slow point, which way it goes and where it's turned into.
+	func _find_apexes() -> void:
+		corners.clear()
+		var n := speeds.size()
+		var w := roundi((2.0 if size.length > 0.4 else 1.2) * n / lanes.length)
+		for i in n:
+			var bend: float = lanes.bend[i]
+			var slowest := speeds[i] < top * 0.93 and absf(bend) > 0.04
+			for k in range(1, w + 1):
+				if not slowest:
+					break
+				slowest = speeds[(i + k) % n] >= speeds[i] and speeds[(i - k + n) % n] > speeds[i]
+			if not slowest:
+				continue
+			for k in range(-w, w + 1): # (the sharpest just there)
+				var b: float = lanes.bend[(i + k + n) % n]
+				if absf(b) > absf(bend):
+					bend = b
+			var turn := i
+			while i - turn < 12 * w and lanes.bend[(turn - 1 + n) % n] * signf(bend) > absf(bend) * 0.55:
+				turn -= 1
+			corners.append({"turn": (turn + n) % n, "apex": i, "way": signf(bend)})
+
+	## m/s² it gains flat out at u m/s (roughly).
+	func pull_at(u: float) -> float:
+		return 15.0 * maxf(0.0, 1.0 - u * 0.92 / top)
+
+	## How much harder than usual it can press without falling off (speed).
+	func reserve() -> float:
+		return clampf(sqrt(LIMIT_G * 0.98 / (_plan_grip / CarPhysics.G / float(size.grip))), 1.0, 1.12)
+
+	## A new lap, a new mood: some laps go better than others.
+	func _new_lap() -> void:
+		if who != null:
+			form = clampf(rng.randfn(0.0, lerpf(0.034, 0.004, who.of("steady"))), -0.08, 0.02)
+
+	## How fast it would like to be going at a point of the line, with nobody about.
+	func free_speed(i: int) -> float:
+		return speeds[i]
+
+	## The same for a car a share across of the way to a lane.
+	func speed_across(i: int, share: float) -> float:
+		return lerpf(speeds[i], lane_speeds[1 if share > 0.0 else 0][i], absf(share))
+
+	func lunge_speed(i: int, to: float) -> float:
+		return lunge_speeds[1 if to > 0.0 else 0][i]
+
+	## Where it's aiming to be across the track, moving over smoothly.
+	func _cross(dt: float) -> void:
+		if lanes == null or index < 0:
+			return
+		var want: float = craft.q if craft != null else 0.0
+		var r := maxf(0.25, lanes.reach[1 if (want if absf(want) > 0.05 else q) > 0.0 else 0][index])
+		var most := clampf(0.2 * absf(car.forwardSpeed), 0.15, 1.8) * dt / r
+		_q_going = move_toward(_q_going, want, most)
+		q += (_q_going - q) * minf(1.0, dt / 0.1)
+
+	## The speed to aim for at point i, for where it is across the track, and its bend there.
+	func _speed_at(i: int) -> float:
+		if q == 0.0 or lanes == null:
+			return speeds[i]
+		var lane: Array = lunge_speeds if craft != null and craft.doing == "pass" else lane_speeds
+		return lerpf(speeds[i], lane[1 if q > 0.0 else 0][i], absf(q))
+
+	## How fast its way across is changing (m a m) at point i.
+	func _slant(i: int) -> float:
+		var n := speeds.size()
+		return (lanes.across((i + 2) % n, q) - lanes.across((i - 2 + n) % n, q)) / (4.0 * lanes.length / n)
+
+	## The most it may do because of a car ahead, and how hard it's pressing on.
+	func _held_to(v: float) -> float:
+		return minf(v * craft.pace, craft.cap) if craft != null else v
 
 	## Corners: where the plan starts to slow by a useful amount.
 	func _find_corners() -> void:
@@ -602,9 +728,17 @@ class AiDriver:
 	func _new_corner() -> void:
 		# Ordinary variation stays within what the car can do; only a
 		# mistake takes it past.
-		corner_pace = minf(1.0 + rng.randfn(0.0, pace_noise), pace_cap)
-		if rng.randf() < mistake_rate:
-			var size := mistake_size * rng.randf_range(0.5, 1.0)
+		corner_pace = minf(1.0 + form + rng.randfn(0.0, pace_noise), pace_cap)
+		var chance := mistake_rate
+		var size := mistake_size
+		if craft != null and craft.pressed: # (someone on their tail: even the best crack now and then)
+			var nerves: float = 1.0 - who.of("composure")
+			chance *= 1.0 + nerves * 1.6
+			if rng.randf() < 0.02 + nerves * 0.08:
+				chance = 1.0
+				size = maxf(size, 0.3)
+		if rng.randf() < chance:
+			size *= rng.randf_range(0.5, 1.0) if chance < 1.0 else rng.randf_range(0.75, 1.0)
 			match rng.randi() % 3:
 				0: # in too hot
 					corner_pace += size
@@ -633,12 +767,27 @@ class AiDriver:
 					_new_corner()
 					next_corner = (next_corner + 1) % corner_starts.size()
 		# The slow wander off the line, and any missed apex fading away.
-		wander += -wander / 0.8 * dt + line_noise * sqrt(2.0 / 0.8) * sqrt(dt) * rng.randfn(0.0, 1.0)
+		if who != null: # (drifting, not twitching)
+			_drift_for -= dt
+			if _drift_for <= 0.0:
+				_drift_for = rng.randf_range(0.6, 1.5)
+				_drift_to = clampf(rng.randfn(0.0, line_noise * 1.3), -line_noise * 2.5, line_noise * 2.5)
+			wander += (_drift_to - wander) * dt * 2.2
+			var y: float = lanes.across(index, q)
+			wander = clampf(wander, minf(0.0, -lanes.room[0][index] - 0.06 - y), maxf(0.0, lanes.room[1][index] + 0.06 - y))
+			if (index - start_index + n) % n < n / 4 and (was - start_index + n) % n > n / 2:
+				_new_lap()
+			_cross(dt)
+		else:
+			wander += -wander / 0.8 * dt + line_noise * sqrt(2.0 / 0.8) * sqrt(dt) * rng.randfn(0.0, 1.0)
 		miss = move_toward(miss, 0.0, dt * 0.25)
 		line_offset = wander + miss
 
 	## Throttle, brake and steering for this moment: [throttle, brake, steer].
 	func control(dt: float) -> Array:
+		if wait > 0.0: # (hasn't reacted to the start yet)
+			wait -= dt
+			return [0.0, 0.0, 0.0]
 		_look(dt)
 		var p := Vector2(car.x, car.y)
 		var n := line.points.size()
@@ -659,6 +808,11 @@ class AiDriver:
 		var vel := Vector2(car.vx, car.vy)
 		var course: float = atan2(vel.y, vel.x) if vel.length() > 0.5 else float(car.heading)
 		var course_err := wrapf(course - atan2(t_ahead.y, t_ahead.x), -PI, PI)
+		if q != 0.0: # (to one side of the line, on the way down a lane)
+			var lane = lanes.lanes[1 if q > 0.0 else 0]
+			k = lerpf(k, signed_bend(lane.points, i), absf(q))
+			off -= lanes.across(index, q)
+			course_err = wrapf(course_err - atan(_slant(i)), -PI, PI)
 		# Steering: the line's bend, plus corrections for being off it and
 		# travelling across it (gentler the faster the car goes).
 		var au := absf(u)
@@ -669,7 +823,7 @@ class AiDriver:
 		var steer := clampf(STEER_FEED * feed - back - g_course * course_err, -1.0, 1.0)
 		# Speed: what the line allows a little ahead (time to react), at this
 		# corner's pace.
-		var v_target: float = speeds[(index + int(maxf(2.0, au * 0.8))) % n] * corner_pace
+		var v_target: float = _held_to(_speed_at((index + int(maxf(2.0, au * 0.8))) % n) * corner_pace)
 		if hesitate > 0.0:
 			hesitate -= dt
 			v_target = minf(v_target, au * 0.97)
@@ -684,7 +838,19 @@ class AiDriver:
 			var sliding := absf(wrapf(course - float(car.heading), -PI, PI)) if au > 2.0 else 0.0
 			throttle = minf(throttle, clampf(1.15 - used * used - sliding * 3.0, 0.12, 1.0))
 			brake = minf(brake, clampf(1.0 - used * 0.9 - sliding * 3.0, 0.1, 1.0))
-		return [throttle, brake, steer]
+		return [throttle * _pull_away(dt), brake, steer]
+
+	## A poor starter is slow off the mark.
+	func _pull_away(dt: float) -> float:
+		_away = minf(1.0, _away + dt * 0.12)
+		return _away
+
+	static func signed_bend(pts: PackedVector2Array, i: int) -> float:
+		var m := pts.size()
+		var a := pts[(i - 3 + m) % m]
+		var b := pts[i]
+		var c := pts[(i + 3) % m]
+		return 2.0 * (b - a).cross(c - b) / maxf(1e-9, a.distance_to(b) * b.distance_to(c) * c.distance_to(a))
 
 	## Back onto the line if the car has been stuck against something.
 	func check_stuck(dt: float) -> bool:
@@ -706,6 +872,13 @@ class AiDriver:
 		stuck = 0.0
 		var n := line.points.size()
 		var i := (line.nearest(Vector2(car.x, car.y), index) + 4) % n
+		if craft != null: # (not on top of anyone)
+			for k in 40:
+				if craft.clear_at(i):
+					break
+				i = (i + 2) % n
 		var d := line.points[(i + 1) % n] - line.points[i]
 		car = CarPhysics.create_state(line.points[i].x, line.points[i].y, atan2(d.y, d.x))
 		index = i
+		q = 0.0
+		_q_going = 0.0

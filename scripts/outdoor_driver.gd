@@ -260,7 +260,23 @@ func _init(racing_line, skill_level: Dictionary, driver_ability: float, can: Car
 	_find_corners()
 
 
+func _plan_lane(w: int, harder := 0.0) -> PackedFloat32Array:
+	return plan(lanes.on[w], thing, maxf(_level("corner"), minf(0.95, _level("corner") * (1.0 + 0.12 * harder))),
+		minf(1.0, _level("stop") * (1.0 + 0.45 * harder)), lerpf(_level("fast"), 1.0, harder))
+
+
+func pull_at(u: float) -> float:
+	return minf(thing.pull(u), thing.traction) - thing.drag(u)
+
+
+func reserve() -> float:
+	return clampf(sqrt(0.95 / _level("corner")), 1.0, 1.12)
+
+
 func control(dt: float) -> Array:
+	if wait > 0.0: # (hasn't reacted to the start yet)
+		wait -= dt
+		return [0.0, 0.0, 0.0]
 	_look(dt)
 	var n := line.points.size()
 	var pts := line.points
@@ -276,10 +292,15 @@ func control(dt: float) -> Array:
 	var course: float = Vector2(car.vx, car.vy).angle() if u > 0.5 else float(car.heading)
 	# (by then it will have turned as much as it's turning now)
 	var astray := wrapf(course + car.ay / fast * AHEAD - way.angle(), -PI, PI)
+	var line_bend := on.bend[i]
+	if q != 0.0: # (to one side of the line, on the way down a lane)
+		line_bend = lerpf(line_bend, lanes.on[1 if q > 0.0 else 0].bend[i], absf(q))
+		off -= lanes.across(index, q)
+		astray = wrapf(astray - atan(_slant(i)), -PI, PI)
 	# The bend to drive: the line's, and what brings it back.
 	var most_off := 2.0 * SETTLE * fast * REJOIN / HOLD
 	var hold := HOLD * minf(1.0, fast / 4.0)
-	var bend := on.bend[i] - hold * hold * clampf(off, -most_off, most_off) / (fast * fast) - 2.0 * SETTLE * hold * astray / fast
+	var bend := line_bend - hold * hold * clampf(off, -most_off, most_off) / (fast * fast) - 2.0 * SETTLE * hold * astray / fast
 	# The push that takes from the front tyres, and the slip that gives it.
 	var heavy: float = maxf(2.0, Physics.G + u * u * on.dip[index])
 	var push: float = u * u * bend + 0.9 * (u * bend - car.yawRate)
@@ -296,11 +317,15 @@ func control(dt: float) -> Array:
 	# Speed: the plan's a moment ahead, and what it takes to keep to it.
 	var j := (index + int(u * 0.03 / 0.1)) % n
 	var to := (j + 2) % n
-	var aim := speeds[j] * corner_pace
+	var plain := _speed_at(j) * corner_pace
+	var aim := _held_to(plain)
 	if hesitate > 0.0:
 		hesitate -= dt
 		aim = minf(aim, u * 0.97)
-	var change := (speeds[to] * speeds[to] - speeds[j] * speeds[j]) / (2.0 * (on.ds[j] + on.ds[(j + 1) % n]))
+	var next := _speed_at(to)
+	var change := (next * next - _speed_at(j) * _speed_at(j)) / (2.0 * (on.ds[j] + on.ds[(j + 1) % n]))
+	if aim < plain - 0.05: # (behind someone: not pulling away with the plan)
+		change = minf(change, 0.0)
 	# Running wide, or the back stepping out: ease off.
 	var slide := absf(atan2(across - thing.part.b * car.yawRate, maxf(u, 1.0)))
 	aim -= maxf(0.0, absf(off) - 0.25) * 1.5
@@ -314,4 +339,4 @@ func control(dt: float) -> Array:
 	if maxf(car.lock, car.lockF) > 0.3: # a locked wheel can't steer: let it turn
 		brake *= 0.2
 	var ease := clampf(1.6 - slide / 0.12, 0.1, 1.0)
-	return [throttle * ease, brake * ease, steer]
+	return [throttle * ease * _pull_away(dt), brake * ease, steer]
