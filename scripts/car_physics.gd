@@ -36,13 +36,13 @@ const SPEED_CLASSES := {
 	"club": {"label": "Club (3450kV)", "kv": 3450.0, "maxSpeed": 3450.0 * SPEED_PER_KV, "drive": 16.0, "steer": 1.0, "front": 1.0},
 	"modified": {"label": "Modified (5000kV)", "kv": 5000.0, "maxSpeed": 5000.0 * SPEED_PER_KV, "drive": 19.0, "steer": 1.0, "front": 1.0},
 	# The front-wheel drive "frontie": a 17.5 turn motor on taller gearing (4.1:1).
-	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
+	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.485, "drive": 12.6, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
 	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.1:1).
 	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.5, "drive": 10.0, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
 	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
-	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.62, "drive": 10.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
+	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.944, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
 	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
-	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.025, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
+	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.17875, "drive": 10.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1).
 	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
 }
@@ -404,6 +404,7 @@ static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: flo
 	var long := s.long if s != null else 1.0
 	var wide := s.wide if s != null else 1.0
 	var wheel := s.wheel if s != null else WHEEL_RADIUS
+	var back := s.wheel_back if s != null else WHEEL_RADIUS
 	var tyre := s.tyre if s != null else TYRE_WIDTH
 	if s != null and s.petrol:
 		# (the 1:5 car's: two rows of five, and two across the nose)
@@ -419,11 +420,11 @@ static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: flo
 		out.append_array([0.17 * long + at, 0.0, h - 0.025, 0.035])
 	# The wheels, touching the outside of each tyre.
 	var hub_f := h - ride - wheel + ride_f
-	var hub_r := h - ride - wheel + ride_r
+	var hub_r := h - ride - back + ride_r
 	var yf := tf / 2.0 + tyre / 2.0 - wheel
-	var yr := tr / 2.0 + tyre / 2.0 - wheel
+	var yr := tr / 2.0 + tyre / 2.0 - back
 	out.append_array([a, -yf, hub_f, wheel, a, yf, hub_f, wheel])
-	out.append_array([-b, -yr, hub_r, wheel, -b, yr, hub_r, wheel])
+	out.append_array([-b, -yr, hub_r, back, -b, yr, hub_r, back])
 	return out
 
 
@@ -1006,8 +1007,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			var is_front := i < 2
 			var t := s.tf if is_front else s.tr
 			var by := (t / 2.0 + s.tyre / 2.0) * (-1.0 if i % 2 == 0 else 1.0)
-			var hub := s.h - ride - s.wheel + (s.rideF if is_front else s.rideR)
-			_ground_point(car, R, acc, (s.a if is_front else -s.b) + s.wheel * dx, by, hub + s.wheel * dz, (1.0 - blend) * s.heavy, TYRE_SIDE_FRICTION, bumps, terrain)
+			var wheel := s.wheel if is_front else s.wheel_back
+			var hub := s.h - ride - wheel + (s.rideF if is_front else s.rideR)
+			_ground_point(car, R, acc, (s.a if is_front else -s.b) + wheel * dx, by, hub + wheel * dz, (1.0 - blend) * s.heavy, TYRE_SIDE_FRICTION, bumps, terrain)
 
 	acc.fz += m * G
 
@@ -1055,7 +1057,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	resolve_collisions(car, colliders)
 
 	car.forwardSpeed = car.vx * cos(car.heading) + car.vy * sin(car.heading)
-	car.wheelSpin += (car.forwardSpeed / s.wheel) * dt
+	car.wheelSpin += (car.forwardSpeed / s.wheel_back) * dt
 
 
 static func _integrate_orientation(car: State, dt: float) -> void:

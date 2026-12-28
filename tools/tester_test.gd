@@ -103,6 +103,15 @@ func _init() -> void:
 	_check(_same(_drive("club", tuned)[0], _drive("club", standard)[0]), "the frontie's sliders leave the touring car alone")
 	_check(CarFeel.STANDARD.mass == 1.3 and CarFeel.STANDARD_FWD.mass == 1.3 and CarPhysics.create_state(0, 0, 0).feel.mass == 1.3, "and every other car")
 
+	# Reports from before 28 Dec 2026 were made on the older frontie, F1 car and Formula Classic.
+	for car: String in CarFeel.WAS:
+		var now := CarFeel.from_older({"grip": 110.0, "mass": 1.0}, car, 1)
+		_check(is_equal_approx(now.grip * CarFeel.WAS[car].by.grip, 110.0) and now.mass == 1.0 and now.servo_speed == 10.5 and CarFeel.from_older({}, car, 1).is_empty() \
+			and CarFeel.from_older({"grip": 110.0}, car, CarFeel.BASE) == {"grip": 110.0}, "%s: an older report still drives as it did" % car)
+		var e := Tester.clean_entry({"car": car, "values": {"grip": 110.0}})
+		_check(Tester.clean_entry(e).values == e.values and e.values.size() > 5, "and is only brought up to date once")
+	_check(CarFeel.from_older({"grip": 110.0}, "tc", 1) == {"grip": 110.0}, "the touring car hasn't changed")
+
 	# The effects point the way the page says.
 	var slow: CarPhysics.State = CarPhysics.create_state(0, 0, 0)
 	var quick: CarPhysics.State = CarPhysics.create_state(0, 0, 0)

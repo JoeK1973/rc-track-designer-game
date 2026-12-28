@@ -563,7 +563,7 @@ class AiDriver:
 		rng.randomize()
 		var grip: float = _level("grip")
 		pace_cap = sqrt(LIMIT_G / grip)
-		grip *= float(car_size.grip)
+		grip *= float(car_size.get("indoors", car_size.grip))
 		size = car_size
 		top = top_speed
 		wheelbase = car_size.length
@@ -585,7 +585,7 @@ class AiDriver:
 
 	func _plan(on_line: RacingLine, harder := 0.0) -> PackedFloat32Array:
 		var brake := _plan_brake * (1.0 + 0.45 * harder)
-		var grip := minf(_plan_grip * (1.0 + 0.12 * harder), maxf(_plan_grip, CarPhysics.G * LIMIT_G * float(size.grip)))
+		var grip := minf(_plan_grip * (1.0 + 0.12 * harder), maxf(_plan_grip, CarPhysics.G * LIMIT_G * float(size.get("indoors", size.grip))))
 		var n := on_line.points.size()
 		var out := PackedFloat32Array()
 		out.resize(n)
@@ -653,7 +653,7 @@ class AiDriver:
 
 	## How much harder than usual it can press without falling off (speed).
 	func reserve() -> float:
-		return clampf(sqrt(LIMIT_G * 0.98 / (_plan_grip / CarPhysics.G / float(size.grip))), 1.0, 1.12)
+		return clampf(sqrt(LIMIT_G * 0.98 / (_plan_grip / CarPhysics.G / float(size.get("indoors", size.grip)))), 1.0, 1.12)
 
 	## A new lap, a new mood: some laps go better than others.
 	func _new_lap() -> void:

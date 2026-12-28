@@ -2493,7 +2493,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 		_replay_sound(dt)
 	elif audio != null:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
-		audio.wheel_radius = _own_part().wheel
+		audio.wheel_radius = _own_part().wheel_back
 		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, CarSetup.ratio_of(setup, speed_class), brake, dt, _engine(car, top_speed))
 	if info_board != null or race_tv != null:
 		boards_timer -= dt
@@ -5267,7 +5267,7 @@ func _replay_sound(dt: float) -> void:
 		var gain := clampf((speed - _heard_speed) / maxf(dt, 0.001), -30.0, 30.0) if absf(speed - _heard_speed) < 3.0 else 0.0
 		_heard_gain = lerpf(_heard_gain, gain, 1.0 - exp(-dt / 0.08))
 		heard.throttle = clampf(0.3 + _heard_gain * 0.15, 0.0, 1.0) if speed > 0.3 else 0.0
-		audio.wheel_radius = part.wheel
+		audio.wheel_radius = part.wheel_back
 		engine = CarPhysics.engine_revs(speed, heard.throttle, top, part.engage) / 60.0
 	# What the driver was really doing, if it was recorded.
 	var row := Replay.fine_row(replay, _followed(), replay_t)
