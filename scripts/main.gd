@@ -438,7 +438,7 @@ func _ready() -> void:
 		_take_screenshot(args["screenshot"], float(args.get("drive", "0")))
 
 
-## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase] [--traces]
+## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase] [--traces=1]
 ## drives forward (with a little steer) for the given time, saves a frame and quits.
 func _take_screenshot(file: String, drive_seconds: float) -> void:
 	if drive_seconds > 0.0:
