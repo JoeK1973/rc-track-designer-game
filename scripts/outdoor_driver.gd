@@ -91,7 +91,7 @@ class Flat:
 
 static func car_for(derived, speed_class: String) -> Car:
 	var cls: Dictionary = Physics.SPEED_CLASSES[speed_class]
-	var part = derived.of(Physics.car_of(speed_class))
+	var part = derived.of(Physics.feel_of(speed_class))
 	var feel = part.feel
 	var out := Car.new()
 	out.part = part

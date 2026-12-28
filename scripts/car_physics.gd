@@ -34,6 +34,8 @@ const SPEED_PER_KV := 7.7 / 5.5 / 60.0 * TAU * 0.032
 const SPEED_CLASSES := {
 	"beginner": {"label": "Beginner (2300kV)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 0.9, "drive": 10.0, "steer": 0.88, "front": 0.92},
 	"club": {"label": "Club (3450kV)", "kv": 3450.0, "maxSpeed": 3450.0 * SPEED_PER_KV, "drive": 16.0, "steer": 1.0, "front": 1.0},
+	# A touring car on a 17.5 turn motor, with its own handling (CarFeel.PRO), to compare with Club.
+	"pro": {"label": "Pro 17.5T", "kv": 2300.0, "maxSpeed": 3450.0 * SPEED_PER_KV * 1.3, "drive": 32.0, "steer": 1.0, "front": 1.0, "feel": "pro"},
 	"modified": {"label": "Modified (5000kV)", "kv": 5000.0, "maxSpeed": 5000.0 * SPEED_PER_KV, "drive": 19.0, "steer": 1.0, "front": 1.0},
 	# The front-wheel drive "frontie": a 17.5 turn motor on taller gearing (4.1:1).
 	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.485, "drive": 12.6, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
@@ -75,6 +77,17 @@ static func engine_revs(speed: float, throttle: float, max_speed: float, engage:
 ## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic" or "tc5".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
+
+
+## Whose handling it has (CarSetup.Derived.of): its car's, or its own on the same car.
+static func feel_of(speed_class: String) -> String:
+	return SPEED_CLASSES[speed_class].get("feel", car_of(speed_class)) if SPEED_CLASSES.has(speed_class) else "tc"
+
+
+## How far ahead of its centre of mass a class's car goes (m), where its weight isn't where
+## its model has it. It's drawn, and sent to other players, that much further on.
+static func ahead_of(speed_class: String, derived: CarSetup.Derived) -> float:
+	return derived.of(feel_of(speed_class)).shift - derived.of(car_of(speed_class)).shift
 
 
 ## Whether this class can drive on a track (as main.gd has them): nobody runs a petrol
@@ -659,7 +672,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var cls: Dictionary = SPEED_CLASSES[speed_class]
 	var fwd: bool = cls.get("fwd", false)
 	var rwd: bool = cls.get("rwd", false)
-	s = s.of(cls.get("car", "tc"))
+	s = s.of(cls.get("feel", cls.get("car", "tc")))
 	var feel := s.feel
 	car.feel = feel
 	if not car.placed:

@@ -301,7 +301,7 @@ func _outdoors_only() -> void:
 		page._list.select(i)
 		page._show_track()
 		page._start_pressed()
-		_check(page._class_buttons.tc5.disabled == (i == 1) and page._class_buttons.club.button_pressed == (i == 1), "%s: %s" % ["indoors" if i else "outdoors", "it can't be picked" if i else "it's still picked"])
+		_check(page._type_buttons[4].disabled == (i == 1) and page._type_buttons[0].button_pressed == (i == 1), "%s: %s" % ["indoors" if i else "outdoors", "it can't be picked" if i else "it's still picked"])
 	_check(asked == ["tc5", "club", "tc5"], "and that's what starts (%s)" % [asked])
 	page.queue_free()
 	var board = load("res://scripts/leaderboard_page.gd").new()

@@ -112,6 +112,14 @@ func _init() -> void:
 		_check(Tester.clean_entry(e).values == e.values and e.values.size() > 5, "and is only brought up to date once")
 	_check(CarFeel.from_older({"grip": 110.0}, "tc", 1) == {"grip": 110.0}, "the touring car hasn't changed")
 
+	# The Pro 17.5T is a Club car with these on Test mode's sliders, and nobody else's.
+	var pro: Dictionary = CarFeel.PRO.merged({"top_speed": 130.0, "acceleration": 200.0})
+	_check(_same(_drive("pro", standard, 1500)[0], _drive("club", CarSetup.derive(base, {"tc": pro}), 1500)[0]), "the Pro 17.5T drives as the Club car did in Joe's report")
+	_check(not _same(_drive("pro", standard)[0], _drive("club", standard)[0]) and CarPhysics.car_of("pro") == "tc" and CarFeel.STANDARD.max_steer == CarPhysics.MAX_STEER, "and Club is as it was")
+	_check(_same(_drive("club", CarSetup.derive(base, {"pro": {"grip": 60.0}}))[0], _drive("club", standard)[0])
+		and _same(_drive("pro", CarSetup.derive(base, {"tc": {"grip": 60.0}}))[0], _drive("pro", standard)[0]), "each has its own sliders")
+	_check(absf(CarPhysics.ahead_of("pro", standard) - standard.pro.L * 0.05) < 1e-6 and CarPhysics.ahead_of("club", standard) == 0.0 and CarPhysics.ahead_of("f1", standard) == 0.0, "it's drawn where its wheels are")
+
 	# The effects point the way the page says.
 	var slow: CarPhysics.State = CarPhysics.create_state(0, 0, 0)
 	var quick: CarPhysics.State = CarPhysics.create_state(0, 0, 0)
@@ -128,7 +136,7 @@ func _init() -> void:
 	var broke := 0
 	var fields := Tester._setup_fields()
 	for n in 60:
-		var car: String = CarFeel.CARS[n % 3]
+		var car: String = CarFeel.CARS[n % 4]
 		var v := {}
 		for d: Dictionary in CarFeel.FIELDS:
 			if CarFeel.has_car(d, car):

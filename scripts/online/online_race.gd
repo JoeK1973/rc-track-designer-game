@@ -85,6 +85,8 @@ const ROLL_IN_MS := 15000.0
 const PACKET_FLOATS := 14
 ## What race meetings have in them, as of this version: 2, classes and computer drivers.
 const MEETING := 2
+## The classes added since then: a meeting has them only while everyone in the room does.
+const NEW_CLASSES := ["pro"]
 const LAP_OPTIONS := [3, 5, 10, 15, 20]
 const MINUTE_OPTIONS := [2, 3, 5, 8, 10, 15, 20]
 const PRACTICE_OPTIONS := [3, 5, 10, 15, 20, 30]
@@ -233,7 +235,7 @@ func _on_open(_peer_id: String) -> void:
 	if not is_host():
 		connected = true
 		message = ""
-		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "meeting": MEETING, "outdoor": OutdoorRooms.versions()})
+		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "meeting": MEETING, "classes": NEW_CLASSES, "outdoor": OutdoorRooms.versions()})
 		_ping()
 		changed.emit()
 
@@ -273,7 +275,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 		"hello":
 			if not host:
 				return
-			_abilities[from_id] = {"outdoor": msg.get("outdoor"), "web": msg.get("web") == true,
+			_abilities[from_id] = {"classes": msg.classes if msg.get("classes") is Array else [], "outdoor": msg.get("outdoor"), "web": msg.get("web") == true,
 				"meeting": int(msg.meeting) if msg.get("meeting") is float or msg.get("meeting") is int else 0}
 			# (they're told before they join; this is for versions that don't
 			# look, and for someone joining just as the room moves)
@@ -1302,12 +1304,19 @@ func set_event_config(config: Dictionary) -> void:
 
 ## The classes a meeting on this track can have.
 func class_choices() -> Array:
-	return RaceEvent.CLASS_NAMES.keys().filter(func(c) -> bool: return c != "tc5" or OutdoorRooms.is_outdoor_room(track))
+	return RaceEvent.CLASS_NAMES.keys().filter(func(c) -> bool:
+		if c in NEW_CLASSES and is_host() and not (event != null and event.config.classes.has(c)):
+			return _abilities.values().all(func(a) -> bool: return c in a.get("classes", []))
+		return c != "tc5" or OutdoorRooms.is_outdoor_room(track))
 
 
 ## Has this player's version got classes and computer drivers in its meetings?
 func _knows_meetings(id: String) -> bool:
-	return id == self_id or int(_abilities.get(id, {}).get("meeting", 0)) >= MEETING
+	if id == self_id:
+		return true
+	var can: Dictionary = _abilities.get(id, {})
+	return int(can.get("meeting", 0)) >= MEETING and (event == null or NEW_CLASSES.all(func(c) -> bool:
+		return not event.config.classes.has(c) or c in can.get("classes", [])))
 
 
 ## We go in for a class, or come out of it (while it's being set up).

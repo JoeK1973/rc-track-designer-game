@@ -145,7 +145,7 @@ const DEFAULT_SETUP := {
 ## What a new touring car starts with, against DEFAULT_SETUP (Joe's, 26 Dec 2026).
 ## The physics' numbers are measured from DEFAULT_SETUP, so that stays as it is.
 ## Keep the same as TOURING_BASELINE in the website's carSetup.ts.
-const TOURING := ["beginner", "club", "modified"]
+const TOURING := ["beginner", "club", "pro", "modified"]
 const TOURING_BASELINE := {
 	"name": "Touring baseline",
 	"rear": {"downstop": 5.5, "rollCentre": 2.0},
@@ -172,6 +172,7 @@ class Derived:
 	## The same setup on the two front-wheel drive cars, the frontie and the MTC
 	## (null on those themselves). of() picks a car's.
 	var fwd: Derived
+	var pro: Derived ## ... and on the Pro 17.5T, a touring car that handles its own way
 	var mtc: Derived
 	var f1: Derived ## ... and on the F1 car, which drives its back wheels
 	var classic: Derived ## ... and on the Formula Classic, which does too
@@ -274,6 +275,7 @@ class Derived:
 	func of(car: String) -> Derived:
 		match car:
 			"fwd": return fwd
+			"pro": return pro
 			"mtc": return mtc
 			"f1": return f1
 			"classic": return classic
@@ -316,7 +318,7 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
@@ -504,12 +506,14 @@ const TC5_BRAKES := 22.0 # m/s², both ends together, at 100%
 ## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}} (see CarFeel).
 static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	var out := _derive(setup, "tc")
+	out.pro = _derive(setup, "tc")
+	CarFeel.apply(out.pro, CarFeel.PRO, "tc")
 	out.fwd = _derive(setup, "fwd")
 	out.mtc = _derive(setup, "mtc")
 	out.f1 = _derive_pan(setup)
 	out.classic = _derive_classic(setup)
 	out.tc5 = _derive_tc5(setup)
-	for car: String in CARS:
+	for car: String in CarFeel.CARS:
 		CarFeel.apply(out.of(car), tuned.get(car, {}), car)
 	return out
 

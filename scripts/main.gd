@@ -2443,7 +2443,8 @@ func _process(delta: float) -> void:
 		online.update_event()
 		online.speed_class = speed_class
 		online.car = CarPhysics.car_of(speed_class)
-		online.update({"x": car.x, "y": car.y, "heading": car.heading, "vx": car.vx, "vy": car.vy,
+		var ahead := CarPhysics.ahead_of(speed_class, derived)
+		online.update({"x": car.x + cos(car.heading) * ahead, "y": car.y + sin(car.heading) * ahead, "heading": car.heading, "vx": car.vx, "vy": car.vy,
 			"yawRate": car.yawRate, "steer": car.steer, "wheelSpin": car.wheelSpin, "z": car.z, "roll": car.roll, "pitch": car.pitch},
 			{"laps": laps if race.active else 0, "lastCross": race.last_cross if race.active else -1.0})
 
@@ -2479,9 +2480,8 @@ func _process(delta: float) -> void:
 		var snap := jumped or prev_origin.distance_to(origin) > 0.1 or prev_quat.dot(quat) ** 2 < 0.5
 		car_visual.position = origin if snap else prev_origin.lerp(origin, alpha)
 		car_visual.quaternion = quat if snap else prev_quat.slerp(quat, alpha)
-		if own != derived: # (its weight may have moved along it)
-			var which := CarPhysics.car_of(speed_class)
-			car_visual.position += car_visual.basis.x * (own.of(which).shift - derived.of(which).shift)
+		# (its weight may not be where the model has it)
+		car_visual.position += car_visual.basis.x * (_own_part().shift - derived.of(CarPhysics.car_of(speed_class)).shift)
 		car_visual.pose_wheels(car.steer, car.wheelSpin, car.travel)
 	_draw_ghost_and_ai(alpha)
 	_update_racing_line()
@@ -3397,7 +3397,7 @@ func _toast(message: String) -> void:
 ## Is your car using a test driver's settings? Never online: everyone there
 ## drives the standard cars.
 func _testing() -> bool:
-	return online == null and tester.unlocked_now and tester.changes(CarPhysics.car_of(speed_class))
+	return online == null and tester.unlocked_now and tester.changes(CarPhysics.feel_of(speed_class))
 
 
 ## The numbers your own car drives with (the computer's cars use `derived`).
@@ -3412,7 +3412,7 @@ func _engine(c: CarPhysics.State, top_speed: float) -> float:
 
 
 func _own_part() -> CarSetup.Derived:
-	return _own_car().of(CarPhysics.car_of(speed_class))
+	return _own_car().of(CarPhysics.feel_of(speed_class))
 
 
 func _class_label() -> String:
@@ -4285,7 +4285,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		ground = OutdoorDriver.Ground.new(_line_for_class().points, outdoor.terrain)
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
-		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.car_of(speed_class)).maxSpeedFactor * 0.92
+		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.feel_of(speed_class)).maxSpeedFactor * 0.92
 		var size: Dictionary = CarSetup.CARS[CarPhysics.car_of(speed_class)]
 		var d: Ai.AiDriver
 		if outdoor != null:
@@ -4563,12 +4563,14 @@ func _finish_ai_race() -> void:
 
 
 func _draw_ghost_and_ai(alpha: float) -> void:
+	var ahead := CarPhysics.ahead_of(speed_class, derived)
 	if ghost_on and ghost.visual != null and is_instance_valid(ghost.visual):
 		var pose = ghost.pose_at(sim_time - lap_start) if lap_start != null and session_state != "countdown" else null
 		ghost.visual.visible = pose != null
 		if pose != null:
 			ghost.visual.position = Vector3(pose.x, _ground_height(pose.x, pose.y), pose.y)
 			ghost.visual.rotation = Vector3(0, -pose.heading, 0)
+			ghost.visual.position += ghost.visual.basis.x * ahead
 			ghost.visual.pose_wheels(pose.steer, 0.0)
 	for d in ai_cars:
 		var c = d.car
@@ -4578,6 +4580,7 @@ func _draw_ghost_and_ai(alpha: float) -> void:
 		var quat := CarPhysics.view_quat(c)
 		d.visual.position = origin if jumped else (d.prev_o as Vector3).lerp(origin, alpha)
 		d.visual.quaternion = quat if jumped else (d.prev_q as Quaternion).slerp(quat, alpha)
+		d.visual.position += d.visual.basis.x * ahead
 		d.visual.pose_wheels(c.steer, c.wheelSpin, c.travel)
 
 
@@ -4869,7 +4872,7 @@ func _record(dt: float) -> void:
 		recorder.set_start(clock + to_start)
 	var poses := PackedFloat32Array()
 	var fine := PackedFloat32Array()
-	var kind := CarPhysics.car_of(speed_class)
+	var kind := CarPhysics.feel_of(speed_class)
 	for i in _rec_cars.size():
 		var c: Dictionary = _rec_cars[i]
 		if c.you:

@@ -24,9 +24,9 @@ var path := PATH
 var on := true
 var car := "tc"
 var tc_class := "club"
-var values := {"tc": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {}, "tc5": {}}
-var names := {"tc": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": ""}
-var notes := {"tc": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": ""}
+var values := {"tc": {}, "pro": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {}, "tc5": {}}
+var names := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": ""}
+var notes := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": ""}
 var saved: Array = [] # {name, car, class, notes, values, setup}
 ## unlocked(), kept by the main scene so it needn't read the lock every frame.
 var unlocked_now := false
@@ -77,7 +77,7 @@ static func _car(v) -> String:
 
 
 static func _class_for(which: String, tc) -> String:
-	return "frontie" if which == "fwd" else (which if which in ["mtc", "f1", "classic", "tc5"] else _tc_class(tc))
+	return "frontie" if which == "fwd" else (which if which in ["pro", "mtc", "f1", "classic", "tc5"] else _tc_class(tc))
 
 
 static func _tc_class(v) -> String:

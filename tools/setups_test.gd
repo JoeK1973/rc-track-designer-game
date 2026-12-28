@@ -47,7 +47,7 @@ func _run() -> void:
 	var f := CarSetup.for_class(spool, "frontie")
 	_check(f.frontAxle == "gearDiff" and f.rearDiffOil == 2000.0 and f.caster == 7.0, "a frontie gets a gear diff and no rear diff, the rest as set")
 	_check(CarSetup.for_class(spool, "mtc").frontAxle == "gearDiff" and CarSetup.for_class(spool, "mtc").rearDiffOil == 2000.0 and not CarSetup.suits(spool, "mtc"), "nor has the MTC")
-	_check(["beginner", "club", "modified"].all(func(c: String) -> bool: return CarSetup.for_class(spool, c).frontAxle == "spool"), "the touring cars keep a spool")
+	_check(["beginner", "club", "pro", "modified"].all(func(c: String) -> bool: return CarSetup.for_class(spool, c).frontAxle == "spool"), "the touring cars keep a spool")
 	var with := CarSetup.derive(spool)
 	var without := CarSetup.derive(f)
 	_check(with.frontLock == 1.0 and with.fwd.frontLock == without.fwd.frontLock and with.fwd.frontLock < 0.9, "whatever the setup says, the physics gives it no spool")

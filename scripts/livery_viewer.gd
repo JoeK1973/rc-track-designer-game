@@ -170,7 +170,7 @@ func _build_panel() -> void:
 	cars.add_theme_constant_override("v_separation", 8)
 	col.add_child(cars)
 	var group := ButtonGroup.new()
-	for f: String in CarFeel.CARS:
+	for f: String in currents: # (the Pro 17.5T is the touring car)
 		var b := Button.new()
 		b.text = CarFeel.CAR_NAMES[f]
 		b.toggle_mode = true

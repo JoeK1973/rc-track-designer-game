@@ -50,7 +50,7 @@ func _ground(code: int):
 ## `steer` (0 for a tenth of a second first, as a driver takes to notice). Returns
 ## [how far towards the grass after 0.4 s (m), after 0.8 s, how far it's turned (deg), speed lost].
 func _along(ground, cls: String, v: float, deep: float, steer: float, throttle := 0.35, side := 1.0, pull := 100.0) -> Array:
-	var s: CarSetup.Derived = CarSetup.derive(CarSetup.baseline(cls), {} if pull == 100.0 else {CarPhysics.SPEED_CLASSES[cls].get("car", "tc"): {"grass_pull": pull}})
+	var s: CarSetup.Derived = CarSetup.derive(CarSetup.baseline(cls), {} if pull == 100.0 else {CarPhysics.feel_of(cls): {"grass_pull": pull}})
 	var half: float = s.of(CarPhysics.SPEED_CLASSES[cls].get("car", "tc")).tf / 2.0
 	var car = CarPhysics.create_state(5.0, 9.975 - half + deep if side > 0.0 else 9.975 - half + deep, 0.0 if side > 0.0 else PI)
 	if side < 0.0:
@@ -69,7 +69,7 @@ func _run() -> void:
 	var thick = _ground(OutdoorTrack.THICK)
 	var plain = _ground(0)
 	if OS.get_cmdline_user_args().has("table"):
-		for cls in ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic", "tc5"]:
+		for cls in ["beginner", "club", "pro", "modified", "frontie", "mtc", "f1", "classic", "tc5"]:
 			for v in [4.0, 8.0, 12.0]:
 				var out := "%-9s %4.0f m/s " % [cls, v]
 				for steer in [0.0, -0.25, -0.5, -1.0]:
@@ -79,7 +79,7 @@ func _run() -> void:
 			print("%-9s plain grass, hands off: %s" % [cls, _along(plain, cls, 8.0, 0.02, 0.0)])
 		quit()
 		return
-	for cls in ["club", "modified", "frontie", "mtc", "f1", "classic", "tc5"]:
+	for cls in ["club", "pro", "modified", "frontie", "mtc", "f1", "classic", "tc5"]:
 		var off := _along(thick, cls, 8.0, 0.02, 0.0)
 		var was := _along(plain, cls, 8.0, 0.02, 0.0)
 		check("%s: hands off, it's drawn in" % cls, off[1] > 0.25 and off[1] > was[1] + 0.2, off)
