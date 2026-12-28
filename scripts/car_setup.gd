@@ -270,7 +270,7 @@ class Derived:
 	var downF := 0.0
 	var downR := 0.0
 	var wingDrag := 0.0
-	var overrun := 1.1 # how hard its engine slows it off the throttle (only Test mode moves it)
+	var overrun := 0.88 # how hard its engine slows it off the throttle (only Test mode moves it)
 
 	func of(car: String) -> Derived:
 		match car:
@@ -488,7 +488,7 @@ const CARS := {
 	"mtc": {"length": 0.225, "nose": FWD_FRONT_WEIGHT, "narrower": 25.0, "wheel": 0.0273, "tyre": 0.0242, "long": 0.88, "wide": 0.91, "ahead": 0.0215, "grip": 0.94, "bite": 0.92, "yaw": 0.75},
 	"f1": {"length": 0.26, "nose": -7.0, "narrower": -2.0, "wheel": 0.0295, "wheel_back": 0.031, "tyre": 0.036, "long": 1.08, "wide": 1.0, "ahead": 0.018, "grip": 1.104, "bite": 0.95, "yaw": 1.1, "punch": 3.0, "brake": 5.5, "pedal": 0.5, "indoors": 0.96},
 	"classic": {"length": NOMINAL_LENGTH, "nose": -7.0, "narrower": -4.0, "wheel": 0.0275, "tyre": 0.035, "long": 1.06, "wide": 1.0, "ahead": 0.012, "grip": 1.023, "bite": 0.9, "yaw": 1.05, "punch": 2.4, "brake": 5.0, "pedal": 0.48, "indoors": 0.93},
-	"tc5": {"length": 0.52, "nose": -3.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.15, "wide": 2.1, "ahead": 0.0, "grip": 0.78, "bite": 0.9, "yaw": 1.0, "brake": 7.0, "pedal": 0.7},
+	"tc5": {"length": 0.52, "nose": -3.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.15, "wide": 2.1, "ahead": 0.0, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
@@ -502,7 +502,9 @@ const F1_BRAKES := 18.0 # m/s², at 100%
 const CLASSIC_BRAKES := 16.0
 const CLASSIC_GRIP := {"front": 0.05, "front_on": -0.1, "front_off": -0.07, "rear": 0.06, "rear_on": 0.03, "rear_off": 0.07}
 ## The 1:5 car: rear-wheel drive on wide rear tyres, with a brake on every wheel.
-const TC5_GRIP := {"front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.05, "rear_on": 0.04, "rear_off": 0.06}
+# front_by, rear_by: what its two test drivers added to every tyre (28 Dec 2026). Without it, it spun under
+# power and locked its front wheels.
+const TC5_GRIP := {"front_by": 1.21, "rear_by": 1.25, "front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.05, "rear_on": 0.04, "rear_off": 0.06}
 const TC5_BRAKES := 22.0 # m/s², both ends together, at 100%
 
 
@@ -997,7 +999,7 @@ static func _derive_tc5(setup: Dictionary) -> Derived:
 	out.tf = 0.33
 	out.tr = 0.322
 	out.hrf = 0.010 + 0.004 * float(s.rollFront) + (float(s.rideFront) - 8.0) / 1000.0
-	out.hrr = 0.014 + 0.004 * float(s.rollRear) + (float(s.rideRear) - 8.0) / 1000.0
+	out.hrr = 0.017 + 0.004 * float(s.rollRear) + (float(s.rideRear) - 8.0) / 1000.0
 	out.wheel = size.wheel
 	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
@@ -1049,8 +1051,8 @@ static func _derive_tc5(setup: Dictionary) -> Derived:
 	var response := -0.02 * d_ride + 0.04 * d_spring_f + 0.01 * d_spring_r - 0.01 * d_droop_f + 0.04 * d_oil_f - 0.05 * d_toe_f - 0.03 * d_long
 	var yaw := 0.08 * (d_oil_f + d_oil_r) + 0.06 * d_toe_f + 0.05 * d_toe_r + 0.03 * d_caster + 0.06 * d_long
 	out.mu = 2.5 * float(TRACK_GRIP[setup.trackGrip]) * float(size.grip)
-	out.gripF = PhaseGrip.new(_clamp_grip(TC5_GRIP.front + f_mid) * float(TYRE_GRIP[s.tyreFront]), TC5_GRIP.front_on + f_on, TC5_GRIP.front_off + f_off)
-	out.gripR = PhaseGrip.new(_clamp_grip(TC5_GRIP.rear + r_mid) * float(TYRE_GRIP[s.tyreRear]), TC5_GRIP.rear_on + r_on, TC5_GRIP.rear_off + r_off)
+	out.gripF = PhaseGrip.new(_clamp_grip(TC5_GRIP.front + f_mid) * TC5_GRIP.front_by * float(TYRE_GRIP[s.tyreFront]), TC5_GRIP.front_on + f_on, TC5_GRIP.front_off + f_off)
+	out.gripR = PhaseGrip.new(_clamp_grip(TC5_GRIP.rear + r_mid) * TC5_GRIP.rear_by * float(TYRE_GRIP[s.tyreRear]), TC5_GRIP.rear_on + r_on, TC5_GRIP.rear_off + r_off)
 	out.cornerF = 112.0 * out.heavy * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
 	out.cornerR = 112.0 * out.heavy * float(size.bite)
 	out.yawDamping = 0.4 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
@@ -1063,7 +1065,7 @@ static func _derive_tc5(setup: Dictionary) -> Derived:
 	out.engage = {"low": 10000.0, "high": 13500.0}.get(s.clutchSpring, 12000.0)
 	var aluminium: bool = s.clutchShoes == "aluminium"
 	out.grab = 1.0 if aluminium else 0.86
-	out.punchRate = 14.0 if aluminium else 7.0
+	out.punchRate = 16.8 if aluminium else 8.4
 	var pads: float = {"wet": 0.12, "low": 0.35, "high": 0.8}.get(s.diffPads, 0.55)
 	# (the ramp decides how hard the pads are squeezed; the wet ones are for the gentlest)
 	out.lsdOn = minf(0.95, pads * (0.7 + 0.15 * float(s.diffRamp)))

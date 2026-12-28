@@ -62,13 +62,13 @@ const FIELDS := [
 		"up": "The back stays planted when you accelerate.", "down": "The back steps out when you accelerate."},
 	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0,
 		"up": "The back stays planted when you lift off.", "down": "The back swings round when you lift off."},
-	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "pro": 80.0, "fwd": 120.0, "mtc": 120.0, "f1": 45.0, "classic": 60.0, "tc5": 60.0,
+	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "pro": 80.0, "fwd": 120.0, "mtc": 120.0, "f1": 45.0, "classic": 60.0, "tc5": 50.0,
 		"up": "Driving or braking takes more away from the steering.", "down": "It steers nearly as well on the power as off it."},
 	{"key": "pull_rear", "group": 2, "label": "Hold lost to power, rear", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "pro": 25.0, "fwd": 40.0, "mtc": 60.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0,
 		"up": "Driving or braking makes the back slide more easily.", "down": "The back holds whatever the throttle does."},
 	{"key": "spin_grip", "group": 2, "label": "Grip while wheels spin", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "pro": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 75.0, "classic": 75.0, "tc5": 75.0,
 		"up": "Spinning the wheels costs little cornering grip.", "down": "Spinning the wheels makes that end slide."},
-	{"key": "lock_grip", "group": 2, "label": "Grip while the brakes lock", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "pro": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 70.0, "classic": 75.0, "tc5": 75.0, "cars": ["f1", "classic", "tc5"],
+	{"key": "lock_grip", "group": 2, "label": "Grip while the brakes lock", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "pro": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 70.0, "classic": 75.0, "tc5": 80.0, "cars": ["f1", "classic", "tc5"],
 		"up": "Locked wheels still slow it well.", "down": "Locked wheels slide a long way."},
 	{"key": "tyre_shape", "group": 2, "label": "How suddenly it lets go", "unit": "", "min": 1.05, "max": 1.8, "step": 0.01, "tc": 1.3, "pro": 1.2, "fwd": 1.19, "mtc": 1.3, "f1": 1.19, "classic": 1.3, "tc5": 1.3,
 		"up": "Grip falls away more once it slides: snappier.", "down": "Slides gently and progressively."},
@@ -159,25 +159,29 @@ static func limits(field: Dictionary, car: String) -> Array:
 
 
 ## Which standard cars a set of sliders was made on. 2: the frontie, F1 car and Formula
-## Classic changed on 28 Dec 2026. Add one, and to WAS, when a car changes again.
-const BASE := 2
+## Classic changed on 28 Dec 2026. 3: the 1:5 did, later that day. Add one, and to WAS, when
+## a car changes again.
+const BASE := 3
 ## Those cars before that. was: a slider's old standard number; by: how many times
-## bigger the car's own is now, for the sliders in percent.
+## bigger the car's own is now, for the sliders in percent; plus: how much has been added to it,
+## for the sliders that start from 0; base: the first BASE with the car as it is now.
 ## (Not the touring car, which spun when it braked: older sliders get its cure too.)
 const WAS := {
-	"fwd": {"was": {"steer_lock": 21.5, "servo_speed": 10.5, "rear_off": 0.0, "pull_rear": 60.0, "tyre_shape": 1.3},
+	"fwd": {"base": 2, "was": {"steer_lock": 21.5, "servo_speed": 10.5, "rear_off": 0.0, "pull_rear": 60.0, "tyre_shape": 1.3},
 		"by": {"grip": 1.06, "top_speed": 1.1, "acceleration": 1.2, "punch": 3.0}},
-	"f1": {"was": {"mass": 1.1, "steer_lock": 21.5, "steer_fast": 110.0, "servo_speed": 10.5, "front_on": -8.0, "front_off": -8.0, "pull_front": 60.0, "lock_grip": 75.0, "tyre_shape": 1.3},
+	"f1": {"base": 2, "was": {"mass": 1.1, "steer_lock": 21.5, "steer_fast": 110.0, "servo_speed": 10.5, "front_on": -8.0, "front_off": -8.0, "pull_front": 60.0, "lock_grip": 75.0, "tyre_shape": 1.3},
 		"by": {"bite_front": 1.05, "bite_rear": 0.94, "grip": 1.15, "grip_rear": 1.04, "top_speed": 1.2, "acceleration": 1.25, "punch": 3.0, "brakes": 0.9, "drag_brake": 0.8, "rolling": 0.6, "grass_drag": 0.7}},
-	"classic": {"was": {"mass": 1.2, "steer_lock": 21.5, "servo_speed": 10.5},
+	"classic": {"base": 2, "was": {"mass": 1.2, "steer_lock": 21.5, "servo_speed": 10.5},
 		"by": {"grip": 1.1, "top_speed": 1.15, "acceleration": 1.2, "punch": 2.4, "brakes": 0.8}},
+	"tc5": {"base": 3, "was": {"pull_front": 60.0, "lock_grip": 75.0}, "plus": {"rc_rear": 3.0},
+		"by": {"yaw_damping": 0.8, "grip_front": 1.21, "grip_rear": 1.25, "top_speed": 1.08, "acceleration": 1.25, "punch": 1.2, "drag_brake": 0.8, "rolling": 0.6}},
 }
 
 
 ## Sliders from an older report or saved set, so the car drives as it did when they were
 ## made. (With nothing moved it's just the standard car, whatever that is now.)
 static func from_older(values, car: String, base: int) -> Dictionary:
-	if not (values is Dictionary) or values.is_empty() or base >= BASE or not WAS.has(car):
+	if not (values is Dictionary) or values.is_empty() or not WAS.has(car) or base >= WAS[car].base:
 		return values if values is Dictionary else {}
 	var out: Dictionary = values.duplicate()
 	for key: String in WAS[car].was:
@@ -186,6 +190,9 @@ static func from_older(values, car: String, base: int) -> Dictionary:
 	for key: String in WAS[car].by:
 		var v = out.get(key, 100.0)
 		out[key] = (float(v) if v is float or v is int else 100.0) / float(WAS[car].by[key])
+	for key: String in WAS[car].get("plus", {}):
+		var v = out.get(key, 0.0)
+		out[key] = (float(v) if v is float or v is int else 0.0) - float(WAS[car].plus[key])
 	return out
 
 
@@ -296,7 +303,9 @@ static func _standard(car: String) -> Feel:
 		f.servo_rate = 8.0
 		f.drive_front = 0.0
 		f.share_rear = 1.0
-		f.rolling = 4.5
+		f.rolling = 2.7
+		f.share_front = 0.5
+		f.lock_grip = 0.8
 		f.drag = 0.028
 	return f
 

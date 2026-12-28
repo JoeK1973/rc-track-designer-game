@@ -19,7 +19,7 @@ What they make: `assets/models/tc5_car.glb` (also the website's `public/models/`
 **Handling:** `_derive_tc5` in `car_setup.gd` and `deriveTc5` in the website's `carSetup.ts`, and `petrol` in
 `car_physics.gd` and `carPhysics.ts` (keep the same):
 
-- 10.5 kg, 520 mm wheelbase (500, 505, 510 or 520 on the sheet), about 87 km/h on the standard gears.
+- 10.5 kg, 520 mm wheelbase (500, 505, 510 or 520 on the sheet), about 95 km/h on the standard gears. Its grip, power, speed and a few smaller numbers were raised on 28 Dec 2026 from two test drivers' reports: the changes both had made (`TC5_GRIP` in `car_setup.gd`, `WAS` in `car_feel.gd`).
 - The engine pulls by its revs (`TORQUE`), through a clutch that takes up at 10,000 to 13,500 rpm.
 - The diff's pads (wet, low, medium, high) and ramp (1 to 3) set how tightly it holds the back wheels together.
 - Disc brakes on all four wheels, shared out by the bias. Either end can lock (`_locking`).
