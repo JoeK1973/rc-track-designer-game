@@ -40,6 +40,7 @@ const DesignStore = preload("res://scripts/designer/design_store.gd")
 const LayoutEditor = preload("res://scripts/layout_editor.gd")
 const Ghost = preload("res://scripts/ghost.gd")
 const Ai = preload("res://scripts/ai_driver.gd")
+const OutdoorDriver = preload("res://scripts/outdoor_driver.gd")
 const RacingLineView = preload("res://scripts/racing_line_view.gd")
 const CarpetWear = preload("res://scripts/carpet_wear.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
@@ -2151,15 +2152,14 @@ func _build_outdoor_world(track: Dictionary) -> void:
 func _build_outdoor_line(b) -> void:
 	var line := Ai.RacingLine.new()
 	var t0 := Time.get_ticks_msec()
-	# Worked out beforehand for the track and its club's other layouts; for a
-	# player's own layout, kept from last time (a long lap takes 15 s).
-	var file: String = outdoor.dir.path_join("racing_line.json")
+	# Worked out beforehand (tools/make_racing_lines.gd) for the track and its club's
+	# other layouts; for a player's own layout, kept from last time (it takes some seconds).
+	var file := OutdoorDriver.line_file(outdoor)
 	var kept := ""
 	if outdoor._layout != null:
-		file = outdoor.dir.path_join("racing_line_%s.json" % str(outdoor._layout.name).to_lower().validate_filename())
-		kept = "user://racing_line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
+		kept = "user://line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
 	if not line.load_ready(file, field, b) and not (kept != "" and line.load_ready(kept, field, b)):
-		line.build(field, b)
+		OutdoorDriver.build_line(line, field, b, outdoor.terrain)
 		if line.ok and kept != "":
 			line.save(kept, field, b)
 	if line.ok:
@@ -3284,7 +3284,9 @@ func _line_for_class():
 	if CarPhysics.car_of(speed_class) != "tc5":
 		return ai_line
 	if _wide_line_for != ai_line:
-		_wide_line = ai_line.widened(field, 0.36, outdoor.terrain if outdoor != null else null)
+		_wide_line = Ai.RacingLine.new()
+		if outdoor == null or not _wide_line.load_ready(OutdoorDriver.line_file(outdoor, true), field, built):
+			_wide_line = ai_line.widened(field, 0.36, outdoor.terrain if outdoor != null else null)
 		_wide_line_for = ai_line
 	return _wide_line
 
@@ -4176,10 +4178,20 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	for i in count:
 		abilities.append((float(i) + randf_range(0.0, 1.0)) / float(count))
 	abilities.shuffle()
+	var can = null # what the car can do, and the ground along the line (outdoors)
+	var ground = null
+	if outdoor != null:
+		can = OutdoorDriver.car_for(derived, speed_class)
+		ground = OutdoorDriver.Ground.new(_line_for_class().points, outdoor.terrain)
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
 		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.car_of(speed_class)).maxSpeedFactor * 0.92
-		var d := Ai.AiDriver.new(_line_for_class(), skill, abilities[i], top, CarSetup.CARS[CarPhysics.car_of(speed_class)])
+		var size: Dictionary = CarSetup.CARS[CarPhysics.car_of(speed_class)]
+		var d: Ai.AiDriver
+		if outdoor != null:
+			d = OutdoorDriver.new(_line_for_class(), skill, abilities[i], can, ground, size)
+		else:
+			d = Ai.AiDriver.new(_line_for_class(), skill, abilities[i], top, size)
 		d.name = AI_NAMES[i]
 		d.livery = AI_LIVERIES[i]
 		d.start_index = start_index

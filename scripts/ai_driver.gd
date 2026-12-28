@@ -46,13 +46,18 @@ const SLOPE_GRIP := 1.3
 ## m from the line: further than this for a while and the driver is marshalled.
 const LOST_DISTANCE := 3.0
 
+## corner, stop, fast (outdoors, OutdoorDriver): the shares of the car's cornering grip,
+## brakes and motor they use.
 const SKILLS := {
 	"easy": {"label": "Easy", "grip": [0.8, 0.92], "brake": [3.5, 4.5], "line_noise": [0.09, 0.06],
-		"pace_noise": [0.06, 0.045], "mistake": [0.22, 0.14], "mistake_size": [0.3, 0.22]},
+		"pace_noise": [0.06, 0.045], "mistake": [0.22, 0.14], "mistake_size": [0.3, 0.22],
+		"corner": [0.4, 0.5], "stop": [0.45, 0.55], "fast": [0.7, 0.76]},
 	"medium": {"label": "Medium", "grip": [1.2, 1.36], "brake": [5.5, 6.5], "line_noise": [0.055, 0.04],
-		"pace_noise": [0.04, 0.03], "mistake": [0.12, 0.07], "mistake_size": [0.22, 0.15]},
+		"pace_noise": [0.04, 0.03], "mistake": [0.12, 0.07], "mistake_size": [0.22, 0.15],
+		"corner": [0.56, 0.68], "stop": [0.6, 0.72], "fast": [0.82, 0.88]},
 	"hard": {"label": "Hard", "grip": [1.66, 1.82], "brake": [8.0, 9.0], "line_noise": [0.035, 0.012],
-		"pace_noise": [0.022, 0.008], "mistake": [0.06, 0.015], "mistake_size": [0.1, 0.05]},
+		"pace_noise": [0.022, 0.008], "mistake": [0.06, 0.015], "mistake_size": [0.1, 0.05],
+		"corner": [0.8, 0.96], "stop": [0.8, 0.95], "fast": [0.96, 1.0]},
 }
 
 
@@ -564,7 +569,12 @@ class AiDriver:
 				var j := (i + 1) % n
 				var ds := line.points[i].distance_to(line.points[j])
 				speeds[i] = minf(speeds[i], sqrt(speeds[j] * speeds[j] + 2.0 * brake * ds))
-		# Corners: where the plan starts to slow by a useful amount.
+		_find_corners()
+
+	## Corners: where the plan starts to slow by a useful amount.
+	func _find_corners() -> void:
+		corner_starts.clear()
+		var n := speeds.size()
 		var i := 0
 		while i < n:
 			if speeds[(i + 1) % n] < speeds[i] - 1e-3 and speeds[i] >= speeds[(i - 1 + n) % n] - 1e-4:
@@ -604,8 +614,8 @@ class AiDriver:
 					hesitate = 0.15 + size * 1.5
 					corner_pace -= size * 0.5
 
-	## Throttle, brake and steering for this moment: [throttle, brake, steer].
-	func control(dt: float) -> Array:
+	## Where it is on the line, the corner it has reached, and how far it's wandering.
+	func _look(dt: float) -> void:
 		var p := Vector2(car.x, car.y)
 		var was := index
 		index = line.nearest(p, index)
@@ -626,6 +636,12 @@ class AiDriver:
 		wander += -wander / 0.8 * dt + line_noise * sqrt(2.0 / 0.8) * sqrt(dt) * rng.randfn(0.0, 1.0)
 		miss = move_toward(miss, 0.0, dt * 0.25)
 		line_offset = wander + miss
+
+	## Throttle, brake and steering for this moment: [throttle, brake, steer].
+	func control(dt: float) -> Array:
+		_look(dt)
+		var p := Vector2(car.x, car.y)
+		var n := line.points.size()
 		var u: float = car.forwardSpeed
 		var pts := line.points
 		# Where the line goes a moment ahead (the servo and the car take a
