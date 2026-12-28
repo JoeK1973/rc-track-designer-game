@@ -31,8 +31,15 @@ func _ready() -> void:
 	var tracks := GridContainer.new()
 	tracks.add_theme_constant_override("h_separation", 14)
 	tracks.add_theme_constant_override("v_separation", 14)
-	add_child(tracks)
 	var all := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return OutdoorLayout.track_of(t) != "")
+	if all.size() <= 12:
+		add_child(tracks)
+	else: # (more than fit: they scroll, with half a row showing that there are more)
+		var hold := ScrollContainer.new()
+		hold.custom_minimum_size.y = 486
+		hold.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		add_child(hold)
+		hold.add_child(tracks)
 	# In rows of up to four, so that the names can be read.
 	tracks.columns = clampi(all.size(), 3, 4)
 	var wide := 246.0 if tracks.columns == 3 else 181.0

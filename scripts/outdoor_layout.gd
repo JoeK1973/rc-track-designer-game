@@ -19,6 +19,7 @@ const TRACKS := {
 	"cmcc": {"piece": "hose", "nodes": ["Hoses"], "width": 0.12, "height": 0.075, "smooth": true},
 	"snetterton": {"piece": "pipe", "nodes": ["Lane_pipes", "Rubber"], "width": 0.09, "height": 0.09, "smooth": false},
 	"wlrc": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true, "bands": 0.33},
+	"stonehaven": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true, "bands": 0.33},
 	"coastal": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true, "bands": 0.5},
 	"wombwell": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true},
 	"brookland": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true},
@@ -30,6 +31,7 @@ const TRACKS := {
 ## The clubs' other layouts, listed with the tracks. (Mendip's track.json has
 ## the long one; the barriers here come from its build's log.)
 const BUILT_IN := {
+	"stonehaven": [{"name": "Long straight with the loop", "barriers": [{"pts": [42.592, 10.288, 46.86, 9.89]}, {"pts": [42.618, 11.444, 44.181, 14.613]}, {"pts": [51.372, 16.431, 50.919, 20.318]}, {"pts": [50.506, 22.938, 53.647, 24.653]}, {"pts": [42.1, 34.4, 42.1, 37.51]}]}, {"name": "Short straight", "barriers": [{"pts": [42.188, 5.457, 46.798, 10.078]}, {"pts": [42.618, 11.444, 44.181, 14.613]}, {"pts": [51.311, 16.475, 55.499, 18.658]}, {"pts": [55.478, 18.564, 54.41, 23.015]}, {"pts": [53.62, 25.291, 53.347, 29.6]}, {"pts": [42.1, 34.4, 42.1, 37.51]}]}, {"name": "Short straight with the loop", "barriers": [{"pts": [42.188, 5.457, 46.798, 10.078]}, {"pts": [42.618, 11.444, 44.181, 14.613]}, {"pts": [51.311, 16.475, 55.499, 18.658]}, {"pts": [50.506, 22.938, 53.647, 24.653]}, {"pts": [42.1, 34.4, 42.1, 37.51]}]}],
 	"brookland": [{"name": "Long straight", "barriers": [{"pts": [60.85, 8.9, 63.0, 8.8, 65.3, 8.78, 67.72, 8.98]}, {"pts": [73.35, 9.0, 75.4, 8.8, 77.6, 8.78, 79.75, 8.9]}, {"pts": [63.45, 23.22, 64.972, 22.761, 66.62, 21.8]}, {"pts": [43.28, 15.8, 40.639, 15.782, 38.0, 15.9]}, {"pts": [49.82, 22.42, 50.915, 24.373, 51.515, 25.122, 52.62, 26.28]}]}],
 	"eastbourne": [{"name": "Club", "barriers": [{"pts": [30.75, 24.08, 29.6, 24.16, 28.4, 23.98, 27.2, 24.12, 26.05, 24.03]}, {"pts": [36.62, 14.02, 36.6, 12.25, 36.58, 10.38]}, {"pts": [19.3636, 19.7441, 18.6175, 20.5878, 17.6191, 21.2557, 16.8576, 22.0322]}, {"pts": [27.3994, 11.095, 27.2844, 10.0219, 27.4697, 8.8852, 27.4145, 7.8449]}]}],
 	"mendip": [{"name": "Standard", "barriers": [{"pts": [34.8824, 4.8891, 35.8813, 5.7769, 37.0959, 7.014, 38.0356, 8.3643, 38.8219, 9.8085, 39.395, 11.2539, 39.8082, 12.6852, 40.0934, 14.2064, 40.2553, 15.3679]}, {"pts": [40.2236, 18.8761, 40.2124, 20.719, 40.137, 23.2056, 39.874, 26.0514, 39.6219, 28.356]}, {"pts": [27.8909, 21.7087, 24.849, 26.1821]}]}],
