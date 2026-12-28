@@ -18,6 +18,7 @@ extends VBoxContainer
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const RaceEvent = preload("res://scripts/online/race_event.gd")
 
 signal changed(setup: Dictionary)
 signal done
@@ -35,6 +36,11 @@ var setup: Dictionary: # the one shown
 	get:
 		return setups[cls]
 var saved: Array = []
+var limits := {}: # class -> the race meeting's rules for it (race_event.gd), while we're in one
+	set(value):
+		limits = value
+		if is_node_ready():
+			_refresh_hint()
 var client # FirebaseClient, set by the menu
 var _synced_uid := ""
 
@@ -368,6 +374,16 @@ func _refresh_hint() -> void:
 	text += "This is the baseline setup." if n == 0 else "%d setting%s changed from baseline (orange)." % [n, "" if n == 1 else "s"]
 	if _signed_in():
 		text += "  Saved setups are kept in your account."
+	var rule: Dictionary = limits.get(cls, {})
+	if not rule.is_empty():
+		var held := CarSetup.held_to(setup, cls, rule)
+		text = "This race meeting: %s. " % RaceEvent.limits_text(rule)
+		if held.fdr != setup.fdr:
+			text += "Your sheet says %.1f, so your car runs at %.1f." % [float(setup.fdr), float(held.fdr)]
+		elif held.classic.tyreKind != setup.classic.tyreKind:
+			text += "Your sheet says %s, so your car runs on %s." % [setup.classic.tyreKind, held.classic.tyreKind]
+		else:
+			text += "Your setup is within it."
 	_hint.text = _message if _message != "" else text
 
 

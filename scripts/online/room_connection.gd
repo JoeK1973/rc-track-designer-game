@@ -213,6 +213,12 @@ func assign_index(peer_id: String) -> int:
 	return _index_of[peer_id]
 
 
+## Host: that number's free again (a computer driver who isn't in the next race).
+func free_index(peer_id: String) -> void:
+	_id_at.erase(_index_of.get(peer_id, -1))
+	_index_of.erase(peer_id)
+
+
 func set_indices(entries: Array) -> void:
 	_index_of.clear()
 	_id_at.clear()

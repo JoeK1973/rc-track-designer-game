@@ -22,14 +22,13 @@ var _over := ""
 ##  since: seconds since its start signal or null, minutes,
 ##  order: car numbers in start order, standings: car numbers in race order,
 ##  finished: car numbers that have finished, over: null or {id, order}}
-## Answers [{"say": text, "now": drop what's still being said, "next": drop only
-##  what's waiting to be said (optional)} or {"beep": "tick" | "start"}].
+## Answers [{"say": text, "now": drop what's still being said} or {"beep": "tick" | "start"}].
 func tick(i: Dictionary) -> Array:
 	var out: Array = []
 	if i.over != null and i.over.id == _id and _over != _id:
 		_over = _id
-		# (straight away: the finishing order says the rest)
-		out.append({"say": "Race over" + (". The finishing order was %s" % _list(i.over.order) if not i.over.order.is_empty() else ""), "now": false, "next": true})
+		# (after everyone's "finished": the event waits for it all, see AFTER_TALK_MS in online_race.gd)
+		out.append({"say": "Race over" + (". The finishing order was %s" % _list(i.over.order) if not i.over.order.is_empty() else ""), "now": false})
 	if i.id != _id:
 		_id = i.id
 		_left = INF
