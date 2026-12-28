@@ -4276,12 +4276,13 @@ func _ai_laps(d) -> void:
 	var crossed: bool = within and d.previous_side < 0.0 and side >= 0.0
 	# One that slid off and rejoined past the line without crossing it (the
 	# inside of Tibshelf's hairpin) has still been round; and a lap has to go
-	# round: going back over the line and on again isn't one.
+	# round: going back over the line and on again isn't one. The same for one
+	# shoved wide of the line at the start (Stonehaven's grid is eight abreast).
 	var n: int = d.line.points.size()
 	var part: float = float((maxi(d.index, 0) - d.start_index + n) % n) / n
 	if part > 0.3 and part < 0.7:
 		d.been_round = true
-	if d.last_part > 0.8 and part < 0.2 and d.been_round and not (within and absf(side) < 1.5):
+	if d.last_part > 0.8 and part < 0.2 and (d.been_round or d.lap_start == null) and not (within and absf(side) < 1.5):
 		crossed = true
 	d.last_part = part
 	if crossed:
