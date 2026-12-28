@@ -75,6 +75,21 @@ static func missing() -> Dictionary:
 	return out
 
 
+## Whether a pack is all there (a power cut or a bad disk can cut one short, and
+## Godot takes that for an empty one). Its list of files is at the end, and the
+## 8 bytes at 32 say where: see tools/release/track_packs.py.
+static func _whole(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() < 112:
+		return false
+	f.seek(32)
+	var at := f.get_64()
+	if at + 4 >= f.get_length():
+		return false
+	f.seek(at)
+	return f.get_32() > 0
+
+
 ## Loads the downloaded tracks over the big pack's, once, and removes the ones
 ## that have been replaced. An old one stays in use until its new one arrives.
 static func load_packs() -> void:
@@ -87,6 +102,7 @@ static func load_packs() -> void:
 		return
 	var big := _in_big_pack(list)
 	var here := _downloaded()
+	var loaded := 0
 	for track: String in here:
 		var want := path_of(track, str(now.get(track, ""))).get_file()
 		var covered: bool = not now.has(track) or big.get(track) == now[track] and _is_there(track)
@@ -96,12 +112,13 @@ static func load_packs() -> void:
 			if covered or f != want and here[track].has(want):
 				DirAccess.remove_absolute(path)
 			elif not used:
-				used = ProjectSettings.load_resource_pack(ProjectSettings.globalize_path(path))
+				used = _whole(path) and ProjectSettings.load_resource_pack(ProjectSettings.globalize_path(path))
 				if not used: # it's downloaded again next time
 					push_warning("Couldn't load " + path)
 					DirAccess.remove_absolute(path)
+		loaded += int(used)
 	var left := missing()
-	print("Track packs: %d loaded%s" % [here.size(), "" if left.is_empty() else ", still to come: " + ", ".join(left.keys())])
+	print("Track packs: %d loaded%s" % [loaded, "" if left.is_empty() else ", still to come: " + ", ".join(left.keys())])
 
 
 ## Downloads the missing ones that this release has. progress is as in
