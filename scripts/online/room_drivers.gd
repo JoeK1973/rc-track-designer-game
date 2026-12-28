@@ -77,7 +77,7 @@ func begin(game, online, spots: Dictionary, start_at: float) -> bool:
 	if terrain != null:
 		can = OutdoorDriver.car_for(_derived, _cls)
 		ground = OutdoorDriver.Ground.new(line.points, terrain)
-	var top: float = float(CarPhysics.SPEED_CLASSES[_cls].maxSpeed) * _derived.of(which).maxSpeedFactor * 0.92
+	var top: float = float(CarPhysics.SPEED_CLASSES[_cls].maxSpeed) * _derived.of(CarPhysics.feel_of(_cls)).maxSpeedFactor * 0.92
 	for bot in who:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash("%s %s" % [online.event.get("id", ""), bot.id])
@@ -277,19 +277,22 @@ func _send(now: float, alpha: float) -> void:
 	var due := now - _sent >= SEND_MS
 	if due:
 		_sent = now
+	var ahead := CarPhysics.ahead_of(_cls, _derived) if _derived != null else 0.0
 	for c in cars:
 		var d = c.d
 		var car = d.car
 		var p := {"x": car.x, "y": car.y, "heading": car.heading, "vx": car.vx, "vy": car.vy, "yawRate": car.yawRate,
 			"steer": car.steer, "wheelSpin": car.wheelSpin, "z": car.z, "roll": car.roll, "pitch": car.pitch}
+		p.x += cos(p.heading) * ahead
+		p.y += sin(p.heading) * ahead
 		if due:
 			_online.send_computer(c.id, p, {"laps": d.laps, "lastCross": d.last_cross})
 		# Drawn between its last two steps, as the other cars are.
 		var was: Vector3 = d.prev
 		if Vector2(car.x - was.x, car.y - was.y).length() < 0.1:
-			p.x = lerpf(was.x, car.x, alpha)
-			p.y = lerpf(was.y, car.y, alpha)
 			p.heading = lerp_angle(was.z, car.heading, alpha)
+			p.x = lerpf(was.x, car.x, alpha) + cos(p.heading) * ahead
+			p.y = lerpf(was.y, car.y, alpha) + sin(p.heading) * ahead
 			p.z = lerpf(d.prev_o.x, car.z, alpha)
 			p.roll = lerp_angle(d.prev_o.y, car.roll, alpha)
 			p.pitch = lerpf(d.prev_o.z, car.pitch, alpha)

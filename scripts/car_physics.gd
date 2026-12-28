@@ -34,15 +34,17 @@ const SPEED_PER_KV := 7.7 / 5.5 / 60.0 * TAU * 0.032
 const SPEED_CLASSES := {
 	"beginner": {"label": "Beginner (2300kV)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 0.9, "drive": 10.0, "steer": 0.88, "front": 0.92},
 	"club": {"label": "Club (3450kV)", "kv": 3450.0, "maxSpeed": 3450.0 * SPEED_PER_KV, "drive": 16.0, "steer": 1.0, "front": 1.0},
+	# A touring car on a 17.5 turn motor, with its own handling (CarFeel.PRO), to compare with Club.
+	"pro": {"label": "Pro 17.5T", "kv": 2300.0, "maxSpeed": 3450.0 * SPEED_PER_KV * 1.3, "drive": 32.0, "steer": 1.0, "front": 1.0, "feel": "pro"},
 	"modified": {"label": "Modified (5000kV)", "kv": 5000.0, "maxSpeed": 5000.0 * SPEED_PER_KV, "drive": 19.0, "steer": 1.0, "front": 1.0},
 	# The front-wheel drive "frontie": a 17.5 turn motor on taller gearing (4.1:1).
-	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.35, "drive": 10.5, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
+	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.485, "drive": 12.6, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
 	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.1:1).
 	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.5, "drive": 10.0, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
 	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
-	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.62, "drive": 10.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
+	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.944, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
 	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
-	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.025, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
+	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.17875, "drive": 10.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1).
 	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
 }
@@ -75,6 +77,17 @@ static func engine_revs(speed: float, throttle: float, max_speed: float, engage:
 ## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic" or "tc5".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
+
+
+## Whose handling it has (CarSetup.Derived.of): its car's, or its own on the same car.
+static func feel_of(speed_class: String) -> String:
+	return SPEED_CLASSES[speed_class].get("feel", car_of(speed_class)) if SPEED_CLASSES.has(speed_class) else "tc"
+
+
+## How far ahead of its centre of mass a class's car goes (m), where its weight isn't where
+## its model has it. It's drawn, and sent to other players, that much further on.
+static func ahead_of(speed_class: String, derived: CarSetup.Derived) -> float:
+	return derived.of(feel_of(speed_class)).shift - derived.of(car_of(speed_class)).shift
 
 
 ## Whether this class can drive on a track (as main.gd has them): nobody runs a petrol
@@ -144,6 +157,10 @@ const GROUND_K := 8000.0
 const GROUND_C := 40.0
 const SHELL_FRICTION := 0.4
 const TYRE_SIDE_FRICTION := 0.9
+const MOST_REAR_BRAKE := 0.7 # of its grip, the most the back of a 4WD touring car brakes with
+const SPOOL_SLIP := 110.0 # N for each unit of slip, the front tyres a spool drags round
+const AERO_FRONT := 0.003 # N at 1 m/s, a touring car shell's downforce at the front
+const AERO_REAR := 0.008 # and at the back, with the wing (1.2 N at 12 m/s; the car weighs 12.8 N)
 const LOCK_TIME := 0.06 # s for the F1 car's braked wheels to stop turning
 const UNLOCK_TIME := 0.05 # and to roll again
 const MOST_RUB := 40.0 # N s/m, a ground contact's sliding friction, for each time heavier than the touring car
@@ -404,6 +421,7 @@ static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: flo
 	var long := s.long if s != null else 1.0
 	var wide := s.wide if s != null else 1.0
 	var wheel := s.wheel if s != null else WHEEL_RADIUS
+	var back := s.wheel_back if s != null else WHEEL_RADIUS
 	var tyre := s.tyre if s != null else TYRE_WIDTH
 	if s != null and s.petrol:
 		# (the 1:5 car's: two rows of five, and two across the nose)
@@ -419,11 +437,11 @@ static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: flo
 		out.append_array([0.17 * long + at, 0.0, h - 0.025, 0.035])
 	# The wheels, touching the outside of each tyre.
 	var hub_f := h - ride - wheel + ride_f
-	var hub_r := h - ride - wheel + ride_r
+	var hub_r := h - ride - back + ride_r
 	var yf := tf / 2.0 + tyre / 2.0 - wheel
-	var yr := tr / 2.0 + tyre / 2.0 - wheel
+	var yr := tr / 2.0 + tyre / 2.0 - back
 	out.append_array([a, -yf, hub_f, wheel, a, yf, hub_f, wheel])
-	out.append_array([-b, -yr, hub_r, wheel, -b, yr, hub_r, wheel])
+	out.append_array([-b, -yr, hub_r, back, -b, yr, hub_r, back])
 	return out
 
 
@@ -658,7 +676,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var cls: Dictionary = SPEED_CLASSES[speed_class]
 	var fwd: bool = cls.get("fwd", false)
 	var rwd: bool = cls.get("rwd", false)
-	s = s.of(cls.get("car", "tc"))
+	s = s.of(cls.get("feel", cls.get("car", "tc")))
 	var feel := s.feel
 	car.feel = feel
 	if not car.placed:
@@ -875,6 +893,14 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			brake_force = brake * s.brakeDecel * m
 		elif throttle == 0.0:
 			brake_force = s.dragDecel * m # ESC drag brake
+	var most_rear := 0.98 * rear.peak
+	if not fwd and not rwd:
+		# Four-wheel drive: the belts tie both ends to the motor, and the spool ties the front
+		# wheels to each other, so asked for too much the front pair stops turning first and
+		# the car goes straight on. The back ones, with a diff between them, keep some hold.
+		var share := clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0)
+		car.lockF = _locking(car.lockF, brake_force * share, front.peak, car.fyF, u, dt)
+		most_rear = MOST_REAR_BRAKE * rear.peak
 	if rwd and not s.petrol:
 		# Asked for more than its back tyres can hold, cornering as they are,
 		# they stop turning. Easing off lets them roll again.
@@ -892,6 +918,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	if s.petrol:
 		brake_front = disc_f
 	var brake_rear := brake_force - brake_front
+	if not fwd and not rwd:
+		brake_front = minf(brake_front, 0.98 * front.peak)
+		brake_rear = minf(brake_rear, most_rear)
 	var rolling := ((feel.rolling + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
 	var long_front := drive_front - brake_front * brake_sign - rolling / 2.0
 	var long_rear := drive_rear - brake_rear * brake_sign - rolling / 2.0
@@ -973,6 +1002,16 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	acc.fx -= drag * fx
 	acc.fy -= drag * fy
 	acc.tz -= s.yawDamping * car.yawRate * ground
+	if not fwd and not rwd:
+		if throttle <= 0.0 and feel.spool > 0.0 and load_front > 0.0:
+			# Off the power the spool makes both front wheels turn at one speed, though the
+			# outside one has further to go: they drag the car straight.
+			var tied := minf(feel.spool * s.frontLock * front.peak, SPOOL_SLIP * absf(car.yawRate) * s.tf / 2.0 / maxf(1.0, absf(u)))
+			acc.tz -= _sign(car.yawRate) * tied * s.tf * (1.0 - car.lockF) * ground
+		if feel.down_front > 0.0 or feel.down_rear > 0.0:
+			# The air presses the shell and its wing down, the back most.
+			_push(acc, R[0] * s.a, R[3] * s.a, R[6] * s.a, 0.0, 0.0, AERO_FRONT * feel.down_front * u * u)
+			_push(acc, -R[0] * s.b, -R[3] * s.b, -R[6] * s.b, 0.0, 0.0, AERO_REAR * feel.down_rear * u * u)
 	if s.petrol:
 		# The diff's pads drag the inside back wheel round as fast as the outside one,
 		# which holds the car straighter.
@@ -1006,8 +1045,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			var is_front := i < 2
 			var t := s.tf if is_front else s.tr
 			var by := (t / 2.0 + s.tyre / 2.0) * (-1.0 if i % 2 == 0 else 1.0)
-			var hub := s.h - ride - s.wheel + (s.rideF if is_front else s.rideR)
-			_ground_point(car, R, acc, (s.a if is_front else -s.b) + s.wheel * dx, by, hub + s.wheel * dz, (1.0 - blend) * s.heavy, TYRE_SIDE_FRICTION, bumps, terrain)
+			var wheel := s.wheel if is_front else s.wheel_back
+			var hub := s.h - ride - wheel + (s.rideF if is_front else s.rideR)
+			_ground_point(car, R, acc, (s.a if is_front else -s.b) + wheel * dx, by, hub + wheel * dz, (1.0 - blend) * s.heavy, TYRE_SIDE_FRICTION, bumps, terrain)
 
 	acc.fz += m * G
 
@@ -1055,7 +1095,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	resolve_collisions(car, colliders)
 
 	car.forwardSpeed = car.vx * cos(car.heading) + car.vy * sin(car.heading)
-	car.wheelSpin += (car.forwardSpeed / s.wheel) * dt
+	car.wheelSpin += (car.forwardSpeed / s.wheel_back) * dt
 
 
 static func _integrate_orientation(car: State, dt: float) -> void:

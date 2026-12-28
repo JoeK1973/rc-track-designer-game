@@ -80,7 +80,7 @@ func _drive(d, t, b, ground, derived, cls: String) -> String:
 	var n := pts.size()
 	var from: int = d.line.nearest(Vector2(b.line_cx, b.line_cy))
 	d.car = CarPhysics.create_state(pts[from].x, pts[from].y, (pts[(from + 3) % n] - pts[from]).angle())
-	CarPhysics.find_ground(d.car, t.terrain, derived.of(CarPhysics.car_of(cls)))
+	CarPhysics.find_ground(d.car, t.terrain, derived.of(CarPhysics.feel_of(cls)))
 	var times: PackedStringArray = []
 	var marshals := 0
 	var grass := 0

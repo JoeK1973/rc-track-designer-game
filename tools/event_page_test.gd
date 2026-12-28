@@ -116,6 +116,19 @@ func _classes(host, guest, hp: EventPage, gp: EventPage) -> void:
 	check("and none", host.event.entries.size() == 2)
 	hp.show_tab(0)
 	_button(hp, "class_frontie").pressed.emit()
+	var can: Dictionary = host._abilities.duplicate(true)
+	host._abilities["g1"] = {"meeting": 2, "classes": []}
+	hp.refresh()
+	check("no Pro 17.5T with an older version in the room", not host.class_choices().has("pro") and _button(hp, "class_pro") == null)
+	host._abilities["g1"] = {"meeting": 2, "classes": ["pro"]}
+	hp.refresh()
+	check("it's there when everyone has it", _button(hp, "class_pro") != null)
+	_button(hp, "class_pro").pressed.emit()
+	check("and can be raced", host.event.config.classes == ["club", "pro"], host.event.config.classes)
+	host._abilities["g2"] = {"meeting": 2, "classes": []}
+	check("someone who hasn't got it only watches", not host._knows_meetings("g2") and host._knows_meetings("g1") and host.class_choices().has("pro"))
+	_button(hp, "class_pro").pressed.emit()
+	host._abilities = can
 	check("back to one class", host.event.entries.all(func(e) -> bool: return e.classes == ["club"]) and guest.meeting_class() == "club", host.event.entries)
 
 

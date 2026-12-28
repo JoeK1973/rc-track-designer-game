@@ -380,7 +380,7 @@ func refresh() -> void:
 	if race != null:
 		_room.text = "Room %s   ·   give your drivers this code" % race.connection.code if _host() else "Room %s" % race.connection.code
 	var key := JSON.stringify([ev, race.trying if race != null else "", race.phase if race != null else "", race.next_held >= 0.0 if race != null else false, _host(),
-		race.players.values().map(func(p) -> Array: return [p.id, p.ready]) if race != null else [], race.waiting if race != null else false])
+		race.players.values().map(func(p) -> Array: return [p.id, p.ready]) if race != null else [], race.waiting if race != null else false, race.class_choices() if race != null else []])
 	if key == _key:
 		return
 	_key = key

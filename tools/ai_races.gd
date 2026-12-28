@@ -103,7 +103,7 @@ func _race(name: String, b, t, line, lanes, can, on, ground, derived, cls: Strin
 	var size: Dictionary = CarSetup.CARS[CarPhysics.car_of(cls)]
 	var start: int = line.nearest(Vector2(b.line_cx, b.line_cy))
 	var n: int = line.points.size()
-	var top: float = float(CarPhysics.SPEED_CLASSES[cls].maxSpeed) * derived.of(CarPhysics.car_of(cls)).maxSpeedFactor * 0.92
+	var top: float = float(CarPhysics.SPEED_CLASSES[cls].maxSpeed) * derived.of(CarPhysics.feel_of(cls)).maxSpeedFactor * 0.92
 	var traffic := Traffic.new(lanes, start)
 	var cars: Array = []
 	var abilities: Array = []
@@ -132,7 +132,7 @@ func _race(name: String, b, t, line, lanes, can, on, ground, derived, cls: Strin
 		var p: Vector2 = line.points[at] + lanes.side[at] * lanes.across(at, 0.5 if i % 2 == 0 else -0.5)
 		d.car = CarPhysics.create_state(p.x, p.y, (line.points[(at + 3) % n] - line.points[at]).angle())
 		if t != null:
-			CarPhysics.find_ground(d.car, t.terrain, derived.of(CarPhysics.car_of(cls)))
+			CarPhysics.find_ground(d.car, t.terrain, derived.of(CarPhysics.feel_of(cls)))
 		cars.append(d)
 	var out := {"passes": 0, "light": 0, "hard": 0, "marshals": 0, "time": 0.0, "tried": 0, "made": 0, "gave": 0, "lapped": 0, "cars": count, "spread": [], "best": [], "cost": 0.0}
 	var times: Array = cars.map(func(_d) -> Array: return [])

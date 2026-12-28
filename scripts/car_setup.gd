@@ -145,7 +145,7 @@ const DEFAULT_SETUP := {
 ## What a new touring car starts with, against DEFAULT_SETUP (Joe's, 26 Dec 2026).
 ## The physics' numbers are measured from DEFAULT_SETUP, so that stays as it is.
 ## Keep the same as TOURING_BASELINE in the website's carSetup.ts.
-const TOURING := ["beginner", "club", "modified"]
+const TOURING := ["beginner", "club", "pro", "modified"]
 const TOURING_BASELINE := {
 	"name": "Touring baseline",
 	"rear": {"downstop": 5.5, "rollCentre": 2.0},
@@ -172,6 +172,7 @@ class Derived:
 	## The same setup on the two front-wheel drive cars, the frontie and the MTC
 	## (null on those themselves). of() picks a car's.
 	var fwd: Derived
+	var pro: Derived ## ... and on the Pro 17.5T, a touring car that handles its own way
 	var mtc: Derived
 	var f1: Derived ## ... and on the F1 car, which drives its back wheels
 	var classic: Derived ## ... and on the Formula Classic, which does too
@@ -183,6 +184,7 @@ class Derived:
 	## Its size (CARS): wheels (m), and its body against the touring car's, which
 	## sits this far ahead of half way between its axles.
 	var wheel := 0.032
+	var wheel_back := 0.032 # the back ones, which are bigger on the F1 car
 	var tyre := 0.026
 	var long := 1.0
 	var wide := 1.0
@@ -273,6 +275,7 @@ class Derived:
 	func of(car: String) -> Derived:
 		match car:
 			"fwd": return fwd
+			"pro": return pro
 			"mtc": return mtc
 			"f1": return f1
 			"classic": return classic
@@ -315,7 +318,7 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
@@ -469,26 +472,34 @@ static func _clamp_grip(v: float) -> float:
 ## The front-wheel drive car carries its motor and gearbox in the nose: this
 ## much more of its weight (%) is on the front wheels.
 const FWD_FRONT_WEIGHT := 11.0
+## How much more the back of a touring car holds off the power (lifting and braking), so
+## it goes in straight: the frontie's and the others' are their own.
+const TC_REAR_OFF := 0.1
 ## How the cars differ. length: wheelbase (m); nose: extra weight on the front
 ## (%); narrower: than the setup sheet's touring car (mm); wheel and tyre: the
 ## wheels' radius and width (m); long, wide and ahead: see Derived; grip, bite
-## and yaw: its tyres and how it settles, against the touring car's. For the
-## computer drivers, brake: the hardest they plan to (m/s²); pedal: and press.
+## and yaw: its tyres and how it settles, against the touring car's; punch: how much
+## quicker its power comes in; wheel_back: its back wheels' radius, if not the same. For the
+## computer drivers, brake: the hardest they plan to (m/s²); pedal: and press; indoors:
+## the grip they count on in the hall, where using all of it had them in the barriers.
 const CARS := {
 	"tc": {"length": NOMINAL_LENGTH, "nose": 0.0, "narrower": 0.0, "wheel": 0.032, "tyre": TYRE_WIDTH, "long": 1.0, "wide": 1.0, "ahead": 0.0, "grip": 1.0, "bite": 1.0, "yaw": 1.0},
-	"fwd": {"length": NOMINAL_LENGTH, "nose": FWD_FRONT_WEIGHT, "narrower": 0.0, "wheel": 0.032, "tyre": TYRE_WIDTH, "long": 1.0, "wide": 1.0, "ahead": 0.0, "grip": 1.0, "bite": 1.0, "yaw": 1.0},
+	"fwd": {"length": NOMINAL_LENGTH, "nose": FWD_FRONT_WEIGHT, "narrower": 0.0, "wheel": 0.032, "tyre": TYRE_WIDTH, "long": 1.0, "wide": 1.0, "ahead": 0.0, "grip": 1.06, "bite": 1.0, "yaw": 1.0, "punch": 3.0, "indoors": 1.0},
 	"mtc": {"length": 0.225, "nose": FWD_FRONT_WEIGHT, "narrower": 25.0, "wheel": 0.0273, "tyre": 0.0242, "long": 0.88, "wide": 0.91, "ahead": 0.0215, "grip": 0.94, "bite": 0.92, "yaw": 0.75},
-	"f1": {"length": 0.26, "nose": -7.0, "narrower": -2.0, "wheel": 0.0315, "tyre": 0.036, "long": 1.08, "wide": 1.0, "ahead": 0.018, "grip": 0.96, "bite": 0.95, "yaw": 1.1, "brake": 5.5, "pedal": 0.5},
-	"classic": {"length": NOMINAL_LENGTH, "nose": -7.0, "narrower": -4.0, "wheel": 0.0303, "tyre": 0.035, "long": 1.06, "wide": 1.0, "ahead": 0.012, "grip": 0.93, "bite": 0.9, "yaw": 1.05, "brake": 5.0, "pedal": 0.48},
+	"f1": {"length": 0.26, "nose": -7.0, "narrower": -2.0, "wheel": 0.0295, "wheel_back": 0.031, "tyre": 0.036, "long": 1.08, "wide": 1.0, "ahead": 0.018, "grip": 1.104, "bite": 0.95, "yaw": 1.1, "punch": 3.0, "brake": 5.5, "pedal": 0.5, "indoors": 0.96},
+	"classic": {"length": NOMINAL_LENGTH, "nose": -7.0, "narrower": -4.0, "wheel": 0.0275, "tyre": 0.035, "long": 1.06, "wide": 1.0, "ahead": 0.012, "grip": 1.023, "bite": 0.9, "yaw": 1.05, "punch": 2.4, "brake": 5.0, "pedal": 0.48, "indoors": 0.93},
 	"tc5": {"length": 0.52, "nose": -3.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.15, "wide": 2.1, "ahead": 0.0, "grip": 0.78, "bite": 0.9, "yaw": 1.0, "brake": 7.0, "pedal": 0.7},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
+const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
 ## The F1 car. The kingpin springs hold nearly all its roll, so its front tyres
 ## lose most to leaning: they're the grippier for it. Its one brake is the
 ## motor, on the back wheels: full strength is more than they can hold.
-const F1_GRIP := {"front": 0.06, "front_on": -0.08, "front_off": -0.08, "rear": 0.06, "rear_on": 0.05, "rear_off": 0.08}
-const F1_BRAKES := 20.0 # m/s², at 100%
+const F1_GRIP := {"front": 0.06, "front_on": -0.045, "front_off": -0.045, "rear": 0.06, "rear_on": 0.05, "rear_off": 0.08}
+const F1_REAR := 1.04 # and its back tyres hold this much more
+const F1_BRAKES := 18.0 # m/s², at 100%
 ## The Formula Classic: the same kind of car, a little looser and lazier.
+const CLASSIC_BRAKES := 16.0
 const CLASSIC_GRIP := {"front": 0.05, "front_on": -0.1, "front_off": -0.07, "rear": 0.06, "rear_on": 0.03, "rear_off": 0.07}
 ## The 1:5 car: rear-wheel drive on wide rear tyres, with a brake on every wheel.
 const TC5_GRIP := {"front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.05, "rear_on": 0.04, "rear_off": 0.06}
@@ -498,12 +509,14 @@ const TC5_BRAKES := 22.0 # m/s², both ends together, at 100%
 ## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}} (see CarFeel).
 static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	var out := _derive(setup, "tc")
+	out.pro = _derive(setup, "tc")
+	CarFeel.apply(out.pro, CarFeel.PRO, "tc")
 	out.fwd = _derive(setup, "fwd")
 	out.mtc = _derive(setup, "mtc")
 	out.f1 = _derive_pan(setup)
 	out.classic = _derive_classic(setup)
 	out.tc5 = _derive_tc5(setup)
-	for car: String in CARS:
+	for car: String in CarFeel.CARS:
 		CarFeel.apply(out.of(car), tuned.get(car, {}), car)
 	return out
 
@@ -556,6 +569,7 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	out.pitchDownMax = minf(droop_r / 1000.0 / b, maxf(0.5, float(front.rideHeight) - 1.5) / 1000.0 / a)
 	out.shift = -float(size.length) * float(size.nose) / 100.0 if car != "tc" else 0.0
 	out.wheel = size.wheel
+	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
 	out.long = size.long
 	out.wide = size.wide
@@ -684,7 +698,7 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	var motor := motor_of(s) if car == "mtc" else [1.0, 1.0]
 	out.maxSpeedFactor = speed_factor * motor[0]
 	out.driveFactor = motor[1] / speed_factor
-	out.punchRate = 2.0 + float(s.punch) * 1.6
+	out.punchRate = (2.0 + float(s.punch) * 1.6) * float(size.get("punch", 1.0))
 	out.brakeDecel = 12.0 * (float(s.brakeStrength) / 100.0)
 	out.dragDecel = 12.0 * (float(s.dragBrake) / 100.0)
 	out.steerRate = float(s.steeringRate) / 100.0
@@ -694,12 +708,12 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	out.gripF = PhaseGrip.new(_clamp_grip(_sum(f_mid)), -0.12 + _sum(f_on), -0.03 + _sum(f_off))
 	# The rear carries a little extra grip so the baseline car is stable.
 	# On power it squats onto the rear, which calms the steering a little.
-	out.gripR = PhaseGrip.new(_clamp_grip(0.025 + _sum(r_mid)), 0.04 + _sum(r_on), 0.025 + _sum(r_off))
+	out.gripR = PhaseGrip.new(_clamp_grip(0.025 + _sum(r_mid)), 0.04 + _sum(r_on), (TC_REAR_OFF if car == "tc" else 0.025) + _sum(r_off))
 	if fwd:
 		# Its front tyres pull as well as steer, so it pushes wide on power by
 		# itself; off it, the nose bites and it tucks in, the rear following.
 		out.gripF = PhaseGrip.new(_clamp_grip(FWD_GRIP.front + _sum(f_mid)), FWD_GRIP.front_on + _sum(f_on), FWD_GRIP.front_off + _sum(f_off))
-		out.gripR = PhaseGrip.new(_clamp_grip(FWD_GRIP.rear + _sum(r_mid)), FWD_GRIP.rear_on + _sum(r_on), FWD_GRIP.rear_off + _sum(r_off))
+		out.gripR = PhaseGrip.new(_clamp_grip(FWD_GRIP.rear + _sum(r_mid)), FWD_GRIP.rear_on + _sum(r_on), (FWD_REAR_OFF if car == "fwd" else FWD_GRIP.rear_off) + _sum(r_off))
 	out.rearBrakeGrip = rear_brake_grip
 	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	out.toeDrag = 0.035 * maxf(0.0, float(rear.toe))
@@ -751,6 +765,7 @@ static func _derive_pan(setup: Dictionary) -> Derived:
 	out.hrr = 0.005 + float(s.podPivot) / 1000.0 + (float(s.rearRide) - 5.0) / 1000.0
 	out.shift = long * (50.0 - float(s.balance)) / 100.0
 	out.wheel = size.wheel
+	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
 	out.long = size.long
 	out.wide = size.wide
@@ -837,17 +852,17 @@ static func _derive_pan(setup: Dictionary) -> Derived:
 
 	out.mu = 2.5 * float(TRACK_GRIP[setup.trackGrip]) * float(size.grip)
 	out.gripF = PhaseGrip.new(_clamp_grip(F1_GRIP.front + f_mid) * float(TYRE_GRIP[s.frontTyre]), F1_GRIP.front_on + f_on, F1_GRIP.front_off + f_off)
-	out.gripR = PhaseGrip.new(_clamp_grip(F1_GRIP.rear + r_mid) * float(TYRE_GRIP[s.rearTyre]), F1_GRIP.rear_on + r_on, F1_GRIP.rear_off + r_off)
-	out.cornerF = 112.0 * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
-	out.cornerR = 100.0 * float(size.bite)
+	out.gripR = PhaseGrip.new(_clamp_grip(F1_GRIP.rear + r_mid) * float(TYRE_GRIP[s.rearTyre]) * F1_REAR, F1_GRIP.rear_on + r_on, F1_GRIP.rear_off + r_off)
+	out.cornerF = 117.6 * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
+	out.cornerR = 94.0 * float(size.bite)
 	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	var speed_factor := float(d.ratio) / float(s.ratio)
 	var motor := _motor(MOTORS["21.5T"], float(s.timing))
 	out.maxSpeedFactor = speed_factor * float(motor[0])
 	out.driveFactor = float(motor[1]) / speed_factor
-	out.punchRate = 2.0 + float(setup.punch) * 1.6
+	out.punchRate = (2.0 + float(setup.punch) * 1.6) * float(size.get("punch", 1.0))
 	out.brakeDecel = F1_BRAKES * float(s.rearBrake) / 100.0
-	out.dragDecel = 12.0 * float(s.rearDrag) / 100.0
+	out.dragDecel = 9.6 * float(s.rearDrag) / 100.0
 	out.steerRate = float(setup.steeringRate) / 100.0
 	return out
 
@@ -889,6 +904,7 @@ static func _derive_classic(setup: Dictionary) -> Derived:
 	out.hrr = 0.006 + float(s.axleHeight) / 1000.0
 	out.shift = out.L * (50.0 - front) / 100.0
 	out.wheel = size.wheel
+	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
 	out.long = size.long
 	out.wide = size.wide
@@ -946,8 +962,8 @@ static func _derive_classic(setup: Dictionary) -> Derived:
 	var speed_factor := float(s.pinion) / float(d.pinion)
 	out.maxSpeedFactor = speed_factor
 	out.driveFactor = (1.0 - 0.06 * slip) / speed_factor
-	out.punchRate = 2.0 + float(setup.punch) * 1.6
-	out.brakeDecel = F1_BRAKES * float(s.classicBrake) / 100.0
+	out.punchRate = (2.0 + float(setup.punch) * 1.6) * float(size.get("punch", 1.0))
+	out.brakeDecel = CLASSIC_BRAKES * float(s.classicBrake) / 100.0
 	out.dragDecel = 12.0 * float(s.classicDrag) / 100.0
 	out.steerRate = float(setup.steeringRate) / 100.0
 	return out
@@ -983,6 +999,7 @@ static func _derive_tc5(setup: Dictionary) -> Derived:
 	out.hrf = 0.010 + 0.004 * float(s.rollFront) + (float(s.rideFront) - 8.0) / 1000.0
 	out.hrr = 0.014 + 0.004 * float(s.rollRear) + (float(s.rideRear) - 8.0) / 1000.0
 	out.wheel = size.wheel
+	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
 	out.long = size.long
 	out.wide = size.wide

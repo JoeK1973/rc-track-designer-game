@@ -12,6 +12,10 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 
 const WHEEL_TRACK := 0.082
+## The formula cars' tyres as modelled (radius, m, front and rear). They're drawn at
+## the real cars' sizes (CarSetup.CARS), as Joe gave them: 59 and 62 mm on the F1
+## car, 55 mm all round on the Formula Classic.
+const MODELLED := {"f1": [0.0305, 0.0323], "classic": [0.0295, 0.031]}
 ## The cars draw on a layer of their own (as well as being seen by every
 ## camera), so the tyre marks on the ground aren't drawn on them too.
 const LAYER := 1 << 19
@@ -280,6 +284,9 @@ func _build() -> void:
 		var place: Array = places[i]
 		var pivot := Node3D.new()
 		pivot.position = wheel_points.get(point_names[i], Vector3(place[0], CarPhysics.WHEEL_RADIUS, place[1]))
+		var stood := pivot.position
+		var smaller := _smaller(place[2])
+		pivot.position.y *= smaller
 		var spinner := Node3D.new()
 		var wheel := Node3D.new()
 		if place[1] < 0:
@@ -289,6 +296,7 @@ func _build() -> void:
 		if wheel_model != null:
 			var w := (wheel_model if place[2] or rear_wheel == null else rear_wheel).duplicate() as Node3D
 			w.position = Vector3.ZERO
+			w.scale *= Vector3(smaller, smaller, 1.0)
 			wheel.add_child(w)
 		spinner.add_child(wheel)
 		pivot.add_child(spinner)
@@ -296,7 +304,7 @@ func _build() -> void:
 		spinners.append(spinner)
 		pivots.append(pivot)
 		pivot_heights.append(pivot.position.y)
-		pivot_places.append(pivot.position)
+		pivot_places.append(stood)
 		if place[2]:
 			front_pivots.append(pivot)
 
@@ -312,6 +320,14 @@ func _build() -> void:
 	_add_contact_shadow()
 	_own_layer(self)
 	set_wheelbase(wheelbase)
+
+
+## How big its front or back wheels are drawn, against the model's.
+func _smaller(front: bool) -> float:
+	if not MODELLED.has(car):
+		return 1.0
+	var size: Dictionary = CarPhysics.CarSetup.CARS[car]
+	return size.wheel / MODELLED[car][0] if front else size.get("wheel_back", size.wheel) / MODELLED[car][1]
 
 
 ## Everything of the car's on the car layer only.
@@ -364,7 +380,7 @@ func _fit_chassis(model: Node3D) -> void:
 		var hub := ["HubFR", "HubFL", "HubRR", "HubRL"].find(part_name)
 		if hub >= 0 and hub < pivots.size():
 			part.reparent(pivots[hub], false)
-			part.position = -Vector3(pivot_places[hub].x, pivot_heights[hub], pivot_places[hub].z)
+			part.position = -pivot_places[hub]
 		elif part_name == "SteerLink":
 			_steer_link = part
 		elif part_name == "Pod":
@@ -647,7 +663,7 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	if travel.size() == 4:
 		for i in pivots.size():
 			pivots[i].position.y = pivot_heights[i] + float(travel[TRAVEL_INDEX[i]])
-	var lock_ratio := minf(1.0, absf(steer) / CarPhysics.MAX_STEER)
+	var lock_ratio := minf(1.5, absf(steer) / CarPhysics.MAX_STEER) # (some cars steer further: CarFeel)
 	var sgn := signf(steer)
 	var inner := sgn * lock_ratio * CarPhysics.MAX_STEER_INNER
 	var outer := sgn * lock_ratio * CarPhysics.MAX_STEER_OUTER
@@ -656,8 +672,8 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	if _steer_link != null:
 		_steer_link.position.z = (STEER_ARM_BIG if car == "tc5" else STEER_ARM) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
 	if _pod != null and pivots.size() == 4:
-		var right := pivots[2].position.y - pivot_heights[2]
-		var left := pivots[3].position.y - pivot_heights[3]
+		var right := pivots[2].position.y - pivot_places[2].y
+		var left := pivots[3].position.y - pivot_places[3].y
 		_pod.rotation = Vector3((left - right) / absf(pivots[2].position.z - pivots[3].position.z), 0.0,
 				(left + right) / 2.0 / (pivots[2].position.x - _pod.position.x))
 	for spinner in spinners:

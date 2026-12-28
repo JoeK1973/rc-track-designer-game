@@ -26,7 +26,14 @@ const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
-const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic", "tc5"]
+## The types of car: name, what it is, its classes (with more than one, a drop-down picks).
+const TYPES := [
+	["Touring car", "Four-wheel drive", ["beginner", "club", "pro", "modified"]],
+	["Frontie", "", ["frontie"]],
+	["MTC", "", ["mtc"]],
+	["Formula", "Rear-wheel drive", ["f1", "classic"]],
+	["1:5 Touring", "", ["tc5"]],
+]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
@@ -78,7 +85,10 @@ var _session_card: PanelContainer
 var _options_card: PanelContainer
 var _options_title: Label
 var _mode_buttons := {}
-var _class_buttons := {}
+var _type_buttons: Array[Button] = [] # one for each of TYPES
+var _class: OptionButton
+var _class_row: VBoxContainer
+var _last_class := {} # the class last picked of a type (its place in TYPES)
 var _laps_row: HBoxContainer
 var _laps: Label
 var _ai_row: HBoxContainer
@@ -271,25 +281,44 @@ func _build_steps() -> void:
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
 	col = cls.get_meta("body")
-	col.add_theme_constant_override("separation", 2)
-	for c in CLASSES:
-		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
-		var label: String = str(info.label).get_slice(" (", 0)
-		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		b.custom_minimum_size.y = 40 # (all seven have to fit the menu)
-		var motor := "%dkV" % int(info.kv)
-		if info.get("fwd", false): # (with two motors to choose from, there's only room for the FWD beside the name)
-			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
-			if motor.contains("/"):
-				label += " FWD"
-			else:
-				motor += " FWD"
-		elif info.get("rwd", false):
-			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
-		_two_lines(b, label, ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, roundi(float(info.maxSpeed) * 3.6)])
-		col.add_child(b)
-		_class_buttons[c] = b
+	col.add_theme_constant_override("separation", 6)
+	for i in TYPES.size():
+		var b := _choice("", "", func() -> void: _pick_type(i))
+		b.custom_minimum_size.y = 42
+		var classes: Array = TYPES[i][2]
+		_two_lines(b, TYPES[i][0], _about_class(classes[0]) if classes.size() == 1 else "%s · %d classes" % [TYPES[i][1], classes.size()])
 		b.set_meta("about", _two_lines_sub(b).text)
+		col.add_child(b)
+		_type_buttons.append(b)
+	_class_row = VBoxContainer.new()
+	_class_row.add_theme_constant_override("separation", 2)
+	col.add_child(_class_row)
+	_class_row.add_child(UiStyle.section("Class", 15))
+	_class = UiStyle.select(func(i: int) -> void: _set_pref("speed_class", _class.get_item_metadata(i)), 0)
+	_class.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_class_row.add_child(_class)
+
+
+## "17.5T FWD · top 57 km/h"
+static func _about_class(c: String) -> String:
+	var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
+	var motor: String = str(info.label).get_slice("(", 1).trim_suffix(")") + (" FWD" if info.get("fwd", false) else "")
+	# (with two motors to choose from there's less room)
+	return ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, _top_speed(c)]
+
+
+static func _top_speed(c: String) -> int:
+	return roundi(float(CarPhysics.SPEED_CLASSES[c].maxSpeed) * 3.6)
+
+
+static func type_of(c: String) -> int:
+	return TYPES.find_custom(func(t) -> bool: return t[2].has(c))
+
+
+## A type of car: the class of it that was picked last, or the usual one.
+func _pick_type(i: int) -> void:
+	var classes: Array = TYPES[i][2]
+	_set_pref("speed_class", _last_class.get(i, "club" if classes.has("club") else classes[0]))
 
 
 ## A numbered step card; its meta "body" is the column to fill, "title" the heading.
@@ -784,13 +813,24 @@ func speed_class() -> String:
 
 func _show_classes() -> void:
 	var t = _selected_track()
-	for key in _class_buttons:
-		var b: Button = _class_buttons[key]
-		var can: bool = t == null or CarPhysics.suits_track(key, t)
+	var now: String = prefs.speed_class if t == null else speed_class()
+	var at := type_of(now)
+	if type_of(prefs.speed_class) >= 0:
+		_last_class[type_of(prefs.speed_class)] = prefs.speed_class
+	for i in TYPES.size():
+		var b := _type_buttons[i]
+		var can: bool = t == null or CarPhysics.suits_track(TYPES[i][2][0], t)
 		b.disabled = not can
 		b.modulate.a = 1.0 if can else 0.45
 		_two_lines_sub(b).text = b.get_meta("about") if can else "Outdoor tracks only"
-		b.set_pressed_no_signal(key == (prefs.speed_class if t == null else speed_class()))
+		b.set_pressed_no_signal(i == at)
+	var classes: Array = TYPES[at][2] if at >= 0 else []
+	_class_row.visible = classes.size() > 1
+	_class.clear()
+	for c: String in classes:
+		_class.add_item("%s · %d km/h" % [str(CarPhysics.SPEED_CLASSES[c].label).get_slice(" (", 0), _top_speed(c)])
+		_class.set_item_metadata(_class.item_count - 1, c)
+	_class.select(classes.find(now))
 
 
 func _selected_track():
