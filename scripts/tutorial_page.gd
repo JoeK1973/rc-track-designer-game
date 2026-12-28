@@ -32,7 +32,7 @@ const SECTIONS := [
 	{"id": "setup", "title": "Setting up the car", "note": "The setup sheet, and what to change", "icon": "tool",
 		"try": ["Open the setup sheet", "setup"], "steps": [
 		["The setup sheet", "Each class has its own setup. Press − and + to change something: the car has it straight away, and the right-hand side says what your change does. Settings you've changed are orange."],
-		["When it won't handle", "Handling help lists what a car does wrong, with what to try for each, best first. Change one thing at a time. Save keeps a setup under its name, and Baseline puts everything back."]]},
+		["When it won't handle", "Handling help lists what a car does wrong, with what to try for each, best first. Change one thing at a time. Save keeps a setup under its name, and Baseline puts everything back. Share lets other players use yours, and Shared setups has theirs."]]},
 	{"id": "online", "title": "Racing online", "note": "Rooms with friends, and race meetings", "icon": "users",
 		"try": ["Open Multiplayer", "multi"], "steps": [
 		["Rooms", "Sign in, then host a room: pick a track and give your friends the code. They type it in under Join a room. In an indoor room they can use the website instead of the game. The race starts when everyone has pressed ready."],
@@ -51,7 +51,7 @@ const SECTIONS := [
 		["Paint your own", "Get the template gives you a picture of the body laid out flat. Paint over it in any paint program and save it as a PNG or JPG in the folder: it appears in the list by itself, and updates each time you save."]]},
 	{"id": "replays", "title": "Replays and lap times", "note": "Watch yourself back, and keep your times", "icon": "player-play",
 		"try": ["Open Replays", "replays"], "steps": [
-		["Replays", "Every session is saved by itself. The last 10 stay, and any you keep stay until you delete them. You can watch from the rostrum or trackside, follow any car, and slow it right down."],
+		["Replays", "Your last 10 sessions are there by themselves. Save one and it stays until you delete it. You can watch from the rostrum or trackside, follow any car, and slow it right down."],
 		["Lap times", "Lap times, in Single player and on the pause menu, has every lap since you started the game, and can save them to a file. On tracks from the website, Leaderboard has everyone's best laps."],
 		["Traces", "On a monitor, press Traces while you watch one. The charts show your speed, throttle, brake, steering and more all the way round, against your best lap, and a list says which corners you gained or lost time in. Click a chart to jump there, and turn the mouse wheel to zoom."]]},
 	{"id": "graphics", "title": "Graphics and VR", "note": "Smooth running, and driving in a headset", "icon": "cardboards",

@@ -1403,11 +1403,21 @@ func _menu_state() -> Dictionary:
 		"setups": setups, "tutorial_seen": settings.tutorial_seen,
 		"prefs": settings.single,
 		"session_text": _session_text(),
+		"here": _here(),
 		"online": online != null,
 		"lap_log": lap_log,
 		"can_replay": online == null and (recorder.worth_it() or not last_replay.is_empty()),
 		"from_designer": from_designer, "from_layouts": from_layouts,
 	}
+
+
+## The track being driven, for sharing a setup: {id, title}, or {} from the main menu.
+func _here() -> Dictionary:
+	if session.is_empty() and online == null:
+		return {}
+	var id: String = OutdoorRooms.id_of(current_track)
+	var title := str(current_track.get("name", ""))
+	return {"id": id if id != "" else "indoor", "title": title if title != "" else "Indoor track"}
 
 
 ## page: open the menu at that page; "" keeps the page it's on.
@@ -3385,11 +3395,11 @@ func _update_racing_line() -> void:
 	line_view.visible = true
 
 
-func _toast(message: String) -> void:
+func _toast(message: String, seconds := 1.6) -> void:
 	if toast_label == null:
 		return
 	toast_label.text = message
-	toast_timer = 1.6
+	toast_timer = seconds
 
 
 # --- Test mode (scripts/tester.gd) -----------------------------------------------------
@@ -5046,7 +5056,7 @@ func _save_shared_setup(entry: Dictionary) -> void:
 		return
 	var theirs := str(r.setup.name) if str(r.setup.name) != "" else "Setup"
 	var under: String = menu._pages.setup.add_saved(r.setup, "%s, %s" % [r.by, theirs], r.speedClass)
-	menu.shared_replays.fetching("", "Saved as \"%s\". Choose it with Load on the %s setup sheet." % [under, CarSetup.CLASSES[r.speedClass]])
+	menu.shared_replays.fetching("", "Saved as \"%s\", in Load on the %s setup sheet." % [under, CarSetup.CLASSES[r.speedClass]])
 
 
 func _start_replay(r: Dictionary, back: String) -> void:
@@ -5160,8 +5170,11 @@ func _on_replay_request(what: String, arg) -> void:
 		"keep":
 			replay_kept = bool(arg)
 			if replay_kept and replay.has("by") and not ReplayStore.save(replay): # (somebody else's: it isn't with yours yet)
-				_toast("Couldn't save the replay")
-			ReplayStore.keep(replay.id, replay_kept)
+				replay_kept = false
+				_toast("Couldn't save the replay: is the disk full?", 3.0)
+			else:
+				ReplayStore.keep(replay.id, replay_kept)
+				_toast("Saved in Replays, on the main menu" if replay_kept else "Not saved: it goes once there are %d newer ones" % ReplayStore.RECENT, 3.0)
 		"close":
 			_stop_replay()
 		"main_menu":

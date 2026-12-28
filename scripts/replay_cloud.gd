@@ -1,10 +1,11 @@
-## Replays players have shared (tools/replay_server): the list, sending one,
+## Replays and setups players have shared (tools/replay_server): the lists, sending one,
 ## getting one and deleting one. Everything needs you to be signed in.
 extends Node
 
 const SharedReplay = preload("res://scripts/shared_replay.gd")
 const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const ReplayStore = preload("res://scripts/replay_store.gd")
+const Version = preload("res://scripts/version.gd")
 
 const CONFIG := "res://data/replay_server.json"
 const FOLDER := "user://shared"
@@ -100,6 +101,31 @@ func delete(id: String) -> String:
 	return (await _ask(HTTPClient.METHOD_DELETE, "/replays/" + id.validate_filename())).error
 
 
+## Setups: {setups: [{id, owner, mine, created, name, class, track, title, note, setup (safe to use; {} if this
+## version hasn't got the class)}], next, error}
+func setups(track := "", cls := "", mine := false, after := "") -> Dictionary:
+	var r := await _ask(HTTPClient.METHOD_GET, "/setups?track=%s&class=%s&mine=%s&after=%s" % [track.uri_encode(), cls.uri_encode(), "1" if mine else "", after.uri_encode()])
+	var d = JSON.parse_string(r.body.get_string_from_utf8()) if r.error == "" else null
+	if r.error == "" and not (d is Dictionary and d.get("setups") is Array):
+		r.error = "Shared setups aren't answering properly. Try again later."
+	if r.error != "":
+		return {"setups": [], "next": "", "error": r.error}
+	return {"setups": d.setups.map(SharedReplay.setup_entry).filter(func(e: Dictionary) -> bool: return not e.is_empty()), "next": str(d.get("next", "")), "error": ""}
+
+
+## Shares a setup (in place of yours of that name). "" or why it couldn't.
+func share_setup(setup: Dictionary, cls: String, called: String, track: String, title: String, note: String) -> String:
+	var sheet := SharedReplay.setup_of(setup, cls)
+	sheet.name = called
+	var what := {"name": called, "class": cls, "track": track, "title": title, "note": note, "setup": sheet, "version": Version.current()}
+	return (await _ask(HTTPClient.METHOD_POST, "/setups", ["Content-Type: application/json"], JSON.stringify(what).to_utf8_buffer())).error
+
+
+## "" or why it couldn't.
+func delete_setup(id: String) -> String:
+	return (await _ask(HTTPClient.METHOD_DELETE, "/setups/" + id.validate_filename())).error
+
+
 ## Only the last few are left.
 func _tidy(newest: String) -> void:
 	var files := Array(DirAccess.get_files_at(FOLDER)).filter(func(f: String) -> bool: return f.ends_with(".replay") and f.get_basename() != newest)
@@ -117,11 +143,12 @@ func _on_thread(what: Callable) -> void:
 
 ## {error, body}. into: a file to put the answer in.
 func _ask(method: int, path: String, headers := [], body := PackedByteArray(), into := "") -> Dictionary:
+	var them := "hared setups" if path.begins_with("/setups") else "hared replays"
 	if not ready_to_use():
-		return {"error": "Shared replays aren't set up in this version.", "body": PackedByteArray()}
+		return {"error": "S" + them + " aren't set up in this version.", "body": PackedByteArray()}
 	var token: String = await client.token() if signed_in() else ""
 	if token == "":
-		return {"error": "Sign in to use shared replays." if not signed_in() else "Couldn't reach your account: check the internet connection.", "body": PackedByteArray()}
+		return {"error": "Sign in to use s%s." % them if not signed_in() else "Couldn't reach your account: check the internet connection.", "body": PackedByteArray()}
 	var http := HTTPRequest.new()
 	http.timeout = 300.0 if into != "" or not body.is_empty() else 20.0
 	http.max_redirects = 0 # (who you are goes nowhere else)
@@ -131,7 +158,7 @@ func _ask(method: int, path: String, headers := [], body := PackedByteArray(), i
 	var err := http.request_raw(url + path, PackedStringArray(headers + ["Authorization: Bearer " + token]), method, body)
 	if err != OK:
 		http.queue_free()
-		return {"error": "Couldn't reach shared replays: check the internet connection.", "body": PackedByteArray()}
+		return {"error": "Couldn't reach s%s: check the internet connection." % them, "body": PackedByteArray()}
 	var result := []
 	http.request_completed.connect(func(a: int, b: int, _c, d: PackedByteArray) -> void: result.assign([a, b, d]))
 	while result.is_empty():
@@ -141,11 +168,11 @@ func _ask(method: int, path: String, headers := [], body := PackedByteArray(), i
 	http.queue_free()
 	if result[0] != HTTPRequest.RESULT_SUCCESS:
 		print("Shared replays: failed to connect (HTTPRequest result %d)" % result[0])
-		return {"error": "Couldn't reach shared replays: check the internet connection.", "body": PackedByteArray()}
+		return {"error": "Couldn't reach s%s: check the internet connection." % them, "body": PackedByteArray()}
 	if result[1] == 200:
 		return {"error": "", "body": result[2]}
 	# (an answer that isn't the file has gone into it)
 	var said = JSON.parse_string((FileAccess.get_file_as_string(into) if into != "" and FileAccess.file_exists(into) else result[2].get_string_from_utf8()).left(2000))
-	var why := str(said.error).left(200) if said is Dictionary and said.get("error") is String else "Shared replays aren't answering (%d). Try again later." % result[1]
+	var why := str(said.error).left(200) if said is Dictionary and said.get("error") is String else "S%s aren't answering (%d). Try again later." % [them, result[1]]
 	print("Shared replays: HTTP %d %s" % [result[1], why])
 	return {"error": why, "body": PackedByteArray()}

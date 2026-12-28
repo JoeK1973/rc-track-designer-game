@@ -22,6 +22,8 @@ const RaceEvent = preload("res://scripts/online/race_event.gd")
 
 signal changed(setup: Dictionary)
 signal done
+signal share # what's on the sheet
+signal others # see the ones other players have shared
 
 const DATA_PATH := "res://data/setup_fields.json"
 const SAVED_PATH := "user://saved_setups.json"
@@ -53,6 +55,7 @@ var _name: LineEdit
 var _load: MenuButton
 var _delete: Button
 var _hint: Label
+var _sharing := [] # the buttons for it
 var _info: RichTextLabel
 var _help_button: Button
 var _last := {} # {field, axle, dir}
@@ -98,7 +101,14 @@ func _ready() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # (on one line it pushed the sheet wider than the menu)
 	_hint.max_lines_visible = 2
 	_hint.custom_minimum_size = Vector2(0, 48)
-	add_child(_hint)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var under := _row(self)
+	under.add_child(_hint)
+	for each: Array in [["Share…", share.emit, "Let other players use this setup"], ["Shared setups…", others.emit, "The ones other players have shared"]]:
+		var b := _button(each[0], each[1], under)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.tooltip_text = each[2]
+		_sharing.append(b)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -323,14 +333,14 @@ func show_class(c: String) -> void:
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
 ## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars and the 1:5 one: their own
 ## settings and the few they share). Keep the same as hasField on the website.
-func _has(f: Dictionary) -> bool:
-	if f.get("fourWheel", false) and cls in CarSetup.FRONT_DRIVE:
+func _has(f: Dictionary, which := cls) -> bool:
+	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
 		return false
-	if cls in CarSetup.PAN:
-		return f.get(CarSetup.PAN[cls], false) or f.key in CarSetup.shared(cls)
+	if which in CarSetup.PAN:
+		return f.get(CarSetup.PAN[which], false) or f.key in CarSetup.shared(which)
 	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false):
 		return false
-	return f.get("onlyClass", cls) == cls and f.get("onlyMotor", setup.motor) == setup.motor
+	return f.get("onlyClass", which) == which and f.get("onlyMotor", setups[which].motor) == setups[which].motor
 
 
 func _show() -> void:
@@ -357,20 +367,36 @@ func _show() -> void:
 	_refresh_info()
 
 
-func _changed_count() -> int:
+## Is there anywhere to share setups?
+func can_share(yes: bool) -> void:
+	for b: Button in _sharing:
+		b.visible = yes
+
+
+## How many of a class's settings aren't the baseline's.
+func changed_count(which: String) -> int:
+	return _apart(setups[which], CarSetup.baseline(which), which)
+
+
+## Whether a class's setup would be lost if another took its place.
+func unsaved(which: String) -> bool:
+	return changed_count(which) > 0 and not saved.any(func(item) -> bool: return CarSetup.suits(item, which) and _apart(setups[which], CarSetup.for_class(item, which), which) == 0)
+
+
+## How many settings differ between two of a class's setups.
+func _apart(a: Dictionary, b: Dictionary, which: String) -> int:
 	var n := 0
-	var base := CarSetup.baseline(cls)
 	for section in data.sections:
 		for f in section.fields:
-			for axle in (CarSetup.parts(f) if _has(f) else []):
-				if not _same(_read(setup, f, axle), _read(base, f, axle)):
+			for axle in (CarSetup.parts(f) if _has(f, which) else []):
+				if not _same(_read(a, f, axle), _read(b, f, axle)):
 					n += 1
 	return n
 
 
 func _refresh_hint() -> void:
-	var n := _changed_count()
-	var text := "Changes apply to the car straight away. "
+	var n := changed_count(cls)
+	var text := "Changes apply straight away. "
 	text += "This is the baseline setup." if n == 0 else "%d setting%s changed from baseline (orange)." % [n, "" if n == 1 else "s"]
 	if _signed_in():
 		text += "  Saved setups are kept in your account."
@@ -495,7 +521,7 @@ func _save_current() -> void:
 	saved = list
 	_store_saved()
 	_apply(entry)
-	_flash('Saved "%s"' % setup_name)
+	_flash('Saved "%s", in Load on the %s setup sheet' % [setup_name, CarSetup.CLASSES[cls]])
 	_push_cloud()
 
 
@@ -510,6 +536,16 @@ func add_saved(theirs: Dictionary, wanted: String, for_which: String) -> String:
 	_refresh_tools()
 	_push_cloud()
 	return name_now
+
+
+## Puts somebody else's on the sheet, for its class.
+func use(theirs: Dictionary, called: String, for_which: String) -> void:
+	show_class(for_which)
+	_last = {}
+	var s := theirs.duplicate(true)
+	s.name = called
+	_apply(s)
+	_flash('"%s" is on your car. Press Save to have it in Load' % called)
 
 
 func _load_index(i: int) -> void:
@@ -584,5 +620,5 @@ func _push_cloud() -> void:
 
 func _flash(text: String) -> void:
 	_message = text
-	_message_until = Time.get_ticks_msec() + 2500
+	_message_until = Time.get_ticks_msec() + 4000
 	_refresh_hint()
