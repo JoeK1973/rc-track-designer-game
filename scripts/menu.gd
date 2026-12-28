@@ -101,6 +101,7 @@ var _layouts_button: Button
 var _layouts: LayoutsPage
 var _public_layouts: PublicLayoutsPage
 var _public_button: Button
+var _setups_button: Button
 var _welcome: Welcome
 var _from_welcome := false # the wizard was opened by it
 var _tutorial: TutorialPage
@@ -424,6 +425,7 @@ func _go_share_setup(cls: String) -> void:
 	go("share_setup")
 
 
+## cls: only that class's, to begin with ("": every class's).
 func _go_shared_setups(cls: String) -> void:
 	shared_setups.show_class(cls)
 	go("shared_setups")
@@ -495,15 +497,20 @@ func _build_home(p: VBoxContainer) -> void:
 		func() -> void: go("layouts"))
 	_home_tiles = tiles.get_children()
 	_gap(p, 20)
-	# The layouts players have shared: in VR as well, so it isn't a tile.
+	# What players have shared: in VR as well, so they aren't tiles.
 	var upper := HBoxContainer.new()
 	upper.add_theme_constant_override("separation", 19)
 	upper.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(upper)
-	_public_button = _button("PUBLIC LAYOUTS  ·  race other players' outdoor layouts", func() -> void: go("public_layouts"), upper)
+	_public_button = _button("PUBLIC LAYOUTS", func() -> void: go("public_layouts"), upper)
 	_public_button.icon = UiStyle.icon("users")
-	_public_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_public_button.add_theme_font_override("font", FONT_BOLD)
+	_public_button.tooltip_text = "Race the outdoor layouts other players have shared"
+	_setups_button = _button("SHARED SETUPS", func() -> void: _go_shared_setups(""), upper)
+	_setups_button.icon = UiStyle.icon("tool")
+	_setups_button.tooltip_text = "Car setups other players have shared, to use or save"
+	for b: Button in [_public_button, _setups_button]:
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_font_override("font", FONT_BOLD)
 	_tutorial_button = _button("TUTORIAL", func() -> void: go("tutorial"), upper)
 	_tutorial_button.icon = UiStyle.icon("school")
 	_tutorial_button.custom_minimum_size = Vector2(142, 54)
@@ -591,7 +598,10 @@ func _fit_home(in_vr: bool) -> void:
 	_pages.home.offset_right = wide
 	for t: Button in _home_tiles:
 		t.custom_minimum_size.x = 246 if in_vr else 232
-	_public_button.custom_minimum_size = Vector2(615 if in_vr else 785, 54)
+	_setups_button.visible = replay_cloud.ready_to_use()
+	var across := 615 if in_vr else 785 # (what the two of them have)
+	for b: Button in [_public_button, _setups_button]:
+		b.custom_minimum_size = Vector2((across - 19) / 2.0 if _setups_button.visible else float(across), 54)
 	for b: Button in _home_buttons:
 		b.custom_minimum_size.x = 142 if in_vr else 181
 

@@ -1,4 +1,4 @@
-## Shared setups (from the setup sheet, or the pause menu): the ones players have
+## Shared setups (from the main menu, the setup sheet or the pause menu): the ones players have
 ## shared, to use or save. Yours can be deleted here; an administrator can delete any.
 extends VBoxContainer
 
@@ -105,9 +105,11 @@ func _button(text: String, on_press: Callable, parent: Control) -> Button:
 	return b
 
 
-## On opening: those for a class.
+## On opening: those for a class ("": them all), for any track and by anyone.
 func show_class(cls: String) -> void:
-	_classes.select(1 + CarSetup.CLASSES.keys().find(cls))
+	_classes.select(1 + CarSetup.CLASSES.keys().find(cls)) # (not there: the first, all of them)
+	_tracks.select(0)
+	_whose.select(0)
 	forget()
 
 

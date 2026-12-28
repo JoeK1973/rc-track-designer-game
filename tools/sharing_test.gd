@@ -459,6 +459,24 @@ func _setups(be: Callable) -> void:
 	page._classes.select(3)
 	page._classes.item_selected.emit(3)
 	await _until("setups: another class's", func() -> bool: return listed.call() and page._found.is_empty())
+	# From the main menu: every class, then only a track's.
+	main._set_menu(true, "home")
+	await _shot("s9-home")
+	_press("SHARED SETUPS", menu._pages.home)
+	await _until("setups: from the main menu", func() -> bool: return listed.call() and page._found.size() == 2 and page._classes.selected == 0)
+	await _shot("s10-from-home")
+	for i in page._tracks.item_count:
+		if page._tracks.get_item_metadata(i) in ["adur", "mendip"]:
+			page._tracks.select(i)
+			page._tracks.item_selected.emit(i)
+			var many := 2 if page._tracks.get_item_metadata(i) == "mendip" else 0
+			await _until("setups: a track's (%s)" % page._tracks.get_item_text(i), func() -> bool: return listed.call() and page._found.size() == many)
+	sheet.saved = []
+	_press("Save", page)
+	check("setups: saved from there", sheet.saved.size() == 1 and page._status.text.contains("in Load on the Club setup sheet") and menu.current_page() == "shared_setups", page._status.text)
+	menu.back()
+	check("setups: Back is the main menu", menu.current_page() == "home")
+	menu._go_shared_setups("")
 	be.call("", "")
 	await _shot("s7-signed-out")
 	check("setups: signed out, it says so", page._status.text.begins_with("Sign in") and page._sign_in.visible)
