@@ -6,6 +6,12 @@
 ##    length (0: neither), seconds, cars: [{id, car, name, livery, you}],
 ##    events: [{t, car, laps, cross, time, best}] as cars cross the line,
 ##    frames: PackedFloat32Array, STRIDE numbers for each car in each frame}
+## The game's own also have, from December 2026 (the website's don't, and nothing needs it):
+##   fine: {hz, names, cars: [the ones it has], rows: PackedFloat32Array}: where the
+##    cars this computer was driving were, more often, and what their controls,
+##    motor and suspension were doing (FINE; scripts/telemetry.gd reads it),
+##   line: [x, y, dx, dy], the start line's middle and the way over it,
+##   setup: your car's setup, version: the game's, test: driven in Test mode
 extends RefCounted
 
 const RaceEnd = preload("res://scripts/race_end.gd")
@@ -20,6 +26,14 @@ const LONGEST := 30.0 * 60.0
 ## Less driving than this (metres) isn't worth keeping.
 const LEAST_DRIVING := 5.0
 const CHUNK := HZ * 60
+const FINE_HZ := 50
+## What's in each row of `fine`: where the car's drawn, the controls (throttle and brake 0 to 1,
+## stick -1 to 1, right positive), the front wheels' angle (rad), m/s, rad/s, m/s² forwards
+## and to the right, each wheel's suspension travel (m, up), rpm, and how far each end's
+## tyres are pointing from the way they're going (rad).
+const FINE := ["x", "y", "z", "qx", "qy", "qz", "qw", "throttle", "brake", "stick", "steer", "speed", "yaw", "ax", "ay",
+	"fl", "fr", "rl", "rr", "rpm", "slip_f", "slip_r"]
+const FINE_CHUNK := FINE_HZ * 60
 
 var info := {} # empty: not recording
 var _chunks: Array = []
@@ -32,6 +46,10 @@ var _events: Array = []
 var _last_t := -1.0
 var _last := PackedFloat32Array()
 var _driven := 0.0
+var _fine_chunks: Array = []
+var _fine_count := 0
+var _fine_dropped := 0
+var _last_fine := PackedFloat32Array()
 
 
 ## One car between two moments dt seconds apart (f: 0 to 1). A car put back
@@ -62,7 +80,8 @@ func worth_it() -> bool:
 	return on() and _driven >= LEAST_DRIVING
 
 
-## what: {what, track, speedClass, minutes, laps, cars}. longest: only the last
+## what: {what, track, speedClass, minutes, laps, cars}, and fine_cars if some of
+## them have more to say (see sample). longest: only the last
 ## so many seconds are kept (0: all of it).
 func begin(what: Dictionary, longest := 0.0) -> void:
 	info = what.duplicate()
@@ -76,6 +95,10 @@ func begin(what: Dictionary, longest := 0.0) -> void:
 	_events = []
 	_last_t = -1.0
 	_last = PackedFloat32Array()
+	_fine_chunks = []
+	_fine_count = 0
+	_fine_dropped = 0
+	_last_fine = PackedFloat32Array()
 	_start_at = 0.0
 
 
@@ -85,12 +108,14 @@ func set_start(clock: float) -> void:
 
 
 ## Every frame: the clock (seconds) and every car, in the order of info.cars.
-func sample(clock: float, poses: PackedFloat32Array) -> void:
+## fine: a row of FINE for each of info.fine_cars.
+func sample(clock: float, poses: PackedFloat32Array, fine := PackedFloat32Array()) -> void:
 	if not on():
 		return
 	if _last.is_empty():
 		_from = clock
 		_put(poses)
+		_put_fine(fine)
 	else:
 		if clock <= _last_t:
 			return
@@ -102,6 +127,10 @@ func sample(clock: float, poses: PackedFloat32Array) -> void:
 				frame.append_array(_mix(_last, i, poses, i, (next - _last_t) / dt, dt))
 			_put(frame)
 			next = _from + float(_count) / HZ
+		next = _from + float(_fine_count) / FINE_HZ
+		while next <= clock and fine.size() == _last_fine.size() and not fine.is_empty():
+			_put_fine(_mix_fine(_last_fine, fine, (next - _last_t) / dt, dt))
+			next = _from + float(_fine_count) / FINE_HZ
 		var most := 0.0
 		for i in range(0, poses.size(), STRIDE):
 			var far := Vector2(poses[i] - _last[i], poses[i + 2] - _last[i + 2]).length()
@@ -110,6 +139,7 @@ func sample(clock: float, poses: PackedFloat32Array) -> void:
 		_driven += most
 	_last_t = clock
 	_last = poses
+	_last_fine = fine
 
 
 func _put(frame: PackedFloat32Array) -> void:
@@ -120,6 +150,34 @@ func _put(frame: PackedFloat32Array) -> void:
 			_dropped += CHUNK
 	_chunks[-1].append_array(frame)
 	_count += 1
+
+
+## Every car's row between two moments dt seconds apart (one put back on the track jumps).
+static func _mix_fine(a: PackedFloat32Array, b: PackedFloat32Array, f: float, dt: float) -> PackedFloat32Array:
+	var out := a.duplicate()
+	var wide := FINE.size()
+	for o in range(0, a.size(), wide):
+		if Vector3(b[o] - a[o], b[o + 1] - a[o + 1], b[o + 2] - a[o + 2]).length() > 0.1 + dt * 40.0:
+			if f >= 0.5:
+				for k in wide:
+					out[o + k] = b[o + k]
+			continue
+		var turn := 1.0 if a[o + 3] * b[o + 3] + a[o + 4] * b[o + 4] + a[o + 5] * b[o + 5] + a[o + 6] * b[o + 6] >= 0.0 else -1.0
+		for k in wide:
+			out[o + k] += (b[o + k] * (turn if k > 2 and k < 7 else 1.0) - out[o + k]) * f
+	return out
+
+
+func _put_fine(rows: PackedFloat32Array) -> void:
+	if rows.is_empty():
+		return
+	if _fine_count % FINE_CHUNK == 0:
+		_fine_chunks.append(PackedFloat32Array())
+		if _longest > 0.0 and (_fine_chunks.size() - 2) * 60.0 >= _longest:
+			_fine_chunks.pop_front()
+			_fine_dropped += FINE_CHUNK
+	_fine_chunks[-1].append_array(rows)
+	_fine_count += 1
 
 
 ## A car crossed the line (cross: on the race clock; time: the lap just done,
@@ -145,6 +203,14 @@ func so_far() -> Dictionary:
 		moved.t = minf(e.t - from, out.seconds) # (the last lap ends it, just after the last frame)
 		return moved)
 	out.frames = frames
+	out.erase("fine_cars")
+	if _fine_count > 0:
+		var rows := PackedFloat32Array()
+		for chunk: PackedFloat32Array in _fine_chunks:
+			rows.append_array(chunk)
+		# (both begin at the same moment: the same whole minutes have been dropped)
+		if _fine_dropped / FINE_CHUNK == _dropped / CHUNK:
+			out.fine = {"hz": FINE_HZ, "names": FINE.duplicate(), "cars": info.fine_cars.duplicate(), "rows": rows}
 	return out
 
 
@@ -152,6 +218,7 @@ func finish() -> Dictionary:
 	var out := so_far()
 	info = {}
 	_chunks = []
+	_fine_chunks = []
 	_last = PackedFloat32Array()
 	return out
 
@@ -167,6 +234,105 @@ static func pose(replay: Dictionary, car: int, t: float) -> PackedFloat32Array:
 	var i := mini(floori(at), maxi(0, last - 1))
 	var j := mini(i + 1, last)
 	return _mix(frames, i * size + car * STRIDE, frames, j * size + car * STRIDE, at - i, 1.0 / HZ)
+
+
+## Which of the rows in `fine` are this car's (-1: none).
+static func fine_place(replay: Dictionary, car: int) -> int:
+	var fine = replay.get("fine")
+	# (a later version's, with other things in it, is left alone)
+	return fine.cars.find(car) if fine is Dictionary and fine.get("names") == FINE else -1
+
+
+## One car's row of FINE at t seconds; empty: it has none.
+static func fine_row(replay: Dictionary, car: int, t: float) -> PackedFloat32Array:
+	var place := fine_place(replay, car)
+	if place < 0:
+		return PackedFloat32Array()
+	var rows: PackedFloat32Array = replay.fine.rows
+	var hz: float = replay.fine.hz
+	var wide := FINE.size()
+	var size: int = replay.fine.cars.size() * wide
+	var last := rows.size() / size - 1
+	if last < 0:
+		return PackedFloat32Array()
+	var at := clampf(t * hz, 0.0, last)
+	var i := mini(floori(at), maxi(0, last - 1))
+	var j := mini(i + 1, last)
+	return _mix_fine(rows.slice(i * size + place * wide, i * size + (place + 1) * wide),
+		rows.slice(j * size + place * wide, j * size + (place + 1) * wide), at - i, 1.0 / hz)
+
+
+## Where to draw a car at t seconds (as pose has it), on a smooth curve through what was
+## recorded: in slow motion, straight lines from one to the next look like jerks.
+static func smooth_pose(replay: Dictionary, car: int, t: float) -> PackedFloat32Array:
+	var out := pose(replay, car, t)
+	var place := fine_place(replay, car)
+	var rows: PackedFloat32Array = replay.fine.rows if place >= 0 else replay.frames
+	var hz: float = replay.fine.hz if place >= 0 else float(HZ)
+	var wide := FINE.size() if place >= 0 else STRIDE
+	var size: int = (replay.fine.cars.size() if place >= 0 else replay.cars.size()) * wide
+	var first := (place if place >= 0 else car) * wide
+	var last := rows.size() / size - 1
+	if last < 1 or out[9] < 0.5:
+		return out
+	var at := clampf(t * hz, 0.0, last)
+	var i := mini(floori(at), last - 1)
+	var f := at - i
+	var spots: Array = [] # the one before, the two it's between, and the one after
+	var turns: Array = []
+	for k in 4:
+		var o := clampi(i - 1 + k, 0, last) * size + first
+		spots.append(Vector3(rows[o], rows[o + 1], rows[o + 2]))
+		turns.append(Vector4(rows[o + 3], rows[o + 4], rows[o + 5], rows[o + 6]))
+	var most := 0.1 + 40.0 / hz
+	if spots[1].distance_to(spots[2]) > most: # put back on the track
+		var o: int = 1 if f < 0.5 else 2
+		spots = [spots[o], spots[o], spots[o], spots[o]]
+		turns = [turns[o], turns[o], turns[o], turns[o]]
+	if spots[0].distance_to(spots[1]) > most:
+		spots[0] = spots[1]
+		turns[0] = turns[1]
+	if spots[3].distance_to(spots[2]) > most:
+		spots[3] = spots[2]
+		turns[3] = turns[2]
+	for k in 4:
+		if turns[1].dot(turns[k]) < 0.0:
+			turns[k] = -turns[k]
+	var p: Vector3 = spots[1].cubic_interpolate(spots[2], spots[0], spots[3], f)
+	var q: Vector4 = turns[1].cubic_interpolate(turns[2], turns[0], turns[3], f).normalized()
+	out[0] = p.x
+	out[1] = p.y
+	out[2] = p.z
+	out[3] = q.x
+	out[4] = q.y
+	out[5] = q.z
+	out[6] = q.w
+	return out
+
+
+## A replay of just one car, between two moments (a lap to keep). offset in it: how much
+## less every time in it is.
+static func cut(replay: Dictionary, car: int, from: float, to: float) -> Dictionary:
+	# (every 0.1 s is a moment in both recordings)
+	var a := maxi(0, floori(from * 10.0) - 2)
+	var b := mini(floori(replay.seconds * 10.0), ceili(to * 10.0) + 2)
+	var out := {"cars": [replay.cars[car]], "offset": a / 10.0, "seconds": (b - a) / 10.0, "speedClass": replay.speedClass,
+		"frames": _cut(replay.frames, STRIDE, replay.cars.size(), car, a * HZ / 10, b * HZ / 10)}
+	var place := fine_place(replay, car)
+	if place >= 0:
+		var hz: int = replay.fine.hz
+		out.fine = {"hz": hz, "names": replay.fine.names, "cars": [0],
+			"rows": _cut(replay.fine.rows, FINE.size(), replay.fine.cars.size(), place, a * hz / 10, b * hz / 10)}
+	return out
+
+
+static func _cut(rows: PackedFloat32Array, wide: int, cars: int, which: int, a: int, b: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in range(a, b + 1):
+		var o := (i * cars + which) * wide
+		if o + wide <= rows.size():
+			out.append_array(rows.slice(o, o + wide))
+	return out
 
 
 ## How fast a car is going at t, in m/s.

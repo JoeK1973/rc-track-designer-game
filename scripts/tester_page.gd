@@ -23,7 +23,7 @@ var _lock: VBoxContainer
 var _open: VBoxContainer
 var _password: LineEdit
 var _wrong: Label
-var _car: PanelContainer
+var _car: OptionButton
 var _class: OptionButton
 var _on: TextureButton
 var _tabs: PanelContainer
@@ -133,10 +133,12 @@ func _unlock() -> void:
 
 func _build_open() -> void:
 	var top := _row(_open)
-	_car = UiStyle.segmented(CarFeel.CARS.map(func(c: String) -> String: return CarFeel.CAR_NAMES[c]), func(i: int) -> void:
+	_car = UiStyle.select(func(i: int) -> void:
 		tester.car = CarFeel.CARS[i]
 		_changed()
-		refresh())
+		refresh(), 230)
+	for c: String in CarFeel.CARS:
+		_car.add_item(CarFeel.CAR_NAMES[c])
 	top.add_child(_car)
 	_class = UiStyle.select(func(i: int) -> void:
 		tester.tc_class = TC_CLASSES[i]
@@ -255,7 +257,7 @@ func refresh() -> void:
 	_open.visible = open
 	if not open:
 		return
-	UiStyle.segmented_select(_car, CarFeel.CARS.find(tester.car))
+	_car.select(CarFeel.CARS.find(tester.car))
 	UiStyle.segmented_select(_tabs, _group)
 	_class.visible = tester.car == "tc"
 	_class.select(TC_CLASSES.find(tester.tc_class))
@@ -320,9 +322,10 @@ func _slider(f: Dictionary) -> void:
 	title.custom_minimum_size = Vector2(262, 0)
 	line.add_child(title)
 	var s := HSlider.new()
-	s.min_value = f.min
-	s.max_value = f.max
-	s.step = f.step
+	var range := CarFeel.limits(f, tester.car)
+	s.min_value = range[0]
+	s.max_value = range[1]
+	s.step = range[2]
 	s.scrollable = false # the wheel scrolls the page
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER

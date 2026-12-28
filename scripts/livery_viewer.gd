@@ -20,7 +20,7 @@ signal closed
 
 const TEMPLATE_ID := "template"
 
-var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze"} # each car's livery in the game
+var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze", "tc5": "apex"} # each car's livery in the game
 var current: String: # the shown car's
 	get: return currents[car]
 	set(id): currents[car] = id
@@ -39,6 +39,8 @@ var _list: ItemList
 var _ids: Array = []
 var _use: Button
 var _body_button: Button
+var _disc: MeshInstance3D # the turntable
+var _lights: Array[DirectionalLight3D] = []
 var _status: Label
 var _folder_label: Label
 var _poll := 0.0
@@ -102,10 +104,12 @@ func _build_studio(vp: SubViewport) -> void:
 		light.light_energy = l[1]
 		light.shadow_enabled = l[2]
 		light.directional_shadow_max_distance = 3.0
+		_lights.append(light)
 		vp.add_child(light)
 
 	# A dark, slightly glossy turntable.
-	var disc := MeshInstance3D.new()
+	_disc = MeshInstance3D.new()
+	var disc := _disc
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.36
 	cyl.bottom_radius = 0.37
@@ -160,11 +164,13 @@ func _build_panel() -> void:
 	panel.add_child(col)
 	UiStyle.header(col, "Liveries", "brush", func() -> void: closed.emit())
 
-	var cars := HBoxContainer.new()
-	cars.add_theme_constant_override("separation", 10)
+	var cars := GridContainer.new() # (in two rows, or they'd push the panel over the car)
+	cars.columns = 3
+	cars.add_theme_constant_override("h_separation", 10)
+	cars.add_theme_constant_override("v_separation", 8)
 	col.add_child(cars)
 	var group := ButtonGroup.new()
-	for f: String in CarFeel.CARS:
+	for f: String in currents: # (the Pro 17.5T is the touring car)
 		var b := Button.new()
 		b.text = CarFeel.CAR_NAMES[f]
 		b.toggle_mode = true
@@ -177,6 +183,7 @@ func _build_panel() -> void:
 			car = f
 			_car.set_car(f)
 			_shown = ""
+			_set_body_off(_car._body_off)
 			_body = Liveries.body_for(current, car)
 			_show_shells()
 			_refresh_list()
@@ -269,6 +276,8 @@ func _build_panel() -> void:
 ## The shell off, to see the chassis, or back on.
 func _set_body_off(off: bool) -> void:
 	_car.set_body_off(off)
+	for light in _lights: # (they'd glare off the 1:5 car's big alloy plate)
+		light.light_specular = 0.12 if off and car == "tc5" else 1.0
 	_body_button.text = "Put the body back on" if off else "Take the body off"
 	_idle = 0.0
 
@@ -398,8 +407,10 @@ func _process(delta: float) -> void:
 
 
 func _place_camera() -> void:
-	var target := Vector3(0.0, 0.05, 0.0)
-	var offset := Vector3(cos(_pitch) * cos(_yaw), sin(_pitch), cos(_pitch) * sin(_yaw)) * _dist
+	var size := CarVisual.size_of(car)
+	_disc.scale = Vector3(size, 1.0, size)
+	var target := Vector3(0.0, 0.05 * size, 0.0)
+	var offset := Vector3(cos(_pitch) * cos(_yaw), sin(_pitch), cos(_pitch) * sin(_yaw)) * _dist * (size * 1.2 if size > 1.0 else 1.0)
 	_cam.position = target + offset
 	_cam.look_at(target, Vector3.UP)
 

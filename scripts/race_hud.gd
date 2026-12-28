@@ -157,10 +157,16 @@ func _build_places() -> void:
 		car.size_flags_vertical = SIZE_SHRINK_CENTER
 		var chip := UiStyle._box(Color(1, 1, 1, 0.1), 5, Color(0, 0, 0, 0))
 		car.add_theme_stylebox_override("normal", chip)
-		var who := _label(row, "", 21, UiStyle.TEXT, UiStyle.FONT_SEMIBOLD)
+		var names := VBoxContainer.new()
+		names.add_theme_constant_override("separation", -2)
+		names.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(names)
+		var who := _label(names, "", 21, UiStyle.TEXT, UiStyle.FONT_SEMIBOLD)
 		who.size_flags_horizontal = SIZE_EXPAND_FILL
 		who.clip_text = true
 		who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var about := _label(names, "", 15, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+		about.visible = false
 		var flag := TextureRect.new()
 		flag.texture = UiStyle.icon("flag")
 		flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -171,13 +177,13 @@ func _build_places() -> void:
 		var laps := _label(row, "", 22)
 		laps.custom_minimum_size.x = 24
 		laps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_rows.append({"panel": p, "pos": pos, "car": car, "name": who, "flag": flag, "laps": laps})
+		_rows.append({"panel": p, "pos": pos, "car": car, "name": who, "about": about, "flag": flag, "laps": laps})
 
 
 ## s: {what, time (text, "" for none), note, driving (false: just watching),
 ##  laps, total (null: not over laps), lap, last, best (texts), valid, timing
 ##  (false: the track has no start line), speed, speed_class,
-##  places: [{car, name, laps, finished, you}] in race order (places_by: what
+##  places: [{car, name, laps, finished, you, about (a few words under the name, or none)}] in race order (places_by: what
 ##  their last column is, if not laps);
 ##  and if there are any: ready: [{name, ready (null: can't say), you}], the
 ##  next race's drivers, shown instead; prompt, under the clock; camera, the
@@ -226,6 +232,8 @@ func show_state(s: Dictionary) -> void:
 		r.car.visible = ready.is_empty()
 		r.laps.add_theme_color_override("font_color", UiStyle.TEXT if ready.is_empty() else (Color(1.0, 0.7, 0.48) if ready[i].ready == false else Color(0.5, 0.86, 0.6)))
 		r.name.text = p.name
+		r.about.text = p.get("about", "")
+		r.about.visible = r.about.text != ""
 		r.flag.visible = p.finished
 		r.laps.text = str(p.laps)
 		r.name.add_theme_color_override("font_color", Color.WHITE if p.you else UiStyle.TEXT)

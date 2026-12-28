@@ -33,6 +33,13 @@ uniform float fibre_normal_strength = 1.0;
 // Where the first roll starts (its edge on z) and how wide the rolls are.
 uniform float roll_origin = 0.0;
 uniform float roll_width = 2.0;
+// 1: the rolls lie along z instead of x.
+uniform float roll_turned = 0.0;
+// 1: the seams are covered with silver tape (the Forest of Dean's are).
+uniform float seam_tape = 0.0;
+// How much lighter or darker one roll is than the next.
+uniform float roll_shades = 0.07;
+uniform float patches = 1.0; // how much the big soft patches show
 
 varying vec3 world;
 
@@ -60,17 +67,21 @@ void fragment() {
 
 	// Each roll a touch lighter or darker (the pile lies a different way),
 	// and a fine dark gap where two rolls meet.
-	float s = (w.y - roll_origin) / roll_width;
-	float roll = 1.0 + (hash(floor(s) + 3.0) - 0.5) * 0.07;
+	float s = (mix(w.y, w.x, roll_turned) - roll_origin) / roll_width;
+	float roll = 1.0 + (hash(floor(s) + 3.0) - 0.5) * roll_shades;
 	float seam_d = abs(s - round(s)) * roll_width;
 	float seam = 1.0 - 0.25 * (1.0 - smoothstep(0.0006, 0.003, seam_d));
 	// Big soft patches: wear, cleaning, slightly uneven dye.
-	float macro = mix(0.92, 1.06, texture(macro_noise, w / 3.5).r);
+	float macro = mix(1.0, mix(0.92, 1.06, texture(macro_noise, w / 3.5).r), patches);
 
 	// Fibres flatten and matt together under the rubber.
 	float detail = 1.0 + fib * fibre_contrast * mix(1.0, 0.45, groove);
 	vec3 albedo = base * detail * roll * macro * seam;
 	albedo = mix(albedo, albedo * vec3(0.42, 0.41, 0.4), groove);
+	// Tape 5 cm wide, thinning out to its share of a pixel far away.
+	float px = max(fwidth(s * roll_width), 1e-4);
+	float tape = seam_tape * clamp((0.02 - seam_d) / px + 0.5, 0.0, 1.0) * min(1.0, 0.04 / px);
+	albedo = mix(albedo, vec3(0.25, 0.255, 0.26) * macro * (1.0 - 0.3 * groove), tape * 0.85);
 	vec2 hall = (w - ao_rect.xy) / ao_rect.zw;
 	ALBEDO = albedo * mix(1.0, texture(lamp_tex, hall).r, direct);
 
@@ -81,7 +92,7 @@ void fragment() {
 	vec3 n = normalize(vec3(n1.xy + n2.xy, n1.z * n2.z));
 	NORMAL_MAP = n * 0.5 + 0.5;
 
-	ROUGHNESS = clamp(mix(0.93, 0.86, groove) - fib * 0.06, 0.0, 1.0);
+	ROUGHNESS = clamp(mix(0.93, 0.86, groove) - fib * 0.06, 0.0, 1.0) - 0.35 * tape;
 	// Low: pile scatters light; on dark carpet a high value just reflects the
 	// ambient evenly and hides the rubber and fibres.
 	SPECULAR = mix(0.1, 0.06, groove);

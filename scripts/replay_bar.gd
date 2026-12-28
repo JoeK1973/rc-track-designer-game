@@ -3,9 +3,9 @@
 extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
-const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0]
+const SPEEDS := [0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
 
-## "play", "seek" (seconds), "speed" (times), "follow" (a car, or -1: the
+## "traces" (the charts on or off), "play", "seek" (seconds), "speed" (times), "follow" (a car, or -1: the
 ## leader), "place" (where to watch from), "keep" (bool), "close" (back to where
 ## it was opened from), "main_menu"
 signal request(what: String, arg)
@@ -19,6 +19,8 @@ var _follow_label: Label
 var _follow: OptionButton
 var _place: OptionButton
 var _keep: Button
+var _saved: Label # where it is (in the headset: the monitor has a message for it)
+var _traces: Button
 var _close: Button
 var _keys: Label
 var _for := "" # the replay the choices are for
@@ -60,14 +62,22 @@ func _init(menu := false) -> void:
 		row = _row(self)
 	_text("Watch from", row)
 	_place = _choice(row, 160, func(i: int) -> void: request.emit("place", i))
-	_keep = _button("Keep", func() -> void: request.emit("keep", _keep.button_pressed), row)
+	if not menu: # (they're for the monitor)
+		_traces = _button("Traces", func() -> void: request.emit("traces", null), row)
+		_traces.toggle_mode = true
+		_traces.icon = UiStyle.icon("route")
+		_traces.tooltip_text = "Charts of the speed, controls and more, and laps against each other"
+	_keep = _button("Save", func() -> void: request.emit("keep", _keep.button_pressed), row)
 	_keep.toggle_mode = true
-	_keep.tooltip_text = "Only the last 10 replays are there, besides the ones you keep"
+	_keep.tooltip_text = "Only the last 10 replays are there, besides the ones you save"
 	if menu:
 		row = _row(self)
 		_button("From the beginning", func() -> void: request.emit("seek", 0.0), row)
 	_close = _button("Leave", func() -> void: request.emit("close", null), row)
 	_button("Main menu", func() -> void: request.emit("main_menu", null), row)
+	if menu:
+		_saved = _text("", self)
+		_saved.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	_keys = _text("", self)
 	_keys.add_theme_font_size_override("font_size", 15)
 	_keys.add_theme_color_override("font_color", UiStyle.DIM)
@@ -110,7 +120,7 @@ func _choice(parent: Control, width: int, on_choice: Callable) -> OptionButton:
 	return o
 
 
-## v: {id, t, seconds, playing, speed, follow, cars, place, places, kept, close (the button's text)}
+## v: {id, t, seconds, playing, speed, follow, cars, place, places, kept, close (the button's text), tracing}
 func show_view(v: Dictionary) -> void:
 	var what := "%s %s %s" % [v.id, v.seconds, v.close] # (a session still being driven gets longer)
 	if _for != what:
@@ -128,9 +138,12 @@ func show_view(v: Dictionary) -> void:
 		_follow_label.visible = _follow.visible
 		_place.disabled = v.places.size() < 2
 		_place.tooltip_text = "Add marshal or spectator points to the track in the designer to watch from them" if _place.disabled else "Up and down arrows"
-		_keys.text = "Space: play or pause · ← →: back or on 5 seconds%s%s · Esc: leave" % [
+		_keys.text = "Space: play or pause · ← →: back or on 5 seconds · , and .: a tiny step · T: traces%s%s · Esc: leave" % [
 			"" if _place.disabled else " · ↑ ↓: camera", " · F: next car" if _follow.visible else ""]
 		_close.text = v.close
+	if _traces != null:
+		_traces.set_pressed_no_signal(v.get("tracing", false))
+		_keys.visible = not v.get("tracing", false)
 	_play.text = "Pause" if v.playing else "Play"
 	_play.icon = UiStyle.icon("player-pause" if v.playing else "player-play")
 	_at.text = clock(v.t)
@@ -139,4 +152,6 @@ func show_view(v: Dictionary) -> void:
 	_follow.select(v.follow + 1)
 	_place.select(v.place)
 	_keep.set_pressed_no_signal(v.kept)
-	_keep.text = "Kept" if v.kept else "Keep"
+	_keep.text = "Saved" if v.kept else "Save"
+	if _saved != null:
+		_saved.text = "Saved in Replays, on the main menu" if v.kept else ""

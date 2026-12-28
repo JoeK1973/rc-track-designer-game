@@ -101,6 +101,12 @@ func _look(what: String, on: Control) -> void:
 	_check(bad.is_empty() and seen > 0, "%dx%d %s: %d buttons" % [root.size.x, root.size.y, what, seen])
 	if not on is PanelContainer:
 		print("        needs ", on.get_children().map(func(c) -> Vector2: return c.get_combined_minimum_size() if c is Control else Vector2.ZERO), ", has ", on.size, " x ", on.scale.x)
+	if on == menu: # (a page wider than its panel runs out of the side of it)
+		for page in menu._pages:
+			var c: Control = menu._pages[page]
+			if c.is_visible_in_tree() and page != "home":
+				var room: float = c.get_parent().size.x
+				_check(c.size.x <= room + 0.5 and c.get_combined_minimum_size().x <= room + 0.5, "        and inside its panel (%d of %d)" % [c.get_combined_minimum_size().x, room])
 	for line in bad:
 		print("        ", line)
 	if pictures != "":
@@ -187,8 +193,19 @@ func _pages() -> void:
 		main._set_menu(true, "options")
 		menu._options.show_tab(i)
 		await _look("options %d" % (i + 1), menu)
-	for page in ["signin", "pause", "session_results", "multi", "layouts", "public_layouts", "results", "leaderboard", "lap_times", "replays", "tester"]:
+	for page in ["signin", "pause", "session_results", "multi", "layouts", "public_layouts", "results", "leaderboard", "lap_times", "replays", "shared_replays", "share_replay", "shared_setups", "share_setup", "tester"]:
 		await _page(page)
+	# Test mode, unlocked, for each car.
+	var t = menu.tester.tester
+	var locked: String = t._opened_with
+	t._opened_with = str(t._lock().get("hash", ""))
+	for i in menu.tester.CarFeel.CARS.size():
+		menu.tester._car.select(i)
+		menu.tester._car.item_selected.emit(i)
+		_check(t.car == menu.tester.CarFeel.CARS[i], "the drop-down picks the %s" % menu.tester._car.text)
+		await _page("tester", "test mode %d" % (i + 1))
+	menu.tester._car.item_selected.emit(0)
+	t._opened_with = locked
 	menu._start_setup(0)
 	await _look("wizard", menu)
 	menu._back_to_controls()

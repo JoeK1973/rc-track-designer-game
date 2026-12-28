@@ -15,7 +15,9 @@ var speed_class := "club"
 
 var _top: HBoxContainer
 var _sub: Label
-var _class_buttons := {}
+var _class: OptionButton
+var _classes: Array = CarPhysics.SPEED_CLASSES.keys().filter(func(c: String) -> bool: # (these are the website's tracks, all indoors)
+	return not CarPhysics.SPEED_CLASSES[c].get("outdoor", false))
 var _table: RichTextLabel
 var _records: Array = []
 var _loading := false
@@ -42,15 +44,12 @@ func _ready() -> void:
 	var cap := UiStyle.section("Speed class")
 	cap.custom_minimum_size = Vector2(130, 0)
 	row.add_child(cap)
-	for c in CarPhysics.SPEED_CLASSES:
-		var b := Button.new()
-		b.text = str(CarPhysics.SPEED_CLASSES[c].label).get_slice(" (", 0) # (just the name: with the motors too they ran off the side)
-		b.toggle_mode = true
-		b.pressed.connect(func() -> void:
-			speed_class = c
-			_show())
-		row.add_child(b)
-		_class_buttons[c] = b
+	_class = UiStyle.select(func(i: int) -> void:
+		speed_class = _classes[i]
+		_show(), 330)
+	for c: String in _classes:
+		_class.add_item(CarPhysics.SPEED_CLASSES[c].label)
+	row.add_child(_class)
 	var card := UiStyle.card(self, 16)
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_table = RichTextLabel.new()
@@ -65,10 +64,9 @@ func _ready() -> void:
 ## Shows the leaderboard for a track (from the website) and speed class.
 func open_for(t: Dictionary, cls: String) -> void:
 	track = t
-	speed_class = cls
+	speed_class = cls if cls in _classes else "club"
 	_records = []
-	for c in _class_buttons:
-		_class_buttons[c].set_pressed_no_signal(c == speed_class)
+	_class.select(_classes.find(speed_class))
 	var track_name := str(t.get("name", "")).strip_edges()
 	UiStyle.set_title(_top, "Leaderboard")
 	_sub.text = (track_name if track_name != "" else "Unnamed track") + "   ·   your best lap counts when you beat your own record, in practice or a race vs AI."
@@ -90,8 +88,6 @@ func load_records() -> void:
 
 
 func _show() -> void:
-	for c in _class_buttons:
-		_class_buttons[c].set_pressed_no_signal(c == speed_class)
 	if _loading:
 		return
 	var rows := _records.filter(func(rec) -> bool: return str(rec.get("speedClass", "")) == speed_class)

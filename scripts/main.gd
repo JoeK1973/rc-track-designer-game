@@ -14,6 +14,7 @@ const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const CarVisual = preload("res://scripts/car_visual.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
@@ -33,12 +34,18 @@ const FirebaseClient = preload("res://scripts/firebase_client.gd")
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const OnlineRace = preload("res://scripts/online/online_race.gd")
+const RoomDrivers = preload("res://scripts/online/room_drivers.gd")
 const RaceEvent = preload("res://scripts/online/race_event.gd")
 const Designer = preload("res://scripts/designer/designer.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
 const LayoutEditor = preload("res://scripts/layout_editor.gd")
 const Ghost = preload("res://scripts/ghost.gd")
 const Ai = preload("res://scripts/ai_driver.gd")
+const OutdoorDriver = preload("res://scripts/outdoor_driver.gd")
+const DriverCharacter = preload("res://scripts/driver_character.gd")
+const RacingLanes = preload("res://scripts/racing_lanes.gd")
+const Racecraft = preload("res://scripts/racecraft.gd")
+const Traffic = preload("res://scripts/traffic.gd")
 const RacingLineView = preload("res://scripts/racing_line_view.gd")
 const CarpetWear = preload("res://scripts/carpet_wear.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
@@ -53,6 +60,10 @@ const ViewPoints = preload("res://scripts/view_points.gd")
 const Replay = preload("res://scripts/replay.gd")
 const ReplayStore = preload("res://scripts/replay_store.gd")
 const ReplayBar = preload("res://scripts/replay_bar.gd")
+const Telemetry = preload("res://scripts/telemetry.gd")
+const BestLaps = preload("res://scripts/best_laps.gd")
+const TraceView = preload("res://scripts/trace_view.gd")
+const PedalsView = preload("res://scripts/pedals_view.gd")
 const People = preload("res://scripts/people.gd")
 const GrassTufts = preload("res://scripts/grass_tufts.gd")
 const CarDust = preload("res://scripts/car_dust.gd")
@@ -170,6 +181,7 @@ var derived_test: CarSetup.Derived:
 	get:
 		return _derived_test[speed_class]
 var speed_class := "club"
+var picked_class := "club" # the player's choice: speed_class is Club instead where that can't go (CarPhysics.class_on)
 var car: CarPhysics.State
 var sim_time := 0.0
 var accumulator := 0.0
@@ -248,6 +260,7 @@ const COLOUR_LOOKS := {
 	"agx": {"exposure": 1.35, "contrast": 1.0, "saturation": 1.15},
 }
 const ProgramUpdate = preload("res://scripts/program_update.gd")
+const TrackPacks = preload("res://scripts/track_packs.gd")
 const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
 const RaceEnd = preload("res://scripts/race_end.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
@@ -277,12 +290,14 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	# What a new player hasn't been asked yet (welcome.gd: 2 is nothing), and the
 	# sections of the tutorial that have been seen.
 	"welcome": 2, "tutorial_seen": [],
+	"traces": TraceView.USUAL.duplicate(), "trace_ghost": true, # the charts shown with a replay
 	"auto_update": true, # check GitHub for a new version at start-up (scripts/boot.gd)
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
 	"frontie_livery": "blaze", # and the same for the front-wheel drive car, which has a different layout
 	"mtc_livery": "blaze", # and the MTC's
 	"f1_livery": "speckle", # and the F1 car's
 	"classic_livery": "ember", # and the Formula Classic's
+	"tc5_livery": "apex", # and the 1:5 car's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -326,6 +341,9 @@ var race := {"active": false, "start_at": 0.0, "laps": 0, "minutes": 0, "last_cr
 	"released": false}
 var remotes := {} # id -> {visual, tag, seen}
 var remote_states: Array = [] # other drivers' cars as CarPhysics states (pose and velocity)
+var remote_people: Array = [] # [[id, its state]]: those of them that people drive
+var room_drivers := RoomDrivers.new() # the host's: a race meeting's computer drivers
+var _held_key := "" # the meeting's limits our setups are held to
 
 # Ghost car and computer drivers (single player) ------------------------------------
 var ghost := Ghost.new()
@@ -337,6 +355,9 @@ var ai_line_built = null # the built track it was traced on
 var carpet_material: ShaderMaterial
 var _wear_image: Image # made on the field thread, applied when it's joined
 var ai_tick := 0
+var ai_traffic = null # Traffic: where everyone in the race is, for the computer drivers
+var ai_cast: Array = [] # their characters (DriverCharacter), in grid order: new ones each race
+var _keep_cast := false # the race is being restarted: the same drivers again
 var race_laps := 0 # laps in a race against the computer
 var record_track := "" # a website track's id while its lap records count
 var record_best := INF # our record there (this speed class)
@@ -348,12 +369,13 @@ var _was_waiting := false
 
 func _ready() -> void:
 	get_window().title = Version.NAME
-	if ProgramUpdate.should_look(): # a new engine? (before VR starts)
+	if ProgramUpdate.should_look(): # a new engine, or new tracks? (before VR starts)
 		set_process(false)
 		set_process_input(false)
 		set_process_unhandled_input(false)
 		get_tree().change_scene_to_file.call_deferred("res://update.tscn")
 		return
+	TrackPacks.load_packs()
 	_load_settings()
 	if _relaunch_for_runtime():
 		return
@@ -382,7 +404,8 @@ func _ready() -> void:
 	voice = RaceVoice.new()
 	add_child(voice)
 	_apply_volume()
-	speed_class = settings.single.speed_class
+	picked_class = settings.single.speed_class
+	speed_class = picked_class
 	var args := _args()
 	# --setup=file for testing; otherwise the setups last made on the setup sheet.
 	for c: String in setups:
@@ -396,7 +419,8 @@ func _ready() -> void:
 	tester.load_from_disk()
 	_tester_changed()
 	if args.has("class") and CarPhysics.SPEED_CLASSES.has(args["class"]):
-		speed_class = args["class"]
+		picked_class = args["class"]
+		speed_class = picked_class
 	outdoor_tracks = TrackLoader.outdoor_tracks()
 	var path: String = args.get("track", "res://tracks/sample.json")
 	_open_track_file(path, int(args.get("index", "0")))
@@ -426,13 +450,17 @@ func _ready() -> void:
 		_take_screenshot(args["screenshot"], float(args.get("drive", "0")))
 
 
-## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase]
+## Development aid: --screenshot=file.png [--drive=seconds] [--camera=chase] [--traces=1]
 ## drives forward (with a little steer) for the given time, saves a frame and quits.
 func _take_screenshot(file: String, drive_seconds: float) -> void:
 	if drive_seconds > 0.0:
 		autopilot = true
 		await get_tree().create_timer(drive_seconds).timeout
 		autopilot = false
+	if _args().has("traces"): # (watched back, with the traces open)
+		_watch_replay("pause")
+		_show_traces(true)
+		await get_tree().create_timer(2.0).timeout
 	for i in 30:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -442,9 +470,13 @@ func _take_screenshot(file: String, drive_seconds: float) -> void:
 
 
 func _exit_tree() -> void:
+	room_drivers.stop()
 	_join_field_thread()
 	_end_recording()
 	ReplayStore.settle_all()
+	BestLaps.settle()
+	if traces != null and is_instance_valid(traces):
+		traces.settle()
 
 
 func _notification(what: int) -> void:
@@ -529,6 +561,10 @@ func _load_settings() -> void:
 					settings.single[k] = data.single[k]
 			for k in ["minutes", "ai", "race_laps"]:
 				settings.single[k] = int(settings.single[k])
+		if data.get("traces") is Array:
+			settings.traces = data.traces.filter(func(k) -> bool: return k in TraceView.ALL)
+		if data.get("trace_ghost") is bool:
+			settings.trace_ghost = data.trace_ghost
 		if data.get("vr_drive") is bool:
 			settings.vr_drive = data.vr_drive
 		if data.get("fullscreen") is bool:
@@ -575,7 +611,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1043,6 +1079,9 @@ func _build_scene_graph() -> void:
 	replay_bar = ReplayBar.new()
 	replay_bar.request.connect(_on_replay_request)
 	replay_panel.add_child(replay_bar)
+	pedals = PedalsView.new()
+	pedals.visible = false
+	layer.add_child(pedals)
 	toast_label = Label.new()
 	toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toast_label.offset_top = 60
@@ -1364,11 +1403,21 @@ func _menu_state() -> Dictionary:
 		"setups": setups, "tutorial_seen": settings.tutorial_seen,
 		"prefs": settings.single,
 		"session_text": _session_text(),
+		"here": _here(),
 		"online": online != null,
 		"lap_log": lap_log,
 		"can_replay": online == null and (recorder.worth_it() or not last_replay.is_empty()),
 		"from_designer": from_designer, "from_layouts": from_layouts,
 	}
+
+
+## The track being driven, for sharing a setup: {id, title}, or {} from the main menu.
+func _here() -> Dictionary:
+	if session.is_empty() and online == null:
+		return {}
+	var id: String = OutdoorRooms.id_of(current_track)
+	var title := str(current_track.get("name", ""))
+	return {"id": id if id != "" else "indoor", "title": title if title != "" else "Indoor track"}
 
 
 ## page: open the menu at that page; "" keeps the page it's on.
@@ -1410,7 +1459,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery"}
 
 
 func _my_livery() -> String:
@@ -1424,7 +1473,7 @@ func _open_livery_viewer() -> void:
 	layer.layer = 60
 	add_child(layer)
 	livery_viewer = LiveryViewer.new()
-	livery_viewer.car = CarPhysics.car_of(speed_class)
+	livery_viewer.car = CarPhysics.car_of(picked_class if session_mode == "none" else speed_class)
 	for car_id: String in LIVERY_KEYS:
 		livery_viewer.currents[car_id] = settings[LIVERY_KEYS[car_id]]
 	livery_viewer.chosen.connect(func(id: String, for_car: String) -> void: _on_menu_action(LIVERY_KEYS[for_car], id))
@@ -1457,11 +1506,19 @@ func _on_menu_action(what: String, arg) -> void:
 			_watch_replay(menu.current_page())
 		"replay_file":
 			_open_replay(str(arg))
+		"shared_send":
+			_share_replay(arg)
+		"shared_watch":
+			_watch_shared(arg)
+		"shared_setup":
+			_save_shared_setup(arg)
 		"replay_control":
 			_on_replay_request(arg[0], arg[1])
 		"restart":
 			if not session.is_empty():
+				_keep_cast = session_state != "done" # ("Drive again" after the results is a new race)
 				_start_session(session)
+				_keep_cast = false
 		"main_menu":
 			if online != null:
 				await _leave_room()
@@ -1477,7 +1534,8 @@ func _on_menu_action(what: String, arg) -> void:
 			_set_menu(true, "home")
 		"prefs":
 			settings.single = arg.duplicate()
-			speed_class = settings.single.speed_class
+			picked_class = settings.single.speed_class
+			speed_class = CarPhysics.class_on(picked_class, current_track)
 			_save_settings()
 		"open_file":
 			_open_dialog()
@@ -1525,7 +1583,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -1606,7 +1664,7 @@ func _on_menu_action(what: String, arg) -> void:
 		"setup":
 			var c: String = arg.car if setups.has(arg.get("car")) else speed_class
 			setups[c] = CarSetup.for_class(arg, c)
-			_derived = CarSetup.derive_all(setups)
+			_derive_setups()
 			_tester_changed()
 			var f := FileAccess.open(CURRENT_SETUP_PATH % c, FileAccess.WRITE)
 			if f != null:
@@ -1749,7 +1807,7 @@ func _on_layout_request(what: String, arg) -> void:
 		"drive":
 			designer_open = false
 			layout_editor.visible = false
-			_start_session({"track": arg, "mode": "open", "minutes": 5, "speed_class": speed_class})
+			_start_session({"track": arg, "mode": "open", "minutes": 5, "speed_class": picked_class})
 			from_designer = true
 			from_layouts = true
 		"changed":
@@ -1840,6 +1898,7 @@ func _open_track_file(path: String, index := 0) -> void:
 
 
 func _build_world(track: Dictionary) -> void:
+	speed_class = CarPhysics.class_on(speed_class, track)
 	_clear_replay()
 	current_track = track
 	watch_at = 0
@@ -1885,7 +1944,7 @@ func _build_world(track: Dictionary) -> void:
 	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, Rect2(0, 0, track_length, track_width)))
 
 	var builder := HallBuilder.new()
-	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck)
+	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck, HallKind.normalise(track.get("hall")))
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
 	marks = TyreMarks.new()
@@ -2142,15 +2201,14 @@ func _build_outdoor_world(track: Dictionary) -> void:
 func _build_outdoor_line(b) -> void:
 	var line := Ai.RacingLine.new()
 	var t0 := Time.get_ticks_msec()
-	# Worked out beforehand for the track and its club's other layouts; for a
-	# player's own layout, kept from last time (a long lap takes 15 s).
-	var file: String = outdoor.dir.path_join("racing_line.json")
+	# Worked out beforehand (tools/make_racing_lines.gd) for the track and its club's
+	# other layouts; for a player's own layout, kept from last time (it takes some seconds).
+	var file := OutdoorDriver.line_file(outdoor)
 	var kept := ""
 	if outdoor._layout != null:
-		file = outdoor.dir.path_join("racing_line_%s.json" % str(outdoor._layout.name).to_lower().validate_filename())
-		kept = "user://racing_line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
+		kept = "user://line_%s%s.json" % [outdoor._layout.track, "_reverse" if outdoor._layout.reverse else ""]
 	if not line.load_ready(file, field, b) and not (kept != "" and line.load_ready(kept, field, b)):
-		line.build(field, b)
+		OutdoorDriver.build_line(line, field, b, outdoor.terrain)
 		if line.ok and kept != "":
 			line.save(kept, field, b)
 	if line.ok:
@@ -2233,7 +2291,7 @@ static func _rect_vec(r: Rect2) -> Vector4:
 func _new_car(x: float, y: float, heading: float) -> CarPhysics.State:
 	var c := CarPhysics.create_state(x, y, heading)
 	if outdoor != null:
-		CarPhysics.find_ground(c, outdoor.terrain)
+		CarPhysics.find_ground(c, outdoor.terrain, _own_part())
 	CarPhysics.place(c, _own_part())
 	c.placed = false # (its setup may change before the start)
 	return c
@@ -2347,6 +2405,7 @@ func _process(delta: float) -> void:
 			var count: int = online.not_ready().size()
 			voice.say("The start is on hold. %d driver%s not ready" % [count, " is" if count == 1 else "s are"])
 	_announce()
+	room_drivers.step(dt, remote_people)
 	_update_remotes()
 	# The driving HUD only while driving (not behind the main menu).
 	var driving := session_mode != "none"
@@ -2365,6 +2424,8 @@ func _process(delta: float) -> void:
 	var own := _own_car()
 	if own != derived:
 		_keep_test_laps_out()
+		if recorder.on():
+			recorder.info.test = true
 	while accumulator >= PHYSICS_DT:
 		prev_x = car.x
 		prev_y = car.y
@@ -2388,9 +2449,12 @@ func _process(delta: float) -> void:
 	while not trail.is_empty() and sim_time - trail[0][0] > 2.0:
 		trail.pop_front()
 	if online != null:
+		online.announcing(voice.busy())
 		online.update_event()
+		online.speed_class = speed_class
 		online.car = CarPhysics.car_of(speed_class)
-		online.update({"x": car.x, "y": car.y, "heading": car.heading, "vx": car.vx, "vy": car.vy,
+		var ahead := CarPhysics.ahead_of(speed_class, derived)
+		online.update({"x": car.x + cos(car.heading) * ahead, "y": car.y + sin(car.heading) * ahead, "heading": car.heading, "vx": car.vx, "vy": car.vy,
 			"yawRate": car.yawRate, "steer": car.steer, "wheelSpin": car.wheelSpin, "z": car.z, "roll": car.roll, "pitch": car.pitch},
 			{"laps": laps if race.active else 0, "lastCross": race.last_cross if race.active else -1.0})
 
@@ -2416,6 +2480,8 @@ func _process(delta: float) -> void:
 		car_visual.set_car(CarPhysics.car_of(speed_class))
 		if car_visual.asked_livery() != _my_livery():
 			car_visual.set_livery(_my_livery())
+		if speed_class == "tc5" and not is_equal_approx(car_visual.wheelbase, _own_part().L):
+			car_visual.set_wheelbase(_own_part().L)
 		car_visual.visible = not watching
 		# The body as the physics has it: pitch, roll, airborne, upside down.
 		var origin := CarPhysics.view_origin(car)
@@ -2424,12 +2490,12 @@ func _process(delta: float) -> void:
 		var snap := jumped or prev_origin.distance_to(origin) > 0.1 or prev_quat.dot(quat) ** 2 < 0.5
 		car_visual.position = origin if snap else prev_origin.lerp(origin, alpha)
 		car_visual.quaternion = quat if snap else prev_quat.slerp(quat, alpha)
-		if own != derived: # (its weight may have moved along it)
-			var which := CarPhysics.car_of(speed_class)
-			car_visual.position += car_visual.basis.x * (own.of(which).shift - derived.of(which).shift)
+		# (its weight may not be where the model has it)
+		car_visual.position += car_visual.basis.x * (_own_part().shift - derived.of(CarPhysics.car_of(speed_class)).shift)
 		car_visual.pose_wheels(car.steer, car.wheelSpin, car.travel)
 	_draw_ghost_and_ai(alpha)
 	_update_racing_line()
+	_rec_input = input
 	_record(dt)
 	_update_view(dt, delta, input[1])
 
@@ -2445,8 +2511,8 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 		_replay_sound(dt)
 	elif audio != null:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
-		audio.wheel_radius = _own_part().wheel
-		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, CarSetup.ratio_of(setup, speed_class), brake, dt)
+		audio.wheel_radius = _own_part().wheel_back
+		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, CarSetup.ratio_of(setup, speed_class), brake, dt, _engine(car, top_speed))
 	if info_board != null or race_tv != null:
 		boards_timer -= dt
 		if boards_timer <= 0.0:
@@ -2568,6 +2634,8 @@ func _menu_key() -> void:
 	if _replaying() and not menu_open:
 		if in_vr:
 			_set_menu(true, "replay")
+		elif _tracing():
+			_show_traces(false)
 		else:
 			_stop_replay()
 		return
@@ -2584,9 +2652,12 @@ func _menu_key() -> void:
 			menu.back()
 
 
-func _set_class(c: String) -> void:
-	speed_class = c
-	_toast(CarPhysics.SPEED_CLASSES[c].label)
+## Into this class on this track. The player's own choice is kept where it can't go,
+## for when they're back outdoors.
+func _pick_class(cls: String, track: Dictionary) -> void:
+	if cls != CarPhysics.class_on(picked_class, track):
+		picked_class = cls
+	speed_class = CarPhysics.class_on(cls, track)
 
 
 func _next_track(step: int) -> void:
@@ -2886,8 +2957,9 @@ func _update_camera(dt: float) -> void:
 		# The headset drives the camera; we move the origin (the player's feet).
 		if mode == "chase" or mode == "onboard":
 			var chase := mode == "chase"
-			var rig_scale := 0.12 if chase else 0.065
-			var back := 0.55 if chase else -0.22
+			var big := CarVisual.size_of(_seen_car())
+			var rig_scale := (0.12 if chase else 0.065) * big
+			var back := (0.55 if chase else -0.22) * big
 			var target_yaw := -view_heading - PI / 2
 			if not cam_initialised:
 				rig_yaw = target_yaw
@@ -2920,6 +2992,7 @@ func _update_camera(dt: float) -> void:
 			origin.rotation = Vector3(0, -f - PI / 2, 0)
 		return
 
+	var k := lerpf(1.0, CarVisual.size_of(_seen_car()), 0.8) # (further back from a bigger car)
 	desk_cam.cull_mask = 0xFFFFF & ~HallBuilder.ROOF_LAYER if mode == "top" else 0xFFFFF
 	match mode:
 		"rostrum":
@@ -2933,8 +3006,11 @@ func _update_camera(dt: float) -> void:
 			# (about 15 m out) so the far side of an outdoor track isn't tiny.
 			var distance := desk_cam.position.distance_to(cam_look)
 			desk_cam.fov = clampf(rad_to_deg(2.0 * atan(2.6 / distance)), 20.0, 62.0 if point.is_empty() else 72.0)
+			if _tracing(): # (the car in the middle of what's left above the charts)
+				desk_cam.fov = minf(75.0, desk_cam.fov * 1.2)
+				desk_cam.rotate_object_local(Vector3.RIGHT, -atan(tan(deg_to_rad(desk_cam.fov) / 2.0) * traces.covered()))
 		"chase":
-			var pos := Vector3(view_x - fx * 0.85, gy + 0.42, view_y - fz * 0.85)
+			var pos := Vector3(view_x - fx * 0.85 * k, gy + 0.42 * k, view_y - fz * 0.85 * k)
 			var look := Vector3(view_x + fx * 0.6, gy + 0.05, view_y + fz * 0.6)
 			if not cam_initialised:
 				cam_position = pos
@@ -2946,8 +3022,8 @@ func _update_camera(dt: float) -> void:
 			_look(desk_cam, cam_look, Vector3.UP)
 			desk_cam.fov = 65.0
 		"onboard":
-			desk_cam.position = Vector3(view_x + fx * 0.22, gy + 0.075, view_y + fz * 0.22)
-			_look(desk_cam, Vector3(view_x + fx * 2, _ground_height(view_x + fx * 2, view_y + fz * 2) + 0.04, view_y + fz * 2), Vector3.UP)
+			desk_cam.position = Vector3(view_x + fx * 0.22 * k, gy + 0.075 * k, view_y + fz * 0.22 * k)
+			_look(desk_cam, Vector3(view_x + fx * 2, _ground_height(view_x + fx * 2, view_y + fz * 2) + 0.04 * k, view_y + fz * 2), Vector3.UP)
 			desk_cam.fov = 80.0
 		_:
 			var size := get_viewport().get_visible_rect().size
@@ -2958,6 +3034,11 @@ func _update_camera(dt: float) -> void:
 			desk_cam.position = Vector3(track_length / 2, needed / tan(half_v), track_width / 2 + 0.001)
 			_look(desk_cam, Vector3(track_length / 2, 0, track_width / 2), Vector3(0, 0, -1))
 			desk_cam.fov = fov
+
+
+## The car in front of the cameras: yours, or the one a replay follows.
+func _seen_car() -> String:
+	return str(_replay_class().get("car", "tc")) if _replaying() else CarPhysics.car_of(speed_class)
 
 
 func _look(cam: Camera3D, target: Vector3, up: Vector3) -> void:
@@ -3169,7 +3250,8 @@ func _hud_state(current) -> Dictionary:
 				out.note = RaceEnd.note(race_done, _still_racing(), _race_left())
 			out.total = race_laps
 			out.places = _solo_cars().map(func(c) -> Dictionary:
-				return {"car": c.car, "name": c.name, "laps": c.laps, "finished": c.finished, "you": c.car == 1})
+				return {"car": c.car, "name": c.name, "laps": c.laps, "finished": c.finished, "you": c.car == 1,
+					"about": ai_cars[c.car - 2].who.words() if waiting and c.car > 1 else ""})
 	return out
 
 
@@ -3254,6 +3336,22 @@ var line_view: MeshInstance3D = null
 var line_view_for := "" # what the drawn line was built for
 
 
+var _wide_line = null # ai_line, moved over for the 1:5 car
+var _wide_line_for = null
+
+
+## The racing line for this class's car: the 1:5 one needs more room.
+func _line_for_class():
+	if CarPhysics.car_of(speed_class) != "tc5":
+		return ai_line
+	if _wide_line_for != ai_line:
+		_wide_line = Ai.RacingLine.new()
+		if outdoor == null or not _wide_line.load_ready(OutdoorDriver.line_file(outdoor, true), field, built):
+			_wide_line = ai_line.widened(field, 0.36, outdoor.terrain if outdoor != null else null)
+		_wide_line_for = ai_line
+	return _wide_line
+
+
 func _toggle_racing_line(announce: bool) -> void:
 	settings.line_on = not settings.line_on
 	_save_settings()
@@ -3292,16 +3390,16 @@ func _update_racing_line() -> void:
 		world.add_child(line_view)
 		line_view_for = ""
 	if key != line_view_for:
-		line_view.build(ai_line, top, drive, settings.line_style, colliders.terrain)
+		line_view.build(_line_for_class(), top, drive, settings.line_style, colliders.terrain)
 		line_view_for = key
 	line_view.visible = true
 
 
-func _toast(message: String) -> void:
+func _toast(message: String, seconds := 1.6) -> void:
 	if toast_label == null:
 		return
 	toast_label.text = message
-	toast_timer = 1.6
+	toast_timer = seconds
 
 
 # --- Test mode (scripts/tester.gd) -----------------------------------------------------
@@ -3309,7 +3407,7 @@ func _toast(message: String) -> void:
 ## Is your car using a test driver's settings? Never online: everyone there
 ## drives the standard cars.
 func _testing() -> bool:
-	return online == null and tester.unlocked_now and tester.changes(CarPhysics.car_of(speed_class))
+	return online == null and tester.unlocked_now and tester.changes(CarPhysics.feel_of(speed_class))
 
 
 ## The numbers your own car drives with (the computer's cars use `derived`).
@@ -3317,13 +3415,54 @@ func _own_car() -> CarSetup.Derived:
 	return derived_test if _testing() else derived
 
 
+## The petrol engine's turns a second, for the sound (0: an electric car).
+func _engine(c: CarPhysics.State, top_speed: float) -> float:
+	var part := _own_part()
+	return CarPhysics.engine_revs(c.forwardSpeed, c.throttle, top_speed, part.engage, c.spin) / 60.0 if part.petrol else 0.0
+
+
 func _own_part() -> CarSetup.Derived:
-	return _own_car().of(CarPhysics.car_of(speed_class))
+	return _own_car().of(CarPhysics.feel_of(speed_class))
 
 
 func _class_label() -> String:
 	# (the MTC's says which motor it has)
 	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor))
+
+
+## What every class drives with: its setup, held to the race meeting's rules.
+func _derive_setups() -> void:
+	var held := {}
+	for c: String in setups:
+		held[c] = CarSetup.held_to(setups[c], c, online.limits(c) if online != null else {})
+	_derived = CarSetup.derive_all(held)
+
+
+## In a race meeting: the car is the one for the class we're racing next, and its
+## setup is held to the host's rules.
+func _follow_meeting() -> void:
+	var limits := JSON.stringify(online.event.config.get("limits", {})) if online != null and online.event != null and online.event.stage != "done" else ""
+	if limits != _held_key:
+		_held_key = limits
+		menu.set_limits(online.event.config.get("limits", {}) if limits != "" else {})
+		_derive_setups()
+		_tester_changed()
+	if online == null:
+		return
+	var cls: String = online.meeting_class()
+	if cls == "" or cls == speed_class or not CarPhysics.suits_track(cls, current_track):
+		return
+	speed_class = cls
+	session.speed_class = cls
+	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
+	menu.refresh(_menu_state())
+	if not online.phase in ["countdown", "racing"]:
+		_reset_car()
+		laps = 0
+		last_lap = null
+		best_lap = null
+		_begin_laps("Online practice")
+		_toast("You're in the %s car now" % CarSetup.CLASSES[cls])
 
 
 func _tester_changed() -> void:
@@ -3350,7 +3489,8 @@ func _tester_drive(cls: String) -> void:
 	settings.single.speed_class = cls
 	_save_settings()
 	from_designer = false
-	_start_session({"track": current_track, "mode": "open", "minutes": 5, "speed_class": cls})
+	var track: Dictionary = current_track if CarPhysics.suits_track(cls, current_track) else outdoor_tracks[0]
+	_start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": cls})
 
 
 func _tester_report() -> void:
@@ -3371,7 +3511,8 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	last_replay = {}
 	session = cfg.duplicate()
 	session_mode = cfg.mode
-	speed_class = cfg.speed_class
+	_pick_class(cfg.speed_class, cfg.track)
+	session.speed_class = speed_class
 	if cfg.track != current_track:
 		_build_world(cfg.track)
 	_reset_car()
@@ -3432,6 +3573,7 @@ func _update_session(dt: float) -> void:
 		if countdown <= -start_pause:
 			session_state = "running"
 			go_time = sim_time
+			_show_about(false)
 			end_time = go_time + session.minutes * 60.0 if session_mode == "timed" else INF
 			if session_mode == "race":
 				# From a grid past the line the race clock runs from GO, so
@@ -3642,7 +3784,7 @@ static func _room_track(t: Dictionary) -> Dictionary:
 	if OutdoorRooms.id_of(t) != "":
 		return OutdoorRooms.to_room(t)
 	var arrow = t.directionArrow
-	return {
+	var out := {
 		"name": str(t.name).strip_edges() if str(t.name).strip_edges() != "" else "RC track",
 		"trackLength": float(t.trackLength),
 		"trackWidth": float(t.trackWidth),
@@ -3657,6 +3799,9 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"gridPositions": TrackGeometry.clean_grid(t.get("gridPositions")),
 		"pieces": ArcPiece.for_room(t.pieces, float(t.trackLength), float(t.trackWidth)),
 	}
+	if HallKind.normalise(t.get("hall")) != HallKind.CLUB: # (older versions draw the club hall round it)
+		out["hall"] = t.hall
+	return out
 
 
 ## cfg: the single player page's {track, speed_class, ...} (picked to host on).
@@ -3678,7 +3823,7 @@ func _host_room(cfg: Dictionary) -> void:
 		conn.queue_free()
 		menu.set_online_busy(false, err)
 		return
-	speed_class = cfg.speed_class
+	_pick_class(cfg.speed_class, cfg.track)
 	_enter_room(conn, my_name, cfg.track)
 	if cfg.get("meeting", false):
 		online.create_event()
@@ -3720,6 +3865,7 @@ static func _read_room_track(raw) -> Dictionary:
 
 ## In the room: drive its track freely until the host starts a race.
 func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> void:
+	speed_class = CarPhysics.class_on(picked_class, track)
 	online = OnlineRace.new()
 	# Other players see a custom livery as the stock blue one (for now).
 	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
@@ -3771,13 +3917,14 @@ func _change_room_track(cfg: Dictionary) -> void:
 	if err != "":
 		room.say(err)
 		return
-	speed_class = cfg.speed_class
-	session.speed_class = speed_class
+	_pick_class(cfg.speed_class, cfg.track)
 	_move_room(cfg.track)
 
 
 ## The room we're in is on this track now.
 func _move_room(track: Dictionary) -> void:
+	speed_class = CarPhysics.class_on(picked_class, track)
+	session.speed_class = speed_class
 	online.track = _room_track(track)
 	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
 	_end_recording()
@@ -3807,6 +3954,9 @@ func _leave_room() -> void:
 	online = null
 	race.active = false
 	sidelined = false
+	room_drivers.stop()
+	speed_class = CarPhysics.class_on(picked_class, current_track)
+	_follow_meeting()
 	voice.quiet()
 	for id in remotes.keys():
 		_free_remote(id)
@@ -3829,6 +3979,12 @@ static func _clock_text(seconds: float) -> String:
 
 
 func _on_race_start(slot: int, start_at_local: float, race_laps: int, race_minutes: int) -> void:
+	_put_on_grid(slot, start_at_local, race_laps, race_minutes)
+	if not online.computers().is_empty() and not room_drivers.begin(self, online, _start_spots(maxi(online.grid_size, 1), online.rolling), start_at_local):
+		_toast("The computer drivers can't find their way round this track")
+
+
+func _put_on_grid(slot: int, start_at_local: float, race_laps: int, race_minutes: int) -> void:
 	if slot < 0:
 		# Not in this race: watch it (the camera follows the leader).
 		race = {"active": true, "start_at": start_at_local, "laps": race_laps, "minutes": race_minutes, "last_cross": -1.0,
@@ -3884,6 +4040,7 @@ func _on_practice_start(slot: int, count: int) -> void:
 func _on_online_changed() -> void:
 	if online == null:
 		return
+	_follow_meeting()
 	if online.practice_on() != _was_practice:
 		_was_practice = online.practice_on()
 		if online.practice != null and not _was_practice:
@@ -3988,7 +4145,7 @@ func _follow_leader() -> void:
 func _start_spots(count: int, rolling: bool) -> Dictionary:
 	_join_field_thread()
 	if rolling:
-		return {"poses": StartSpots.queue_poses(field, built, count), "ahead": _repeat(false, count)}
+		return {"poses": StartSpots.queue_poses(field, built, count, CarPhysics.car_of(speed_class) == "tc5"), "ahead": _repeat(false, count)}
 	var grid := StartSpots.grid_poses(field, built, count)
 	if not grid.is_empty():
 		return {"poses": grid, "ahead": grid.map(_is_past_line) if built.own_grid or not built.grid_marks.is_empty() else _repeat(true, count)}
@@ -4028,14 +4185,16 @@ func _grid_pose(slot: int) -> Dictionary:
 	var normal := Vector2(-dir.y, dir.x)
 	var start := Vector2(built.start_x, built.start_y)
 	var side := -1.0 if slot % 2 == 0 else 1.0
-	var staggered := floorf(slot / 2.0) * 0.6 + (slot % 2) * 0.3
-	for lateral in [0.2, 0.12]:
+	var big := CarPhysics.car_of(speed_class) == "tc5" # (over twice as long)
+	var gap := 1.1 if big else 0.6
+	var staggered := floorf(slot / 2.0) * gap + (slot % 2) * gap / 2.0
+	for lateral in ([0.3, 0.25] if big else [0.2, 0.12]):
 		var p: Vector2 = start - dir * staggered + normal * side * lateral
-		if field.at(p.x, p.y) > 0.13:
+		if field.at(p.x, p.y) > (0.22 if big else 0.13):
 			return {"x": p.x, "y": p.y, "heading": heading}
 	# A narrow lane: single file.
-	var q := start - dir * (slot * 0.55)
-	if field.at(q.x, q.y) > 0.11:
+	var q := start - dir * (slot * (1.05 if big else 0.55))
+	if field.at(q.x, q.y) > (0.22 if big else 0.11):
 		return {"x": q.x, "y": q.y, "heading": heading}
 	return field.marshal_pose(q.x, q.y, heading, [dir.x, dir.y])
 
@@ -4044,6 +4203,7 @@ func _grid_pose(slot: int) -> Dictionary:
 ## (remote_states: their poses and velocities, for _collide_cars).
 func _update_remotes() -> void:
 	remote_states.clear()
+	remote_people.clear()
 	var now := RoomConnection.now_ms()
 	if online != null and world != null:
 		for other in online.remote_cars():
@@ -4065,6 +4225,7 @@ func _update_remotes() -> void:
 				r = {"visual": visual, "tag": tag, "seen": now, "livery": other.livery, "wheels": [0.0, 0.0]}
 				remotes[other.id] = r
 			r.visual.set_car(other.car)
+			r.tag.position.y = 0.3 * lerpf(1.0, CarVisual.size_of(other.car), 0.6)
 			if r.livery != other.livery:
 				r.visual.set_livery(other.livery)
 				r.livery = other.livery
@@ -4073,6 +4234,7 @@ func _update_remotes() -> void:
 			r.visual.visible = true
 			var other_car := CarPhysics.create_state(p.x, p.y, p.heading)
 			CarPhysics.set_orientation(other_car, p.heading, float(p.get("roll", 0.0)), float(p.get("pitch", 0.0)))
+			CarPhysics.fit_remote(other_car, other.car)
 			other_car.z = float(p.get("z", other_car.rest_h))
 			if outdoor != null and p.has("from"): # (carried on past its last packet: over the hills, not through them)
 				other_car.z += _ground_height(p.x, p.y) - _ground_height(p.from.x, p.from.y)
@@ -4080,6 +4242,8 @@ func _update_remotes() -> void:
 			other_car.vy = float(p.get("vy", 0.0))
 			other_car.yawRate = float(p.get("yawRate", 0.0))
 			remote_states.append(other_car)
+			if not online.live.has(other.id):
+				remote_people.append([other.id, other_car])
 			r.visual.position = CarPhysics.view_origin(other_car)
 			r.visual.quaternion = CarPhysics.view_quat(other_car)
 			r.visual.pose_wheels(p.steer, p.wheelSpin)
@@ -4116,21 +4280,33 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	race_laps = int(cfg.get("race_laps", 5))
 	var skill: Dictionary = Ai.SKILLS.get(str(cfg.get("skill", "medium")), Ai.SKILLS.medium)
 	var count := clampi(int(cfg.get("ai", 3)), 1, 5)
-	var start_index: int = ai_line.nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
+	var start_index: int = _line_for_class().nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
 	var spots := _start_spots(count + 1, false)
 	ai_grid_ahead = spots.ahead[count]
-	# A spread of abilities, weakest to best, in a random grid order.
-	var abilities: Array = []
-	for i in count:
-		abilities.append((float(i) + randf_range(0.0, 1.0)) / float(count))
-	abilities.shuffle()
+	var level := str(cfg.get("skill", "medium"))
+	if not _keep_cast or ai_cast.size() != count or ai_cast[0].level != level:
+		_cast_drivers(level, count)
+	var lanes := RacingLanes.new(_line_for_class(), field, outdoor.terrain if outdoor != null else null, CarPhysics.car_of(speed_class) == "tc5")
+	ai_traffic = Traffic.new(lanes, start_index)
+	var can = null # what the car can do, and the ground along the line (outdoors)
+	var ground = null
+	if outdoor != null:
+		can = OutdoorDriver.car_for(derived, speed_class)
+		ground = OutdoorDriver.Ground.new(_line_for_class().points, outdoor.terrain)
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
-		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.car_of(speed_class)).maxSpeedFactor * 0.92
-		var d := Ai.AiDriver.new(ai_line, skill, abilities[i], top, CarSetup.CARS[CarPhysics.car_of(speed_class)])
+		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.feel_of(speed_class)).maxSpeedFactor * 0.92
+		var size: Dictionary = CarSetup.CARS[CarPhysics.car_of(speed_class)]
+		var d: Ai.AiDriver
+		if outdoor != null:
+			d = OutdoorDriver.new(_line_for_class(), skill, ai_cast[i].ability, can, ground, size)
+		else:
+			d = Ai.AiDriver.new(_line_for_class(), skill, ai_cast[i].ability, top, size)
 		d.name = AI_NAMES[i]
 		d.livery = AI_LIVERIES[i]
 		d.start_index = start_index
+		d.race(ai_cast[i], lanes)
+		d.craft = Racecraft.new(d, lanes, d.who, i + 1)
 		var pose: Dictionary = spots.poses[i]
 		d.grid_ahead = spots.ahead[i]
 		d.car = _new_car(pose.x, pose.y, pose.heading)
@@ -4149,10 +4325,20 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		tag.font_size = 40
 		tag.outline_size = 10
 		tag.pixel_size = 0.0022
-		tag.position = Vector3(0, 0.3, 0)
+		tag.position = Vector3(0, 0.3 * lerpf(1.0, CarVisual.size_of(visual.car), 0.6), 0)
 		visual.add_child(tag)
 		d.visual = visual
 		d.tag = tag
+		# What they're like, on the grid only.
+		var about := Label3D.new()
+		about.text = d.who.words()
+		about.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		about.font_size = 30
+		about.outline_size = 8
+		about.pixel_size = 0.0022
+		about.position = tag.position - Vector3(0, 0.095, 0)
+		visual.add_child(about)
+		d.about = about
 		ai_cars.append(d)
 	# The player starts at the back of the grid.
 	var mine: Dictionary = spots.poses[count]
@@ -4164,7 +4350,26 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	return true
 
 
+## New drivers for a race: a spread of speeds, slowest to quickest, in a random grid order,
+## each with their own strengths and weaknesses.
+func _cast_drivers(level: String, count: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	var speeds: Array = []
+	for i in count:
+		speeds.append((float(i) + rng.randf()) / float(count))
+	speeds.shuffle()
+	ai_cast = speeds.map(func(quickness: float): return DriverCharacter.make(level, quickness, rng))
+
+
+## Shows or hides what each computer driver is like (on the grid only).
+func _show_about(on: bool) -> void:
+	for d in ai_cars:
+		if is_instance_valid(d.about):
+			d.about.visible = on
+
+
 func _clear_ai() -> void:
+	ai_traffic = null
 	for d in ai_cars:
 		if is_instance_valid(d.visual):
 			d.visual.queue_free()
@@ -4189,6 +4394,14 @@ func _collide_cars() -> void:
 
 func _step_ai(dt: float) -> void:
 	ai_tick += 1
+	if ai_tick % 25 == 1 and ai_traffic != null:
+		var cars := [{"id": 0, "car": car, "laps": laps, "started": lap_start != null}]
+		for i in ai_cars.size():
+			cars.append({"id": i + 1, "car": ai_cars[i].car, "laps": ai_cars[i].laps, "started": ai_cars[i].lap_start != null})
+		ai_traffic.update(cars)
+		for d in ai_cars:
+			if d.craft != null:
+				d.craft.think(ai_traffic)
 	for d in ai_cars:
 		if ai_tick % 5 == 0:
 			d.ctl = d.control(dt * 5.0)
@@ -4212,12 +4425,13 @@ func _ai_laps(d) -> void:
 	var crossed: bool = within and d.previous_side < 0.0 and side >= 0.0
 	# One that slid off and rejoined past the line without crossing it (the
 	# inside of Tibshelf's hairpin) has still been round; and a lap has to go
-	# round: going back over the line and on again isn't one.
-	var n: int = ai_line.points.size()
+	# round: going back over the line and on again isn't one. The same for one
+	# shoved wide of the line at the start (Stonehaven's grid is eight abreast).
+	var n: int = d.line.points.size()
 	var part: float = float((maxi(d.index, 0) - d.start_index + n) % n) / n
 	if part > 0.3 and part < 0.7:
 		d.been_round = true
-	if d.last_part > 0.8 and part < 0.2 and d.been_round and not (within and absf(side) < 1.5):
+	if d.last_part > 0.8 and part < 0.2 and (d.been_round or d.lap_start == null) and not (within and absf(side) < 1.5):
 		crossed = true
 	d.last_part = part
 	if crossed:
@@ -4243,8 +4457,9 @@ func _ai_laps(d) -> void:
 ## How far round a car is: laps, plus the way round this lap (the grid,
 ## before the first crossing, counts as just short of the line).
 func _progress(c, car_laps: int, started: bool, around := -1) -> float:
-	var n: int = ai_line.points.size()
-	var i: int = ai_line.nearest(Vector2(c.x, c.y), around)
+	var line = ai_cars[0].line # (the one their places on it are measured along)
+	var n: int = line.points.size()
+	var i: int = line.nearest(Vector2(c.x, c.y), around)
 	var frac := float((i - ai_cars[0].start_index + n) % n) / n
 	# Right by the line, which side it's on decides: the nearest point can be
 	# just over the line before the car is, or just short of it after. (Only at
@@ -4358,12 +4573,14 @@ func _finish_ai_race() -> void:
 
 
 func _draw_ghost_and_ai(alpha: float) -> void:
+	var ahead := CarPhysics.ahead_of(speed_class, derived)
 	if ghost_on and ghost.visual != null and is_instance_valid(ghost.visual):
 		var pose = ghost.pose_at(sim_time - lap_start) if lap_start != null and session_state != "countdown" else null
 		ghost.visual.visible = pose != null
 		if pose != null:
 			ghost.visual.position = Vector3(pose.x, _ground_height(pose.x, pose.y), pose.y)
 			ghost.visual.rotation = Vector3(0, -pose.heading, 0)
+			ghost.visual.position += ghost.visual.basis.x * ahead
 			ghost.visual.pose_wheels(pose.steer, 0.0)
 	for d in ai_cars:
 		var c = d.car
@@ -4373,6 +4590,7 @@ func _draw_ghost_and_ai(alpha: float) -> void:
 		var quat := CarPhysics.view_quat(c)
 		d.visual.position = origin if jumped else (d.prev_o as Vector3).lerp(origin, alpha)
 		d.visual.quaternion = quat if jumped else (d.prev_q as Quaternion).slerp(quat, alpha)
+		d.visual.position += d.visual.basis.x * ahead
 		d.visual.pose_wheels(c.steer, c.wheelSpin, c.travel)
 
 
@@ -4474,6 +4692,7 @@ var _rec_cars: Array = [] # its cars
 var _rec_laps: Array = [] # (a room's other drivers) laps recorded, and
 var _rec_cross: Array = [] # when the last one ended
 var _rec_clock := 0.0 # on your own: seconds of session (it stops with the menu open)
+var _rec_input: Array = [0.0, 0.0, 0.0] # your throttle, brake and steering this frame
 
 var replay := {} # the one being watched
 var replay_t := 0.0
@@ -4485,6 +4704,9 @@ var replay_visuals: Array = []
 var replay_back := "" # the menu page it was opened from
 var replay_panel: PanelContainer
 var replay_bar: ReplayBar
+var pedals: PedalsView # the followed car's controls, above the bar
+var traces: TraceView # the charts (the monitor only), once opened
+var trace_ghost: CarVisual # the lap they're comparing with, on the track beside it
 
 
 func _replaying() -> bool:
@@ -4533,6 +4755,9 @@ func _watch_key(event: InputEventKey) -> bool:
 		return true
 	if not _replaying():
 		return false
+	if (key == KEY_COMMA or key == KEY_PERIOD) and event.echo:
+		_on_replay_request("step", 1 if key == KEY_PERIOD else -1)
+		return true
 	if key == KEY_LEFT or key == KEY_RIGHT:
 		_on_replay_request("seek", replay_t + (5.0 if key == KEY_RIGHT else -5.0))
 		return true
@@ -4545,6 +4770,10 @@ func _watch_key(event: InputEventKey) -> bool:
 			_on_replay_request("seek", 0.0)
 		KEY_F:
 			_follow_next()
+		KEY_T:
+			_on_replay_request("traces", null)
+		KEY_COMMA, KEY_PERIOD:
+			_on_replay_request("step", 1 if key == KEY_PERIOD else -1)
 		_:
 			# Leaving, the camera key and the sound work as they do driving.
 			var action := _key_action(key)
@@ -4600,7 +4829,22 @@ func _read_watch_controls() -> void:
 
 ## In a room, the room's clock: it never stops.
 func _record_clock() -> float:
-	return RoomConnection.now_ms() / 1000.0 if online != null else _rec_clock
+	return _rec_clock
+
+
+## It goes on by what each frame moved the cars by, and is only eased towards the room's
+## clock: that one's small unevenness would show in slow motion.
+func _run_record_clock(dt: float) -> void:
+	if online == null:
+		if not menu_open:
+			_rec_clock += dt
+		return
+	var room := RoomConnection.now_ms() / 1000.0
+	_rec_clock += dt
+	if absf(room - _rec_clock) > 0.15:
+		_rec_clock = room
+	else:
+		_rec_clock += (room - _rec_clock) * minf(1.0, dt)
 
 
 func _recorded_self() -> int:
@@ -4612,8 +4856,7 @@ func _recorded_self() -> int:
 
 ## Called once the cars are drawn.
 func _record(dt: float) -> void:
-	if online == null and not menu_open:
-		_rec_clock += dt
+	_run_record_clock(dt)
 	var key := ""
 	var to_start := 0.0 # seconds to the start signal
 	if online != null:
@@ -4638,8 +4881,15 @@ func _record(dt: float) -> void:
 	if to_start > 0.0:
 		recorder.set_start(clock + to_start)
 	var poses := PackedFloat32Array()
+	var fine := PackedFloat32Array()
+	var kind := CarPhysics.feel_of(speed_class)
 	for i in _rec_cars.size():
 		var c: Dictionary = _rec_cars[i]
+		if c.you:
+			fine.append_array(Telemetry.row(car, car_visual, _rec_input, speed_class, _own_part(), setup))
+		elif online == null and i <= ai_cars.size():
+			var d = ai_cars[i - 1]
+			fine.append_array(Telemetry.row(d.car, d.visual, d.ctl, speed_class, derived.of(kind), setup))
 		var visual = null
 		var wheels := [0.0, 0.0]
 		if c.you:
@@ -4659,7 +4909,7 @@ func _record(dt: float) -> void:
 		var p: Vector3 = visual.position
 		var q: Quaternion = visual.quaternion
 		poses.append_array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, wheels[0], wheels[1], 1.0 if visual.visible else 0.0])
-	recorder.sample(clock, poses)
+	recorder.sample(clock, poses, fine)
 	if online != null:
 		_record_others(clock)
 
@@ -4708,8 +4958,12 @@ func _begin_recording() -> void:
 	_rec_laps = _rec_cars.map(func(_c) -> int: return 0)
 	_rec_cross = _rec_cars.map(func(_c) -> float: return 0.0)
 	if not _rec_cars.is_empty():
-		recorder.begin({"what": what, "track": current_track.duplicate(true), "speedClass": speed_class, "minutes": minutes, "laps": over, "cars": _rec_cars},
-			Replay.LONGEST if session_mode == "open" else 0.0)
+		var info := {"what": what, "track": current_track.duplicate(true), "speedClass": speed_class, "minutes": minutes, "laps": over, "cars": _rec_cars,
+			"fine_cars": range(_rec_cars.size()).filter(func(i) -> bool: return online == null or _rec_cars[i].you),
+			"setup": setup.duplicate(true), "version": Version.current(), "test": _testing()}
+		if built.has_start_line:
+			info.line = [built.line_cx, built.line_cy, built.line_dx, built.line_dy]
+		recorder.begin(info, Replay.LONGEST if session_mode == "open" else 0.0)
 
 
 func _end_recording() -> void:
@@ -4724,6 +4978,7 @@ func _store_replay(r: Dictionary) -> void:
 	last_replay = r
 	if not ReplayStore.save(r):
 		_toast("Couldn't save the replay")
+	BestLaps.add(r)
 
 
 # Playing one back
@@ -4755,6 +5010,58 @@ func _open_replay(id: String) -> void:
 	_start_replay(r, "replays")
 
 
+## Shares one of yours: {id, setup, names}.
+func _share_replay(what: Dictionary) -> void:
+	var page = menu.share_replay
+	page.sending()
+	var r := ReplayStore.open(what.id)
+	var error := "That replay can't be read"
+	if not r.is_empty():
+		if OutdoorRooms.id_of(r.track) != "":
+			OutdoorRooms.prepare()
+			while not OutdoorRooms.ready():
+				await get_tree().process_frame
+		error = await menu.replay_cloud.share(r, _room_track(r.track), client.username if client.username != "" else "A driver", what.setup, what.names)
+	page.sent(error)
+	if error == "":
+		menu.shared_replays.forget()
+
+
+## One from the shared list: fetched, checked, and {} if that didn't work (the page says why).
+func _fetch_shared(entry: Dictionary) -> Dictionary:
+	menu.shared_replays.fetching(entry.id)
+	var got: Dictionary = await menu.replay_cloud.open(entry)
+	menu.shared_replays.fetching("", got.error)
+	if got.note != "":
+		_toast(got.note)
+	return got.replay
+
+
+func _watch_shared(entry: Dictionary) -> void:
+	if online != null:
+		_toast("Leave the room to watch a replay")
+		return
+	var r := await _fetch_shared(entry)
+	# (gone somewhere else while it came)
+	if r.is_empty() or online != null or _replaying() or not menu_open or menu.current_page() != "shared_replays":
+		return
+	if r.track != current_track:
+		_build_world(r.track)
+	_start_replay(r, "shared_replays")
+
+
+func _save_shared_setup(entry: Dictionary) -> void:
+	var r := await _fetch_shared(entry)
+	if r.is_empty():
+		return
+	if not r.has("setup"):
+		menu.shared_replays.fetching("", "There's no setup with that one.")
+		return
+	var theirs := str(r.setup.name) if str(r.setup.name) != "" else "Setup"
+	var under: String = menu._pages.setup.add_saved(r.setup, "%s, %s" % [r.by, theirs], r.speedClass)
+	menu.shared_replays.fetching("", "Saved as \"%s\", in Load on the %s setup sheet." % [under, CarSetup.CLASSES[r.speedClass]])
+
+
 func _start_replay(r: Dictionary, back: String) -> void:
 	_clear_replay()
 	voice.quiet()
@@ -4780,6 +5087,8 @@ func _start_replay(r: Dictionary, back: String) -> void:
 		visual.livery = str(c.livery)
 		visual.car = CarPhysics.car_of(str(r.speedClass))
 		world.add_child(visual)
+		if c.you and visual.car == "tc5" and str(r.speedClass) == speed_class:
+			visual.set_wheelbase(_own_part().L)
 		if r.cars.size() > 1:
 			var tag := Label3D.new()
 			tag.text = str(c.name)
@@ -4787,7 +5096,7 @@ func _start_replay(r: Dictionary, back: String) -> void:
 			tag.font_size = 40
 			tag.outline_size = 10
 			tag.pixel_size = 0.0022
-			tag.position = Vector3(0, 0.3, 0)
+			tag.position = Vector3(0, 0.3 * lerpf(1.0, CarVisual.size_of(visual.car), 0.6), 0)
 			visual.add_child(tag)
 		replay_visuals.append(visual)
 	cam_initialised = false
@@ -4799,6 +5108,8 @@ func _start_replay(r: Dictionary, back: String) -> void:
 func _clear_replay() -> void:
 	if not _replaying():
 		return
+	_show_traces(false)
+	pedals.visible = false
 	replay = {}
 	_clear_dust()
 	if marks != null and is_instance_valid(marks):
@@ -4822,6 +5133,10 @@ func _stop_replay() -> void:
 	if back == "replays":
 		_set_menu(true, "home")
 		menu.go_replays()
+	elif back == "shared_replays":
+		_set_menu(true, "home")
+		menu.go_replays()
+		menu.go(back)
 	else:
 		_set_menu(true, back)
 
@@ -4844,6 +5159,11 @@ func _on_replay_request(what: String, arg) -> void:
 			_clear_dust()
 		"speed":
 			replay_speed = float(arg)
+		"step": # a fiftieth of a second, standing still
+			replay_playing = false
+			replay_t = clampf(replay_t + int(arg) / float(Replay.FINE_HZ), 0.0, replay.seconds)
+		"traces":
+			_show_traces(not _tracing())
 		"follow":
 			replay_follow = int(arg)
 			cam_initialised = false
@@ -4852,13 +5172,79 @@ func _on_replay_request(what: String, arg) -> void:
 			cam_initialised = false
 		"keep":
 			replay_kept = bool(arg)
-			ReplayStore.keep(replay.id, replay_kept)
+			if replay_kept and replay.has("by") and not ReplayStore.save(replay): # (somebody else's: it isn't with yours yet)
+				replay_kept = false
+				_toast("Couldn't save the replay: is the disk full?", 3.0)
+			else:
+				ReplayStore.keep(replay.id, replay_kept)
+				_toast("Saved in Replays, on the main menu" if replay_kept else "Not saved: it goes once there are %d newer ones" % ReplayStore.RECENT, 3.0)
 		"close":
 			_stop_replay()
 		"main_menu":
 			_clear_replay()
 			_on_menu_action("main_menu", null) # (ends a session it was opened from)
 	hud_timer = 1.0
+
+
+func _tracing() -> bool:
+	return traces != null and is_instance_valid(traces) and traces.visible
+
+
+## The traces, over the bottom of the replay. Only on the monitor.
+func _show_traces(on: bool) -> void:
+	if in_vr or not _replaying():
+		on = false
+	if on:
+		if traces == null:
+			traces = TraceView.new(settings)
+			traces.cloud = menu.replay_cloud
+			traces.request.connect(func(what: String, arg) -> void:
+				if what == "settings":
+					_save_settings()
+				else:
+					_on_replay_request(what, arg))
+			replay_panel.get_parent().add_child(traces)
+			replay_panel.get_parent().move_child(traces, replay_panel.get_index())
+		traces.show_replay(replay, Telemetry.line_of(replay) if replay.has("line") else
+			({"c": Vector2(built.line_cx, built.line_cy), "d": Vector2(built.line_dx, built.line_dy)} if built.has_start_line else null), _racing_line_round())
+	elif traces != null:
+		traces.close()
+	if not on and trace_ghost != null:
+		if is_instance_valid(trace_ghost):
+			trace_ghost.queue_free()
+		trace_ghost = null
+
+
+## The racing line, once round from the start line (empty: there's none, or it isn't worked out yet).
+func _racing_line_round() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if outdoor == null: # (that's quick)
+		_join_field_thread()
+	if ai_line == null or ai_line_built != built or not ai_line.ok:
+		return out
+	var from: int = ai_line.nearest(Vector2(built.line_cx, built.line_cy))
+	for i in ai_line.points.size() + 1:
+		out.append(ai_line.points[(from + i) % ai_line.points.size()])
+	return out
+
+
+## The other lap's car, see-through, as far into its lap as this one is.
+func _show_trace_ghost() -> void:
+	var pose := traces.other_pose(replay_t) if _tracing() and settings.trace_ghost else PackedFloat32Array()
+	if pose.is_empty():
+		if trace_ghost != null and is_instance_valid(trace_ghost):
+			trace_ghost.visible = false
+		return
+	if trace_ghost == null or not is_instance_valid(trace_ghost):
+		trace_ghost = CarVisual.new()
+		trace_ghost.livery = "silver"
+		trace_ghost.car = CarPhysics.car_of(str(replay.speedClass))
+		world.add_child(trace_ghost)
+		Ghost.see_through(trace_ghost)
+	trace_ghost.visible = true
+	trace_ghost.position = Vector3(pose[0], pose[1], pose[2])
+	trace_ghost.quaternion = Quaternion(pose[3], pose[4], pose[5], pose[6]).normalized()
+	trace_ghost.pose_wheels(pose[7], pose[8])
 
 
 ## The car the cameras follow: the one chosen, or whoever leads.
@@ -4873,6 +5259,10 @@ func _play_replay(dt: float) -> void:
 		if replay_t >= replay.seconds:
 			replay_t = replay.seconds
 			replay_playing = false
+		if _tracing():
+			var again := traces.repeat_from(replay_t)
+			if again >= 0.0:
+				_on_replay_request("seek", again)
 	accumulator = 0.0
 	car_visual.visible = false
 	if ghost.visual != null and is_instance_valid(ghost.visual):
@@ -4880,12 +5270,14 @@ func _play_replay(dt: float) -> void:
 	for d in ai_cars:
 		d.visual.visible = false
 	for i in replay_visuals.size():
-		var p := Replay.pose(replay, i, replay_t)
+		var p := Replay.smooth_pose(replay, i, replay_t)
+		var row := Replay.fine_row(replay, i, replay_t)
 		var v = replay_visuals[i]
 		v.position = Vector3(p[0], p[1], p[2])
 		v.quaternion = Quaternion(p[3], p[4], p[5], p[6]).normalized()
 		v.visible = p[9] > 0.5
-		v.pose_wheels(p[7], p[8])
+		v.pose_wheels(p[7], p[8], [] if row.is_empty() else [row[F_TRAVEL], row[F_TRAVEL + 1], row[F_TRAVEL + 2], row[F_TRAVEL + 3]])
+	_show_trace_ghost()
 	var at = replay_visuals[_followed()]
 	var nose: Vector3 = at.quaternion * Vector3.RIGHT
 	view_x = at.position.x
@@ -4894,11 +5286,13 @@ func _play_replay(dt: float) -> void:
 	if menu_open and in_vr:
 		_update_vr_pointer()
 	hud.visible = in_vr
-	race_hud.visible = not in_vr
+	if in_vr and _tracing():
+		_show_traces(false)
+	race_hud.visible = not in_vr and not _tracing()
 	help_label.visible = false
 	replay_panel.visible = not in_vr
 	var view := {"id": replay.id, "t": replay_t, "seconds": replay.seconds, "playing": replay_playing, "speed": replay_speed, "follow": replay_follow,
-		"cars": replay.cars, "place": watch_at, "places": watch_places, "kept": replay_kept, "close": "Replays" if replay_back == "replays" else "Leave the replay"}
+		"cars": replay.cars, "place": watch_at, "places": watch_places, "kept": replay_kept, "close": "Replays" if replay_back == "replays" else "Leave the replay", "tracing": _tracing()}
 	if replay_panel.visible:
 		replay_bar.show_view(view)
 		var window := get_viewport().get_visible_rect().size
@@ -4906,12 +5300,28 @@ func _play_replay(dt: float) -> void:
 		var k := clampf(minf(window.y / RaceHud.HEIGHT, (window.x - race_hud.side * 2.0) / 1000.0), 0.6, 2.5)
 		replay_panel.scale = Vector2(k, k)
 		replay_panel.position = Vector2((window.x - replay_panel.size.x * k) / 2.0, window.y - (replay_panel.size.y + 14.0) * k)
+		var now := Replay.fine_row(replay, _followed(), replay_t)
+		pedals.visible = not now.is_empty() and not _tracing()
+		if pedals.visible:
+			pedals.show_controls(now[F_THROTTLE], now[F_THROTTLE + 1], now[F_THROTTLE + 2])
+			pedals.scale = Vector2(k, k)
+			pedals.position = Vector2((window.x - pedals.size.x * k) / 2.0, replay_panel.position.y - (pedals.size.y + 10.0) * k)
+		if _tracing():
+			traces.fit(Rect2(race_hud.side, 0.0, window.x - race_hud.side * 2.0, replay_panel.position.y - 8.0))
+			traces.follow(_followed(), replay_t)
 	elif menu_open:
 		menu.show_replay(view)
 
 
 func _replay_class() -> Dictionary:
 	return CarPhysics.SPEED_CLASSES[replay.speedClass if CarPhysics.SPEED_CLASSES.has(replay.speedClass) else "club"]
+
+
+## Where these are in a row of Replay.FINE.
+static var F_THROTTLE := Replay.FINE.find("throttle")
+static var F_TRAVEL := Replay.FINE.find("fl")
+var _heard_speed := 0.0
+var _heard_gain := 0.0
 
 
 func _replay_sound(dt: float) -> void:
@@ -4922,7 +5332,25 @@ func _replay_sound(dt: float) -> void:
 	heard.vy = sin(view_heading) * speed
 	heard.forwardSpeed = speed
 	heard.throttle = minf(0.6, speed / top)
-	audio.update(heard, Vector3(view_x, replay_visuals[_followed()].position.y, view_y), top, float(setup.fdr), 0.0, dt)
+	var engine := 0.0
+	var part := CarSetup.baseline_part(replay.speedClass) if _replay_class().get("car", "") == "tc5" else null
+	if part != null:
+		# On the throttle or off it, from how its speed is changing.
+		var gain := clampf((speed - _heard_speed) / maxf(dt, 0.001), -30.0, 30.0) if absf(speed - _heard_speed) < 3.0 else 0.0
+		_heard_gain = lerpf(_heard_gain, gain, 1.0 - exp(-dt / 0.08))
+		heard.throttle = clampf(0.3 + _heard_gain * 0.15, 0.0, 1.0) if speed > 0.3 else 0.0
+		audio.wheel_radius = part.wheel_back
+		engine = CarPhysics.engine_revs(speed, heard.throttle, top, part.engage) / 60.0
+	# What the driver was really doing, if it was recorded.
+	var row := Replay.fine_row(replay, _followed(), replay_t)
+	var brake := 0.0
+	if not row.is_empty() and replay_playing and not menu_open:
+		heard.throttle = row[F_THROTTLE]
+		brake = row[F_THROTTLE + 1]
+		if part != null:
+			engine = row[Replay.FINE.find("rpm")] / 60.0 * minf(1.0, replay_speed)
+	_heard_speed = speed
+	audio.update(heard, Vector3(view_x, replay_visuals[_followed()].position.y, view_y), top, float(setup.fdr), brake, dt, engine)
 
 
 func _show_replay_hud() -> void:

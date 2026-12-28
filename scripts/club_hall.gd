@@ -75,6 +75,9 @@ var hoop_folded := false
 var keep_clear := {}
 ## Where wall_d's whiteboard is (nothing: no whiteboard).
 var whiteboard := Vector2.ZERO
+## Other stretches of each wall that the boards keep off, like windows (tables
+## can stand there).
+var no_boards := {}
 ## The roof lamps (y out of the top of each), and their light on the floor.
 var lamps: Array[Transform3D] = []
 var floor_light: Texture2D
@@ -92,6 +95,16 @@ static func ridge_height(hall_width: float) -> float:
 	return EAVES + minf(MAX_RISE, hall_width / 2.0 * tan(PITCH))
 
 
+## The same for whichever hall this is (FodHall has its own).
+func ridge_for(hall_width: float) -> float:
+	return ridge_height(hall_width)
+
+
+## How far the columns stand out from a wall.
+func stands_out(_side: Transform3D) -> float:
+	return 0.15 # HallMargins.WALL_DEPTH
+
+
 ## bounds: {minX, maxX, minZ, maxZ}; facing: the way the drivers look (radians,
 ## from +x towards +z). track: for the sketch on the whiteboard.
 func build(parent: Node3D, bounds: Dictionary, facing: float, noise: Texture2D, roof_layer: int, track, track_length: float, track_width: float) -> void:
@@ -103,7 +116,7 @@ func build(parent: Node3D, bounds: Dictionary, facing: float, noise: Texture2D, 
 	var centre := Vector3((bounds.minX + bounds.maxX) / 2.0, 0, (bounds.minZ + bounds.maxZ) / 2.0)
 	length = absf(f.dot(size))
 	width = absf(r.dot(size))
-	ridge = ridge_height(width)
+	ridge = ridge_for(width)
 	var ahead := f * (length / 2.0)
 	var right := r * (width / 2.0)
 	wall_a = Transform3D(Basis(r, Vector3.UP, -f), centre + ahead - right)
@@ -113,6 +126,21 @@ func build(parent: Node3D, bounds: Dictionary, facing: float, noise: Texture2D, 
 
 	keep_clear = {wall_a: [], wall_b: [], wall_c: [], wall_d: []}
 
+	_plan_bays()
+	_make_materials(noise)
+	_make_shapes()
+	_build_walls()
+	_build_roof()
+	_light_up(bounds)
+	_build_wall_a()
+	_build_wall_b()
+	_build_wall_c()
+	_build_wall_d(track, track_length, track_width)
+	_commit()
+
+
+## Where the columns are.
+func _plan_bays() -> void:
 	# Columns: five bays like the real hall, more if it's longer. The second
 	# bay from the rostrum end is the one with the two double doors. Shorter
 	# halls have fewer bays, and leave out what no longer fits.
@@ -126,17 +154,6 @@ func build(parent: Node3D, bounds: Dictionary, facing: float, noise: Texture2D, 
 	bays = [0.0]
 	for i in count:
 		bays.append(bays[i] + (DOOR_BAY if i == 1 and _door_bay else plain))
-
-	_make_materials(noise)
-	_make_shapes()
-	_build_walls()
-	_build_roof()
-	_light_up(bounds)
-	_build_wall_a()
-	_build_wall_b()
-	_build_wall_c()
-	_build_wall_d(track, track_length, track_width)
-	_commit()
 
 
 ## What the lamps give the floor and the walls.

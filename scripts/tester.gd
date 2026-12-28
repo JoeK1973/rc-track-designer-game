@@ -24,9 +24,9 @@ var path := PATH
 var on := true
 var car := "tc"
 var tc_class := "club"
-var values := {"tc": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {}}
-var names := {"tc": "", "fwd": "", "mtc": "", "f1": "", "classic": ""}
-var notes := {"tc": "", "fwd": "", "mtc": "", "f1": "", "classic": ""}
+var values := {"tc": {}, "pro": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {}, "tc5": {}}
+var names := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": ""}
+var notes := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": ""}
 var saved: Array = [] # {name, car, class, notes, values, setup}
 ## unlocked(), kept by the main scene so it needn't read the lock every frame.
 var unlocked_now := false
@@ -44,7 +44,7 @@ func load_from_disk() -> void:
 	car = _car(d.get("car"))
 	tc_class = _tc_class(d.get("class"))
 	for c: String in CarFeel.CARS:
-		values[c] = CarFeel.clean(_dict(d.get("values")).get(c), c)
+		values[c] = CarFeel.clean(CarFeel.from_older(_dict(d.get("values")).get(c), c, _base(d)), c)
 		names[c] = str(_dict(d.get("names")).get(c, "")).left(NAME_MAX)
 		notes[c] = str(_dict(d.get("notes")).get(c, "")).left(NOTES_MAX)
 	saved = []
@@ -58,7 +58,7 @@ func load_from_disk() -> void:
 func store() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"opened": _opened_with, "on": on, "car": car, "class": tc_class,
+		f.store_string(JSON.stringify({"base": CarFeel.BASE, "opened": _opened_with, "on": on, "car": car, "class": tc_class,
 			"values": values, "names": names, "notes": notes, "saved": saved}, "  "))
 
 
@@ -66,12 +66,18 @@ static func _dict(v) -> Dictionary:
 	return v if v is Dictionary else {}
 
 
+## Which standard cars it was made on (CarFeel.BASE): the first ones didn't say.
+static func _base(d: Dictionary) -> int:
+	var v = d.get("base")
+	return int(v) if (v is float or v is int) and is_finite(float(v)) else 1
+
+
 static func _car(v) -> String:
 	return v if v is String and v in CarFeel.CARS else "tc"
 
 
 static func _class_for(which: String, tc) -> String:
-	return "frontie" if which == "fwd" else (which if which in ["mtc", "f1", "classic"] else _tc_class(tc))
+	return "frontie" if which == "fwd" else (which if which in ["pro", "mtc", "f1", "classic", "tc5"] else _tc_class(tc))
 
 
 static func _tc_class(v) -> String:
@@ -128,7 +134,7 @@ func changes(which: String) -> bool:
 # --- Saved sets -----------------------------------------------------------------------
 
 func entry(setup: Dictionary) -> Dictionary:
-	return {"name": str(names[car]).strip_edges(), "car": car, "class": speed_class(), "notes": str(notes[car]).strip_edges(),
+	return {"base": CarFeel.BASE, "name": str(names[car]).strip_edges(), "car": car, "class": speed_class(), "notes": str(notes[car]).strip_edges(),
 		"values": (values[car] as Dictionary).duplicate(), "setup": setup_changes(setup)}
 
 
@@ -169,8 +175,8 @@ static func clean_entry(e) -> Dictionary:
 		return {}
 	var c := _car(e.get("car"))
 	var cls := _class_for(c, e.get("class"))
-	return {"name": _line(e.get("name"), NAME_MAX), "car": c, "class": cls,
-		"notes": _line(e.get("notes"), NOTES_MAX), "values": CarFeel.clean(e.get("values"), c),
+	return {"base": CarFeel.BASE, "name": _line(e.get("name"), NAME_MAX), "car": c, "class": cls,
+		"notes": _line(e.get("notes"), NOTES_MAX), "values": CarFeel.clean(CarFeel.from_older(e.get("values"), c, _base(e)), c),
 		"setup": setup_changes(CarSetup.for_class(with_changes(_dict(e.get("setup"))), cls))}
 
 
@@ -264,7 +270,7 @@ func report(setup: Dictionary, label: String, version: String, best := 0.0, trac
 	for key: String in e.setup.merged(start):
 		var now = e.setup.get(key, _plain(key))
 		if not start.has(key) or str(now) != str(start[key]):
-			out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").trim_prefix("classic.").replace(".", " "), now])
+			out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").trim_prefix("classic.").trim_prefix("tc5.").replace(".", " "), now])
 	out.append("")
 	out.append("Game version %s. To load it: copy all of this, then Test mode > Paste." % version)
 	out.append(CODE + Marshalls.utf8_to_base64(JSON.stringify(e)) + CODE_END)

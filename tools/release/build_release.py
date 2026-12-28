@@ -4,17 +4,21 @@
     python tools/release/build_release.py --godot PATH_TO_GODOT --version 0.2.0 [--out build/release]
 
 Writes to the output folder:
-    tracks.pck          the tracks (export preset "Tracks")
+    track-<name>.pck    each track by itself, which is what an update downloads
+                        (cut from the export preset "Tracks" by track_packs.py)
     game.pck            everything else (export preset "Windows Desktop")
     release.json        version, "exe" generation, sizes and SHA-256 of them all
     manifest.json       what versions before 0.9.1 read. They can't replace the
                         program itself, so once "exe" is past 1 it leads them to
                         0.9.1's game data (bridge.pck), which can: --bridge is a
                         folder with that release's manifest.json and game.pck
-    RC-Track-Sim-windows.zip   exe + both packs + WebRTC DLL + licences
+    RC-Track-Sim-windows.zip   exe + game.pck + tracks.pck (all of them in one)
+                        + WebRTC DLL + licences
 
 version.json is written with the version and the tracks' id (the git hash of
-tracks/) for the build, then put back as it was. The "exe" generation comes
+tracks/) for the build, and data/track_packs.json with each track's id, now and
+in every release so far (from the git tags, which must be here). Then both are
+put back as they were. The "exe" generation comes
 from the committed version.json: bump it there when a release needs a fresh
 download (new Godot version, a changed GDExtension, project settings).
 
@@ -36,6 +40,8 @@ import shutil
 import subprocess
 import sys
 import zipfile
+
+import track_packs
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXE_NAME = "RC Track Sim.exe"
@@ -119,10 +125,21 @@ def main():
     if exe_gen > 1 and not a.bridge:
         sys.exit("--bridge is needed: without it, versions before 0.9.1 can't update")
     tid = tracks_id()
+    ids = track_packs.tree(ROOT)
+    known = track_packs.past(ROOT)
+    if not ids or not known:
+        sys.exit("The release tags are needed (git fetch --tags): without them, players would download every track again")
+    known[tid] = ids
+    packs_path = os.path.join(ROOT, "data", "track_packs.json")
+    with open(packs_path, "rb") as f:
+        packs_committed = f.read()
 
     try:
         tracks = os.path.join(out, "tracks.pck")
         godot(a.godot, "--export-pack", "Tracks", tracks)
+        packs = track_packs.split(tracks, ids, out, ROOT)
+        with open(packs_path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"now": ids, "known": known}, f)
         with open(version_path, "w", encoding="utf-8", newline="\n") as f:
             json.dump({"version": a.version, "exe": exe_gen, "tracks_id": tid}, f)
             f.write("\n")
@@ -132,11 +149,13 @@ def main():
     finally:
         with open(version_path, "wb") as f:
             f.write(committed)
+        with open(packs_path, "wb") as f:
+            f.write(packs_committed)
 
     game = os.path.join(out, "game.pck")
     shutil.copyfile(os.path.join(stage, EXE_NAME[:-4] + ".pck"), game)
     check_shaders(game)
-    shutil.copyfile(tracks, os.path.join(stage, "tracks.pck"))
+    shutil.move(tracks, os.path.join(stage, "tracks.pck"))
     dll = os.path.join(stage, os.path.basename(DLL))
     if not os.path.exists(dll):
         shutil.copyfile(os.path.join(ROOT, DLL), dll)
@@ -153,7 +172,9 @@ def main():
         "version": a.version,
         "exe": exe_gen,
         "game": {"file": "game.pck", "sha256": sha256(game), "size": os.path.getsize(game)},
-        "tracks": {"file": "tracks.pck", "sha256": sha256(tracks), "size": os.path.getsize(tracks), "id": tid},
+        # Not "tracks": before 0.55.0 that was one pack with them all, and boot.gd
+        # would download it. Without it, it gets the game, which gets the tracks.
+        "track_packs": packs,
         "full": "RC-Track-Sim-windows.zip",
     }
     zip_path = os.path.join(out, manifest["full"])

@@ -767,15 +767,15 @@ func _draw_grid_position(g: Dictionary, place: int, sel: bool, alpha: float, fon
 
 
 ## The start line as a chequered strip, the race direction across it, and
-## where a heat's six cars line up behind it (two rows of three, 10 cm apart).
+## where a heat's eight cars line up behind it (rows of three, 10 cm apart).
 func _draw_start_line(a_m: Vector2, b_m: Vector2, alpha: float) -> void:
 	var u := (b_m - a_m).normalized()
 	var d := Vector2(-u.y, u.x)
 	var mid := (a_m + b_m) / 2.0
 	const CAR_W := 0.19
-	for row in 2:
+	for row in 3:
 		var back := StartSpots.FRONT_ROW_GAP + StartSpots.CAR_LENGTH / 2.0 + row * (StartSpots.CAR_LENGTH + StartSpots.ROW_GAP)
-		for across in [-1.0, 0.0, 1.0]:
+		for across in [-1.0, 0.0, 1.0] if row < 2 else [-1.0, 0.0]:
 			var spot: Vector2 = mid - d * back + u * float(across) * 0.26
 			var pts := PackedVector2Array()
 			for k in [[1, 1], [1, -1], [-1, -1], [-1, 1]]:
