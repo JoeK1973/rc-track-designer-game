@@ -472,6 +472,9 @@ static func _clamp_grip(v: float) -> float:
 ## The front-wheel drive car carries its motor and gearbox in the nose: this
 ## much more of its weight (%) is on the front wheels.
 const FWD_FRONT_WEIGHT := 11.0
+## How much more the back of a touring car holds off the power (lifting and braking), so
+## it goes in straight: the frontie's and the others' are their own.
+const TC_REAR_OFF := 0.1
 ## How the cars differ. length: wheelbase (m); nose: extra weight on the front
 ## (%); narrower: than the setup sheet's touring car (mm); wheel and tyre: the
 ## wheels' radius and width (m); long, wide and ahead: see Derived; grip, bite
@@ -705,7 +708,7 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	out.gripF = PhaseGrip.new(_clamp_grip(_sum(f_mid)), -0.12 + _sum(f_on), -0.03 + _sum(f_off))
 	# The rear carries a little extra grip so the baseline car is stable.
 	# On power it squats onto the rear, which calms the steering a little.
-	out.gripR = PhaseGrip.new(_clamp_grip(0.025 + _sum(r_mid)), 0.04 + _sum(r_on), 0.025 + _sum(r_off))
+	out.gripR = PhaseGrip.new(_clamp_grip(0.025 + _sum(r_mid)), 0.04 + _sum(r_on), (TC_REAR_OFF if car == "tc" else 0.025) + _sum(r_off))
 	if fwd:
 		# Its front tyres pull as well as steer, so it pushes wide on power by
 		# itself; off it, the nose bites and it tucks in, the rear following.

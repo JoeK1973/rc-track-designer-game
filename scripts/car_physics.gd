@@ -157,6 +157,10 @@ const GROUND_K := 8000.0
 const GROUND_C := 40.0
 const SHELL_FRICTION := 0.4
 const TYRE_SIDE_FRICTION := 0.9
+const MOST_REAR_BRAKE := 0.7 # of its grip, the most the back of a 4WD touring car brakes with
+const SPOOL_SLIP := 110.0 # N for each unit of slip, the front tyres a spool drags round
+const AERO_FRONT := 0.003 # N at 1 m/s, a touring car shell's downforce at the front
+const AERO_REAR := 0.008 # and at the back, with the wing (1.2 N at 12 m/s; the car weighs 12.8 N)
 const LOCK_TIME := 0.06 # s for the F1 car's braked wheels to stop turning
 const UNLOCK_TIME := 0.05 # and to roll again
 const MOST_RUB := 40.0 # N s/m, a ground contact's sliding friction, for each time heavier than the touring car
@@ -889,6 +893,14 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			brake_force = brake * s.brakeDecel * m
 		elif throttle == 0.0:
 			brake_force = s.dragDecel * m # ESC drag brake
+	var most_rear := 0.98 * rear.peak
+	if not fwd and not rwd:
+		# Four-wheel drive: the belts tie both ends to the motor, and the spool ties the front
+		# wheels to each other, so asked for too much the front pair stops turning first and
+		# the car goes straight on. The back ones, with a diff between them, keep some hold.
+		var share := clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.brake_front, 0.0, 1.0)
+		car.lockF = _locking(car.lockF, brake_force * share, front.peak, car.fyF, u, dt)
+		most_rear = MOST_REAR_BRAKE * rear.peak
 	if rwd and not s.petrol:
 		# Asked for more than its back tyres can hold, cornering as they are,
 		# they stop turning. Easing off lets them roll again.
@@ -906,6 +918,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	if s.petrol:
 		brake_front = disc_f
 	var brake_rear := brake_force - brake_front
+	if not fwd and not rwd:
+		brake_front = minf(brake_front, 0.98 * front.peak)
+		brake_rear = minf(brake_rear, most_rear)
 	var rolling := ((feel.rolling + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
 	var long_front := drive_front - brake_front * brake_sign - rolling / 2.0
 	var long_rear := drive_rear - brake_rear * brake_sign - rolling / 2.0
@@ -987,6 +1002,16 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	acc.fx -= drag * fx
 	acc.fy -= drag * fy
 	acc.tz -= s.yawDamping * car.yawRate * ground
+	if not fwd and not rwd:
+		if throttle <= 0.0 and feel.spool > 0.0 and load_front > 0.0:
+			# Off the power the spool makes both front wheels turn at one speed, though the
+			# outside one has further to go: they drag the car straight.
+			var tied := minf(feel.spool * s.frontLock * front.peak, SPOOL_SLIP * absf(car.yawRate) * s.tf / 2.0 / maxf(1.0, absf(u)))
+			acc.tz -= _sign(car.yawRate) * tied * s.tf * (1.0 - car.lockF) * ground
+		if feel.down_front > 0.0 or feel.down_rear > 0.0:
+			# The air presses the shell and its wing down, the back most.
+			_push(acc, R[0] * s.a, R[3] * s.a, R[6] * s.a, 0.0, 0.0, AERO_FRONT * feel.down_front * u * u)
+			_push(acc, -R[0] * s.b, -R[3] * s.b, -R[6] * s.b, 0.0, 0.0, AERO_REAR * feel.down_rear * u * u)
 	if s.petrol:
 		# The diff's pads drag the inside back wheel round as fast as the outside one,
 		# which holds the car straighter.

@@ -60,7 +60,7 @@ const FIELDS := [
 		"up": "Tucks in when you lift off or brake.", "down": "Stays calm when you lift off or brake."},
 	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "pro": 2.0, "fwd": 4.0, "mtc": 4.0, "f1": 5.0, "classic": 3.0, "tc5": 4.0,
 		"up": "The back stays planted when you accelerate.", "down": "The back steps out when you accelerate."},
-	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 2.5, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0,
+	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0,
 		"up": "The back stays planted when you lift off.", "down": "The back swings round when you lift off."},
 	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "pro": 80.0, "fwd": 120.0, "mtc": 120.0, "f1": 45.0, "classic": 60.0, "tc5": 60.0,
 		"up": "Driving or braking takes more away from the steering.", "down": "It steers nearly as well on the power as off it."},
@@ -89,10 +89,17 @@ const FIELDS := [
 		"up": "More of the braking on the front: steadier.", "down": "More on the back: it rotates under braking."},
 	{"key": "drive_front", "group": 3, "label": "Drive to the front wheels", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 50.0, "pro": 50.0, "fwd": 100.0, "mtc": 100.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "cars": ["tc", "pro"],
 		"up": "Pulled along by the front: pushes wide on power.", "down": "Pushed by the back: the tail can step out on power."},
+	{"key": "spool", "group": 3, "label": "Held straight by the front spool", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 10.0, "pro": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "cars": ["tc", "pro"],
+		"up": "Off the throttle and on the brakes it wants to go straight on.", "down": "It turns in more when you lift or brake."},
 	{"key": "rolling", "group": 3, "label": "Rolling resistance", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0,
 		"up": "Loses speed sooner when coasting.", "down": "Rolls more freely."},
 	{"key": "air_drag", "group": 3, "label": "Air resistance", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0,
 		"up": "Slows more at high speed.", "down": "Slips through the air."},
+
+	{"key": "down_front", "group": 3, "label": "Downforce, front", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "cars": ["tc", "pro"],
+		"up": "More steering the faster it goes.", "down": "Less steering at high speed."},
+	{"key": "down_rear", "group": 3, "label": "Downforce, rear", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "cars": ["tc", "pro"],
+		"up": "The back holds on better the faster it goes.", "down": "The back is looser at high speed."},
 
 	{"key": "spring_front", "group": 4, "label": "Front springs", "unit": "%", "min": 30.0, "max": 300.0, "step": 5.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0,
 		"up": "Stiffer front: sharper, with less grip in long corners.", "down": "Softer front: it leans and dives more."},
@@ -140,8 +147,14 @@ const TC5_RANGES := {
 }
 
 
+## And where the touring cars', for the quickest motors, do.
+const TC_RANGES := {"top_speed": [40.0, 300.0, 1.0], "acceleration": [30.0, 300.0, 1.0], "brakes": [0.0, 300.0, 5.0]}
+
+
 ## A slider's [min, max, step] on that car.
 static func limits(field: Dictionary, car: String) -> Array:
+	if car in ["tc", "pro"] and TC_RANGES.has(field.key):
+		return TC_RANGES[field.key]
 	return TC5_RANGES[field.key] if car == "tc5" and TC5_RANGES.has(field.key) else [field.min, field.max, field.step]
 
 
@@ -150,6 +163,7 @@ static func limits(field: Dictionary, car: String) -> Array:
 const BASE := 2
 ## Those cars before that. was: a slider's old standard number; by: how many times
 ## bigger the car's own is now, for the sliders in percent.
+## (Not the touring car, which spun when it braked: older sliders get its cure too.)
 const WAS := {
 	"fwd": {"was": {"steer_lock": 21.5, "servo_speed": 10.5, "rear_off": 0.0, "pull_rear": 60.0, "tyre_shape": 1.3},
 		"by": {"grip": 1.06, "top_speed": 1.1, "acceleration": 1.2, "punch": 3.0}},
@@ -179,6 +193,7 @@ static func from_older(values, car: String, base: int) -> Dictionary:
 ## at Cotswold), as sliders on the standard one. His speed and pull are in the class's own
 ## numbers (CarPhysics.SPEED_CLASSES).
 const PRO := {
+	"spool": 0.0, "down_front": 0.0, "down_rear": 0.0, # (his rear grip off the power does their work)
 	"front_weight": 45.0, "cg_height": 19.25, "inertia_yaw": 20.0, "inertia_roll": 7.4, "inertia_pitch": 14.0, "yaw_damping": 130.0,
 	"steer_lock": 25.0, "steer_fast": 85.0, "bite_front": 95.0, "grip": 105.0, "grip_rear": 140.0, "front_on": 0.0,
 	"front_off": 0.0, "rear_on": 2.0, "rear_off": 30.0, "pull_front": 80.0, "pull_rear": 25.0, "tyre_shape": 1.2,
@@ -204,6 +219,9 @@ class Feel:
 	var lock_grip := 0.75
 	var drive_front := 0.5
 	var brake_front := 0.0
+	var spool := 0.0
+	var down_front := 0.0
+	var down_rear := 0.0
 	var rolling := 0.35
 	var drag := 0.012
 	var pitch_share := 0.6
@@ -231,6 +249,10 @@ static func _standard(car: String) -> Feel:
 	var f := Feel.new()
 	if car in ["fwd", "mtc"]:
 		f.share_front = 1.2
+	if car == "tc":
+		f.spool = 0.1
+		f.down_front = 1.0
+		f.down_rear = 1.0
 	if car == "fwd": # (from a test driver's report, 28 Dec 2026, as are the F1 car's and the Formula Classic's: see WAS)
 		f.max_steer = 25.0 * PI / 180.0
 		f.servo_rate = 30.0
@@ -339,6 +361,9 @@ static func make(values: Dictionary, car: String) -> Feel:
 			"lock_grip": f.lock_grip = v / 100.0
 			"drive_front": f.drive_front = v / 100.0
 			"brake_front": f.brake_front = v / 100.0
+			"spool": f.spool = v / 100.0
+			"down_front": f.down_front = v / 100.0
+			"down_rear": f.down_rear = v / 100.0
 			"rolling": f.rolling = standard(car).rolling * v / 100.0
 			"air_drag": f.drag = standard(car).drag * v / 100.0
 			"dive": f.pitch_share = v / 100.0

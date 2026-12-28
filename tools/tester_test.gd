@@ -51,6 +51,25 @@ func _same(a: CarPhysics.State, b: CarPhysics.State) -> bool:
 	return a.x == b.x and a.y == b.y and a.z == b.z and a.yawRate == b.yawRate and a.heading == b.heading
 
 
+## Straight on, then steering and braking together: [the most the tail's out of line (degrees),
+## how far the car's way turned in half a second, the most its front wheels were locked].
+func _braking(cls: String, v: float, steer: float, brake: float, strength: float, values: Dictionary) -> Array:
+	var setup: Dictionary = CarSetup.baseline(cls)
+	setup.brakeStrength = strength
+	var s := CarSetup.derive(setup, {CarPhysics.feel_of(cls): values})
+	var c := CarPhysics.create_state(0, 0, 0)
+	c.vx = v
+	var g := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
+	var out := [0.0, 0.0, 0.0]
+	for i in 250:
+		CarPhysics.step_car(c, 0.0, brake, steer, cls, 0.002, g, s)
+		if Vector2(c.vx, c.vy).length() > 1.0:
+			out[0] = maxf(out[0], absf(rad_to_deg(wrapf(c.heading - atan2(c.vy, c.vx), -PI, PI))))
+			out[1] = rad_to_deg(atan2(c.vy, c.vx))
+		out[2] = maxf(out[2], c.lockF)
+	return out
+
+
 func _init() -> void:
 	var base := CarSetup.default_setup()
 	var standard := CarSetup.derive(base)
@@ -110,7 +129,7 @@ func _init() -> void:
 			and CarFeel.from_older({"grip": 110.0}, car, CarFeel.BASE) == {"grip": 110.0}, "%s: an older report still drives as it did" % car)
 		var e := Tester.clean_entry({"car": car, "values": {"grip": 110.0}})
 		_check(Tester.clean_entry(e).values == e.values and e.values.size() > 5, "and is only brought up to date once")
-	_check(CarFeel.from_older({"grip": 110.0}, "tc", 1) == {"grip": 110.0}, "the touring car hasn't changed")
+	_check(CarFeel.from_older({"grip": 110.0}, "tc", 1) == {"grip": 110.0}, "a touring car's gets the newer car's brakes")
 
 	# The Pro 17.5T is a Club car with these on Test mode's sliders, and nobody else's.
 	var pro: Dictionary = CarFeel.PRO.merged({"top_speed": 130.0, "acceleration": 200.0})
@@ -119,6 +138,20 @@ func _init() -> void:
 	_check(_same(_drive("club", CarSetup.derive(base, {"pro": {"grip": 60.0}}))[0], _drive("club", standard)[0])
 		and _same(_drive("pro", CarSetup.derive(base, {"tc": {"grip": 60.0}}))[0], _drive("pro", standard)[0]), "each has its own sliders")
 	_check(absf(CarPhysics.ahead_of("pro", standard) - standard.pro.L * 0.05) < 1e-6 and CarPhysics.ahead_of("club", standard) == 0.0 and CarPhysics.ahead_of("f1", standard) == 0.0, "it's drawn where its wheels are")
+
+	# A touring car goes in straight: no spin on a lift or the brakes, and locked up it goes on.
+	for cls in ["beginner", "club", "pro", "modified"]:
+		var most := 0.0
+		for v: float in [6.0, 9.0, 12.0, 15.0]:
+			for lock: float in [0.3, 0.5, 1.0]:
+				for brake: float in [0.0, 0.5, 1.0]:
+					most = maxf(most, _braking(cls, v, lock, brake, 60.0, {})[0])
+		_check(most < 15.0, "%s: the back stays in line lifting and braking (%.1f degrees at most)" % [cls, most])
+		var free := _braking(cls, 9.0, 0.6, 0.0, 100.0, {})
+		var locked := _braking(cls, 9.0, 0.6, 1.0, 100.0, {"brakes": 300.0})
+		_check(locked[2] > 0.9 and locked[0] < 15.0 and absf(locked[1]) < absf(free[1]) * 0.25, "%s: locked up, it goes straight on (%.0f degrees of turn, not %.0f)" % [cls, locked[1], free[1]])
+	for key in ["top_speed", "acceleration", "punch", "brakes"]:
+		_check(CarFeel.limits(CarFeel.field(key), "tc")[1] == 300.0 and CarFeel.limits(CarFeel.field(key), "pro")[1] == 300.0, "%s goes to 300%%" % key)
 
 	# The effects point the way the page says.
 	var slow: CarPhysics.State = CarPhysics.create_state(0, 0, 0)
