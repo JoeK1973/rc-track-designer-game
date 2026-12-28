@@ -16,6 +16,9 @@ also keeps R2's own operations within what's free. Each count is changed in the 
 
 An administrator (`role: "admin"` in their Firestore profile, as on the website) can delete anyone's.
 
+Setup sheets are shared here as well (`/setups`): each is a row in D1, with no file. 50 each, 60 a day, 20,000 in all.
+The game's side of those: `shared_setups_page.gd` and `share_setup_page.gd`.
+
 ## Trying it
 
     npm install
