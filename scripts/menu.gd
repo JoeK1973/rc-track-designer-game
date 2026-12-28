@@ -892,6 +892,11 @@ func _on_multi_request(what: String, arg) -> void:
 			action.emit("online_" + what, arg)
 
 
+## The race meeting's rules for each class's cars, for the setup sheet.
+func set_limits(limits: Dictionary) -> void:
+	_pages.setup.limits = limits
+
+
 ## The room being raced in (null when not in one).
 func set_online(race) -> void:
 	_multi.race = race

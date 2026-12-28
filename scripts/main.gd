@@ -34,6 +34,7 @@ const FirebaseClient = preload("res://scripts/firebase_client.gd")
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const OnlineRace = preload("res://scripts/online/online_race.gd")
+const RoomDrivers = preload("res://scripts/online/room_drivers.gd")
 const RaceEvent = preload("res://scripts/online/race_event.gd")
 const Designer = preload("res://scripts/designer/designer.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
@@ -340,6 +341,9 @@ var race := {"active": false, "start_at": 0.0, "laps": 0, "minutes": 0, "last_cr
 	"released": false}
 var remotes := {} # id -> {visual, tag, seen}
 var remote_states: Array = [] # other drivers' cars as CarPhysics states (pose and velocity)
+var remote_people: Array = [] # [[id, its state]]: those of them that people drive
+var room_drivers := RoomDrivers.new() # the host's: a race meeting's computer drivers
+var _held_key := "" # the meeting's limits our setups are held to
 
 # Ghost car and computer drivers (single player) ------------------------------------
 var ghost := Ghost.new()
@@ -466,6 +470,7 @@ func _take_screenshot(file: String, drive_seconds: float) -> void:
 
 
 func _exit_tree() -> void:
+	room_drivers.stop()
 	_join_field_thread()
 	_end_recording()
 	ReplayStore.settle_all()
@@ -1659,7 +1664,7 @@ func _on_menu_action(what: String, arg) -> void:
 		"setup":
 			var c: String = arg.car if setups.has(arg.get("car")) else speed_class
 			setups[c] = CarSetup.for_class(arg, c)
-			_derived = CarSetup.derive_all(setups)
+			_derive_setups()
 			_tester_changed()
 			var f := FileAccess.open(CURRENT_SETUP_PATH % c, FileAccess.WRITE)
 			if f != null:
@@ -2400,6 +2405,7 @@ func _process(delta: float) -> void:
 			var count: int = online.not_ready().size()
 			voice.say("The start is on hold. %d driver%s not ready" % [count, " is" if count == 1 else "s are"])
 	_announce()
+	room_drivers.step(dt, remote_people)
 	_update_remotes()
 	# The driving HUD only while driving (not behind the main menu).
 	var driving := session_mode != "none"
@@ -2443,7 +2449,9 @@ func _process(delta: float) -> void:
 	while not trail.is_empty() and sim_time - trail[0][0] > 2.0:
 		trail.pop_front()
 	if online != null:
+		online.announcing(voice.busy())
 		online.update_event()
+		online.speed_class = speed_class
 		online.car = CarPhysics.car_of(speed_class)
 		online.update({"x": car.x, "y": car.y, "heading": car.heading, "vx": car.vx, "vy": car.vy,
 			"yawRate": car.yawRate, "steer": car.steer, "wheelSpin": car.wheelSpin, "z": car.z, "roll": car.roll, "pitch": car.pitch},
@@ -3422,6 +3430,41 @@ func _class_label() -> String:
 	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor))
 
 
+## What every class drives with: its setup, held to the race meeting's rules.
+func _derive_setups() -> void:
+	var held := {}
+	for c: String in setups:
+		held[c] = CarSetup.held_to(setups[c], c, online.limits(c) if online != null else {})
+	_derived = CarSetup.derive_all(held)
+
+
+## In a race meeting: the car is the one for the class we're racing next, and its
+## setup is held to the host's rules.
+func _follow_meeting() -> void:
+	var limits := JSON.stringify(online.event.config.get("limits", {})) if online != null and online.event != null and online.event.stage != "done" else ""
+	if limits != _held_key:
+		_held_key = limits
+		menu.set_limits(online.event.config.get("limits", {}) if limits != "" else {})
+		_derive_setups()
+		_tester_changed()
+	if online == null:
+		return
+	var cls: String = online.meeting_class()
+	if cls == "" or cls == speed_class or not CarPhysics.suits_track(cls, current_track):
+		return
+	speed_class = cls
+	session.speed_class = cls
+	online.livery = _my_livery() if Liveries.is_stock(_my_livery()) else "blaze"
+	menu.refresh(_menu_state())
+	if not online.phase in ["countdown", "racing"]:
+		_reset_car()
+		laps = 0
+		last_lap = null
+		best_lap = null
+		_begin_laps("Online practice")
+		_toast("You're in the %s car now" % CarSetup.CLASSES[cls])
+
+
 func _tester_changed() -> void:
 	tester.unlocked_now = tester.unlocked()
 	_derived_test = CarSetup.derive_all(setups, tester.values)
@@ -3911,6 +3954,9 @@ func _leave_room() -> void:
 	online = null
 	race.active = false
 	sidelined = false
+	room_drivers.stop()
+	speed_class = CarPhysics.class_on(picked_class, current_track)
+	_follow_meeting()
 	voice.quiet()
 	for id in remotes.keys():
 		_free_remote(id)
@@ -3933,6 +3979,12 @@ static func _clock_text(seconds: float) -> String:
 
 
 func _on_race_start(slot: int, start_at_local: float, race_laps: int, race_minutes: int) -> void:
+	_put_on_grid(slot, start_at_local, race_laps, race_minutes)
+	if not online.computers().is_empty() and not room_drivers.begin(self, online, _start_spots(maxi(online.grid_size, 1), online.rolling), start_at_local):
+		_toast("The computer drivers can't find their way round this track")
+
+
+func _put_on_grid(slot: int, start_at_local: float, race_laps: int, race_minutes: int) -> void:
 	if slot < 0:
 		# Not in this race: watch it (the camera follows the leader).
 		race = {"active": true, "start_at": start_at_local, "laps": race_laps, "minutes": race_minutes, "last_cross": -1.0,
@@ -3988,6 +4040,7 @@ func _on_practice_start(slot: int, count: int) -> void:
 func _on_online_changed() -> void:
 	if online == null:
 		return
+	_follow_meeting()
 	if online.practice_on() != _was_practice:
 		_was_practice = online.practice_on()
 		if online.practice != null and not _was_practice:
@@ -4150,6 +4203,7 @@ func _grid_pose(slot: int) -> Dictionary:
 ## (remote_states: their poses and velocities, for _collide_cars).
 func _update_remotes() -> void:
 	remote_states.clear()
+	remote_people.clear()
 	var now := RoomConnection.now_ms()
 	if online != null and world != null:
 		for other in online.remote_cars():
@@ -4188,6 +4242,8 @@ func _update_remotes() -> void:
 			other_car.vy = float(p.get("vy", 0.0))
 			other_car.yawRate = float(p.get("yawRate", 0.0))
 			remote_states.append(other_car)
+			if not online.live.has(other.id):
+				remote_people.append([other.id, other_car])
 			r.visual.position = CarPhysics.view_origin(other_car)
 			r.visual.quaternion = CarPhysics.view_quat(other_car)
 			r.visual.pose_wheels(p.steer, p.wheelSpin)

@@ -36,7 +36,7 @@ const SECTIONS := [
 	{"id": "online", "title": "Racing online", "note": "Rooms with friends, and race meetings", "icon": "users",
 		"try": ["Open Multiplayer", "multi"], "steps": [
 		["Rooms", "Sign in, then host a room: pick a track and give your friends the code. They type it in under Join a room. In an indoor room they can use the website instead of the game. The race starts when everyone has pressed ready."],
-		["Race meetings", "Host a race meeting for a proper club day: qualifying heats, then finals from Z to A. The game sorts out who races when. The results are kept under Results on the main menu."]]},
+		["Race meetings", "Host a race meeting for a proper club day: qualifying heats, then finals from Z to A. The game sorts out who races when. You can run several car classes, set rules for the cars, and fill empty places with computer drivers. The results are kept under Results on the main menu."]]},
 	{"id": "designer", "title": "Track designer", "note": "Build your club's indoor track", "icon": "route", "desktop": true,
 		"try": ["Open the designer", "designer"], "steps": [
 		["Lay out the track", "Drag barriers on to the floor: they snap to each other and to the walls. Click one to pick it, then drag, turn or lengthen it. Draw curve makes a bent barrier. The wheel zooms."],

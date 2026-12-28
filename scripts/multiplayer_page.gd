@@ -214,7 +214,7 @@ func _lobby_text() -> String:
 	if race.practice != null:
 		return "Practice is over"
 	if race.is_host():
-		return "Lobby · %d driver%s. The race starts when everyone in it is ready." % [race.players.size(), "" if race.players.size() == 1 else "s"]
+		return "Lobby · %d driver%s. The race starts when everyone in it is ready." % [race.sorted_players().size(), "" if race.sorted_players().size() == 1 else "s"]
 	return "Lobby · waiting for the host to start the race (%s)" % ("%d min" % race.race_minutes if race.race_minutes > 0 else "%d laps" % race.laps)
 
 
