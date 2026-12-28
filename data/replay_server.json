@@ -1,4 +1,4 @@
 {
   "_note": "Where players' shared replays are kept (tools/replay_server/README.md). Not a secret: it asks who you are. Empty: sharing is hidden.",
-  "url": ""
+  "url": "https://rc-shared-replays.rc-shared-replays.workers.dev"
 }
