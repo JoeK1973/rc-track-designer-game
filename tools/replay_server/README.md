@@ -24,9 +24,14 @@ An administrator (`role: "admin"` in their Firestore profile, as on the website)
 
 Nothing leaves the computer in either.
 
-## Putting it live (with Joe's OK; R2 has to be turned on in his Cloudflare account)
+## It's live
 
-    npx wrangler login
+Since 28 Dec 2026, at https://rc-shared-replays.rc-shared-replays.workers.dev, on Joe's Cloudflare account. To change it: `npm test`, then
+(with Joe's OK) `npx wrangler deploy`. A change to the list's shape is a new file in `migrations/`, never an edit to an old one.
+
+## How it was put live
+
+    npx wrangler login --scopes account:read user:read workers:write workers_scripts:write d1:write
     npx wrangler r2 bucket create rc-shared-replays
     npx wrangler d1 create rc-shared-replays         # its id goes in wrangler.jsonc
     npx wrangler d1 migrations apply rc-shared-replays --remote
