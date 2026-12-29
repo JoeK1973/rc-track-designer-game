@@ -29,6 +29,6 @@ for lv in a[4:] or ['-']:
     for v in a[3].split(','):
         if v[0]=='P':                                      # from where a photo was taken (cams.json, on Joe's PC)
             q=CAMS[v[1:]];R=q['R'];w,h=q['size'];k=1000/max(w,h);S.render.resolution_x,S.render.resolution_y=int(w*k),int(h*k);from mathutils import Matrix
-            co.matrix_world=Matrix([[R[0][j],-R[1][j],-R[2][j],0] for j in range(3)]+[[0,0,0,1]]);co.location=((q['p'][0]+10.2)/1000,q['p'][1]/1000,(q['p'][2]+63.5)/1000);c.sensor_fit='HORIZONTAL' if w>=h else 'VERTICAL';c.lens=q['f']/max(w,h)*c.sensor_width;c.shift_x=-q.get('sx',0);c.shift_y=q.get('sy',0);g.hide_render=False
+            co.matrix_world=Matrix([[R[0][j],-R[1][j],-R[2][j],0] for j in range(3)]+[[0,0,0,1]]);co.location=((q['p'][0]+10.2)/1000,q['p'][1]/1000,(q['p'][2]+63.5)/1000);c.sensor_fit='HORIZONTAL' if w>=h else 'VERTICAL';c.lens=q['f']/max(w,h)*(c.sensor_width if w>=h else c.sensor_height);c.shift_x=-q.get('sx',0);c.shift_y=q.get('sy',0);g.hide_render=False
             S.render.filepath=os.path.abspath(os.path.join(a[2],v+'.png'));bpy.ops.render.render(write_still=True);continue
         p,t_,lens=V[v];g.hide_render=v=='u';co.location=p;co.rotation_euler=(Vector(t_)-Vector(p)).to_track_quat('-Z','Y' if v!='t' else 'X').to_euler();c.lens=lens;S.render.filepath=os.path.abspath(os.path.join(a[2],os.path.splitext(os.path.basename(lv))[0].replace('-','plain')+'_'+v+'.png'));bpy.ops.render.render(write_still=True)

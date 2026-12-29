@@ -45,10 +45,11 @@ const HATCH5_OWN := {"tiger": "Tiger", "rally": "Rally", "wasp": "Wasp", "candy"
 ## has is which livery it wears (assets/textures/livery/tour5_<id>.jpg, tools/tour5/shell/paint.py).
 const TOUR5_OWN := {
 	"tour5_sport": {"ss_wildfire": "Wildfire", "ss_glacier": "Glacier", "ss_copper": "Copper", "ss_jade": "Jade", "ss_crimson": "Crimson", "ss_solar": "Solar"},
+	"tour5_vee": {"vn_venom": "Venom", "vn_riptide": "Riptide", "vn_magma": "Magma", "vn_orchid": "Orchid", "vn_gunmetal": "Gunmetal", "vn_racer": "Racer"},
 }
 ## The bodies a car can have, and what the Livery Viewer calls them.
 const SHELLS := {"mtc": {"mtc": "Shell 1", "mtc_b": "Shell 2"},
-	"tour5": {"tour5_sport": "Sports saloon"}}
+	"tour5": {"tour5_sport": "Sports saloon", "tour5_vee": "Sports coupé"}}
 const CUSTOM := "custom:"
 const TEMPLATE_DIR := "res://assets/livery_template/"
 const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted example.psd", "Painted example.png",
@@ -57,7 +58,7 @@ const TEMPLATE_GUIDE := "Livery template.png"
 ## The other cars' folders, templates (in TEMPLATE_DIR, the guide first; the
 ## layered ones are packed, and unpacked into the player's folder).
 const FOLDERS := {"fwd": "Frontie", "mtc": "MTC", "mtc_b": "MTC 2", "f1": "F1", "classic": "Formula Classic", "tc5": "1-5 Touring", "hatch5": "1-5 4WD Hatch",
-	"tour5_sport": "1-5 4WD Touring Sports saloon"}
+	"tour5_sport": "1-5 4WD Touring Sports saloon", "tour5_vee": "1-5 4WD Touring Sports coupe"}
 const FILES := {
 	"fwd": ["Frontie template.png", "Frontie template.psd.gz", "Painted frontie.psd.gz", "Painted frontie.png", "README.txt"],
 	"mtc": ["MTC template.png", "MTC template.psd.gz", "Painted MTC.psd.gz", "Painted MTC.png", "README.txt"],
@@ -67,6 +68,7 @@ const FILES := {
 	"tc5": ["1-5 Touring template.png", "1-5 Touring template.psd.gz", "Painted 1-5 Touring.psd.gz", "Painted 1-5 Touring.png", "README.txt"],
 	"hatch5": ["1-5 4WD Hatch template.png", "1-5 4WD Hatch template.psd.gz", "Painted 1-5 4WD Hatch.psd.gz", "Painted 1-5 4WD Hatch.png", "README.txt"],
 	"tour5_sport": ["Sports saloon template.png", "Sports saloon template.psd.gz", "README.txt"],
+	"tour5_vee": ["Sports coupe template.png", "Sports coupe template.psd.gz", "README.txt"],
 }
 ## The pack before the body was remade: a different layout, so it is taken away.
 const OLD_TEMPLATE_FILES := ["1 Guide.png", "2 Wireframe overlay.png", "3 Stock blaze.jpg"]

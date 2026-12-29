@@ -73,7 +73,7 @@ def openings(o,fine):
     bmesh.ops.triangulate(b,faces=b.faces)
     if HI: bmesh.ops.delete(b,geom=[f for f in b.faces if f[lay]==3],context='FACES')
     for f in b.faces:
-        n=f.normal;f.material_index=2 if f[lay]==1 else 1 if f[lay]==3 or (n.z<-.6 and (KEY!='sport' or f.calc_center_median().z<20)) else 0
+        n=f.normal;f.material_index=2 if f[lay]==1 else 1 if f[lay]==3 or (n.z<-.6 and (not BD.get('measured') or f.calc_center_median().z<(20 if KEY=='sport' else 30))) else 0
     for v in b.verts:
         if abs(v.co.y)<.6 and v.is_boundary: v.co.y=0
     g=bmesh.ops.duplicate(b,geom=[*b.verts,*b.edges,*b.faces])['geom'];fs=[q for q in g if isinstance(q,bmesh.types.BMFace)]
@@ -83,7 +83,7 @@ def openings(o,fine):
 def shell(tris,name,cut=True):
     o=mesh(name,V,T,'Paint');o.data.materials.append(M['Underside']);o.data.materials.append(M['Glass']);tidy(o)
     b=bmesh.new();b.from_mesh(o.data);bmesh.ops.bisect_plane(b,geom=[*b.verts,*b.edges,*b.faces],dist=.01,plane_co=(0,0,0),plane_no=(0,1,0),clear_inner=True);b.to_mesh(o.data);b.free();halve(o,tris/2);openings(o,5. if HI else 9.);return o
-body=shell((44000 if KEY=='sport' else 36000) if HI else 7000,'shell')
+body=shell((44000 if BD.get('measured') else 36000) if HI else 7000,'shell')
 def smooth_from(o,sign=1):
     me=o.data;me.shade_smooth();ns=[]
     for l in me.loops:
@@ -125,8 +125,8 @@ for _ in range(4):                                                # small island
             t=max(set(rim),key=rim.count)
             for j in q: L[j]=t
 for _ in range(3): L=vote()
-if KEY=='sport':                                                    # the lamps' beds and the corner blocks fold under what's above them: they go on the front view
-    from sport import BROW
+if BD.get('measured'):                                              # the lamps' beds and the corner blocks fold under what's above them: they go on the front view
+    BROW=[(0,150),(206,150)] if KEY=='vee' else __import__(KEY).BROW
     for i,p in enumerate(me.polygons):
         q=p.center;n=sum((Vector(N[kd.find(me.vertices[v].co)[1]]) for v in p.vertices),Vector()).normalized()
         if q.x>335 and abs(q.y)<204 and q.z<np.interp(abs(q.y),*zip(*BROW))-.3 and n.x>.12 and L[i]=='top': L[i]='front'

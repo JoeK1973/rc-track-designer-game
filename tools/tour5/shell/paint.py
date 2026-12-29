@@ -74,8 +74,8 @@ def mesh_(c,a,u,v,s,m,line=(.42,.43,.45)):
     q=np.full(len(u),9e9)
     for ox,oy in((0,0),(s*1.5,s*.866)): du=(u-ox+s*1.5)%(3*s)-1.5*s;dv=(v-oy+s*.866)%(1.732*s)-.866*s;du,dv=abs(du),abs(dv);q=np.minimum(q,np.maximum(dv,du*.866+dv*.5))
     c=lay(c,K_,a);return lay(c,line,a*aa(-(q-s*.866+m),.5))
-if KEY!='sport': LP=lamps(x,ay,z);GR,MO,CH=fronts(x,y,z);VE=vents(x,y,z);DU=ducts(x,y,z);TL=tails(x,ay,z);EY,EZ=edge(x);BELT=belt(x);_,SG=side_glass(x,ay,z)
-else: EY,EZ=edge(x);BELT=np.full(len(x),200.);EZ=np.interp(x,[-364,-240,48,210],[206,262,262,194])
+if not BD.get('measured'): LP=lamps(x,ay,z);GR,MO,CH=fronts(x,y,z);VE=vents(x,y,z);DU=ducts(x,y,z);TL=tails(x,ay,z);EY,EZ=edge(x);BELT=belt(x);_,SG=side_glass(x,ay,z)
+else: EY,EZ=edge(x);BELT=np.full(len(x),200.);EZ=np.interp(x,[-364,-240,48,210],[206,262,262,194]) if KEY=='sport' else np.interp(x,[-346,-240,55,200],[198,252,246,172])
 def rbox(u,v,a,b,c,d,r): p=abs(u-(a+b)/2)-(b-a)/2+r;q=abs(v-(c+d)/2)-(d-c)/2+r;return np.hypot(np.maximum(p,0),np.maximum(q,0))+np.minimum(np.maximum(p,q),0)-r
 arch=np.minimum(np.hypot(x-265,z-63.5),np.hypot(x+265,z-63.5))
 base=lambda col:np.repeat(C(col)[None],len(x),0)
@@ -137,9 +137,9 @@ def chevrons(c,col):
     t=x+ay*.9
     for i in range(3): c=mix(c,col,TOP*(z<EZ+99)*aa(abs(t-(420-i*52))-(10-2*i),.7))
     return mix(c,dark,SIDE*aa(z-40,.6))
-if KEY=='sport':                                                    # the body measured from photos: its own details and liveries
-    from sport_paint import trim,designs
-    DES['sport']=designs(globals())
+if BD.get('measured'):                                              # a body measured from photos: its own details and liveries
+    import importlib;q=importlib.import_module(KEY+'_paint');trim,designs=q.trim,q.designs
+    DES[KEY]=designs(globals())
 LIV={k:(lambda f:lambda:trim(f()))(v[1]) for k,v in DES[KEY].items()}
 def sheet(c,n=H,back=(.93,.94,.95),pad=10):
     im=np.full((H,H,3),back,'f4');im[IX]=np.clip(c,0,1);return im

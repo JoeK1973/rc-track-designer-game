@@ -48,11 +48,22 @@ def make(hi):
             if k[:4]=='swan': pts=[(x0+22,184),(x0+4,184),(x0+16,z+10),(x0-4,z+17),(x0-30,z+15),(x0-30,z+4),(x0-8,z+6),(x0+2,z-2)];pts=[(x0+30,183),(x0+26,z),(x0+12,z+16),(x0-14,z+19),(x0-30,z+14),(x0-30,z+4),(x0-10,z+8),(x0+4,z+4),(x0+12,z-8),(x0+8,183)]
             else: g=208. if KEY=='sport' else 182.;pts=[(x0+4,g),(x0-6,z-6),(x0-12,z+1),(x0-34,z+3),(x0-34,z-8),(x0-30,z-24),(x0-30,g)]
             v,f=plate(rnd(pts,5,3 if hi else 1),sg*SP-1.8,sg*SP+1.8);add(f'stand{sg}',v,f,'Underside')
+    elif k=='plates':                                      # a broad curved plane between two tall end plates that stand on the boot
+        plane('wing',127.,-347.,58,226,19,6)
+        for sg in SG:
+            v,f=plate(rnd([(-341,194),(-341,232),(-346,252),(-360,258),(-393,258),(-410,250),(-407,234),(-383,212),(-376,194)],6,4 if hi else 1),sg*127,sg*130);add(f'end{sg}',v,f,'Underside')
+            v,f=slab([(-341,sg*130),(-341,sg*110),(-376,sg*110),(-376,sg*130)],191.,194.4);add(f'foot{sg}',v,f,'Underside')
+            if hi:
+                for i,x in enumerate((-349,-367)): v,f=cyl((x,sg*118,194),(x,sg*118,196.8),3.6,10);add(f'fb{sg}{i}',v,f,'Bolt')
+                for i,(x,z) in enumerate(((-356,233),(-388,240))): v,f=cyl((x,sg*129.8,z),(x,sg*132,z),3.2,10);add(f'pb{sg}{i}',v,f,'Bolt')
     elif k=='box':                                         # a plane on two uprights and a middle one, painted with the car
         plane('wing',150.,-404,58,232,9,9,'Paint','wing',-10.)
         for sg in SG:
             v,f=plate(rnd([(-412,198),(-404,234),(-410,239),(-462,246),(-464,236),(-458,198)],4,3 if hi else 1),sg*140,sg*152);add(f'end{sg}',v,f,'Paint',50);OUT[f'end{sg}']['panel']='left' if sg>0 else 'right'
         v,f=plate([(-420,200),(-414,234),(-452,240),(-450,200)],-3,3);add('stand',v,f,'Paint');OUT['stand']['panel']='left'
+    if hi:                                                 # the screws that hold the bumper on
+        for i,(x,y,z,dx,dy) in enumerate(D.get('screws',())):
+            for sg in SG: v,f=cyl((x-3*dx,sg*(y-3*dy),z),(x+1.4*dx,sg*(y+1.4*dy),z),3.4,12);add(f'scr{sg}{i}',v,f,'Bolt',30)
     # ------------------------------------------------ the splitter follows the nose; a diffuser under the tail; blades along the sills
     q=D['split'];ys=np.linspace(-1,1,25 if hi else 11)
     def lip(y): return nose(y)-2+q*(1-.35*(abs(y)/196)**3)
@@ -81,9 +92,9 @@ def make(hi):
          v,f=cyl(m+[2,-sg*8,-4],(m[0]+2,sg*(CAB['yw']-8),CAB['zc']+12),2.6,8 if hi else 5);add(f'stalk{sg}',v,f,'Underside')
         # ------------------------------------------------ posts, clips and screws
         for i,(x,zz) in enumerate([(q_,float(pchip(*np.array(D['C']).T,q_))) for q_ in D.get('posts',(338,-378))]):
-            v,f=cyl((x,sg*60,zz-34),(x,sg*60,zz+13),3.3,18 if hi else 7);add(f'post{sg}{i}',v,f,'Clip')
+            py=D.get('posty',(60,60))[i];v,f=cyl((x,sg*py,zz-34),(x,sg*py,zz+13),3.3,18 if hi else 7);add(f'post{sg}{i}',v,f,'Clip')
             if hi:
-                c=np.array([x,sg*60,zz+7.]);u=np.array([.8,sg*.6,0]);w=np.array([-sg*.6,.8,0]);L=[c-u*7,c+u*8,c+u*13+w*3,c+u*18+w*3.6,c+u*21,c+u*18-w*3.6,c+u*13-w*2.4,c+u*8-w*3.4,c+u*2-w*2,c-u*5-w*3.4];v,f=[],[]
+                c=np.array([x,sg*py,zz+7.]);u=np.array([.8,sg*.6,0]);w=np.array([-sg*.6,.8,0]);L=[c-u*7,c+u*8,c+u*13+w*3,c+u*18+w*3.6,c+u*21,c+u*18-w*3.6,c+u*13-w*2.4,c+u*8-w*3.4,c+u*2-w*2,c-u*5-w*3.4];v,f=[],[]
                 for r,q_ in enumerate(L):
                     g=L[min(r+1,9)]-L[max(r-1,0)];g/=np.linalg.norm(g);h=np.cross([0,0,1.],g);v+=[tuple(q_+.85*(h*cos(2*pi*j/6)+np.array([0,0,1.])*sin(2*pi*j/6))) for j in range(6)]
                 for r in range(9): f+=[(6*r+j,6*r+(j+1)%6,6*r+6+(j+1)%6,6*r+6+j) for j in range(6)]

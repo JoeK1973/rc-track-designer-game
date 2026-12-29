@@ -230,7 +230,7 @@ func _run() -> void:
 				for i in mi.mesh.get_surface_count():
 					painted += int(mi.get_surface_override_material(i) == car._body_material)
 			_check(painted == 1, "one painted part (%d)" % painted)
-			_check(size.size.x > 0.88 and size.size.x < 1.0 and size.size.y < 0.32 and size.size.z < 0.43, "about the size of the others %s" % size.size)
+			_check(size.size.x > 0.86 and size.size.x < 1.0 and size.size.y < 0.32 and size.size.z < 0.44, "about the size of a 1:5 body %s" % size.size)
 			_check(absf(car.pivots[0].position.x - f.a) < 0.0005 and absf(car.pivots[2].position.x + f.b) < 0.0005, "on the same wheelbase")
 		car.set_livery("ss_glacier")
 		car.set_car("fwd")
@@ -254,7 +254,7 @@ func _run() -> void:
 	car.set_car("tour5")
 	car.set_livery("scarlet")
 	_check(car.livery == "ss_wildfire" and car._shell == "tour5_sport", "another car's livery isn't for it: it has its plain one")
-	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("hatch5") == 6 and OnlineRace.CAR_IDS.find("tour5") == 7 and OnlineRace.LIVERY_IDS.find("speckle") == 27 and OnlineRace.LIVERY_IDS.find("ember") == 32 and OnlineRace.LIVERY_IDS.find("apex") == 37 and OnlineRace.LIVERY_IDS.find("rally") == 42 and OnlineRace.LIVERY_IDS.find("ss_wildfire") == 47 and OnlineRace.LIVERY_IDS.size() == 53, "the older cars and liveries keep their places online")
+	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("hatch5") == 6 and OnlineRace.CAR_IDS.find("tour5") == 7 and OnlineRace.LIVERY_IDS.find("speckle") == 27 and OnlineRace.LIVERY_IDS.find("ember") == 32 and OnlineRace.LIVERY_IDS.find("apex") == 37 and OnlineRace.LIVERY_IDS.find("rally") == 42 and OnlineRace.LIVERY_IDS.find("ss_wildfire") == 47 and OnlineRace.LIVERY_IDS.find("vn_venom") == 53 and OnlineRace.LIVERY_IDS.size() == 59, "the older cars and liveries keep their places online")
 	for other: String in ["tc", "fwd", "mtc", "f1", "classic", "tc5", "hatch5"]:
 		_check(not Liveries.fits("ss_glacier", other) and not Liveries.fits(Liveries.plain(other), "tour5"), "%s: neither wears the other's" % other)
 	for mine: String in ["ss_wildfire", "ss_jade", "custom:nothing.png", ""]:
@@ -306,7 +306,11 @@ func _run() -> void:
 	viewer.current = "ss_wildfire"
 	viewer._body = "tour5_sport"
 	viewer._show_shells()
-	_check(not viewer._shells.visible, "with one body there's nothing to choose from")
+	var buttons: Array = viewer._shells.get_children().filter(func(b) -> bool: return b is Button and not b.is_queued_for_deletion())
+	_check(viewer._shells.visible and buttons.map(func(b) -> String: return b.text) == ["Sports saloon", "Sports coupé"], "there's a button for each body")
+	buttons[1].pressed.emit()
+	await process_frame
+	_check(viewer._body == "tour5_vee" and viewer._ids.has("vn_venom") and not viewer._ids.has("ss_wildfire") and viewer._car._shell == "tour5_vee", "which shows that body and its liveries")
 	viewer.queue_free()
 	await _outdoors_only()
 	await process_frame

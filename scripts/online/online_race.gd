@@ -60,7 +60,8 @@ const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange"
 	"ember", "greenwood", "chequer", "nineties", "cobalt",
 	"apex", "regatta", "hornet", "graphite", "heritage",
 	"rally", "wasp", "tiger", "candy", "ivy",
-	"ss_wildfire", "ss_glacier", "ss_copper", "ss_jade", "ss_crimson", "ss_solar"]
+	"ss_wildfire", "ss_glacier", "ss_copper", "ss_jade", "ss_crimson", "ss_solar",
+	"vn_venom", "vn_riptide", "vn_magma", "vn_orchid", "vn_gunmetal", "vn_racer"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 ## Remote cars are drawn this far in the past, so there's a packet either side.
 const INTERPOLATION_DELAY_MS := 100.0

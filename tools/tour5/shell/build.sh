@@ -8,6 +8,6 @@ for k in "$@"; do
   "$B" -b --factory-startup -P asm.py -- lite $A/models/tour5_${k}_car.glb
   $PY paint.py $A/models/tour5_${k}_car_hi.glb $W/liv
   $PY paint.py $A/models/tour5_${k}_car_hi.glb $A/livery_template/tour5_$k template
-  case $k in sport) p=ss;; esac
+  case $k in sport) p=ss;; vee) p=vn;; esac
   for f in $W/liv/tour5_${k}_*.jpg; do n=${f##*/tour5_${k}_}; cp $f $A/textures/livery/tour5_${p}_$n; done
 done

@@ -45,7 +45,8 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	"rally": Color("#d3121b"), "wasp": Color("#ffc60a"), "tiger": Color("#0f5fd6"), "candy": Color("#ff1f8f"), "ivy": Color("#0b4023"),
 	# The 1:5 four-wheel drive touring car's (Liveries.TOUR5_OWN).
 	"ss_wildfire": Color("#d8f500"), "ss_glacier": Color("#eef4f8"), "ss_copper": Color("#1b1d21"), "ss_jade": Color("#0c8a5c"),
-	"ss_crimson": Color("#c70f22"), "ss_solar": Color("#ffd018")}
+	"ss_crimson": Color("#c70f22"), "ss_solar": Color("#ffd018"),
+	"vn_venom": Color("#d9f205"), "vn_riptide": Color("#19c3f0"), "vn_magma": Color("#ff8a12"), "vn_orchid": Color("#ff4fa3"), "vn_gunmetal": Color("#3c434b"), "vn_racer": Color("#0b4a2e")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -69,10 +70,10 @@ var car := "tc"
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
 const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car",
-	"tour5_sport": "tour5_sport_car"}
+	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car"}
 const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis"}
 const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5",
-	"tour5_sport": "tour5"}
+	"tour5_sport": "tour5", "tour5_vee": "tour5"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D

@@ -1,16 +1,21 @@
 # The 1:5 four-wheel drive touring car
 
-The "1:5 4WD Touring (23cc petrol)" class: one car that can have many bodies, so far one: the Sports saloon.
+The "1:5 4WD Touring (23cc petrol)" class: one car that can have many bodies, so far two: the Sports saloon and the Sports coupé.
 It has no maker's names, badges or stickers. The photos and pictures are in
 `Downloads/RC-Sim/touring5` on Joe's PC, not in the repo.
 
-- `shell/`: the body. `build.sh sport` makes its models, liveries and template.
+- `shell/`: the body. `build.sh sport` (or `vee`) makes its models, liveries and template.
 - **Sports saloon** (`sport`), measured from photos: the places Joe's three photos were taken from were worked
   out, then points on the shell measured from two photos at once. `sport_body.py` is its shape (tables of heights and widths),
   `sport.py` its windows, lamps, grilles, bonnet pocket, lamp recesses and corner blocks, `shell2.py` puts them together and
   `sport_paint.py` its details and liveries. `flames.json` is the outline of the flames, traced off his own shell's paint; the maker's name on it is left out.
   Joe (29 Dec 2026): a rear wing with two planes, a deep bonnet scoop, lamps in a sculpted recess, the corner intakes
   standing proud of the bumper, sculpted doors, and low side sills. Six earlier bodies, judged by eye, were taken out the same day at his request (they're in the history before that commit). He sends photos of the next ones, one shell at a time.
+- **Sports coupé** (`vee`, liveries `vn_`), measured the same way from five photos: `vee_body.py` is its shape, `vee.py` its windows, lamps, grilles and
+  pipes, `vee_paint.py` its details and liveries (Venom is his own shell's paint without the makers' names). About 870 mm long, shorter than the saloon. Joe's corrections (29 Dec 2026): a sharp raised V from the point under
+  the grille up to the screen pillars; low grilles each side of its point, with round spotlights and intakes beside them; the roof standing higher out of the
+  body (the waist is low); rear arches that are clean half circles, broad and flat-faced, running back into the bumper.
+  The chassis's bumpers were cut back to fit inside it: check that nothing comes through when adding a shorter body.
 - `build_tour5_chassis.py` (Blender, `-- <chassis.glb>`): the hatchback's chassis (`tools/hatch5/`) let out by 20 mm, with
   bumpers and body posts of its own.
 
@@ -19,7 +24,7 @@ What they make: `assets/models/tour5_<body>_car.glb`, `..._car_hi.glb`, `tour5_c
 
 **Bodies:** the livery says which body a car has, as with the MTC's two shells (`TOUR5_OWN`, `tour5_body`, `body_for` in
 `scripts/liveries.gd`), so nothing new goes online: only the livery's number. Each body has a folder for players' own designs.
-Computer drivers have the bodies and liveries you haven't (`rivals`): six liveries, so a full grid is all different. To add one: its numbers here, then `TOUR5_OWN`, `SHELLS`, `FOLDERS`
+Computer drivers have the bodies and liveries you haven't (`rivals`): six liveries each, so a full grid is all different. To add one: its numbers here, then `TOUR5_OWN`, `SHELLS`, `FOLDERS`
 and `FILES`, `MODELS`, `PAINTS` and `LIVERY_BASES` in `car_visual.gd`, and its liveries at the END of `LIVERY_IDS`.
 The bodies differ only in looks: every one drives and hits things the same.
 
