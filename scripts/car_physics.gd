@@ -55,10 +55,14 @@ const SPEED_CLASSES := {
 	# going 69.3 mm for each turn of it (43 mm tyres, 39/76 gears). trial: its handling isn't
 	# settled and the website doesn't have it, so its laps aren't put on the leaderboards.
 	"lmp12": {"label": "LMP12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmp12", "trial": true},
-	# The GT12 (the BRCA's GT12 Evo): 17.5 turns on one cell, on control tyres, 86.3 mm a turn.
-	"gt12": {"label": "GT12 (17.5T 1S)", "kv": 2300.0, "maxSpeed": 2300.0 * 3.85 / 60.0 * PI * 0.043 * 46.0 / 72.0, "drive": 6.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
+	# The GT12: the LMP12's motor and cell in a heavier car, on any tyres, 67.5 mm a turn.
+	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.043 * 38.0 / 76.0, "drive": 8.4, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
+	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 86.3 mm a turn.
+	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 2300.0, "maxSpeed": 2300.0 * 3.85 / 60.0 * PI * 0.043 * 46.0 / 72.0, "drive": 6.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 70.2 mm a turn.
 	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
+	# The 1:12 Mini (Mini Masters' Sport class): the same motor and cells, on 32 pitch gears, 69.1 mm a turn.
+	"mini": {"label": "Mini (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.046 * 22.0 / 46.0, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 }
 ## The 1:5 car's engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
@@ -86,7 +90,7 @@ static func engine_revs(speed: float, throttle: float, max_speed: float, engage:
 	return turning if turning > engage * 0.7 else IDLE_REVS
 
 
-## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic", "tc5", "lmp12", "gt12" or "lmgt3".
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "gt12evo", "lmgt3" or "mini".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
 
@@ -165,6 +169,12 @@ const SHAPE := 1.3
 
 ## Tyre squash once a wheel hangs at its droop stop (N/m, N s/m).
 const TYRE_K := 20000.0
+## How a foam tyre's sidewall folds (CarSetup.Derived.tuckAt): all the way by this many times
+## the push it starts at, taking this long (s).
+const TUCK_RANGE := 1.1
+const TUCK_TIME := 0.03
+const TUCK_GIVES := 0.6
+const TUCK_LETS_GO := 0.12
 const TYRE_C := 5.0
 ## Below this |cos(tilt)| the suspension no longer holds the car up: it's on
 ## its tyre sidewalls, side or roof. Blended over the next 0.2.
@@ -285,6 +295,8 @@ class State:
 	## far its back wheels are spinning under power, 0 to 1.
 	var lockF := 0.0
 	var spin := 0.0
+	## A 1:12 car's outside front tyre: 0 standing up, 1 with its sidewall folded under.
+	var tuck := 0.0
 	## How far any of it is from its middle (Derived.reach).
 	var reach := CAR_REACH
 	## Its weight, inertia and so on (Test mode changes your own car's).
@@ -989,6 +1001,21 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	# longitudinal at the anti-geometry height.
 	var body_fx_f := long_front * cd - fy_front * sd
 	var body_fy_f := long_front * sd + fy_front * cd
+	if s.tuckBy > 0.0:
+		# Pushed sideways hard enough, a foam tyre's sidewall folds under and trips the car up.
+		# (Dragged past its best slip it grips less, but its sidewall's pushed as hard as ever.)
+		var most_f := maxf(1e-6, _remaining(front.peak, long_front, feel.share_front) * front_spin)
+		var push := most_f * sin(minf(PI / 2.0, feel.shape * atan(front.stiffness / (feel.shape * most_f) * absf(alpha_f)))) * absf(cd)
+		# (once it's going it takes less to keep it going, until the driver eases off)
+		var holds := s.tuckAt * (1.0 - TUCK_GIVES * car.tuck)
+		var to := _smooth(holds, holds * TUCK_RANGE, push / (m * G))
+		car.tuck += (to - car.tuck) * minf(1.0, dt / (TUCK_TIME if to > car.tuck else TUCK_LETS_GO))
+		if car.tuck > 0.001:
+			# The rim digs in, and the car goes over it.
+			var over := s.tf / 2.0 * s.tuckBy * car.tuck * blend
+			var by := m * G * _sign(fy_front)
+			_push(acc, R[2] * over, R[5] * over, R[8] * over, by * rx, by * ry, 0.0)
+			_push(acc, 0.0, 0.0, 0.0, -by * rx, -by * ry, 0.0)
 	if load_front > 0.0:
 		var zl := s.h - s.hrf
 		_push(acc, R[0] * s.a + R[2] * zl, R[3] * s.a + R[5] * zl, R[6] * s.a + R[8] * zl, body_fy_f * rx, body_fy_f * ry, 0.0)

@@ -101,6 +101,17 @@ func _run() -> void:
 
 	print("how it handles")
 	var diff := _with({"lmpAxleDiff": 1000.0}).lmp12
+	var last := INF
+	var in_order := true
+	for shore: float in CarSetup.SHORES:
+		var on := _with({"lmpFrontTyre": shore}).lmp12
+		in_order = in_order and on.gripF.mid < last and on.gripR.mid == l.gripR.mid
+		last = on.gripF.mid
+	_check(in_order, "each harder front tyre holds less, and leaves the back alone")
+	var hard := _with({"lmpRearTyre": 38.0}).lmp12
+	_check(absf(hard.gripR.mid / l.gripR.mid - 0.9646) < 0.001 and hard.cornerR > l.cornerR and hard.gripF.mid == l.gripF.mid, "38 shore rears hold 3.5% less than 35, and react sooner")
+	var kept: Dictionary = CarSetup.for_class(JSON.parse_string('{"car": "lmp12", "lmp12": {"lmpFrontTyre": "soft", "lmpRearTyre": "hard"}}'), "lmp12").lmp12
+	_check(kept.lmpFrontTyre == 32.0 and kept.lmpRearTyre == 38.0 and CarSetup.for_class({"lmp12": {"lmpFrontTyre": 45}}, "lmp12").lmp12.lmpFrontTyre == 45.0, "setups saved with soft, medium or hard still load")
 	_check(l.rearLock == 1.0 and diff.rearLock < 0.2 and diff.gripF.mid > l.gripF.mid and diff.gripR.off < l.gripR.off and diff.yawDamping < l.yawDamping, "its axle is solid; a diff turns more freely, less steadily")
 	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
 	for i in 1500:

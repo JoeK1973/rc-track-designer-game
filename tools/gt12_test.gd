@@ -1,4 +1,4 @@
-## The GT12 and the LMGT3, 1:12 pan cars like the LMP12: their gearing, how they
+## The GT12, GT12 Evo, LMGT3 and Mini, 1:12 cars like the LMP12: their gearing, how they
 ## handle, their setup sheets and their stand-in bodies.
 ##   godot --headless --path . --script res://tools/gt12_test.gd
 extends SceneTree
@@ -14,7 +14,7 @@ const SetupSheet = preload("res://scripts/setup_sheet.gd")
 const TrackColliders = preload("res://scripts/track_colliders.gd")
 const Leaderboard = preload("res://scripts/leaderboard_page.gd")
 const DT := 1.0 / 500.0
-const CARS := ["gt12", "lmgt3"]
+const CARS := ["gt12", "gt12evo", "lmgt3", "mini"]
 
 var failed := 0
 var open := TrackColliders.new([], []) # nothing to hit
@@ -63,6 +63,20 @@ func _bend(cls: String, speed: float, steer: float, throttle: float, brake: floa
 	return [after / before - 1.0, slide, g]
 
 
+## Does it go over, thrown from one lock to the other?
+func _rolls(cls: String, grip: String, its: Dictionary) -> bool:
+	var setup := CarSetup.for_class({"car": cls, "trackGrip": grip, "lmp12": its}, cls)
+	var s := CarSetup.derive(setup)
+	for speed: float in [5.0, 7.0, 9.0]:
+		for lock: float in [0.6, 1.0]:
+			var e := _up_to(cls, speed, s)
+			for i in 700:
+				CarPhysics.step_car(e, 0.35, 0.0, lock if i < 300 else -lock, cls, DT, open, s)
+				if absf(e.roll) > 0.6:
+					return true
+	return false
+
+
 func _init() -> void:
 	_run.call_deferred()
 
@@ -77,7 +91,7 @@ func _run() -> void:
 	var pull := {}
 	var tops := {}
 	var corner := {}
-	for cls: String in ["lmp12", "gt12", "lmgt3"]:
+	for cls: String in ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]:
 		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
 		for i in 5000:
 			CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, all[cls])
@@ -88,7 +102,8 @@ func _run() -> void:
 	print("      top %s m/s, after 1 s %s, cornering %s g" % [tops, pull, corner])
 	_check(pull.gt12 < pull.lmp12 and tops.gt12 < tops.lmp12, "17.5 turns on one cell is slower than the LMP12's 13.5")
 	_check(absf(tops.lmgt3 / tops.lmp12 - 1.0) < 0.08 and absf(pull.lmgt3 / pull.lmp12 - 1.0) < 0.1, "25.5 on two is much like it")
-	_check(corner.gt12 < corner.lmp12 and corner.lmgt3 < corner.lmp12, "and neither corners as hard on control tyres")
+	_check(corner.gt12 < corner.lmp12 and corner.lmgt3 < corner.lmp12, "and neither corners as hard")
+	_check(corner.gt12 > corner.gt12evo and corner.mini < corner.lmgt3, "the GT12, on any tyres, corners harder than the Evo; the Mini least of all")
 	for cls: String in CARS:
 		print(cls)
 		var s: CarSetup.Derived = all[cls]
@@ -96,9 +111,9 @@ func _run() -> void:
 		var base: Dictionary = CarSetup.baseline(cls)
 		var rollout := CarSetup.lmp12_rollout(base.lmp12)
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[cls]
-		_check(absf(rollout - {"gt12": 86.3, "lmgt3": 70.2}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
-		_check(absf(info.maxSpeed - info.kv * {"gt12": 3.85, "lmgt3": 7.7}[cls] / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
-		_check(absf(l.L - 0.2) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].tyre - 0.172) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.86, "lmgt3": 0.9}[cls], "200 mm wheelbase, 172 mm wide, %d g" % roundi(l.feel.mass * 1000.0))
+		_check(absf(rollout - {"gt12": 67.5, "gt12evo": 86.3, "lmgt3": 70.2, "mini": 69.1}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
+		_check(absf(info.maxSpeed - info.kv * {"gt12": 3.85, "gt12evo": 3.85, "lmgt3": 7.7, "mini": 7.7}[cls] / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
+		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].tyre - (0.161 if cls == "mini" else 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.86, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].tyre) * 1000.0), roundi(l.feel.mass * 1000.0)])
 		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
 		for i in 1500:
 			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, open, s)
@@ -107,7 +122,7 @@ func _run() -> void:
 			var on := _bend(cls, at[0], at[1], 1.0, 0.0, s)
 			var off := _bend(cls, at[0], at[1], 0.0, 0.0, s)
 			var brake := _bend(cls, at[0], at[1], 0.0, 0.5, s)
-			_check(absf(on[0]) < 0.35 and off[0] > -0.15 and off[0] < 0.5 and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
+			_check(absf(on[0]) < (0.45 if cls == "mini" else 0.35) and off[0] > -0.15 and off[0] < 0.5 and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
 				"at %.1f m/s it holds its line on power (%d%%), off it (%d%%) and on the brakes" % [at[0], roundi(on[0] * 100), roundi(off[0] * 100)])
 		var lean := 0.0
 		for speed: float in [4.0, 6.0, 9.0]:
@@ -120,7 +135,8 @@ func _run() -> void:
 		CarPhysics.fit_remote(other, cls)
 		_check(other.feel.mass == l.feel.mass, "someone else's weighs the same")
 
-		_check((l.rearLock == 1.0) == (cls == "lmgt3") and _with(cls, {"lmpAxleDiff": 1000000.0}).of(cls).rearLock == 1.0 and _with(cls, {"lmpAxleDiff": 10000.0}).of(cls).rearLock < 0.9, "it starts with a %s" % ("solid axle" if cls == "lmgt3" else "diff"))
+		_check((l.rearLock == 1.0) == (cls in ["lmgt3", "mini"]) and _with(cls, {"lmpAxleDiff": 1000000.0}).of(cls).rearLock == 1.0 and (_with(cls, {"lmpAxleDiff": 10000.0}).of(cls).rearLock < 0.9) == (cls != "mini"),
+			"it starts with a %s%s" % ["solid axle" if l.rearLock == 1.0 else "diff", ", and its rules allow nothing else" if cls == "mini" else ""])
 		# Its sheet: the LMP12's settings, less what its rules fix.
 		sheet.show_class(cls)
 		_check(sheet.changed_count(cls) == 0 and sheet._class.text == info.label, "its sheet starts at its own baseline")
@@ -129,22 +145,28 @@ func _run() -> void:
 			fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("lmp12", false) and sheet._has(x)))
 		var fixed: Array = CarSetup.TWELFTHS[cls].fixed
 		_check(fields.size() == CarSetup.DEFAULT_SETUP.lmp12.size() - fixed.size() and fields.all(func(x: Dictionary) -> bool: return not x.key in fixed), "with %d settings, and none its rules fix" % fields.size())
-		_check(fields.all(func(x: Dictionary) -> bool: return x.has("options") or (base.lmp12[x.key] >= x.min and base.lmp12[x.key] <= x.max)), "which start within their ranges")
-		var tried: Dictionary = CarSetup.for_class({"car": cls, "lmp12": {"lmpRearTyre": "soft", "lmpTiming": 60.0, "lmpPinion": 50.0}}, cls)
-		_check(tried.lmp12.lmpRearTyre == "medium" and tried.lmp12.lmpPinion == 50.0 and (tried.lmp12.lmpTiming == 40.0) == (cls == "lmgt3"), "nor can a saved setup bring them back")
-		_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(tried)), cls).lmp12.lmpPinion == 50.0 and CarSetup.suits(tried, cls) and not CarSetup.suits(tried, "lmp12"), "it's saved for that class alone")
+		_check(fields.all(func(x: Dictionary) -> bool:
+			var own: Dictionary = sheet._own(x)
+			return own.options.any(func(o) -> bool: return sheet._same(o.value, base.lmp12[x.key])) if own.has("options") else (base.lmp12[x.key] >= own.min and base.lmp12[x.key] <= own.max)), "which start within their ranges")
+		var tried: Dictionary = CarSetup.for_class({"car": cls, "lmp12": {"lmpRearTyre": 28.0, "lmpFrontTyre": 28.0, "lmpTiming": 60.0, "lmpPinion": 20.0}}, cls)
+		_check((tried.lmp12.lmpRearTyre == 38.0 and tried.lmp12.lmpFrontTyre == 38.0) == (cls in ["gt12evo", "lmgt3"]) and tried.lmp12.lmpPinion == 20.0 and (tried.lmp12.lmpTiming == 40.0) == (cls in ["lmgt3", "mini"]), "nor can a saved setup bring them back")
+		_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(tried)), cls).lmp12.lmpPinion == 20.0 and CarSetup.suits(tried, cls) and not CarSetup.suits(tried, "lmp12"), "it's saved for that class alone")
 		_check(CarSetup.for_class(null, cls).lmp12 == base.lmp12 and CarSetup.baseline("lmp12").lmp12 == CarSetup.DEFAULT_SETUP.lmp12, "the baselines keep apart")
 		sheet._show_help = true
 		sheet._refresh_info()
-		_check(sheet._info.text.contains("side springs") and not sheet._info.text.contains("foams"), "its advice doesn't suggest other tyres")
+		var advice: String = sheet._info.text
+		_check(advice.contains("side springs") and advice.contains("foams") == (cls in ["gt12", "mini"]) and advice.contains("damper oil") == (cls != "mini"), "its advice keeps to what its rules allow")
 		sheet._show_help = false
 		var bad: Array[String] = []
 		for x: Dictionary in fields:
-			for v in ([x.options[0].value, x.options[-1].value] if x.has("options") else [x.min, x.max]):
+			var own: Dictionary = sheet._own(x)
+			for v in ([own.options[0].value, own.options[-1].value] if own.has("options") else [own.min, own.max]):
 				var ds := _with(cls, {x.key: v})
 				var e := CarPhysics.create_state(0.0, 0.0, 0.0)
 				for i in 1000:
 					CarPhysics.step_car(e, 1.0 if i < 500 else 0.4, 0.0, 0.0 if i < 500 else 0.7, cls, DT, open, ds)
+				if x.key in ["lmpFrontTyre", "lmpFrontSize", "lmpFrontGlue"] and is_finite(e.x):
+					continue # (these can roll it over: see below)
 				if not is_finite(e.x) or e.wheels_down < 2 or absf(e.roll) > 0.1 or absf(e.z - ds.of(cls).h) > 0.004 or e.forwardSpeed < 1.8:
 					bad.append("%s %s" % [x.key, v])
 		_check(bad.is_empty(), "each works at both ends of its range %s" % [bad])
@@ -182,7 +204,15 @@ func _run() -> void:
 			_check(car.get_child_count() == count, "back to the touring car, with nothing left over")
 		car.queue_free()
 	sheet.queue_free()
-	_check(OnlineRace.CAR_IDS.find("lmp12") == 6 and OnlineRace.CAR_IDS.find("gt12") == 7 and OnlineRace.CAR_IDS.find("lmgt3") == 8, "the older cars keep their places online")
+	print("traction roll")
+	var lmp := {"lmpFrontSize": 46.0}
+	_check(not _rolls("lmp12", "high", lmp), "never the LMP12 on 35s, however big or grippy")
+	_check(_rolls("lmp12", "high", {"lmpFrontSize": 46.0, "lmpFrontTyre": 28.0}) and not _rolls("lmp12", "high", {"lmpFrontSize": 46.0, "lmpFrontTyre": 28.0, "lmpFrontGlue": "full"}), "it does on tall 28s, unless they're glued")
+	for cls: String in ["lmp12"] + CARS:
+		_check(not _rolls(cls, "medium", {}) and not _rolls(cls, "high", {"lmpFrontSize": 39.9, "lmpFrontGlue": "none", "lmpFrontTyre": 28.0}), "%s: not as it comes, nor on tyres under 40 mm" % cls)
+	for cls: String in ["gt12evo", "lmgt3", "mini"]:
+		_check(_rolls(cls, "high", {"lmpFrontGlue": "none"}) and not _rolls(cls, "high", {"lmpFrontGlue": "half"}), "%s: on high grip without glue, but not with some" % cls)
+	_check(OnlineRace.CAR_IDS.find("lmp12") == 6 and OnlineRace.CAR_IDS.find("gt12") == 7 and OnlineRace.CAR_IDS.find("gt12evo") == 8 and OnlineRace.CAR_IDS.find("mini") == 10, "the older cars keep their places online")
 	var board := Leaderboard.new()
 	_check(CARS.all(func(c: String) -> bool: return not board._classes.has(c)), "and their laps aren't on the leaderboards")
 	board.free()

@@ -53,18 +53,18 @@ var hi_detail := false
 ## "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/);
 ## "f1", the open-wheeler (f1_car.glb, made by tools/f1/); "classic", the older
 ## kind (classic_car.glb, made by tools/classic/); "tc5", the big 1:5 touring car
-## (tc5_car.glb, made by tools/tc5/); or the 1:12 pan cars, "lmp12", "gt12" and
-## "lmgt3" (stand-ins made by tools/lmp12/ and tools/gt12/, with no detailed body or chassis yet).
+## (tc5_car.glb, made by tools/tc5/); or the 1:12 pan cars, "lmp12", "gt12",
+## "gt12evo", "lmgt3" and "mini" (stand-ins made by tools/lmp12/, tools/gt12/ and tools/mini/, with no detailed body or chassis yet).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b", Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "lmgt3": "lmgt3_car"}
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "gt12evo_car", "lmgt3": "lmgt3_car", "mini": "mini_car"}
 const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis"}
 ## Those with only the one body so far: no detailed one, and no chassis of their own.
-const STAND_INS := ["lmp12", "gt12", "lmgt3"]
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "lmp12": "lmp12", "gt12": "gt12", "lmgt3": "lmgt3"}
+const STAND_INS := ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "lmp12": "lmp12", "gt12": "gt12", "gt12evo": "gt12evo", "lmgt3": "lmgt3", "mini": "mini"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D

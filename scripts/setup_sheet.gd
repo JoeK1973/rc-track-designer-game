@@ -212,7 +212,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 			_selected = {"field": f, "axle": _selected.get("axle", "front") if f.get("axle", false) else ""}
 			_refresh_info())
 		_rows[f.key] = row
-		_all_rows.append([f, row])
+		_all_rows.append([f, row, l])
 
 
 func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
@@ -272,6 +272,7 @@ static func _decimals(step: float) -> int:
 
 
 func _format(f: Dictionary, v) -> String:
+	f = _own(f)
 	if f.has("options"):
 		for o in f.options:
 			if _same(o.value, v):
@@ -299,7 +300,13 @@ func _rank(f: Dictionary, v) -> float:
 	return float(v)
 
 
+## A setting as this class's car has it.
+func _own(f: Dictionary) -> Dictionary:
+	return CarSetup.field_for(f, cls)
+
+
 func _step(f: Dictionary, axle: String, delta: int) -> void:
+	f = _own(f)
 	var current = _read(setup, f, axle)
 	var next
 	if f.has("options"):
@@ -373,6 +380,8 @@ func _show() -> void:
 				label.add_theme_color_override("font_color", NORMAL if _same(v, _read(base, f, axle)) else CHANGED)
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
+		var own := _own(each[0])
+		each[2].text = own.label + ("  " + own.unit if own.has("unit") else "")
 	for part: Array in _heads:
 		for node: Control in part[0]:
 			node.visible = part[1].any(_has)
@@ -414,6 +423,8 @@ func _refresh_hint() -> void:
 	var n := changed_count(cls)
 	var text := "Changes apply straight away. "
 	text += "This is the baseline setup." if n == 0 else "%d setting%s changed from baseline (orange)." % [n, "" if n == 1 else "s"]
+	if CarSetup.TWELFTHS.get(cls, {}).get("fixed", []).has("lmpRearTyre"):
+		text += "  Control tyres: %d shore." % int(setup.lmp12.lmpRearTyre)
 	if _signed_in():
 		text += "  Saved setups are kept in your account."
 	var rule: Dictionary = limits.get(cls, {})
@@ -440,12 +451,14 @@ func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
 		_help_button.text = "Back to setting help"
-		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "lmgt3": "lmp12Help"}.get(cls, "handlingHelp")]:
+		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(cls, "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
 				if fix.contains("foams") and CarSetup.TWELFTHS.get(cls, {}).get("fixed", []).has("lmpRearTyre"):
 					continue # (control tyres)
+				if cls == "mini" and ["oil", "diff", "Side springs screwed", "pod angle", "rear track"].any(func(w: String) -> bool: return fix.to_lower().contains(w.to_lower())) and not fix.contains("ingpin"):
+					continue # (its rules leave it none of these)
 				if cls in CarSetup.FRONT_DRIVE:
 					if fix.contains("rear diff"):
 						continue
@@ -457,7 +470,7 @@ func _refresh_info() -> void:
 		return
 	_help_button.text = "Handling help"
 	if not _last.is_empty():
-		var lf: Dictionary = _last.field
+		var lf := _own(_last.field)
 		t += "[color=#ffb066]Effect of your last change[/color]\n[b]%s%s %s[/b]\n%s\n\n" % [
 			lf.label, (" (%s)" % _last.axle) if _last.axle in ["front", "rear"] else "", "▲" if _last.dir == "up" else "▼",
 			_effect(lf, _last.axle, _last.dir)]
@@ -465,7 +478,7 @@ func _refresh_info() -> void:
 	if sel.is_empty():
 		t += "[color=#a0a4aa]Point at a setting to see what it does. Make one change at a time and drive a few laps to feel the difference.[/color]"
 	else:
-		var f: Dictionary = sel.field
+		var f := _own(sel.field)
 		t += "[b]%s[/b]\n" % f.label
 		if f.get("axle", false):
 			t += "[b]Front ▲[/b] %s\n[b]Front ▼[/b] %s\n" % [_effect(f, "front", "up"), _effect(f, "front", "down")]

@@ -215,6 +215,25 @@
             "up": "Harder front springs: sharper when you first turn, then steadier in the middle of the corner. For high grip.",
             "down": "Softer front springs: rides bumps better and steers more in the middle of the corner.",
             "note": "Each front wheel slides up and down its kingpin on one of these."
+          },
+          "own": {
+            "mini": {
+              "label": "Front springs",
+              "options": [
+                {
+                  "value": 1.77,
+                  "label": "Soft"
+                },
+                {
+                  "value": 2.13,
+                  "label": "Medium"
+                },
+                {
+                  "value": 4.31,
+                  "label": "Hard"
+                }
+              ]
+            }
           }
         },
         {
@@ -311,6 +330,12 @@
           "help": {
             "up": "Wider front: easier to drive, less steering.",
             "down": "Narrower front: more steering and a faster reaction."
+          },
+          "own": {
+            "mini": {
+              "min": 155,
+              "max": 161
+            }
           }
         }
       ]
@@ -682,6 +707,28 @@
             "up": "Harder centre spring: less steering as you turn in.",
             "down": "Softer centre spring: more aggressive turn-in, more rear grip and better over bumps.",
             "note": "The one spring that holds the back of the car up, over the motor pod."
+          },
+          "own": {
+            "mini": {
+              "options": [
+                {
+                  "value": 1.89,
+                  "label": "Super soft"
+                },
+                {
+                  "value": 2.19,
+                  "label": "Soft"
+                },
+                {
+                  "value": 2.61,
+                  "label": "Medium"
+                },
+                {
+                  "value": 3.13,
+                  "label": "Hard"
+                }
+              ]
+            }
           }
         },
         {
@@ -756,6 +803,33 @@
             "up": "Harder side springs: more steering, more aggressive.",
             "down": "Softer side springs: more rear hold, easier to drive.",
             "note": "They hold the chassis level against the pod as it leans, as anti-roll bars do on a touring car."
+          },
+          "own": {
+            "mini": {
+              "label": "Side bands",
+              "options": [
+                {
+                  "value": 0.35,
+                  "label": "Softest"
+                },
+                {
+                  "value": 0.5,
+                  "label": "Soft"
+                },
+                {
+                  "value": 0.65,
+                  "label": "Medium"
+                },
+                {
+                  "value": 0.8,
+                  "label": "Firm"
+                },
+                {
+                  "value": 1,
+                  "label": "Firmest"
+                }
+              ]
+            }
           }
         },
         {
@@ -851,6 +925,12 @@
           "help": {
             "up": "Wider rear: more rear grip, easier to drive.",
             "down": "Narrower rear: more steering, harder to drive."
+          },
+          "own": {
+            "mini": {
+              "min": 155,
+              "max": 161
+            }
           }
         },
         {
@@ -2403,50 +2483,139 @@
         },
         {
           "key": "lmpFrontTyre",
-          "label": "Front foams",
+          "label": "Front tyre hardness",
           "axle": false,
           "lmp12": true,
           "options": [
             {
-              "value": "soft",
-              "label": "Soft"
+              "value": 28,
+              "label": "28 shore"
             },
             {
-              "value": "medium",
-              "label": "Medium"
+              "value": 30,
+              "label": "30 shore"
             },
             {
-              "value": "hard",
-              "label": "Hard"
+              "value": 32,
+              "label": "32 shore"
+            },
+            {
+              "value": 35,
+              "label": "35 shore"
+            },
+            {
+              "value": 37,
+              "label": "37 shore"
+            },
+            {
+              "value": 38,
+              "label": "38 shore"
+            },
+            {
+              "value": 40,
+              "label": "40 shore"
+            },
+            {
+              "value": 42,
+              "label": "42 shore"
+            },
+            {
+              "value": 45,
+              "label": "45 shore"
+            },
+            {
+              "value": 47,
+              "label": "47 shore"
+            },
+            {
+              "value": 50,
+              "label": "50 shore"
             }
           ],
           "help": {
-            "up": "Softer front tyres: more steering.",
-            "down": "Harder front tyres: less steering."
+            "up": "Harder front foam: less steering, but it reacts sooner.",
+            "down": "Softer front foam: more steering, with a softer feel.",
+            "note": "Soft, tall front tyres can fold under on high grip and roll the car over."
           }
         },
         {
           "key": "lmpRearTyre",
-          "label": "Rear foams",
+          "label": "Rear tyre hardness",
           "axle": false,
           "lmp12": true,
           "options": [
             {
-              "value": "soft",
-              "label": "Soft"
+              "value": 28,
+              "label": "28 shore"
             },
             {
-              "value": "medium",
-              "label": "Medium"
+              "value": 30,
+              "label": "30 shore"
             },
             {
-              "value": "hard",
-              "label": "Hard"
+              "value": 32,
+              "label": "32 shore"
+            },
+            {
+              "value": 35,
+              "label": "35 shore"
+            },
+            {
+              "value": 37,
+              "label": "37 shore"
+            },
+            {
+              "value": 38,
+              "label": "38 shore"
+            },
+            {
+              "value": 40,
+              "label": "40 shore"
+            },
+            {
+              "value": 42,
+              "label": "42 shore"
+            },
+            {
+              "value": 45,
+              "label": "45 shore"
+            },
+            {
+              "value": 47,
+              "label": "47 shore"
+            },
+            {
+              "value": 50,
+              "label": "50 shore"
             }
           ],
           "help": {
-            "up": "Softer rear tyres: more hold, and harder to lock up.",
-            "down": "Harder rear tyres: the back slides and locks up sooner."
+            "up": "Harder rear foam: the back slides and locks up sooner.",
+            "down": "Softer rear foam: more hold, and harder to lock up."
+          }
+        },
+        {
+          "key": "lmpFrontGlue",
+          "label": "Front sidewall glue",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": "none",
+              "label": "None"
+            },
+            {
+              "value": "half",
+              "label": "Half way"
+            },
+            {
+              "value": "full",
+              "label": "Full"
+            }
+          ],
+          "help": {
+            "up": "More of the front sidewalls glued: they react sooner and resist traction roll, for a little less steering.",
+            "down": "Less glue: more front grip, but soft or tall tyres can fold under and roll the car."
           }
         },
         {
@@ -2461,7 +2630,12 @@
           "help": {
             "up": "Bigger front tyres: more front grip and a softer, lazier feel.",
             "down": "Worn or trued down: sharper as you turn in, with a little less front grip.",
-            "note": "Ride height is set separately, as if you'd reset it after changing tyres. Hold the button to go faster."
+            "note": "Under 40 mm there's too little foam left to fold under, so it won't traction roll. Ride height is set separately, as if you'd reset it after changing tyres. Hold the button to go faster."
+          },
+          "own": {
+            "mini": {
+              "max": 48
+            }
           }
         },
         {
@@ -2477,6 +2651,11 @@
             "up": "Bigger rear tyres: more rollout, so more top speed and softer acceleration, and a little more rear grip.",
             "down": "Worn or trued down: less rollout, so it pulls harder and tops out sooner, with a little less rear grip.",
             "note": "Only the rear tyres change the rollout. Gear up as they wear to keep it the same. Hold the button to go faster."
+          },
+          "own": {
+            "mini": {
+              "max": 48
+            }
           }
         }
       ]
@@ -2698,7 +2877,13 @@
           "help": {
             "up": "Bigger pinion: more rollout, so more top speed and softer acceleration.",
             "down": "Smaller pinion: harder acceleration, lower top speed.",
-            "note": "Rollout is how far the car goes for each turn of the motor. LMP12: 39 on a 76 spur with 43 mm tyres is 69.3 mm. GT12: 46 on 72 is 86.3. LMGT3: 40 on 77 is 70.2."
+            "note": "Rollout is how far the car goes for each turn of the motor. LMP12: 39 on a 76 spur with 43 mm tyres is 69.3 mm. GT12: 38 on 76 is 67.5. GT12 Evo: 46 on 72 is 86.3. LMGT3: 40 on 77 is 70.2. Mini: 22 on 46 is 69.1; its rules allow up to 24 on 40."
+          },
+          "own": {
+            "mini": {
+              "min": 14,
+              "max": 24
+            }
           }
         },
         {
@@ -2713,6 +2898,12 @@
           "help": {
             "up": "Bigger spur: harder acceleration, lower top speed. A finer change than the pinion.",
             "down": "Smaller spur: more rollout and top speed."
+          },
+          "own": {
+            "mini": {
+              "min": 40,
+              "max": 50
+            }
           }
         },
         {
@@ -3071,6 +3262,15 @@
   ],
   "lmp12Help": [
     {
+      "problem": "It traction rolls",
+      "fixes": [
+        "Glue the front sidewalls",
+        "Smaller front tyres",
+        "Harder front foams",
+        "Lower ride height"
+      ]
+    },
+    {
       "problem": "The back locks up or spins under braking",
       "fixes": [
         "Brake earlier and more gently, and ease off as you turn in",
@@ -3294,15 +3494,16 @@
       "lmpRearWidth": 172,
       "lmpAxleDiff": 1000000,
       "lmpBalance": 45,
-      "lmpFrontTyre": "medium",
-      "lmpRearTyre": "medium",
+      "lmpFrontTyre": 35,
+      "lmpRearTyre": 35,
       "lmpFrontSize": 43,
       "lmpRearSize": 43,
       "lmpPinion": 39,
       "lmpSpur": 76,
       "lmpTiming": 40,
       "lmpRearBrake": 50,
-      "lmpRearDrag": 5
+      "lmpRearDrag": 5,
+      "lmpFrontGlue": "none"
     }
   }
 }

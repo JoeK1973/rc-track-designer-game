@@ -300,7 +300,9 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"tc5_livery": "apex", # and the 1:5 car's
 	"lmp12_livery": "blaze", # and the LMP12's
 	"gt12_livery": "blaze", # and the GT12's
+	"gt12evo_livery": "venom", # and the GT12 Evo's
 	"lmgt3_livery": "scarlet", # and the LMGT3's
+	"mini_livery": "sunburst", # and the Mini's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -614,7 +616,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "lmgt3"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1462,7 +1464,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "lmp12": "lmp12_livery", "gt12": "gt12_livery", "lmgt3": "lmgt3_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "lmp12": "lmp12_livery", "gt12": "gt12_livery", "gt12evo": "gt12evo_livery", "lmgt3": "lmgt3_livery", "mini": "mini_livery"}
 
 
 func _my_livery() -> String:
@@ -1586,7 +1588,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "lmp12_livery", "gt12_livery", "lmgt3_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "lmp12_livery", "gt12_livery", "gt12evo_livery", "lmgt3_livery", "mini_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
