@@ -332,7 +332,7 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 	_hall.add_theme_font_size_override("font_size", 15)
 	_hall.focus_mode = Control.FOCUS_NONE
 	_hall.allow_reselect = true
-	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean one comes at its real size: change the track's size and pick it again to make it fit"
+	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean and Holbeach ones come at their real size: change the track's size and pick it again to make it fit"
 	for kind: String in HallKind.KINDS:
 		_hall.add_item(HallKind.LABELS[kind])
 	_hall.item_selected.connect(func(i: int) -> void:
@@ -521,7 +521,7 @@ func _refresh_margins() -> void:
 	_table_add.disabled = read_only or model.pit_tables.size() >= PitTables.MOST
 	_table_turn.disabled = read_only or not one
 	_table_remove.disabled = read_only or not one
-	var stand := TrackGeometry.rostrum_placement(model.rostrum, model.safe_length(), model.safe_width(), model.real_margins(), model.pit_tables)
+	var stand := TrackGeometry.rostrum_placement(model.rostrum, model.safe_length(), model.safe_width(), model.real_margins(), model.pit_tables, model.hall)
 	var kept := PitTables.placed(model.pit_tables, model.real_margins(), model.rostrum, model.safe_length(), model.safe_width())
 	var lost := model.pit_tables.size() - kept.filter(func(t) -> bool: return not PitTables.under_rostrum(t, stand, TrackGeometry.STEPS_RUN)).size()
 	_table_note.add_theme_color_override("font_color", UiStyle.ACCENT if lost > 0 else DIM)

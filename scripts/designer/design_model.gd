@@ -1012,12 +1012,12 @@ func set_margin(side: String, gap: float, pit_tables: bool) -> void:
 	touch()
 
 
-## The wall the crash mats stand at: the end of the straight.
+## The wall the crash mats stand at: the end of the straight ("": no mats).
 func mats_side() -> String:
 	var dir := start_direction()
 	if start_line == null and direction_arrow is Dictionary:
 		dir = Vector2.from_angle(deg_to_rad(float(direction_arrow.get("rotation", 0.0))))
-	return CrashMats.side(rostrum, dir)
+	return CrashMats.side(rostrum, dir, hall)
 
 
 ## hall_margins, with room for the crash mats.
@@ -1025,15 +1025,15 @@ func real_margins():
 	return HallMargins.with_mats(hall_margins, mats_side())
 
 
-## Moves the track into another hall. The Forest of Dean one comes at its real
+## Moves the track into another hall. The clubs' real ones come at their real
 ## size, with the track and rostrum where that club has them; changing back gives
 ## the gaps there were before.
 func set_hall(kind: String) -> void:
-	if kind == HallKind.FOD:
-		if hall != kind: # (picked again: made to fit the track as it is now)
+	if kind != HallKind.CLUB:
+		if hall == HallKind.CLUB: # (picked again: made to fit the track as it is now)
 			_club_gaps = [hall_margins, rostrum_height]
-		hall_margins = HallKind.fod_margins(rostrum, safe_length(), safe_width())
-		rostrum_height = HallKind.FOD_ROSTRUM
+		hall_margins = HallKind.margins_for(kind, rostrum, safe_length(), safe_width())
+		rostrum_height = HallKind.ROSTRUM_HEIGHT[kind]
 	elif hall == kind:
 		return
 	elif not _club_gaps.is_empty():
@@ -1082,7 +1082,7 @@ func add_pit_table() -> int:
 func _add_on(side: String, gap: float, clear_of_rostrum: bool) -> bool:
 	if gap < PitTables.DEEP:
 		return false
-	var stand := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables)
+	var stand := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables, hall)
 	var now := PitTables.placed(pit_tables, real_margins(), rostrum, safe_length(), safe_width())
 	var level: bool = side in ["top", "bottom"]
 	var long := safe_length() if level else safe_width()
@@ -1097,7 +1097,7 @@ func _add_on(side: String, gap: float, clear_of_rostrum: bool) -> bool:
 		if now.any(func(o) -> bool: return absf(o.x - t.x) < h.x + PitTables.half(o).x + 0.049 and absf(o.y - t.y) < h.y + PitTables.half(o).y + 0.05):
 			continue
 		pit_tables.append(t)
-		var moved := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables)
+		var moved := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables, hall)
 		if pit_tables.any(func(o) -> bool: return PitTables.under_rostrum(o, moved, TrackGeometry.STEPS_RUN)):
 			pit_tables.pop_back()
 			continue
@@ -1121,7 +1121,7 @@ func remove_pit_table(i: int) -> void:
 
 ## Where a marshal or spectator point really goes.
 func fit_view_point(p: Dictionary) -> Dictionary:
-	var stand := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables)
+	var stand := TrackGeometry.rostrum_placement(rostrum, safe_length(), safe_width(), real_margins(), pit_tables, hall)
 	return ViewPoints.fit(p, hall_bounds(), stand, TrackGeometry.STEPS_RUN)
 
 

@@ -27,6 +27,13 @@ uniform float lamps = 1.8;
 // 1: blocks painted white all over, with faint joints and no grey band (the
 // Forest of Dean hall).
 uniform float painted = 0.0;
+uniform vec3 paint = vec3(0.83, 0.82, 0.795);
+// Holbeach's: a painted band from here to there up the wall, and smooth
+// boards above it with a strip over each join.
+uniform vec2 stripe = vec2(1000.0, 1000.0);
+uniform vec3 stripe_paint = vec3(0.05, 0.15, 0.09);
+uniform vec3 board_paint = vec3(0.78, 0.75, 0.70);
+uniform vec2 board = vec2(1.2, 1.75);
 
 varying flat float wall_id;
 varying flat float wall_row;
@@ -109,8 +116,17 @@ void fragment() {
 
 	vec3 mortar_colour = vec3(0.62, 0.55, 0.43) * (0.85 + 0.3 * grain);
 	vec3 albedo = mix(base, mortar_colour, mortar);
-	vec3 white = vec3(0.83, 0.82, 0.795) * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar);
+	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar);
 	albedo = mix(albedo, white, painted);
+	float striped = step(stripe.x, p.y);
+	float boarded = step(stripe.y, p.y);
+	if (striped > 0.0) {
+		vec2 fw = max(fwidth(p), vec2(1e-4));
+		vec2 b = vec2(p.x, p.y - stripe.y) / board;
+		float strip = max(joint(b.x, fw.x / board.x, 0.022 / board.x), joint(b.y, fw.y / board.y, 0.012 / board.y) * 0.6);
+		vec3 boards = board_paint * (0.97 + 0.05 * (big - 0.5) + 0.04 * (mid - 0.5)) * mix(vec3(1.0), vec3(0.93, 0.90, 0.84), strip);
+		albedo = mix(stripe_paint * (0.94 + 0.12 * (big - 0.5)), boards, boarded);
+	}
 
 	// Grime and scuffs along the bottom.
 	float scuff = texture(macro_noise, vec2(p.x / 0.9, p.y / 0.25) + vec2(0.13, 0.4)).r;
@@ -123,7 +139,7 @@ void fragment() {
 	ALBEDO = albedo * (bounced + lamps * lamp);
 
 	// Joints are raked back a little: tilt the normal at the block edges.
-	float near = 1.0 - smoothstep(0.05, 0.3, w.y);
+	float near = (1.0 - smoothstep(0.05, 0.3, w.y)) * (1.0 - striped);
 	vec2 tilt = vec2(0.0);
 	if (near > 0.0) {
 		vec2 c = fract(g) - 0.5;
@@ -134,7 +150,7 @@ void fragment() {
 	vec3 right_vs = (VIEW_MATRIX * vec4(right_dir, 0.0)).xyz;
 	vec3 up_vs = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	NORMAL = normalize(NORMAL + right_vs * tilt.x + up_vs * tilt.y);
-	ROUGHNESS = 0.92;
+	ROUGHNESS = mix(0.92, 0.5, striped * (1.0 - boarded));
 	SPECULAR = 0.3;
 }
 
