@@ -839,6 +839,7 @@
           "unit": "teeth",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 22,
           "max": 26,
           "step": 1,
@@ -853,6 +854,7 @@
           "label": "Clutch setting",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "low",
@@ -878,6 +880,7 @@
           "label": "Clutch shoes",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "mixed",
@@ -983,6 +986,7 @@
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": 1000,
@@ -1041,6 +1045,7 @@
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": 1000,
@@ -1098,6 +1103,7 @@
           "unit": "%",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 10,
           "max": 100,
           "step": 5,
@@ -1282,6 +1288,7 @@
           "unit": "mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 5,
           "max": 14,
           "step": 0.5,
@@ -1296,6 +1303,7 @@
           "unit": "mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 2,
           "max": 16,
           "step": 0.5,
@@ -1310,6 +1318,7 @@
           "unit": "N/mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 5,
           "max": 12,
           "step": 0.5,
@@ -1324,6 +1333,7 @@
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 200,
           "max": 1000,
           "step": 50,
@@ -1337,6 +1347,7 @@
           "label": "Shock position",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "upright",
@@ -1361,6 +1372,7 @@
           "label": "Anti-roll bar",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": 0,
@@ -1390,6 +1402,7 @@
           "unit": "°",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": -4,
           "max": 0,
           "step": 0.5,
@@ -1404,6 +1417,7 @@
           "unit": "°",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": -2,
           "max": 2,
           "step": 0.5,
@@ -1418,6 +1432,7 @@
           "unit": "°",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 2,
           "max": 10,
           "step": 1,
@@ -1432,6 +1447,7 @@
           "unit": "mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 0,
           "max": 3,
           "step": 0.5,
@@ -1601,6 +1617,7 @@
           "unit": "mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 5,
           "max": 14,
           "step": 0.5,
@@ -1615,6 +1632,7 @@
           "unit": "mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 2,
           "max": 16,
           "step": 0.5,
@@ -1629,6 +1647,7 @@
           "unit": "N/mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 5,
           "max": 12,
           "step": 0.5,
@@ -1643,6 +1662,7 @@
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 200,
           "max": 1000,
           "step": 50,
@@ -1656,6 +1676,7 @@
           "label": "Shock position",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "upright",
@@ -1680,6 +1701,7 @@
           "label": "Anti-roll bar",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": 0,
@@ -1709,6 +1731,7 @@
           "unit": "°",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": -4,
           "max": 0,
           "step": 0.5,
@@ -1723,6 +1746,7 @@
           "unit": "°",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 0,
           "max": 4,
           "step": 0.5,
@@ -1737,6 +1761,7 @@
           "unit": "mm",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 0,
           "max": 3,
           "step": 0.5,
@@ -1883,6 +1908,7 @@
           "label": "Wheelbase",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": 510,
@@ -1904,6 +1930,7 @@
           "unit": "g",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 0,
           "max": 300,
           "step": 50,
@@ -1918,6 +1945,7 @@
           "unit": "g",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "min": 0,
           "max": 300,
           "step": 50,
@@ -1931,6 +1959,7 @@
           "label": "Rear wing",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "low",
@@ -1955,6 +1984,7 @@
           "label": "Front tyres",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "soft",
@@ -1979,6 +2009,7 @@
           "label": "Rear tyres",
           "axle": false,
           "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "soft",
@@ -3321,6 +3352,39 @@
     },
     "hatch5": {
       "longBase": 510,
+      "ballastFront": 0,
+      "ballastRear": 0,
+      "rideFront": 8,
+      "rideRear": 8,
+      "droopFront": 7,
+      "droopRear": 8,
+      "springFront": 8,
+      "springRear": 7.5,
+      "oilFront": 500,
+      "oilRear": 450,
+      "shockFront": "middle",
+      "shockRear": "middle",
+      "barFront": 5.5,
+      "barRear": 4.5,
+      "camberFront": -2,
+      "camberRear": -2,
+      "toeFront": 0,
+      "toeRear": 2,
+      "casterFront": 6,
+      "rollFront": 1,
+      "rollRear": 1,
+      "firstGear": 24,
+      "clutchSpring": "medium",
+      "clutchShoes": "mixed",
+      "diffFront": 10000,
+      "diffRear": 5000,
+      "discBrake": 60,
+      "tyreFront": "medium",
+      "tyreRear": "medium",
+      "wingAngle": "middle"
+    },
+    "tour5": {
+      "longBase": 530,
       "ballastFront": 0,
       "ballastRear": 0,
       "rideFront": 8,

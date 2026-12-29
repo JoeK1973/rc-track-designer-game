@@ -69,7 +69,7 @@ func _run() -> void:
 	var thick = _ground(OutdoorTrack.THICK)
 	var plain = _ground(0)
 	if OS.get_cmdline_user_args().has("table"):
-		for cls in ["beginner", "club", "pro", "modified", "frontie", "mtc", "f1", "classic", "tc5", "hatch5"]:
+		for cls in ["beginner", "club", "pro", "modified", "frontie", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]:
 			for v in [4.0, 8.0, 12.0]:
 				var out := "%-9s %4.0f m/s " % [cls, v]
 				for steer in [0.0, -0.25, -0.5, -1.0]:
@@ -79,7 +79,7 @@ func _run() -> void:
 			print("%-9s plain grass, hands off: %s" % [cls, _along(plain, cls, 8.0, 0.02, 0.0)])
 		quit()
 		return
-	for cls in ["club", "pro", "modified", "frontie", "mtc", "f1", "classic", "tc5", "hatch5"]:
+	for cls in ["club", "pro", "modified", "frontie", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]:
 		var off := _along(thick, cls, 8.0, 0.02, 0.0)
 		var was := _along(plain, cls, 8.0, 0.02, 0.0)
 		check("%s: hands off, it's drawn in" % cls, off[1] > 0.25 and off[1] > was[1] + 0.2, off)

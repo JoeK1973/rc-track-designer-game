@@ -54,6 +54,8 @@ const SPEED_CLASSES := {
 	# The 1:5 four-wheel drive car: the same engine (5.33:1) in a heavier, blunter car, and the belt
 	# and second diff take a little of its pull. (Without the 8% of top speed the drivers added there.)
 	"hatch5": {"label": "1:5 4WD Hatch (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "hatch5", "outdoor": true},
+	# The 1:5 four-wheel drive touring car: the same engine and gears, longer, lower and a little slipperier.
+	"tour5": {"label": "1:5 4WD Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "tour5", "outdoor": true},
 }
 ## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
@@ -81,7 +83,7 @@ static func engine_revs(speed: float, throttle: float, max_speed: float, engage:
 	return turning if turning > engage * 0.7 else IDLE_REVS
 
 
-## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic", "tc5" or "hatch5".
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic", "tc5", "hatch5" or "tour5".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
 
@@ -117,7 +119,7 @@ static func class_on(speed_class: String, track) -> String:
 ## Where the tyres touch, for the marks and dust, in the car's own frame (nose
 ## along +x, right +z): rear right, rear left, front right, front left.
 static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
-	var own := car in ["mtc", "f1", "classic", "tc5", "hatch5"]
+	var own := car in ["mtc", "f1", "classic", "tc5", "hatch5", "tour5"]
 	var front := s.a if own else CAR_A + s.shift
 	var rear := -s.b if own else -CAR_B + s.shift
 	var half := s.tf / 2.0 if own else 0.082

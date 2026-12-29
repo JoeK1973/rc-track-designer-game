@@ -173,6 +173,39 @@ const DEFAULT_SETUP := {
 		"tyreFront": "medium",
 		"tyreRear": "medium",
 		"wingAngle": "middle",
+	},	# The 1:5 four-wheel drive touring car's: the same chassis, longer.
+	"tour5": {
+		"longBase": 530.0,
+		"ballastFront": 0.0,
+		"ballastRear": 0.0,
+		"rideFront": 8.0,
+		"rideRear": 8.0,
+		"droopFront": 7.0,
+		"droopRear": 8.0,
+		"springFront": 8.0,
+		"springRear": 7.5,
+		"oilFront": 500.0,
+		"oilRear": 450.0,
+		"shockFront": "middle",
+		"shockRear": "middle",
+		"barFront": 5.5,
+		"barRear": 4.5,
+		"camberFront": -2.0,
+		"camberRear": -2.0,
+		"toeFront": 0.0,
+		"toeRear": 2.0,
+		"casterFront": 6.0,
+		"rollFront": 1.0,
+		"rollRear": 1.0,
+		"firstGear": 24.0,
+		"clutchSpring": "medium",
+		"clutchShoes": "mixed",
+		"diffFront": 10000.0,
+		"diffRear": 5000.0,
+		"discBrake": 60.0,
+		"tyreFront": "medium",
+		"tyreRear": "medium",
+		"wingAngle": "middle",
 	},
 }
 
@@ -212,6 +245,7 @@ class Derived:
 	var classic: Derived ## ... and on the Formula Classic, which does too
 	var tc5: Derived ## ... and on the 1:5 touring car
 	var hatch5: Derived ## ... and on the 1:5 four-wheel drive one
+	var tour5: Derived ## ... and on the 1:5 four-wheel drive touring car
 	## The test drivers' numbers (standard unless Test mode changed them).
 	var feel: CarFeel.Feel = CarFeel.STANDARD
 	## How far the body sits ahead of where the 4WD car's does, from the centre of mass (m).
@@ -318,6 +352,7 @@ class Derived:
 			"classic": return classic
 			"tc5": return tc5
 			"hatch5": return hatch5
+			"tour5": return tour5
 		return self
 
 
@@ -346,7 +381,7 @@ static func normalise(value) -> Dictionary:
 	if not (value is Dictionary):
 		return base
 	for key in value:
-		if key in ["front", "rear", "pan", "classic", "tc5", "hatch5"]:
+		if key in ["front", "rear", "pan", "classic", "tc5", "hatch5", "tour5"]:
 			if value[key] is Dictionary:
 				for k in value[key]:
 					base[key][k] = value[key][k]
@@ -356,15 +391,17 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
 ## cars and the 1:5 one).
 const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate"]
-const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5"}
+const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5"}
 ## The 1:5 petrol cars (their classes' ids and their cars' are the same).
-const BIG := ["tc5", "hatch5"]
+const BIG := ["tc5", "hatch5", "tour5"]
+## ... and the four-wheel drive ones, with a belt between the ends.
+const BELTED := ["hatch5", "tour5"]
 
 
 ## The settings such a class shares with the rest (an engine has no speed controller).
@@ -469,8 +506,8 @@ static func parts(field: Dictionary) -> Array:
 static func ratio_of(setup: Dictionary, cls: String) -> float:
 	if cls == "tc5":
 		return tc5_ratio(setup.tc5)
-	if cls == "hatch5":
-		return hatch5_ratio(setup.hatch5)
+	if cls in BELTED:
+		return belt_ratio(setup[cls])
 	if cls == "classic":
 		return float(DEFAULT_SETUP.fdr) * float(DEFAULT_SETUP.classic.pinion) / float(setup.classic.pinion)
 	if cls in PAN:
@@ -483,8 +520,8 @@ static func tc5_ratio(s: Dictionary) -> float:
 	return 63.0 / float(s.firstGear) * 72.0 / float(s.secondGear)
 
 
-## The four-wheel drive one's (only the first pinion changes).
-static func hatch5_ratio(s: Dictionary) -> float:
+## The four-wheel drive ones' (only the first pinion changes).
+static func belt_ratio(s: Dictionary) -> float:
 	return 40.0 / float(s.firstGear) * 48.0 / 15.0
 
 
@@ -537,6 +574,7 @@ const CARS := {
 	"classic": {"length": NOMINAL_LENGTH, "nose": -7.0, "narrower": -4.0, "wheel": 0.0275, "tyre": 0.035, "long": 1.06, "wide": 1.0, "ahead": 0.012, "grip": 1.023, "bite": 0.9, "yaw": 1.05, "punch": 2.4, "brake": 5.0, "pedal": 0.48, "indoors": 0.93},
 	"tc5": {"length": 0.52, "nose": -3.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.15, "wide": 2.1, "ahead": 0.0, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
 	"hatch5": {"length": 0.51, "nose": -2.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 1.92, "wide": 2.1, "ahead": 0.0187, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
+	"tour5": {"length": 0.53, "nose": -2.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.17, "wide": 2.1, "ahead": 0.017, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
@@ -554,18 +592,19 @@ const CLASSIC_GRIP := {"front": 0.05, "front_on": -0.1, "front_off": -0.07, "rea
 # power and locked its front wheels.
 const TC5_GRIP := {"front_by": 1.21, "rear_by": 1.25, "front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.05, "rear_on": 0.04, "rear_off": 0.06}
 const TC5_BRAKES := 22.0 # m/s², both ends together, at 100%
-## The 1:5 four-wheel drive car, on the same tyres. All four pull, so the front pushes wide a
+## The 1:5 four-wheel drive cars, on the same tyres. All four pull, so the front pushes wide a
 ## little more on the power and the back steps out less.
-const HATCH5_GRIP := {"front_by": 1.21, "rear_by": 1.25, "front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.04, "rear_on": 0.03, "rear_off": 0.08}
-## How the two are built. high and reach: see Derived; low: how high its weight is with no
+const BELT_GRIP := {"front_by": 1.21, "rear_by": 1.25, "front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.04, "rear_on": 0.03, "rear_off": 0.08}
+## How the three are built. high and reach: see Derived; low: how high its weight is with no
 ## ride height (m); track: front and rear (m); down: what the air presses on each end.
 const BIG_BUILT := {
 	"tc5": {"high": 2.2, "reach": 0.55, "low": 0.037, "track": [0.33, 0.322], "down": [0.011, 0.022]},
 	"hatch5": {"high": 2.45, "reach": 0.52, "low": 0.039, "track": [0.33, 0.33], "down": [0.007, 0.017]},
+	"tour5": {"high": 2.3, "reach": 0.56, "low": 0.037, "track": [0.33, 0.33], "down": [0.01, 0.02]},
 }
 
 
-## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}, "hatch5": {...}} (see CarFeel).
+## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}, "hatch5": {...}, "tour5": {...}} (see CarFeel).
 static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	var out := _derive(setup, "tc")
 	out.pro = _derive(setup, "tc")
@@ -576,6 +615,7 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	out.classic = _derive_classic(setup)
 	out.tc5 = _derive_big(setup, "tc5")
 	out.hatch5 = _derive_big(setup, "hatch5")
+	out.tour5 = _derive_big(setup, "tour5")
 	for car: String in CarFeel.CARS:
 		CarFeel.apply(out.of(car), tuned.get(car, {}), car)
 	return out
@@ -1032,14 +1072,14 @@ static func _derive_classic(setup: Dictionary) -> Derived:
 ## The 1:5 touring car: wishbones all round like the 1:10 one, but about 10.5 kg, with
 ## a petrol engine and centrifugal clutch, two pairs of gears and a limited slip diff
 ## driving the back wheels, and a hydraulic disc brake on every wheel.
-## And the 1:5 four-wheel drive one ("hatch5"): the same but for a gear diff at each
+## And the 1:5 four-wheel drive ones ("hatch5", "tour5"): the same but for a gear diff at each
 ## end, a belt between them, and brakes that work through it.
 static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	var out := Derived.new()
-	var belt := car == "hatch5"
+	var belt := car in BELTED
 	var size: Dictionary = CARS[car]
 	var built: Dictionary = BIG_BUILT[car]
-	var tyres: Dictionary = HATCH5_GRIP if belt else TC5_GRIP
+	var tyres: Dictionary = BELT_GRIP if belt else TC5_GRIP
 	var d: Dictionary = DEFAULT_SETUP[car]
 	var s: Dictionary = d.duplicate()
 	s.merge(setup.get(car, {}), true)
@@ -1133,7 +1173,7 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	out.toeDrag = 0.15 * maxf(0.0, float(s.toeRear))
 
 	# --- Engine, clutch, diff and brakes ------------------------------------
-	var speed_factor := hatch5_ratio(d) / hatch5_ratio(s) if belt else tc5_ratio(d) / tc5_ratio(s)
+	var speed_factor := belt_ratio(d) / belt_ratio(s) if belt else tc5_ratio(d) / tc5_ratio(s)
 	out.maxSpeedFactor = speed_factor
 	out.driveFactor = 1.0 / speed_factor
 	out.engage = {"low": 10000.0, "high": 13500.0}.get(s.clutchSpring, 12000.0)

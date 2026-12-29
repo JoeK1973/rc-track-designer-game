@@ -20,13 +20,13 @@ signal closed
 
 const TEMPLATE_ID := "template"
 
-var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze", "tc5": "apex", "hatch5": "tiger"} # each car's livery in the game
+var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze", "tc5": "apex", "hatch5": "tiger", "tour5": "ms_orbit"} # each car's livery in the game
 var current: String: # the shown car's
 	get: return currents[car]
 	set(id): currents[car] = id
 var _shown := "" # the livery on the turntable
 var car := "tc" # the one showing (CarVisual.car)
-var _body := "tc" # and its body: the MTC has two shells (Liveries.SHELLS)
+var _body := "tc" # and its body: some cars have more than one (Liveries.SHELLS)
 var _shells: HBoxContainer
 var _car: CarVisual
 var _cam: Camera3D
@@ -164,32 +164,26 @@ func _build_panel() -> void:
 	panel.add_child(col)
 	UiStyle.header(col, "Liveries", "brush", func() -> void: closed.emit())
 
-	var cars := GridContainer.new() # (in rows, or they'd push the panel over the car)
-	cars.columns = 3
-	cars.add_theme_constant_override("h_separation", 10)
-	cars.add_theme_constant_override("v_separation", 8)
-	col.add_child(cars)
-	var group := ButtonGroup.new()
+	var cars := OptionButton.new()
 	for f: String in currents: # (the Pro 17.5T is the touring car)
-		var b := Button.new()
-		b.text = CarFeel.CAR_NAMES[f]
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = f == car
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void:
-			if car == f:
-				return
-			car = f
-			_car.set_car(f)
-			_shown = ""
-			_set_body_off(_car._body_off)
-			_body = Liveries.body_for(current, car)
-			_show_shells()
-			_refresh_list()
-			_folder_label.text = Liveries.folder_for(_body)
-			_select(current))
-		cars.add_child(b)
+		cars.add_item(CarFeel.CAR_NAMES[f])
+		cars.set_item_metadata(cars.item_count - 1, f)
+		if f == car:
+			cars.select(cars.item_count - 1)
+	cars.item_selected.connect(func(i: int) -> void:
+		var f: String = cars.get_item_metadata(i)
+		if car == f:
+			return
+		car = f
+		_car.set_car(f)
+		_shown = ""
+		_set_body_off(_car._body_off)
+		_body = Liveries.body_for(current, car)
+		_show_shells()
+		_refresh_list()
+		_folder_label.text = Liveries.folder_for(_body)
+		_select(current))
+	col.add_child(cars)
 	_shells = HBoxContainer.new()
 	_shells.add_theme_constant_override("separation", 10)
 	col.add_child(_shells)
@@ -277,19 +271,31 @@ func _build_panel() -> void:
 func _set_body_off(off: bool) -> void:
 	_car.set_body_off(off)
 	for light in _lights: # (they'd glare off a 1:5 car's big alloy plate)
-		light.light_specular = 0.12 if off and car in ["tc5", "hatch5"] else 1.0
+		light.light_specular = 0.12 if off and car in ["tc5", "hatch5", "tour5"] else 1.0
 	_body_button.text = "Put the body back on" if off else "Take the body off"
 	_idle = 0.0
 
 
-## The two buttons for a car with more than one shell.
+## For a car with more than one body: two buttons, or a drop-down of more.
 func _show_shells() -> void:
 	for n in _shells.get_children():
 		_shells.remove_child(n)
 		n.queue_free()
-	var group := ButtonGroup.new()
 	var shells: Dictionary = Liveries.SHELLS.get(car, {})
 	_shells.visible = not shells.is_empty()
+	if shells.size() > 2:
+		var title := Label.new()
+		title.text = "Body"
+		_shells.add_child(title)
+		var pick := OptionButton.new()
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for id: String in shells:
+			pick.add_item(shells[id])
+		pick.select(shells.keys().find(_body))
+		pick.item_selected.connect(func(i: int) -> void: _pick_body(shells.keys()[i]))
+		_shells.add_child(pick)
+		return
+	var group := ButtonGroup.new()
 	for id: String in shells:
 		var b := Button.new()
 		b.text = shells[id]
@@ -297,15 +303,18 @@ func _show_shells() -> void:
 		b.button_group = group
 		b.button_pressed = id == _body
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void:
-			if _body == id:
-				return
-			_body = id
-			_shown = ""
-			_refresh_list()
-			_folder_label.text = Liveries.folder_for(_body)
-			_select(current))
+		b.pressed.connect(_pick_body.bind(id))
 		_shells.add_child(b)
+
+
+func _pick_body(id: String) -> void:
+	if _body == id:
+		return
+	_body = id
+	_shown = ""
+	_refresh_list()
+	_folder_label.text = Liveries.folder_for(_body)
+	_select(current)
 
 
 func _refresh_list() -> void:
@@ -353,7 +362,7 @@ func _folder_state(custom: Array) -> String:
 func _select(id: String) -> void:
 	var i := _ids.find(id)
 	if i < 0:
-		i = _ids.find("b_splash" if _body == "mtc_b" else "blaze")
+		i = _ids.find("b_splash" if _body == "mtc_b" else Liveries.plain(_body))
 	_list.select(i)
 	_list.ensure_current_is_visible()
 	_show(_ids[i])

@@ -33,7 +33,7 @@ const TYPES := [
 	["Frontie", "", ["frontie"]],
 	["MTC", "", ["mtc"]],
 	["Formula", "Rear-wheel drive", ["f1", "classic"]],
-	["1:5 petrol", "Outdoor tracks", ["tc5", "hatch5"]],
+	["1:5 petrol", "Outdoor tracks", ["tc5", "hatch5", "tour5"]],
 ]
 
 var client # FirebaseClient

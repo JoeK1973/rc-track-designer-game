@@ -42,7 +42,14 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	# The 1:5 car's (Liveries.TC5_OWN).
 	"apex": Color("#d3131b"), "regatta": Color("#0d2f7c"), "hornet": Color("#ffc800"), "graphite": Color("#2a2d32"), "heritage": Color("#0f4a30"),
 	# The 1:5 four-wheel drive car's (Liveries.HATCH5_OWN).
-	"rally": Color("#d3121b"), "wasp": Color("#ffc60a"), "tiger": Color("#0f5fd6"), "candy": Color("#ff1f8f"), "ivy": Color("#0b4023")}
+	"rally": Color("#d3121b"), "wasp": Color("#ffc60a"), "tiger": Color("#0f5fd6"), "candy": Color("#ff1f8f"), "ivy": Color("#0b4023"),
+	# The 1:5 four-wheel drive touring car's (Liveries.TOUR5_OWN).
+	"st_pearl": Color("#f4f5f3"), "st_lagoon": Color("#0c8f94"), "st_ember": Color("#ff5a14"), "st_midnight": Color("#241a52"),
+	"gt_endurance": Color("#f5f6f7"), "gt_coast": Color("#7cc3e8"), "gt_stealth": Color("#3a3e44"), "gt_verde": Color("#0f7a3d"),
+	"mc_tricolour": Color("#f6f7f8"), "mc_bolt": Color("#ffcf0f"), "mc_crimson": Color("#c70f22"), "mc_arctic": Color("#dfeaf2"),
+	"ms_orbit": Color("#ff6410"), "ms_sterling": Color("#f7f8f9"), "ms_grove": Color("#0d4a2c"), "ms_volt": Color("#17181c"),
+	"fb_shard": Color("#b9bec4"), "fb_titan": Color("#16171a"), "fb_reef": Color("#10b7b0"), "fb_solar": Color("#ffd018"),
+	"ei_ribbon": Color("#f7f7f5"), "ei_nightrun": Color("#121316"), "ei_works": Color("#d8141c"), "ei_seaside": Color("#1aa6a0")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -56,16 +63,20 @@ var hi_detail := false
 ## "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/);
 ## "f1", the open-wheeler (f1_car.glb, made by tools/f1/); "classic", the older
 ## kind (classic_car.glb, made by tools/classic/); "tc5", the big 1:5 touring car
-## (tc5_car.glb, made by tools/tc5/); or "hatch5", the 1:5 four-wheel drive hatchback
-## (hatch5_car.glb, made by tools/hatch5/).
+## (tc5_car.glb, made by tools/tc5/); "hatch5", the 1:5 four-wheel drive hatchback
+## (hatch5_car.glb, made by tools/hatch5/); or "tour5", the 1:5 four-wheel drive touring
+## car, which has six bodies (tour5_<body>_car.glb, made by tools/tour5/).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
-## painted for that ("mtc_b", Liveries.body_for).
+## painted for that ("mtc_b"), or the 1:5 four-wheel drive touring car's that goes with
+## its livery (Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car"}
-const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis"}
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5"}
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car",
+	"tour5_saloon": "tour5_saloon_car", "tour5_coupe": "tour5_coupe_car", "tour5_street": "tour5_street_car", "tour5_gt": "tour5_gt_car", "tour5_fastback": "tour5_fastback_car", "tour5_eighties": "tour5_eighties_car"}
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis"}
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5",
+	"tour5_saloon": "tour5", "tour5_coupe": "tour5", "tour5_street": "tour5", "tour5_gt": "tour5", "tour5_fastback": "tour5", "tour5_eighties": "tour5"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -395,7 +406,7 @@ func _fit_chassis(model: Node3D) -> void:
 		_own_layer(part)
 		_chassis.append(part)
 	chassis_model.free()
-	if car in ["mtc", "f1", "classic", "tc5", "hatch5"]: # (their shells have an inside of their own)
+	if car in ["mtc", "f1", "classic", "tc5", "hatch5", "tour5"]: # (their shells have an inside of their own)
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 	else:
 		_line()
@@ -629,13 +640,13 @@ func asked_livery() -> String:
 
 ## Positive Ackermann: the inside wheel turns more than the outside one (25°
 ## and 18° at full lock). front_pivots[0] is the right wheel, [1] the left.
-## One of the stock liveries, or the player's own; blaze if it isn't for this car.
+## One of the stock liveries, or the player's own; the plain one if it isn't for this car.
 func set_livery(id: String) -> void:
 	_asked = id
-	livery = id if (LIVERY_BASES.has(id) and Liveries.fits(id, car)) or Liveries.is_custom(id) else "blaze"
+	livery = id if (LIVERY_BASES.has(id) and Liveries.fits(id, car)) or Liveries.is_custom(id) else Liveries.plain(car)
 	if _body_material == null:
 		return
-	if Liveries.body_for(livery, car) != _shell: # painted for the MTC's other shell
+	if Liveries.body_for(livery, car) != _shell: # painted for another of its bodies
 		_rebuild()
 		return
 	if Liveries.is_custom(livery):

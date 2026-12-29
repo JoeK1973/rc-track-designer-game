@@ -60,7 +60,7 @@ func _track(t, label: String) -> void:
 	for cls in classes:
 		var id := CarPhysics.car_of(cls)
 		var ln = line
-		if id in ["tc5", "hatch5"]:
+		if id in ["tc5", "hatch5", "tour5"]:
 			ln = Ai.RacingLine.new()
 			if not ln.load_ready(OutdoorDriver.line_file(t, true), field, b):
 				ln = line.widened(field, 0.36, t.terrain)

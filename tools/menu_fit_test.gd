@@ -296,6 +296,12 @@ func _editors() -> void:
 	main._open_livery_viewer()
 	await _frames(20)
 	await _look("livery viewer", main.livery_viewer)
+	# The car with the most bodies to pick from.
+	main.livery_viewer.car = "tour5"
+	main.livery_viewer._car.set_car("tour5")
+	main.livery_viewer._show_shells()
+	main.livery_viewer._pick_body("tour5_eighties")
+	await _look("livery viewer, 1:5 4WD Touring", main.livery_viewer)
 	main.livery_viewer.closed.emit()
 	await _frames()
 	# The ones still there (hidden) go on fitting the window once another's closed.

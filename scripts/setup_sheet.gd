@@ -338,7 +338,7 @@ func _has(f: Dictionary, which := cls) -> bool:
 		return false
 	if which in CarSetup.PAN:
 		return f.get(CarSetup.PAN[which], false) or f.key in CarSetup.shared(which)
-	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false):
+	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false):
 		return false
 	return f.get("onlyClass", which) == which and f.get("onlyMotor", setups[which].motor) == setups[which].motor
 
@@ -424,7 +424,7 @@ func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
 		_help_button.text = "Back to setting help"
-		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help"}.get(cls, "handlingHelp")]:
+		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help"}.get(cls, "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:

@@ -299,6 +299,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"classic_livery": "ember", # and the Formula Classic's
 	"tc5_livery": "apex", # and the 1:5 car's
 	"hatch5_livery": "tiger", # and the 1:5 four-wheel drive one's
+	"tour5_livery": "ms_orbit", # and the 1:5 four-wheel drive touring car's, which says which body too
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -612,7 +613,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1460,7 +1461,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery"}
 
 
 func _my_livery() -> String:
@@ -1584,7 +1585,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -4294,6 +4295,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	if outdoor != null:
 		can = OutdoorDriver.car_for(derived, speed_class)
 		ground = OutdoorDriver.Ground.new(_line_for_class().points, outdoor.terrain)
+	var paints := Liveries.rivals(CarPhysics.car_of(speed_class), _my_livery())
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
 		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.feel_of(speed_class)).maxSpeedFactor * 0.92
@@ -4304,7 +4306,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		else:
 			d = Ai.AiDriver.new(_line_for_class(), skill, ai_cast[i].ability, top, size)
 		d.name = AI_NAMES[i]
-		d.livery = AI_LIVERIES[i]
+		d.livery = AI_LIVERIES[i] if paints.is_empty() else paints[i % paints.size()]
 		d.start_index = start_index
 		d.race(ai_cast[i], lanes)
 		d.craft = Racecraft.new(d, lanes, d.who, i + 1)
