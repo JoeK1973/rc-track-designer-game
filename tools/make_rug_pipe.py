@@ -51,5 +51,6 @@ tape = np.clip((edge - np.abs(u[None] - 0.375)) * W * 0.8, 0, 1)[..., None]
 orange = np.array([0.80, 0.17, 0.03]) * (0.93 + 0.1 * noise(40, 16))[..., None] * (1 - 0.45 * np.clip((streaks - 0.63) * 6, 0, 1))[..., None]
 out = out * (1 - tape) + orange * tape
 image = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
-for folder in [HERE, *[a.rstrip("/") + "/" for a in sys.argv[1:]]]:
-    image.save(folder + "pipe_rug.jpg", quality=88)
+image.save(HERE + "pipe_rug.jpg", quality=88)
+for folder in sys.argv[1:]: # (the website counts along it the other way)
+    image.transpose(Image.FLIP_TOP_BOTTOM).save(folder.rstrip("/") + "/pipe_rug.jpg", quality=88)

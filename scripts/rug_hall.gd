@@ -490,7 +490,7 @@ func _sail(side: Transform3D, u0: float, u1: float, low: float, high: float) -> 
 			var hang := 4.0 * s * (1.0 - s)
 			var slack := sin(t * 9.0 + hang * 5.0) * 0.5 + 0.5
 			b.verts.append(side * Vector3(lerpf(u0, u1, s), lerpf(high - 0.55 * hang, low, t), 0.14 + 0.09 * hang * slack))
-			b.normals.append((side.basis * Vector3(0.35 * cos(s * PI), 0.5 * cos(t * 9.0 + hang * 5.0) * hang, 1.0)).normalized())
+			b.normals.append((side.basis * Vector3(0.35 * cos(s * PI), 0.15 * cos(t * 9.0 + hang * 5.0) * hang, 1.0)).normalized())
 			b.colours.append(CANVAS.darkened(0.05 + 0.10 * hang * (1.0 - slack)))
 			b.uvs.append(Vector2(s, t))
 			b.uv2s.append(Vector2.ZERO)
