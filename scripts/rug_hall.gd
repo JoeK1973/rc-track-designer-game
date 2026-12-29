@@ -49,7 +49,7 @@ const CELLS := {
 ## off the black carpet above (measured from the photos).
 const LAMP_CUT := Vector2(0.27, 0.35)
 ## What's above the lamps gets this much of the light, from here to there up.
-const DIM := 0.2
+const DIM := 0.3
 const DIM_FROM := 6.3
 const DIM_TO := 7.7
 
@@ -115,8 +115,8 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("stripe", Vector2(1000.0, 1000.0))
 	wall.set_shader_parameter("buff", 1.0)
 	wall.set_shader_parameter("gable", GABLE)
-	wall.set_shader_parameter("bounced", 0.07)
-	wall.set_shader_parameter("lamps", 1.65)
+	wall.set_shader_parameter("bounced", 0.17)
+	wall.set_shader_parameter("lamps", 1.58)
 	_materials.roof.set_shader_parameter("bounce", Vector3(0.18, 0.175, 0.165))
 	_materials["sign"] = sheet_material()
 
