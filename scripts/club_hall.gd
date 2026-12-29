@@ -71,6 +71,8 @@ var wall_d: Transform3D
 ## Set before building: the hoop behind the rostrum is folded up, clear of the
 ## drivers' heads.
 var hoop_folded := false
+## Set before building: the gap between the track and each wall (a, b, c, d; m).
+var gaps := {"a": 9.0, "b": 9.0, "c": 9.0, "d": 9.0}
 ## Stretches of each wall, along it, where nothing can stand: its doors.
 var keep_clear := {}
 ## Where wall_d's whiteboard is (nothing: no whiteboard).
@@ -96,7 +98,7 @@ static func ridge_height(hall_width: float) -> float:
 
 
 ## The same for whichever hall this is (FodHall has its own).
-func ridge_for(hall_width: float) -> float:
+func ridge_for(hall_width: float, _hall_length: float) -> float:
 	return ridge_height(hall_width)
 
 
@@ -116,7 +118,7 @@ func build(parent: Node3D, bounds: Dictionary, facing: float, noise: Texture2D, 
 	var centre := Vector3((bounds.minX + bounds.maxX) / 2.0, 0, (bounds.minZ + bounds.maxZ) / 2.0)
 	length = absf(f.dot(size))
 	width = absf(r.dot(size))
-	ridge = ridge_for(width)
+	ridge = ridge_for(width, length)
 	var ahead := f * (length / 2.0)
 	var right := r * (width / 2.0)
 	wall_a = Transform3D(Basis(r, Vector3.UP, -f), centre + ahead - right)

@@ -150,7 +150,26 @@ func _run() -> void:
 		var room := n.hall_bounds()
 		var ends := Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
 		check("the Forest of Dean hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(25.9, 29.5) if side in ["top", "bottom"] else Vector2(29.5, 25.9)) < 0.02, ends)
+		check("no crash mats at the Forest of Dean", m.mats_side() == "" and TrackGeometry.build_track([], m.track_length, m.track_width, null, m.hall_margins, side, null, null, [], m.hall).mats.is_empty())
+		# Straight on to the Holbeach one, with that club's own track in it.
+		var had := [m.track_length, m.track_width]
+		m.track_length = 24.5 if side in ["top", "bottom"] else 12.0
+		m.track_width = 12.0 if side in ["top", "bottom"] else 24.5
+		m.set_hall(HallKind.HOLBEACH)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("Holbeach round trip", n.hall == "holbeach" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "holbeach", n.hall)
+		room = n.hall_bounds()
+		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the Holbeach hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(26.07, 14.6) if side in ["top", "bottom"] else Vector2(14.6, 26.07)) < 0.02, ends)
+		check("no crash mats at Holbeach", m.mats_side() == "")
+		# Its rostrum is between the second and third heaters from the drivers' right.
+		var spot := TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
+		var off: float = {"bottom": room.maxX - spot.x, "top": spot.x - room.minX, "left": room.maxZ - spot.y, "right": spot.y - room.minZ}[side]
+		check("between the heaters with the rostrum at the %s" % side, off - spot.span / 2.0 > 0.3313 * 26.07 + 0.83 and off + spot.span / 2.0 < 0.5842 * 26.07 - 0.83, [off, spot.span])
+		m.track_length = had[0]
+		m.track_width = had[1]
 		m.set_hall(HallKind.CLUB)
+		check("the mats are still at Frome", m.mats_side() != "")
 		check("and back to the gaps it had", m.hall_margins == null and m.rostrum_height == was_height and not m.to_dict().has("hall"))
 	var small := HallKind.fod_margins("bottom", 60.0, 40.0)
 	check("a track too big for it still has a hall", small.bottom.gap >= HallMargins.ROSTRUM_ROOM and small.left.gap == 0.0 and small.top.gap == 0.0, small)

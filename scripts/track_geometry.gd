@@ -14,6 +14,7 @@ const StartSpots = preload("res://scripts/start_spots.gd")
 
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
 
@@ -217,11 +218,12 @@ static func _add_ring(segments: PackedFloat64Array, x0: float, y0: float, x1: fl
 	segments.append_array(PackedFloat64Array([x0, y0, x1, y0, r, x1, y0, x1, y1, r, x1, y1, x0, y1, r, x0, y1, x0, y0, r]))
 
 
-## margins: the track's hallMargins (see hall_margins.gd), or null.
-static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom", start_line = null, grid = null, pit_tables: Array = []) -> Built:
+## margins: the track's hallMargins (see hall_margins.gd), or null. hall: which
+## one it's in (HallKind): only the club's has crash mats.
+static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom", start_line = null, grid = null, pit_tables: Array = [], hall := "") -> Built:
 	var built := Built.new()
 	var start := race_start(start_line, direction_arrow, track_length, track_width)
-	built.mats_side = CrashMats.side(rostrum, start[1])
+	built.mats_side = CrashMats.side(rostrum, start[1], hall)
 	margins = HallMargins.with_mats(margins, built.mats_side)
 	var segments := PackedFloat64Array()
 	var circles := PackedFloat64Array()
@@ -365,7 +367,7 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 
 	# The crash mats, as solid as the walls.
 	built.mats = CrashMats.spot(built.mats_side, start[0], margins, rostrum, track_length, track_width,
-		rostrum_placement(rostrum, track_length, track_width, margins, pit_tables), pit_tables, STEPS_RUN)
+		rostrum_placement(rostrum, track_length, track_width, margins, pit_tables, hall), pit_tables, STEPS_RUN)
 	for wall in CrashMats.outline(built.mats, margins, rostrum, track_length, track_width, WALL_RADIUS):
 		segments.append_array(PackedFloat64Array([wall[0].x, wall[0].y, wall[1].x, wall[1].y, WALL_RADIUS]))
 
@@ -389,7 +391,7 @@ static func race_start(start_line, direction_arrow, track_length: float, track_w
 ## Where the rostrum (driver stand) sits, in track metres.
 ## With little room behind it, it moves up to the track; and it moves along,
 ## or gets shorter, to leave a way off it past any pit tables.
-static func rostrum_placement(side: String, track_length: float, track_width: float, margins = null, tables: Array = []) -> Dictionary:
+static func rostrum_placement(side: String, track_length: float, track_width: float, margins = null, tables: Array = [], hall := "") -> Dictionary:
 	var m := HallMargins.effective(margins, side)
 	var offset := minf(1.3, m[side].gap - ROSTRUM_FRONT)
 	var across := track_width if side in ["left", "right"] else track_length
@@ -405,6 +407,9 @@ static func rostrum_placement(side: String, track_length: float, track_width: fl
 		right += narrow
 		span = maxf(0.9, minf(span, left + right - 2.0 * STEPS_ROOM))
 		shift = maxf(0.0, span / 2.0 + STEPS_ROOM - right) - maxf(0.0, span / 2.0 + STEPS_ROOM - left)
+	var own := HallKind.rostrum_spot(hall, shift, span, right, left, STEPS_ROOM)
+	shift = own[0]
+	span = own[1]
 	var taken: Array = []
 	for t in PitTables.placed(tables, margins, side, track_length, track_width):
 		var h := PitTables.half(t)

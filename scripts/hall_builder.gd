@@ -12,6 +12,7 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const ClubHall = preload("res://scripts/club_hall.gd")
 const FodHall = preload("res://scripts/fod_hall.gd")
+const HolbeachHall = preload("res://scripts/holbeach_hall.gd")
 const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
@@ -63,6 +64,8 @@ var deck_height := RostrumStand.STANDARD
 var margins := {}
 ## It's the Forest of Dean club's hall (see HallKind).
 var fod := false
+## It's the Holbeach club's.
+var holbeach := false
 ## The tables placed one at a time, as they stand (PitTables.placed).
 var placed_tables: Array = []
 ## The club's own tables along the walls: x along each, z out from the wall.
@@ -87,12 +90,13 @@ var carpet_rect := Rect2()
 func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, track_margins = null, pit_tables: Array = [], rostrum_height := RostrumStand.STANDARD, hall_kind := HallKind.CLUB) -> Node3D:
 	deck_height = rostrum_height
 	fod = hall_kind == HallKind.FOD
-	var club: ClubHall = FodHall.new() if fod else ClubHall.new()
+	holbeach = hall_kind == HallKind.HOLBEACH
+	var club: ClubHall = FodHall.new() if fod else (HolbeachHall.new() if holbeach else ClubHall.new())
 	hall = Node3D.new()
 	hall.name = "Hall"
 	parent.add_child(hall)
 	track_margins = HallMargins.with_mats(track_margins, track.mats_side)
-	var placement := TrackGeometry.rostrum_placement(rostrum_side, track_length, track_width, track_margins, pit_tables)
+	var placement := TrackGeometry.rostrum_placement(rostrum_side, track_length, track_width, track_margins, pit_tables, hall_kind)
 	rostrum = placement
 	placed_tables = PitTables.placed(pit_tables, track_margins, rostrum_side, track_length, track_width).filter(func(t) -> bool:
 		return not PitTables.under_rostrum(t, placement, TrackGeometry.STEPS_RUN))
@@ -115,7 +119,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		"maxX": area.end.x,
 		"minZ": area.position.y,
 		"maxZ": area.end.y,
-		"height": club.ridge_for(across.dot(area.size)),
+		"height": club.ridge_for(across.dot(area.size), absf(ahead.dot(area.size))),
 	}
 	var hall_w: float = bounds.maxX - bounds.minX
 	var hall_d: float = bounds.maxZ - bounds.minZ
@@ -134,6 +138,8 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		floor_mat.set_shader_parameter("normal_tex", Assets.texture(TEX + "wood_floor/wood_floor_nor_gl_2k.jpg"))
 		floor_mat.set_shader_parameter("arm_tex", Assets.texture(TEX + "wood_floor/wood_floor_arm_2k.jpg"))
 		floor_mat.set_shader_parameter("tile", FLOOR_TILE)
+		if holbeach: # golden, not pale
+			floor_mat.set_shader_parameter("tint", Vector3(1.22, 1.08, 0.54))
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(hall_w, hall_d)
 	ground.append(_mesh(hall, floor_mesh, floor_mat, Vector3(cx, -0.003, cz)))
@@ -141,7 +147,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	# Court markings on the wood (only the parts outside the carpet show).
 	var line_cols := [Color8(0xf5, 0xf5, 0xf0), Color8(0x25, 0x63, 0xeb), Color8(0xdc, 0x26, 0x26)]
 	var insets := [0.9, 1.6, 2.2]
-	for n in (0 if fod else 3):
+	for n in (0 if fod else (1 if holbeach else 3)):
 		var mat := _plain(line_cols[n], 0.4)
 		var x0: float = bounds.minX + insets[n]
 		var x1: float = bounds.maxX - insets[n]
@@ -158,9 +164,12 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	# Too close behind the drivers, the hoop is folded up out of their way.
 	var behind: float = margins[rostrum_side].gap + deep - 0.665 - minf(1.3, margins[rostrum_side].gap - 0.685)
 	club.hoop_folded = behind < 1.3
-	if fod:
+	if fod or holbeach:
 		var right: String = TrackGeometry.RIGHT_OF[rostrum_side]
-		(club as FodHall).gaps = {"a": margins[HallMargins.OPPOSITE[rostrum_side]].gap, "b": margins[right].gap, "c": margins[rostrum_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
+		club.gaps = {"a": margins[HallMargins.OPPOSITE[rostrum_side]].gap, "b": margins[right].gap, "c": margins[rostrum_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
+	if holbeach:
+		(club as HolbeachHall).stage = Vector2(placement.x, placement.y)
+		(club as HolbeachHall).stage_long = placement.span
 	club.build(hall, bounds, placement.facing, _macro_noise(), ROOF_LAYER, track, track_length, track_width)
 	var hall_rect := Vector4(bounds.minX, bounds.minZ, hall_w, hall_d)
 	floor_mat.set_shader_parameter("ao_rect", hall_rect)
@@ -289,11 +298,24 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		carpet_mat.set_shader_parameter("patches", 0.7)
 		carpet_mat.set_shader_parameter("brightness", 0.95)
 		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.97))
+	elif holbeach:
+		# Black (Joe), in 2 m rolls along the hall from the drivers' edge, with
+		# yellow tape over the joins.
+		carpet_mat.set_shader_parameter("roll_turned", 0.0 if rostrum_side in ["top", "bottom"] else 1.0)
+		carpet_mat.set_shader_parameter("roll_origin", {"bottom": track_width, "right": track_length}.get(rostrum_side, 0.0))
+		carpet_mat.set_shader_parameter("seam_tape", 1.0)
+		carpet_mat.set_shader_parameter("tape_colour", Vector3(0.62, 0.50, 0.07))
+		carpet_mat.set_shader_parameter("roll_shades", 0.05)
+		carpet_mat.set_shader_parameter("patches", 0.7)
+		carpet_mat.set_shader_parameter("brightness", 0.95)
+		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.97))
 	carpet_material = carpet_mat
 	var carpet := PlaneMesh.new()
 	carpet.size = Vector2(carpet_w, carpet_d)
 	ground.append(_mesh(hall, carpet, carpet_mat, Vector3(carpet_rect.get_center().x, 0, carpet_rect.get_center().y)))
 
+	if holbeach:
+		_carpet_to_walls(carpet_mat, rostrum_side)
 	_build_perimeter(track_length, track_width)
 	_build_barriers(_fitted(track.pipes, track_length, track_width))
 	_build_markers(track)
@@ -301,6 +323,8 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	_build_grid(track)
 	if fod:
 		_build_stage(placement, rostrum_side)
+	elif holbeach:
+		_build_truss_stage(placement, margins[rostrum_side].gap + HallMargins.WALL_DEPTH)
 	else:
 		_build_rostrum(placement, bay, steps)
 	if props != null:
@@ -412,7 +436,7 @@ func _tune_prop_materials(root: Node) -> void:
 # length on a side is cut to fit (a 19 m side has four and a 2.8 m one).
 func _build_perimeter(track_length: float, track_width: float) -> void:
 	var plastic := StandardMaterial3D.new()
-	plastic.albedo_texture = Assets.texture(TEX + "downpipe/pipe_diff.jpg")
+	plastic.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg"))
 	plastic.roughness = 0.38
 	plastic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var wood := StandardMaterial3D.new()
@@ -512,8 +536,8 @@ func _build_barriers(pipes: Array) -> void:
 	barrier_mat.normal_scale = 0.35
 	barrier_mat.roughness = 0.75
 	barrier_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	if fod: # white plastic pipe, like the perimeter's
-		barrier_mat.albedo_texture = Assets.texture(TEX + "downpipe/pipe_diff.jpg")
+	if fod or holbeach: # white plastic pipe, like the perimeter's
+		barrier_mat.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg"))
 		barrier_mat.albedo_color = Color.WHITE
 		barrier_mat.normal_enabled = false
 		barrier_mat.roughness = 0.38
@@ -567,7 +591,7 @@ func _build_barriers(pipes: Array) -> void:
 		var length := start.distance_to(finish)
 
 		var beam := MeshInstance3D.new()
-		beam.mesh = _beam_mesh(length, BEAM_W, BEAM_H, BEAM_CORNER, PIPE_LENGTH, beam_index * 0.37) if fod else _beam_mesh(length)
+		beam.mesh = _beam_mesh(length, BEAM_W, BEAM_H, BEAM_CORNER, PIPE_LENGTH, beam_index * 0.37) if fod or holbeach else _beam_mesh(length)
 		beam.material_override = barrier_mat
 		var mid := (start + finish) / 2.0
 		beam.position = Vector3(mid.x, 0, mid.y)
@@ -1053,6 +1077,92 @@ func _build_stage(placement: Dictionary, side: String) -> void:
 	_tube(group, black, 0.02, at.call(-0.42, 0.95, foot), at.call(-0.42, deck_height + 1.0, 0.0))
 	_tube(group, black, 0.016, at.call(-0.42, 0.5, foot), at.call(-0.42, deck_height + 0.5, 0.0))
 	_tube(group, black, 0.02, at.call(-0.42, deck_height, 0.0), at.call(-0.42, deck_height + 1.0, 0.0))
+
+
+## Holbeach's carpet carries on past the track to the walls, but for the
+## drivers' side and anywhere the wall's far off.
+func _carpet_to_walls(material: ShaderMaterial, rostrum_side: String) -> void:
+	var size := carpet_rect.size
+	var most := 0.7
+	var deep := HallMargins.WALL_DEPTH
+	var out := {}
+	for side in HallMargins.SIDES:
+		out[side] = margins[side].gap + deep if side != rostrum_side and margins[side].gap <= most else 0.0
+	for r: Rect2 in [Rect2(-out.left, -out.top, out.left, size.y + out.top + out.bottom), Rect2(size.x, -out.top, out.right, size.y + out.top + out.bottom),
+			Rect2(0, -out.top, size.x, out.top), Rect2(0, size.y, size.x, out.bottom)]:
+		if r.size.x > 0.0 and r.size.y > 0.0:
+			var strip := PlaneMesh.new()
+			strip.size = r.size
+			ground.append(_mesh(hall, strip, material, Vector3(r.get_center().x, 0, r.get_center().y)))
+
+
+## The Holbeach club's staging: black boards edged in aluminium on folding
+## trusses, back against the wall (this far from the track) between two heaters.
+## At each end a black block of steps, in front of the heater, leads up to the
+## front of it.
+func _build_truss_stage(placement: Dictionary, wall: float) -> void:
+	var group := Node3D.new()
+	group.name = "Rostrum"
+	group.position = Vector3(placement.x, 0, placement.y)
+	group.rotation.y = -placement.facing
+	hall.add_child(group)
+	# Local frame: +x faces the track, z runs along it to the drivers' right.
+	const FRONT := 0.6
+	var behind := wall - minf(1.3, wall - HallMargins.WALL_DEPTH - TrackGeometry.ROSTRUM_FRONT)
+	var back := 0.01 - behind if behind < 1.3 else -0.6
+	var span: float = placement.span
+	var top := _plain(Color8(0x20, 0x21, 0x23), 0.75)
+	var alu := _plain(Color8(0xc4, 0xc8, 0xcc), 0.38, 0.55)
+	var units := maxi(1, roundi(span))
+	var wide := span / units
+	for i in units:
+		var z := -span / 2.0 + (i + 0.5) * wide
+		_box(group, top, Vector3(FRONT - back, 0.03, wide - 0.008), Vector3((FRONT + back) / 2.0, deck_height - 0.015, z), true)
+	for x: float in [FRONT, back]:
+		_box(group, alu, Vector3(0.012, 0.045, span), Vector3(x, deck_height - 0.024, 0), true)
+	for s: float in [-1.0, 1.0]:
+		_box(group, alu, Vector3(FRONT - back, 0.045, 0.012), Vector3((FRONT + back) / 2.0, deck_height - 0.024, s * span / 2.0))
+	# The trusses: a leg every half metre, crossed between, front and back.
+	var under := deck_height - 0.04
+	var tubes: Array = []
+	var tube := func(a: Vector3, b: Vector3, radius: float) -> void:
+		var along := b - a
+		var side := along.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+		tubes.append(Transform3D(Basis(side * radius, along, side.cross(along.normalized()) * radius), (a + b) / 2.0))
+	var cells := units * 2
+	for x: float in [FRONT - 0.04, back + 0.04]:
+		for i in cells + 1:
+			var z := -span / 2.0 + 0.03 + (span - 0.06) * i / cells
+			tube.call(Vector3(x, 0, z), Vector3(x, under, z), 0.009)
+			if i < cells:
+				var next := z + (span - 0.06) / cells
+				tube.call(Vector3(x, 0.01, z), Vector3(x, under, next), 0.008)
+				tube.call(Vector3(x, under, z), Vector3(x, 0.01, next), 0.008)
+	for i in units + 1:
+		var z := -span / 2.0 + 0.03 + (span - 0.06) * i / units
+		tube.call(Vector3(FRONT - 0.04, 0.01, z), Vector3(back + 0.04, under, z), 0.008)
+		tube.call(Vector3(FRONT - 0.04, under, z), Vector3(back + 0.04, 0.01, z), 0.008)
+	var rod := CylinderMesh.new()
+	rod.top_radius = 1.0
+	rod.bottom_radius = 1.0
+	rod.height = 1.0
+	rod.radial_segments = 6
+	rod.rings = 0
+	_multimesh(group, rod, alu, tubes, true)
+	# The steps: solid blocks, the last step up being the deck itself.
+	var black := _plain(Color8(0x19, 0x1a, 0x1c), 0.7)
+	var hole := _plain(Color8(0x05, 0x05, 0x06), 0.9)
+	var count := maxi(1, roundi(deck_height / RostrumStand.RISE) - 1)
+	var rise := deck_height / (count + 1)
+	var deep := minf(0.31, (TrackGeometry.STEPS_RUN - 0.04) / count)
+	for s: float in [-1.0, 1.0]:
+		for i in count: # the highest first, against the stage
+			var h := rise * (count - i)
+			var z := s * (span / 2.0 + 0.02 + deep * (i + 0.5))
+			_box(group, black, Vector3(0.62, h, deep), Vector3(FRONT - 0.33, h / 2.0, z), true)
+			_box(group, black, Vector3(0.64, 0.02, deep + 0.015), Vector3(FRONT - 0.33, h - 0.01, z + s * 0.008))
+		if count > 1:
+			_box(group, hole, Vector3(0.004, 0.035, 0.11), Vector3(FRONT - 0.019, rise * count - 0.1, s * (span / 2.0 + 0.02 + deep / 2.0)))
 
 
 # Driver rostrum: aluminium staging (Blender model) with a club banner.

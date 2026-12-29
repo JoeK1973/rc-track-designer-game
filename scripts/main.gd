@@ -1936,7 +1936,7 @@ func _build_world(track: Dictionary) -> void:
 	track_length = track.trackLength
 	track_width = track.trackWidth
 	rostrum_side = track.rostrum
-	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"), track.get("pitTables", []))
+	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"), track.get("pitTables", []), HallKind.normalise(track.get("hall")))
 	colliders = TrackColliders.new(built.segments, built.circles, built.bumps())
 
 	# Distance to the nearest barrier everywhere, for the marshal (on a thread).

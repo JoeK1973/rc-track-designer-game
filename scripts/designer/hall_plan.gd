@@ -138,7 +138,7 @@ func _draw() -> void:
 	for p in model.pieces: # to find your way round
 		if not DesignModel.is_marker(p.type):
 			draw_polyline(model.path(p), Color(0.68, 0.71, 0.74), 2.0 * px)
-	var spot := TrackGeometry.rostrum_placement(model.rostrum, track.size.x, track.size.y, model.real_margins(), model.pit_tables)
+	var spot := TrackGeometry.rostrum_placement(model.rostrum, track.size.x, track.size.y, model.real_margins(), model.pit_tables, model.hall)
 	var upright: bool = model.rostrum in ["left", "right"]
 	var stand := Vector2(1.33, spot.span) if upright else Vector2(spot.span, 1.33)
 	# Tables are 1.8 m along the wall; behind them is the rostrum's, so leave it clear.

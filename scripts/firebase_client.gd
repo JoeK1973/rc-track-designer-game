@@ -628,9 +628,11 @@ static func new_doc_id() -> String:
 ## missing from `fields` is deleted). must_exist: true = update only,
 ## false = create only, null = either. Returns the HTTP code.
 func firestore_commit(path: String, fields: Dictionary, mask = null, server_time: Array = [], must_exist = null) -> int:
-	var token := await _token()
-	if token == "":
-		return 401
+	return await firestore_commit_all([write_of(path, fields, mask, server_time, must_exist)])
+
+
+## One write for firestore_commit_all (as firestore_commit's).
+func write_of(path: String, fields: Dictionary, mask = null, server_time: Array = [], must_exist = null) -> Dictionary:
 	var write := {
 		"update": {"name": "projects/%s/databases/(default)/documents/%s" % [project_id, path],
 			"fields": to_firestore(fields).mapValue.fields},
@@ -641,8 +643,16 @@ func firestore_commit(path: String, fields: Dictionary, mask = null, server_time
 		write["updateTransforms"] = server_time.map(func(f: String) -> Dictionary: return {"fieldPath": f, "setToServerValue": "REQUEST_TIME"})
 	if must_exist != null:
 		write["currentDocument"] = {"exists": must_exist}
+	return write
+
+
+## Makes several writes: all of them, or none. Returns the HTTP code.
+func firestore_commit_all(writes: Array) -> int:
+	var token := await _token()
+	if token == "":
+		return 401
 	var r := await _request("https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:commit" % project_id,
-		HTTPClient.METHOD_POST, {"writes": [write]}, "application/json", token)
+		HTTPClient.METHOD_POST, {"writes": writes}, "application/json", token)
 	return r.code
 
 

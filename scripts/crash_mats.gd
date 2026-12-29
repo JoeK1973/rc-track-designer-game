@@ -1,8 +1,9 @@
-## The club's two crash mats: side by side against the wall at the end of the
+## The Frome club's two crash mats (no other hall has them): side by side against the wall at the end of the
 ## straight, behind the perimeter (lib/crashMats.ts on the website is the same
 ## thing, but for the mesh).
 extends RefCounted
 
+const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 
@@ -18,8 +19,10 @@ const DEEP := 0.35
 
 ## The wall at the end of the straight: the one cars head for over the start
 ## line (dir), or the one opposite the rostrum when that's the rostrum's own
-## or there's no start line.
-static func side(rostrum: String, dir: Vector2) -> String:
+## or there's no start line. "" in a hall that has no mats.
+static func side(rostrum: String, dir: Vector2, hall := "") -> String:
+	if hall != HallKind.CLUB:
+		return ""
 	var ahead := ""
 	if dir.length() > 0.001:
 		if absf(dir.x) >= absf(dir.y):
@@ -36,6 +39,8 @@ static func side(rostrum: String, dir: Vector2) -> String:
 ## for the mats (HallMargins.with_mats); stand: the rostrum's placement;
 ## steps: how far its steps run.
 static func spot(wall: String, centre, margins, rostrum: String, length: float, width: float, stand: Dictionary, tables: Array, steps: float) -> Dictionary:
+	if wall == "":
+		return {}
 	var m := HallMargins.effective(margins, rostrum)
 	var level := wall in ["top", "bottom"]
 	var lo: float = -(m.left.gap if level else m.top.gap)
