@@ -92,12 +92,12 @@ def past(root):
     return out
 
 
-def file_name(track):
-    return "track-%s.pck" % track.removesuffix(".json")
+def file_name(track, kind=""):
+    return "track-%s%s.pck" % (kind, track.removesuffix(".json"))
 
 
-def split(pack, ids, out, root):
-    """Writes each track's pack to out. Returns {track: {id, name, file, sha256, size}}."""
+def split(pack, ids, out, root, kind=""):
+    """kind: "mac-" for a Mac's. Writes each track's pack to out. Returns {track: {id, name, file, sha256, size}}."""
     f, head, files = _read(pack)
 
     def data(name):
@@ -127,7 +127,7 @@ def split(pack, ids, out, root):
 
     made = {}
     for track, names in sorted(mine.items()):
-        path = os.path.join(out, file_name(track))
+        path = os.path.join(out, file_name(track, kind))
         uids = _uids(data(UIDS), "tracks/%s/" % track)
         _write(path, head, [(UIDS, lambda: uids)] + [(n, lambda n=n: data(n)) for n in sorted(names)])
         title = track
@@ -137,6 +137,6 @@ def split(pack, ids, out, root):
                 title = json.load(t).get("name", track).split(":")[0]
         with open(path, "rb") as p:
             sha = hashlib.file_digest(p, "sha256").hexdigest()
-        made[track] = {"id": ids[track], "name": title, "file": file_name(track), "sha256": sha, "size": os.path.getsize(path)}
+        made[track] = {"id": ids[track], "name": title, "file": file_name(track, kind), "sha256": sha, "size": os.path.getsize(path)}
     f.close()
     return made

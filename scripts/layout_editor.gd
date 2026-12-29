@@ -346,16 +346,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event.pressed or _name.has_focus():
 		return
 	var k := event as InputEventKey
+	var mod := k.ctrl_pressed or k.meta_pressed # (Cmd on a Mac)
 	if k.keycode in [KEY_DELETE, KEY_BACKSPACE]:
 		canvas.delete_selected()
-	elif k.ctrl_pressed and k.keycode == KEY_Z:
+	elif mod and k.keycode == KEY_Z:
 		if k.shift_pressed:
 			canvas.redo()
 		else:
 			canvas.undo()
-	elif k.ctrl_pressed and k.keycode == KEY_Y:
+	elif mod and k.keycode == KEY_Y:
 		canvas.redo()
-	elif k.ctrl_pressed and k.keycode == KEY_S:
+	elif mod and k.keycode == KEY_S:
 		save()
 	elif k.keycode == KEY_ESCAPE:
 		canvas._pick(-1)

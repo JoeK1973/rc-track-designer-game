@@ -145,6 +145,7 @@ func _build_graphics(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "Rostrum view", "Whole track: a still view wide enough for all of it", _triple_rostrum)
 
 	g = UiStyle.group(p, "VR", "cardboards")
+	g.get_parent().visible = OS.get_name() != "macOS" # no headset works with a Mac
 	_runtime = UiStyle.select(func(i: int) -> void:
 		var paths := _runtime_paths()
 		action.emit("vr_runtime", paths[i] if i < paths.size() else ""), 300)
@@ -317,6 +318,7 @@ func _build_controls(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "Gamepads work without setup", "Transmitter dongles and Arduino joysticks need a one-off setup: press Set up next to them", null)
 
 	g = UiStyle.group(p, "VR controllers", "cardboards")
+	g.get_parent().visible = OS.get_name() != "macOS"
 	_vr_drive = UiStyle.switch(func(on: bool) -> void: action.emit("vr_drive", on))
 	UiStyle.setting_row(g, "Drive with VR controllers", "Triggers and sticks; off, they only open and point at the menu", _vr_drive)
 
@@ -588,7 +590,9 @@ func refresh(s: Dictionary) -> void:
 	_voice.add_item("Off")
 	# Not chosen yet (or not on this computer): the first, a British man's if there is one.
 	_voice.select(maxi(0, _voice_ids.find(s.get("voice", ""))))
-	UiStyle.set_note(_voice_row, "Calls the heats and finals. These are the voices installed in Windows" if not voices.is_empty()
+	var mac := OS.get_name() == "macOS"
+	UiStyle.set_note(_voice_row, "Calls the heats and finals. These are the voices installed %s" % ("on this Mac" if mac else "in Windows") if not voices.is_empty()
+		else "No English voices found: add one in System Settings, under Accessibility, Spoken Content" if mac
 		else "No English voices found: add one in Windows settings, under Time & language, Speech")
 	_say_laps.set_pressed_no_signal(s.get("say_laps", false))
 	_say_best.set_pressed_no_signal(s.get("say_best", false))
