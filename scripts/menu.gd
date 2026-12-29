@@ -57,7 +57,7 @@ const SIZE := Vector2(820, 790)
 const STEPS := ["left", "right", "throttle", "brake", "reset", "camera", "test"]
 const STEP_TEXT := {
 	"wake": ["Wake the controller", "Switch the transmitter on, wiggle the steering a little and let it go back to centre.\n(The controller hasn't sent any readings yet.)", false],
-	"left": ["Steering: full left", "Turn the steering fully LEFT, then let it go back to centre.\n(Keep your hands off the controls until you've read each step.)", false],
+	"left": ["Steering: full left", "Turn the steering fully LEFT, then let it go back to centre. The furthest it goes counts as full.\n(Keep your hands off the controls until you've read each step.)", false],
 	"right": ["Steering: full right", "Now turn the steering fully RIGHT, then let it go back to centre.", false],
 	"throttle": ["Throttle", "Pull the throttle fully, then let go.", false],
 	"brake": ["Brake", "Push the trigger forward for brake fully, then let go.\nSkip if your controller has no brake.", true],
@@ -1193,7 +1193,11 @@ func _process(_delta: float) -> void:
 	if not Input.get_connected_joypads().has(_pad):
 		_message.text = "Controller disconnected."
 		return
-	var ch := ControllerConfig.read_channels(_pad)
+	_listen(ControllerConfig.read_channels(_pad), _delta)
+
+
+## One frame of the controller's readings, on whichever step it is.
+func _listen(ch: PackedFloat64Array, _delta: float) -> void:
 	if _step == "test":
 		_update_test(ch)
 		return
@@ -1238,22 +1242,12 @@ func _process(_delta: float) -> void:
 		return
 
 	if _detector == null:
-		var steer_channel: int = int(_draft.left.channel) if _draft.has("left") else -1
-		var throttle = _draft.get("throttle")
 		var step := _step
+		var draft := _draft
 		var allowed := func(channel: int, offset: float) -> bool:
-			if step == "right":
-				return channel == steer_channel
-			if step == "left":
-				return true
-			if channel == steer_channel:
-				return false
-			if step == "brake" and throttle != null and channel == int(throttle.channel):
-				# Same channel as the throttle is fine (RC trigger), but only the other way.
-				return signf(offset) != signf(float(throttle.full) - float(throttle.rest))
-			return true
+			return ControllerConfig.listens(step, draft, channel, offset)
 		_detector = ControllerConfig.MovementDetector.new(_draft.rest, allowed)
-	var result = _detector.update(ch)
+	var result = _detector.update(ch, _delta)
 	_progress.value = _detector.progress
 	if result == null:
 		return
@@ -1311,7 +1305,7 @@ func _bar(p: VBoxContainer, title: String, lo: float) -> ProgressBar:
 
 func _build_test(p: VBoxContainer) -> void:
 	UiStyle.header(p, "Test it", "device-gamepad")
-	p.add_child(_label("Move the controls: the bars should follow. Steering right should fill the bar to the right.", 20))
+	p.add_child(_label("Move each control all the way: the bars should follow, and reach their ends. Steering right should fill the bar to the right.", 20))
 	_steer_bar = _bar(p, "Steering", -1.0)
 	_steer_bar.fill_mode = ProgressBar.FILL_BEGIN_TO_END
 	_throttle_bar = _bar(p, "Throttle", 0.0)
@@ -1342,6 +1336,9 @@ func _build_test(p: VBoxContainer) -> void:
 
 
 func _update_test(ch: PackedFloat64Array) -> void:
+	ControllerConfig.widen_steer(ch, _draft.steer)
+	ControllerConfig.widen_one_way(ch, _draft.throttle)
+	ControllerConfig.widen_one_way(ch, _draft.get("brake"))
 	var steer := ControllerConfig.steer_value(ch, _draft.steer, _deadzone.value, _invert.button_pressed)
 	_steer_bar.value = steer
 	_throttle_bar.value = ControllerConfig.one_way_value(ch, _draft.throttle)

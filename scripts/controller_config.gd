@@ -110,22 +110,72 @@ static func _key(key) -> bool:
 	return key != null and Input.is_physical_key_pressed(int(key))
 
 
+## Moves the ends of a calibration out to a reading beyond them (the test page
+## does this), so the furthest a control ever goes is its full travel.
+static func widen_steer(ch: PackedFloat64Array, cal: Dictionary) -> void:
+	var c := int(cal.channel)
+	if c >= ch.size():
+		return
+	var offset: float = ch[c] - float(cal.centre)
+	for side in ["left", "right"]:
+		var span: float = float(cal[side]) - float(cal.centre)
+		if signf(offset) == signf(span) and absf(offset) > absf(span):
+			cal[side] = ch[c]
+
+
+static func widen_one_way(ch: PackedFloat64Array, cal) -> void:
+	if cal == null or int(cal.channel) >= ch.size():
+		return
+	var v: float = ch[int(cal.channel)]
+	var span: float = float(cal.full) - float(cal.rest)
+	if signf(v - float(cal.rest)) == signf(span) and absf(v - float(cal.rest)) > absf(span):
+		cal.full = v
+
+
+## Whether the detector may listen to a channel on this step ("left", "right",
+## "throttle" or "brake"). The other way on a control already measured must be a
+## fair part of it (OTHER_WAY), not just the spring swinging past the middle.
+const OTHER_WAY := 0.2
+
+static func listens(step: String, draft: Dictionary, channel: int, offset: float) -> bool:
+	if step == "left":
+		return true
+	var left: Dictionary = draft.left
+	if step == "right":
+		return channel == int(left.channel) and absf(offset) > OTHER_WAY * absf(float(left.full) - float(left.rest))
+	if channel == int(left.channel):
+		return false
+	var throttle = draft.get("throttle")
+	if step == "brake" and throttle != null and channel == int(throttle.channel):
+		# Same channel as the throttle is fine (RC trigger), but only the other way.
+		var span: float = float(throttle.full) - float(throttle.rest)
+		return signf(offset) != signf(span) and absf(offset) > OTHER_WAY * absf(span)
+	return true
+
+
 ## Watches for "move a control fully, then let go". Feed it channel readings
 ## each frame; it returns {channel, rest, full} once the control is back at rest.
+## However little the control moves, the most it reaches counts as full: some
+## transmitters only use a small part of the range. The website's twin is in
+## controllerConfig.ts (keep the same).
 class MovementDetector:
+	const LEAST := 0.06 # less than this is only a reading's jitter
+	const PLAIN := 0.35 # a movement this big is certainly meant
+	const REST_PLAIN := 0.2 # seconds back at rest before a plain one counts
+	const REST_SMALL := 0.8 # a small one waits, in case it was only a knock
+
 	var baseline: PackedFloat64Array
 	var allowed: Callable # (channel: int, offset: float) -> bool
-	var threshold: float
 	var peak_channel := -1
 	var peak_offset := 0.0
-	var progress := 0.0
+	var progress := 0.0 # where the control is now, as a part of the most seen
+	var rested := 0.0
 
-	func _init(rest: PackedFloat64Array, allowed_fn: Callable, threshold_ := 0.35) -> void:
+	func _init(rest: PackedFloat64Array, allowed_fn: Callable) -> void:
 		baseline = rest.duplicate()
 		allowed = allowed_fn
-		threshold = threshold_
 
-	func update(ch: PackedFloat64Array):
+	func update(ch: PackedFloat64Array, delta: float):
 		var best_channel := -1
 		var best_offset := 0.0
 		for i in ch.size():
@@ -134,19 +184,26 @@ class MovementDetector:
 				best_channel = i
 				best_offset = offset
 		if best_channel >= 0 and absf(best_offset) > absf(peak_offset):
-			if peak_channel == -1 or best_channel == peak_channel or absf(best_offset) > absf(peak_offset) * 1.5:
+			# Another control, or this one the other way, must go clearly further.
+			var same := best_channel == peak_channel and signf(best_offset) == signf(peak_offset)
+			if peak_channel == -1 or same or absf(best_offset) > absf(peak_offset) * 1.5:
 				peak_channel = best_channel
 				peak_offset = best_offset
 		if peak_channel >= 0:
 			var offset: float = ch[peak_channel] - baseline[peak_channel]
 			if signf(offset) == signf(peak_offset) and absf(offset) > absf(peak_offset):
 				peak_offset = offset
-		progress = minf(1.0, absf(peak_offset) / threshold)
-		if peak_channel < 0 or absf(peak_offset) < threshold:
+		if peak_channel < 0 or absf(peak_offset) < LEAST:
+			progress = 0.0
 			return null
 		var current: float = ch[peak_channel] - baseline[peak_channel]
+		progress = clampf(current / peak_offset, 0.0, 1.0)
 		if absf(current) > absf(peak_offset) * 0.3:
+			rested = 0.0
 			return null # still held
+		rested += delta
+		if rested < (REST_PLAIN if absf(peak_offset) >= PLAIN else REST_SMALL):
+			return null
 		return {"channel": peak_channel, "rest": baseline[peak_channel], "full": baseline[peak_channel] + peak_offset}
 
 
