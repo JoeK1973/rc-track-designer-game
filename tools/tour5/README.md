@@ -14,7 +14,8 @@ It has no maker's names, badges or stickers. The photos and pictures are in
 - **Sports coupé** (`vee`, liveries `vn_`), measured the same way from five photos: `vee_body.py` is its shape, `vee.py` its windows, lamps, grilles and
   pipes, `vee_paint.py` its details and liveries (Venom is his own shell's paint without the makers' names). About 870 mm long, shorter than the saloon. Joe's corrections (29 Dec 2026): a sharp raised V from the point under
   the grille up to the screen pillars; low grilles each side of its point, with round spotlights and intakes beside them; the roof standing higher out of the
-  body (the waist is low); rear arches that are clean half circles, broad and flat-faced, running back into the bumper.
+  body (the waist is low); rear arches like the Escort Cosworth's: a nearly level shelf from the tail lamps
+  forward into the door, a crisp shoulder (`SHOULDER`, along the line Joe drew on his photo), an upright face below it and a half circle cut in that for the wheel. Never a round flare wrapped over the wheel.
   The chassis's bumpers were cut back to fit inside it: check that nothing comes through when adding a shorter body.
 - `build_tour5_chassis.py` (Blender, `-- <chassis.glb>`): the hatchback's chassis (`tools/hatch5/`) let out by 20 mm, with
   bumpers and body posts of its own.

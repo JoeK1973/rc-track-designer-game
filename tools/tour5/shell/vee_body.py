@@ -30,10 +30,10 @@ WTOP=table([420,352,320,289,265,239,210,187,150],[130,150,168,185,200,216],[[113
 WSIDE=table([420,370,345,300,265,230,195,150],[0,22,60,90,120,150],[[215,215,215,214,213,210],[207,207,208,210,211,209],[205,205,207,210,212,210],[206,206,209,213,214,212],[207,207,210,214,216,213],[207,207,210,213,214,210],[204,204,207,209,209,205],[196,196,198,199,198,194]])
 SILL=[(0,204),(16,204),(30,201),(42,197),(60,195),(120,194)]
 LEDGE=[(160,72),(171,58),(178,49),(184,43),(190,39),(197,37),(206,36),(216,35)];RISE=[(194,28),(182,19),(165,9),(140,2),(110,0),(-60,0),(-100,10),(-140,34),(-190,66)]
-# the rear arches: a half circle round the wheel, standing out from the body, and a skirt that grows out of the doors into it
-HOOP=(-265.,64.,108.)
-AOUT=[(-60,184),(-95,189),(-130,197),(-158,206),(-185,211),(-265,214),(-315,212),(-350,206),(-390,197),(-430,188)]
-STOP=[(-60,38),(-85,48),(-110,60),(-135,72),(-165,86),(-200,104),(-330,124),(-380,113),(-430,100)]
+# the rear arches (Joe: like the Escort Cosworth's): a haunch. Its shoulder starts high by the tail lamps and runs forward into the door, with a nearly level shelf
+# above it and a nearly upright face below, and the wheel's opening is a half circle cut in that face. AOUT: how far out the face is; SHOULDER: its top edge
+AOUT=[(-50,183),(-90,185),(-112,188),(-132,192.2),(-147,197),(-165,202.2),(-187,207.5),(-212,211.7),(-235,213.7),(-265,215),(-290,214),(-320,209),(-350,201),(-385,192),(-430,182)]
+SHOULDER=[(-50,40),(-66,48),(-90,70),(-110,98),(-124,124),(-134,135),(-147,136.6),(-165,138.7),(-187,141.4),(-212,145.6),(-235,148.5),(-260,154),(-285,158.5),(-320,162),(-360,160),(-400,152),(-430,144)]   # along the line Joe drew on his photo
 BOTTOM=[(-480,36),(-342,30),(-333,28),(-197,18),(190,11),(339,13),(400,20),(430,23),(470,24)];ARCH=[(265,73.,79.),(-265,69.5,71.)];POSTS=(361.,-365.);POSTY=54.
 SCREEN=[(0,217),(40,216),(80,211),(113,202),(148,186),(175,165)];BACK=[(0,-346),(60,-344),(99,-337),(120,-329),(150,-310)]
 CROWN=[(240,160),(180,200),(110,235),(60,252),(0,266),(-60,276),(-110,279.5),(-160,279),(-210,274),(-260,260),(-300,241),(-345,212)]
@@ -53,9 +53,8 @@ def field(X,Y,Z,blurred=False):
     wing=smax(smax(up(WTOP),out(WSIDE),11.),f4(172.-xx+0*yy),12.);d=smin(main,wing,14.);rn=pch([(0,3),(38,3),(52,8),(76,20),(230,20)],Y)[None,:,None];d=smax(smax(d,no,f4(rn+0*zz)),ta,9.)
     sz=pch(SILL,Z)[None,:]+pch([(-200,1),(-60,-2),(60,-2),(140,1),(194,7)],X)[:,None]*np.clip((60-Z)/30,0,1)[None,:];sl=f4(yy-sz[:,None,:]);lt=pch(LEDGE,Y);kk=1/np.sqrt(1+np.gradient(lt,Y)**2);rs=pch(RISE,X);kr=1/np.sqrt(1+np.gradient(rs,X)**2)
     sl=smax(sl,f4((zz-lt[None,:,None]-rs[:,None,None])*kk[None,:,None]*kr[:,None,None]),4.);sl=smax(sl,f4(abs(xx+2)-196.),3.);d=smin(d,sl,4.)
-    ao=f4(yy-pch(AOUT,X)[:,None,None]+.0004*np.maximum(zz-95,0)**2+np.maximum(60-zz,0)*.05);q=np.hypot((XZ[0]-ARCH[1][0])/ARCH[1][1],np.maximum(XZ[1]-63.5,0)/ARCH[1][2])*70-70;ao=ao-f4(2.*np.clip((8-q)/3,0,1)*np.clip((q+6)/3,0,1))[:,None,:]   # a flat face, with a lip round the wheel's opening
-    skirt=smax(smax(f4((zz-pch(STOP,X)[:,None,None])*.75),ao,22.),f4(xx+56+0*yy),10.);skirt=smax(skirt,ta,10.);d=smin(d,skirt,20.)
-    r=np.hypot(XZ[0]-HOOP[0],np.maximum(XZ[1]-HOOP[1],0))-HOOP[2];hoop=smax(smax(f4(r[:,None,:]+0*yy),ao,8.),ta,9.);d=smin(d,hoop,5.)
+    ey=pch(AOUT,X)[:,None,None];ao=f4(yy-ey-(140-zz)*.035);q=np.hypot((XZ[0]-ARCH[1][0])/ARCH[1][1],np.maximum(XZ[1]-63.5,0)/ARCH[1][2])*70-70;ao=ao-f4(1.8*np.clip((7-q)/2.5,0,1)*np.clip((q+6)/3,0,1))[:,None,:]   # the face, with a lip round the wheel's opening
+    shelf=f4((zz-pch(SHOULDER,X)[:,None,None]-.16*np.minimum(ey-yy,45))*.98);skirt=smax(smax(shelf,ao,6.),f4(xx+46+0*yy),8.);skirt=smax(skirt,ta,30.);d=smin(d,skirt,f4(pch([(-420,24),(-360,18),(-310,8),(-250,6),(-140,5),(-120,7),(-60,14)],X)[:,None,None]))
     # cabin
     ys=pch(SCREEN,Y);yb=pch(BACK,Y);roof=pch(CROWN,X)[:,None]-8*(abs(Y)[None,:]/86.)**2.3;gr=np.gradient(pch(CROWN,X),X)[:,None]
     ro=f4((zz-roof[:,:,None])/np.sqrt(1+gr**2)[:,:,None]);t=(ys[None,:]-X[:,None])/160;sc=166+85*t+9*np.clip(4*t*(1-t),-1,1)*(1-.4*(Y/150)**2);sc=f4((zz-sc[:,:,None])*.88)
