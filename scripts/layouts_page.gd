@@ -10,6 +10,7 @@ const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const TrackOrder = preload("res://scripts/track_order.gd")
 const DIM := Color(0.62, 0.64, 0.68)
 
 var client # FirebaseClient
@@ -21,13 +22,21 @@ var _error := ""
 var _asked := 0 # so an answer for another account, or an older one, is dropped
 var _which: PanelContainer
 var _list: VBoxContainer
+var _order: TrackOrder # of the layouts
 var _status: Label
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 12)
 	UiStyle.header(self, "Layout editor", "road", func() -> void: request.emit("back", null))
-	add_child(UiStyle.section("Start a new layout", 16))
+	var above := HBoxContainer.new()
+	add_child(above)
+	var start := UiStyle.section("Start a new layout", 16)
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	above.add_child(start)
+	var tile_order := TrackOrder.new()
+	tile_order.setup("layout_tracks")
+	above.add_child(tile_order)
 	var tracks := GridContainer.new()
 	tracks.add_theme_constant_override("h_separation", 14)
 	tracks.add_theme_constant_override("v_separation", 14)
@@ -44,6 +53,7 @@ func _ready() -> void:
 	tracks.columns = clampi(all.size(), 3, 4)
 	var wide := 246.0 if tracks.columns == 3 else 181.0
 	var titles: Array = []
+	var tiles := {} # its place in the list -> its tile
 	for t in all:
 		var name := OutdoorLayout.track_of(t)
 		var own: bool = not t.has("layout") # (else one of its club's other layouts, to copy)
@@ -58,16 +68,27 @@ func _ready() -> void:
 		var b := UiStyle.tile(tracks, title, what, "road",
 			"res://assets/layouts/%s.png" % name, func() -> void: request.emit("edit", {"track": t, "mine": false}), Vector2(wide, 180 if all.size() <= 4 else 128))
 		b.name = name if own else "%s %s" % [name, t.layout.name]
+		tiles[all.find(t)] = b
 		titles.append(b.get_meta("title"))
 	var smallest: int = titles.map(func(l: Label) -> int: return l.get_theme_font_size("font_size")).min()
 	for l: Label in titles: # (all the same size)
 		l.add_theme_font_size_override("font_size", smallest)
+	var arrange := func() -> void:
+		for i in tile_order.sorted(tiles.keys(), func(k) -> String: return str(all[k].name)):
+			tracks.move_child(tiles[i], -1)
+	arrange.call()
+	tile_order.changed.connect(arrange)
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
 	add_child(row)
 	var title := UiStyle.section("Or open one", 16)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(title)
+	_order = TrackOrder.new()
+	_order.setup("layouts", true, "new")
+	_order.changed.connect(_fill)
+	row.add_child(_order)
 	_which = UiStyle.segmented(["My layouts", "Public Layouts"], func(i: int) -> void:
 		_public = i == 1
 		refresh())
@@ -150,7 +171,7 @@ func _fill() -> void:
 		_status.text = "Copying one makes your own version to change. Theirs stays as it is."
 	else:
 		_status.text = "To race one, pick it in Single player, under Layouts."
-	for l in all:
+	for l in _order.sorted(all, func(l) -> String: return str(l.name)):
 		_add_row(l)
 
 
