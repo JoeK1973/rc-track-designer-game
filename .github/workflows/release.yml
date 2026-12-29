@@ -21,11 +21,21 @@ on:
         type: boolean
         default: true
 
+# The same version can't be built twice at once: the second waits, then stops at
+# "Check the version".
+concurrency:
+  group: release-${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+  cancel-in-progress: false
+
+# Only the jobs that publish may change anything.
 permissions:
-  contents: write
+  contents: read
 
 env:
   GODOT_VERSION: "4.8"
+  # From the Godot release's SHA512-SUMS.txt: change these with the version.
+  GODOT_SHA512: "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+  TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
   # The last release for the first program ("exe" 1), which can replace itself:
   # it carries older versions over to newer ones (tools/release/build_release.py).
   BRIDGE: "v0.9.1"
@@ -34,32 +44,54 @@ env:
   INNO_SHA256: "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"
 
 jobs:
-  build:
+  # A mistyped or used version stops here, not after everything's been built.
+  version:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Version
+      - name: Check the version
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ASKED: ${{ inputs.version || github.ref_name }}
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            V="${{ inputs.version }}"
-          else
-            V="${GITHUB_REF_NAME#v}"
+          V="${ASKED#v}"
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::\"$ASKED\" isn't a version: it should look like 0.2.0 (or 0.2.0-rc1 for a trial)"
+            exit 1
+          fi
+          if [ "$PUBLISH" = "true" ]; then
+            # (told apart from GitHub not answering, which stops the release too)
+            code="$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GH_REPO/releases/tags/v$V")"
+            case "$code" in
+              404) ;;
+              200) echo "::error::v$V is already released: pick the next version"; exit 1 ;;
+              *) echo "::error::Couldn't check whether v$V is already released (GitHub said $code)"; exit 1 ;;
+            esac
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Building version $V"
+
+  build:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Install Godot and the export templates
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA512  Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" | sha512sum -c
           unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$RUNNER_TEMP/godot"
           wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          echo "$TEMPLATES_SHA512  Godot_v${GODOT_VERSION}-stable_export_templates.tpz" | sha512sum -c
           dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$dest"
           unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d "$RUNNER_TEMP/tpz"
@@ -92,6 +124,7 @@ jobs:
       - name: Import assets
         run: |
           "$RUNNER_TEMP/godot" --headless --path . --import || true
+          python3 tools/release/check_import.py
 
       # Which tracks each release had: players only download what's changed since theirs.
       - name: Get the release tags
@@ -105,7 +138,7 @@ jobs:
             wget -q -P "$RUNNER_TEMP/bridge" "$base/manifest.json" "$base/game.pck"
             set -- --bridge "$RUNNER_TEMP/bridge"
           fi
-          xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ steps.v.outputs.version }}" --out build/release "$@"
+          xvfb-run -a -s "-screen 0 1280x720x24" python3 tools/release/build_release.py --godot "$RUNNER_TEMP/godot" --version "${{ needs.version.outputs.version }}" --out build/release "$@"
 
       - name: Pass the build on
         uses: actions/upload-artifact@v7
@@ -118,9 +151,11 @@ jobs:
 
   # The installer needs Windows. Nothing is published unless it was made and works.
   installer:
-    needs: build
+    needs: [version, build]
     runs-on: windows-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     defaults:
       run:
         shell: bash
@@ -147,7 +182,7 @@ jobs:
         run: |
           mkdir -p build/unzipped
           /c/Windows/System32/tar.exe -xf build/release/RC-Track-Sim-windows.zip -C build/unzipped
-          MSYS_NO_PATHCONV=1 "$(cygpath -u "$RUNNER_TEMP")/inno/ISCC.exe" /Qp "/DVersion=${{ needs.build.outputs.version }}" \
+          MSYS_NO_PATHCONV=1 "$(cygpath -u "$RUNNER_TEMP")/inno/ISCC.exe" /Qp "/DVersion=${{ needs.version.outputs.version }}" \
             "/DGame=$(cygpath -w "$PWD/build/unzipped/RC-Track-Sim")" "/O$(cygpath -w "$PWD/build/release")" 'tools\release\installer.iss'
 
       - name: Try the installer
@@ -167,7 +202,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v${{ needs.build.outputs.version }}"
+          tag="v${{ needs.version.outputs.version }}"
           # 0.10.0-rc1: a trial, which players aren't offered. To try updating to
           # it: "RC Track Sim.exe" -- --update-url=<its download address>
           case "$tag" in *-*) set -- --prerelease ;; esac
@@ -179,16 +214,20 @@ jobs:
   # out. If this fails (GitHub is often short of Macs), the Windows release stands:
   # Macs just aren't offered it. "Re-run failed jobs" tries again.
   mac:
+    needs: version
     uses: ./.github/workflows/mac-build.yml
     with:
-      version: ${{ inputs.version || github.ref_name }}
+      version: ${{ needs.version.outputs.version }}
+      keep-days: 3 # (they're in the release)
     secrets: inherit
 
   mac-publish:
-    needs: [build, installer, mac]
+    needs: [version, installer, mac]
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -201,6 +240,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag="v${{ needs.build.outputs.version }}"
+          tag="v${{ needs.version.outputs.version }}"
           gh release upload "$tag" --clobber mac/*.pck mac/*.zip
           gh release upload "$tag" --clobber mac/release-mac.json
