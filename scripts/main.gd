@@ -298,6 +298,8 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"f1_livery": "speckle", # and the F1 car's
 	"classic_livery": "ember", # and the Formula Classic's
 	"tc5_livery": "apex", # and the 1:5 car's
+	"hatch5_livery": "tiger", # and the 1:5 four-wheel drive one's
+	"tour5_livery": "ss_wildfire", # and the 1:5 four-wheel drive touring car's, which says which body too
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -611,7 +613,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1459,7 +1461,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery"}
 
 
 func _my_livery() -> String:
@@ -1583,7 +1585,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -2480,7 +2482,7 @@ func _process(delta: float) -> void:
 		car_visual.set_car(CarPhysics.car_of(speed_class))
 		if car_visual.asked_livery() != _my_livery():
 			car_visual.set_livery(_my_livery())
-		if speed_class == "tc5" and not is_equal_approx(car_visual.wheelbase, _own_part().L):
+		if speed_class in CarSetup.BIG and not is_equal_approx(car_visual.wheelbase, _own_part().L):
 			car_visual.set_wheelbase(_own_part().L)
 		car_visual.visible = not watching
 		# The body as the physics has it: pitch, roll, airborne, upside down.
@@ -3336,13 +3338,13 @@ var line_view: MeshInstance3D = null
 var line_view_for := "" # what the drawn line was built for
 
 
-var _wide_line = null # ai_line, moved over for the 1:5 car
+var _wide_line = null # ai_line, moved over for the 1:5 cars
 var _wide_line_for = null
 
 
-## The racing line for this class's car: the 1:5 one needs more room.
+## The racing line for this class's car: the 1:5 ones need more room.
 func _line_for_class():
-	if CarPhysics.car_of(speed_class) != "tc5":
+	if not CarPhysics.car_of(speed_class) in CarSetup.BIG:
 		return ai_line
 	if _wide_line_for != ai_line:
 		_wide_line = Ai.RacingLine.new()
@@ -4145,7 +4147,7 @@ func _follow_leader() -> void:
 func _start_spots(count: int, rolling: bool) -> Dictionary:
 	_join_field_thread()
 	if rolling:
-		return {"poses": StartSpots.queue_poses(field, built, count, CarPhysics.car_of(speed_class) == "tc5"), "ahead": _repeat(false, count)}
+		return {"poses": StartSpots.queue_poses(field, built, count, CarPhysics.car_of(speed_class) in CarSetup.BIG), "ahead": _repeat(false, count)}
 	var grid := StartSpots.grid_poses(field, built, count)
 	if not grid.is_empty():
 		return {"poses": grid, "ahead": grid.map(_is_past_line) if built.own_grid or not built.grid_marks.is_empty() else _repeat(true, count)}
@@ -4185,7 +4187,7 @@ func _grid_pose(slot: int) -> Dictionary:
 	var normal := Vector2(-dir.y, dir.x)
 	var start := Vector2(built.start_x, built.start_y)
 	var side := -1.0 if slot % 2 == 0 else 1.0
-	var big := CarPhysics.car_of(speed_class) == "tc5" # (over twice as long)
+	var big := CarPhysics.car_of(speed_class) in CarSetup.BIG # (over twice as long)
 	var gap := 1.1 if big else 0.6
 	var staggered := floorf(slot / 2.0) * gap + (slot % 2) * gap / 2.0
 	for lateral in ([0.3, 0.25] if big else [0.2, 0.12]):
@@ -4286,13 +4288,14 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	var level := str(cfg.get("skill", "medium"))
 	if not _keep_cast or ai_cast.size() != count or ai_cast[0].level != level:
 		_cast_drivers(level, count)
-	var lanes := RacingLanes.new(_line_for_class(), field, outdoor.terrain if outdoor != null else null, CarPhysics.car_of(speed_class) == "tc5")
+	var lanes := RacingLanes.new(_line_for_class(), field, outdoor.terrain if outdoor != null else null, CarPhysics.car_of(speed_class) in CarSetup.BIG)
 	ai_traffic = Traffic.new(lanes, start_index)
 	var can = null # what the car can do, and the ground along the line (outdoors)
 	var ground = null
 	if outdoor != null:
 		can = OutdoorDriver.car_for(derived, speed_class)
 		ground = OutdoorDriver.Ground.new(_line_for_class().points, outdoor.terrain)
+	var paints := Liveries.rivals(CarPhysics.car_of(speed_class), _my_livery())
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
 		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.feel_of(speed_class)).maxSpeedFactor * 0.92
@@ -4303,7 +4306,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		else:
 			d = Ai.AiDriver.new(_line_for_class(), skill, ai_cast[i].ability, top, size)
 		d.name = AI_NAMES[i]
-		d.livery = AI_LIVERIES[i]
+		d.livery = AI_LIVERIES[i] if paints.is_empty() else paints[i % paints.size()]
 		d.start_index = start_index
 		d.race(ai_cast[i], lanes)
 		d.craft = Racecraft.new(d, lanes, d.who, i + 1)
@@ -5087,7 +5090,7 @@ func _start_replay(r: Dictionary, back: String) -> void:
 		visual.livery = str(c.livery)
 		visual.car = CarPhysics.car_of(str(r.speedClass))
 		world.add_child(visual)
-		if c.you and visual.car == "tc5" and str(r.speedClass) == speed_class:
+		if c.you and visual.car in CarSetup.BIG and str(r.speedClass) == speed_class:
 			visual.set_wheelbase(_own_part().L)
 		if r.cars.size() > 1:
 			var tag := Label3D.new()
@@ -5333,7 +5336,7 @@ func _replay_sound(dt: float) -> void:
 	heard.forwardSpeed = speed
 	heard.throttle = minf(0.6, speed / top)
 	var engine := 0.0
-	var part := CarSetup.baseline_part(replay.speedClass) if _replay_class().get("car", "") == "tc5" else null
+	var part := CarSetup.baseline_part(replay.speedClass) if _replay_class().get("car", "") in CarSetup.BIG else null
 	if part != null:
 		# On the throttle or off it, from how its speed is changing.
 		var gain := clampf((speed - _heard_speed) / maxf(dt, 0.001), -30.0, 30.0) if absf(speed - _heard_speed) < 3.0 else 0.0
