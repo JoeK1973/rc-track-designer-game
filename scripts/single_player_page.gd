@@ -12,6 +12,7 @@ const TrackMap = preload("res://scripts/track_map.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
+const TrackOrder = preload("res://scripts/track_order.gd")
 
 ## "start" ({track, mode, minutes, speed_class, ghost, ai, skill, race_laps,
 ## leaderboard (a website track: laps count for its lap records)}), "leaderboard" (track), "host" (the same, to host an
@@ -26,7 +27,15 @@ const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
-const CLASSES := ["beginner", "club", "modified", "frontie", "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "lmgt3"]
+## The types of car: name, what it is, its classes (with more than one, a drop-down picks).
+const TYPES := [
+	["Touring car", "Four-wheel drive", ["beginner", "club", "pro", "modified"]],
+	["Frontie", "", ["frontie"]],
+	["MTC", "", ["mtc"]],
+	["Formula", "Rear-wheel drive", ["f1", "classic"]],
+	["1:5 Touring", "", ["tc5"]],
+	["1:12 Pan car", "Rear-wheel drive", ["lmp12", "gt12", "lmgt3"]],
+]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
@@ -54,6 +63,7 @@ var _browsing := false # the track browser is showing instead of the steps
 
 var _top: HBoxContainer # the header
 # Hero
+var _hero: HBoxContainer
 var _source_caption: Label
 var _name: Label
 var _details: Label
@@ -63,6 +73,7 @@ var _edit_layout: Button
 # Browser
 var _browser: VBoxContainer
 var _sources: PanelContainer
+var _order: TrackOrder
 var _list: ItemList
 var _search: LineEdit
 var _status: Label
@@ -78,7 +89,10 @@ var _session_card: PanelContainer
 var _options_card: PanelContainer
 var _options_title: Label
 var _mode_buttons := {}
-var _class_buttons := {}
+var _type_buttons: Array[Button] = [] # one for each of TYPES
+var _class: OptionButton
+var _class_row: VBoxContainer
+var _last_class := {} # the class last picked of a type (its place in TYPES)
 var _laps_row: HBoxContainer
 var _laps: Label
 var _ai_row: HBoxContainer
@@ -108,6 +122,7 @@ func _ready() -> void:
 
 func _build_hero() -> void:
 	var hero := HBoxContainer.new()
+	_hero = hero
 	hero.add_theme_constant_override("separation", 18)
 	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(hero)
@@ -182,6 +197,10 @@ func _build_browser() -> void:
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	_browser.add_child(tools)
+	_order = TrackOrder.new()
+	_order.setup("single")
+	_order.changed.connect(func() -> void: _fill_list(true))
+	tools.add_child(_order)
 	_which_layouts = UiStyle.segmented(["My layouts", "Public Layouts"], func(i: int) -> void:
 		_layouts_public = i == 1
 		refresh())
@@ -199,7 +218,6 @@ func _build_browser() -> void:
 		else:
 			_fetch(prefs.source), tools)
 	_refresh.icon = UiStyle.icon("refresh")
-	_delete_layout = _button("Delete", _delete_layout_pressed, tools)
 	_sign_in = _button("Sign in…", func() -> void: request.emit("sign_in", null), tools)
 	_sign_in.icon = UiStyle.icon("login")
 	_list = ItemList.new()
@@ -212,7 +230,12 @@ func _build_browser() -> void:
 		refresh())
 	_browser.add_child(_list)
 	_status = _label("", 17, DIM)
-	_browser.add_child(_status)
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var under := HBoxContainer.new()
+	_browser.add_child(under)
+	under.add_child(_status)
+	_delete_layout = _button("Delete", _delete_layout_pressed, under)
 
 
 # --- Steps -----------------------------------------------------------------------------
@@ -270,31 +293,45 @@ func _build_steps() -> void:
 
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
-	cls.size_flags_stretch_ratio = 1.75 # (two columns of them)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 4)
-	(cls.get_meta("body") as Control).add_child(grid)
-	for c in CLASSES:
-		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
-		var label: String = str(info.label).get_slice(" (", 0)
-		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
-		b.custom_minimum_size.y = 50 # (all of them have to fit the menu)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var motor := "%dkV" % int(info.kv)
-		if info.get("fwd", false): # (with two motors to choose from, there's only room for the FWD beside the name)
-			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
-			if motor.contains("/"):
-				label += " FWD"
-			else:
-				motor += " FWD"
-		elif info.get("rwd", false):
-			motor = str(info.label).get_slice("(", 1).trim_suffix(")")
-		_two_lines(b, label, "%s\ntop %d km/h" % [motor, roundi(float(info.maxSpeed) * 3.6)])
-		grid.add_child(b)
-		_class_buttons[c] = b
+	col = cls.get_meta("body")
+	col.add_theme_constant_override("separation", 3)
+	for i in TYPES.size():
+		var b := _choice("", "", func() -> void: _pick_type(i))
+		b.custom_minimum_size.y = 37 # (all of them have to fit the menu)
+		var classes: Array = TYPES[i][2]
+		_two_lines(b, TYPES[i][0], _about_class(classes[0]) if classes.size() == 1 else "%s · %d classes" % [TYPES[i][1], classes.size()])
 		b.set_meta("about", _two_lines_sub(b).text)
+		col.add_child(b)
+		_type_buttons.append(b)
+	_class_row = VBoxContainer.new()
+	_class_row.add_theme_constant_override("separation", 2)
+	col.add_child(_class_row)
+	_class_row.add_child(UiStyle.section("Class", 15))
+	_class = UiStyle.select(func(i: int) -> void: _set_pref("speed_class", _class.get_item_metadata(i)), 0)
+	_class.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_class_row.add_child(_class)
+
+
+## "17.5T FWD · top 57 km/h"
+static func _about_class(c: String) -> String:
+	var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
+	var motor: String = str(info.label).get_slice("(", 1).trim_suffix(")") + (" FWD" if info.get("fwd", false) else "")
+	# (with two motors to choose from there's less room)
+	return ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, _top_speed(c)]
+
+
+static func _top_speed(c: String) -> int:
+	return roundi(float(CarPhysics.SPEED_CLASSES[c].maxSpeed) * 3.6)
+
+
+static func type_of(c: String) -> int:
+	return TYPES.find_custom(func(t) -> bool: return t[2].has(c))
+
+
+## A type of car: the class of it that was picked last, or the usual one.
+func _pick_type(i: int) -> void:
+	var classes: Array = TYPES[i][2]
+	_set_pref("speed_class", _last_class.get(i, "club" if classes.has("club") else classes[0]))
 
 
 ## A numbered step card; its meta "body" is the column to fill, "title" the heading.
@@ -534,6 +571,7 @@ func refresh() -> void:
 	_which_layouts.visible = laid
 	UiStyle.segmented_select(_which_layouts, 1 if _layouts_public else 0)
 	_delete_layout.visible = laid and not _layouts_public
+	_search.placeholder_text = "Search" if laid else "Search by track or creator" # (less room there)
 	_delete_layout.text = "Delete"
 	_search.visible = online or laid
 	_open_file.visible = prefs.source == "files"
@@ -660,7 +698,8 @@ func _fetch(which: String) -> void:
 		_fill_list()
 
 
-func _fill_list() -> void:
+## from_top: show the start of the list, not the track picked (it's just been sorted).
+func _fill_list(from_top := false) -> void:
 	var previous = _selected_track()
 	_list.clear()
 	_shown = []
@@ -706,6 +745,9 @@ func _fill_list() -> void:
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
 		if _status_text != "":
 			text += "   " + _status_text
+	_order.offer_newest(prefs.source != "local")
+	var first = _shown[0] if not _shown.is_empty() else null # (whatever the order: what's picked for you doesn't depend on it)
+	_shown = _order.sorted(_shown, _track_name)
 	for t in _shown:
 		var line := "%s   %s m" % [_track_name(t), _size_text(t)]
 		if (prefs.source == "public" or prefs.source == "layouts" and _layouts_public) and str(t.get("owner", "")) != "":
@@ -717,7 +759,7 @@ func _fill_list() -> void:
 		_list.add_item(line)
 	_status.text = text
 	# Keep the selection (same track) or pick the first.
-	var pick := 0
+	var pick := maxi(0, _shown.find(first))
 	for i in _shown.size():
 		if previous != null and _shown[i] == previous:
 			pick = i
@@ -729,7 +771,10 @@ func _fill_list() -> void:
 			_pick_layout = ""
 	if not _shown.is_empty():
 		_list.select(pick)
-		_list.ensure_current_is_visible()
+		if from_top:
+			_list.get_v_scroll_bar().value = 0.0
+		else:
+			_list.ensure_current_is_visible()
 	_show_track()
 
 
@@ -774,6 +819,8 @@ func _show_track() -> void:
 	_delete_layout.text = "Delete"
 	var browse := _browsing or t == null
 	_browser.visible = browse
+	_map.custom_minimum_size.y = 130.0 if browse else 208.0 # (smaller, for more of the list)
+	_hero.size_flags_vertical = Control.SIZE_FILL if browse else Control.SIZE_EXPAND_FILL
 	_steps.visible = not browse
 	_done.visible = t != null
 	_change.text = "Back to the race" if browse and t != null else "Change track"
@@ -790,13 +837,24 @@ func speed_class() -> String:
 
 func _show_classes() -> void:
 	var t = _selected_track()
-	for key in _class_buttons:
-		var b: Button = _class_buttons[key]
-		var can: bool = t == null or CarPhysics.suits_track(key, t)
+	var now: String = prefs.speed_class if t == null else speed_class()
+	var at := type_of(now)
+	if type_of(prefs.speed_class) >= 0:
+		_last_class[type_of(prefs.speed_class)] = prefs.speed_class
+	for i in TYPES.size():
+		var b := _type_buttons[i]
+		var can: bool = t == null or CarPhysics.suits_track(TYPES[i][2][0], t)
 		b.disabled = not can
 		b.modulate.a = 1.0 if can else 0.45
-		_two_lines_sub(b).text = b.get_meta("about") if can else "Outdoor tracks only"
-		b.set_pressed_no_signal(key == (prefs.speed_class if t == null else speed_class()))
+		_two_lines_sub(b).text = b.get_meta("about") if can else ("Not at this track" if str(t.get("outdoor", "")) != "" else "Outdoor tracks only")
+		b.set_pressed_no_signal(i == at)
+	var classes: Array = TYPES[at][2] if at >= 0 else []
+	_class_row.visible = classes.size() > 1
+	_class.clear()
+	for c: String in classes:
+		_class.add_item("%s · %d km/h" % [str(CarPhysics.SPEED_CLASSES[c].label).get_slice(" (", 0), _top_speed(c)])
+		_class.set_item_metadata(_class.item_count - 1, c)
+	_class.select(classes.find(now))
 
 
 func _selected_track():

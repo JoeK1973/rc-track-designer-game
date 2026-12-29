@@ -123,7 +123,7 @@ func _run() -> void:
 		_check((l.rearLock == 1.0) == (cls == "lmgt3") and _with(cls, {"lmpAxleDiff": 1000000.0}).of(cls).rearLock == 1.0 and _with(cls, {"lmpAxleDiff": 10000.0}).of(cls).rearLock < 0.9, "it starts with a %s" % ("solid axle" if cls == "lmgt3" else "diff"))
 		# Its sheet: the LMP12's settings, less what its rules fix.
 		sheet.show_class(cls)
-		_check(sheet._changed_count() == 0 and sheet._class.text == info.label, "its sheet starts at its own baseline")
+		_check(sheet.changed_count(cls) == 0 and sheet._class.text == info.label, "its sheet starts at its own baseline")
 		var fields: Array = []
 		for section: Dictionary in data.sections:
 			fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("lmp12", false) and sheet._has(x)))

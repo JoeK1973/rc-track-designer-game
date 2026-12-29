@@ -6,7 +6,6 @@ extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
-const ProgramUpdate = preload("res://scripts/program_update.gd")
 
 ## Same actions as the menu's: the main scene applies them.
 signal action(name: String, arg)
@@ -548,9 +547,7 @@ func refresh(s: Dictionary) -> void:
 	_set_slider(_triple_fov, float(s.get("triple_fov", 0.0)))
 	UiStyle.segmented_select(_triple_rostrum, 1 if s.get("triple_rostrum", "follow") == "track" else 0)
 	_auto_update.set_pressed_no_signal(s.get("auto_update", true))
-	UiStyle.set_note(_update_row, ("Version %s · looks for a newer one on GitHub each time the sim starts" if ProgramUpdate.possible()
-		else "Version %s · the Mac copy doesn't update itself yet") % s.get("version", "dev"))
-	_auto_update.disabled = not ProgramUpdate.possible()
+	UiStyle.set_note(_update_row, "Version %s · looks for a newer one on GitHub each time the sim starts" % s.get("version", "dev"))
 	# VR
 	_runtime.clear()
 	_runtime.add_item(s.get("runtime_default", "System default"))

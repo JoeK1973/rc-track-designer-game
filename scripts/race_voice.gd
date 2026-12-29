@@ -104,6 +104,11 @@ func _speak(text: String, interrupt: bool) -> void:
 		DisplayServer.tts_speak(text, id, roundi(volume * 100.0), 1.0, 1.1, 0, interrupt)
 
 
+## Something's being said, or waiting to be.
+func busy() -> bool:
+	return not _waiting.is_empty() or Time.get_ticks_msec() - _spoke_at < 300 or DisplayServer.tts_is_speaking()
+
+
 func quiet() -> void:
 	_waiting.clear()
 	if DisplayServer.tts_is_speaking():
@@ -113,8 +118,6 @@ func quiet() -> void:
 func play(events: Array) -> void:
 	for e in events:
 		if e.has("say"):
-			if e.get("next", false):
-				_waiting.clear()
 			say(e.say, e.now)
 		elif volume > 0.0:
 			_beeper.volume_db = linear_to_db(volume)

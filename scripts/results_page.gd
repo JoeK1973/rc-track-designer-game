@@ -67,12 +67,16 @@ func load_events() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var winner := ""
 		if ev.stage == "done":
-			var all := RaceEvent.overall(ev)
-			if not all.is_empty():
-				winner = "   ·   Winner: " + all[0].name
+			var won: Array = []
+			for cls in ev.config.classes:
+				var all := RaceEvent.overall(ev, cls)
+				if not all.is_empty():
+					won.append(all[0].name + (" (%s)" % RaceEvent.class_name_of(cls) if ev.config.classes.size() > 1 else ""))
+			if not won.is_empty():
+				winner = "   ·   Winner%s: " % ("" if won.size() == 1 else "s") + ", ".join(won)
 		var track_name: String = str(ev.get("trackName", "")) if str(ev.get("trackName", "")) != "" else "Unnamed track"
 		b.text = "%s   ·   %s   ·   hosted by %s   ·   %d drivers   ·   %s%s" % [_date(ev.get("updatedAt")), track_name,
-			str(ev.get("hostName", "?")), ev.entries.size(), "Finished" if ev.stage == "done" else "Qualifying done", winner]
+			str(ev.get("hostName", "?")), ev.entries.filter(func(e) -> bool: return not e.has("ai")).size(), "Finished" if ev.stage == "done" else "Qualifying done", winner]
 		b.add_theme_font_size_override("font_size", 19)
 		b.icon = UiStyle.icon("trophy" if ev.stage == "done" else "flag")
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

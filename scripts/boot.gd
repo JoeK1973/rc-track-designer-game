@@ -12,6 +12,8 @@
 ##                  "program": {"file", "sha256", "size"}}
 ##   game.pck          everything but the tracks
 ##   track-<name>.pck  each track
+## and the same for Macs, whose pictures and shaders are of another kind:
+## release-mac.json, game-mac.pck, track-mac-<name>.pck and their zip.
 ## (before 0.55.0: one tracks.pck, and "tracks" with its "id", the git hash of
 ## tracks/. This still knows about that, and still has one in user://updates if
 ## it downloaded one then)
@@ -102,7 +104,7 @@ func _clear() -> void:
 func _update(base: Dictionary, state: Dictionary) -> Dictionary:
 	_say("Checking for updates…")
 	var url := ProgramUpdate.update_url()
-	var manifest = await ProgramUpdate.fetch_json(self, url + ProgramUpdate.MANIFEST)
+	var manifest = await ProgramUpdate.fetch_json(self, url + ProgramUpdate.manifest())
 	if not manifest is Dictionary or not manifest.has("version") or not manifest.get("game") is Dictionary:
 		return state
 	var have: String = state.get("version", base.version) if state.get("game", false) else base.version

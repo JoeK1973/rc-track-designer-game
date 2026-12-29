@@ -15,7 +15,8 @@ static func _path(id: String) -> String:
 	return "%s/%s.replay" % [FOLDER, id.validate_filename()]
 
 
-## [{id, at, what, track (its name), seconds, cars (how many), kept}], newest first.
+## [{id, at, what, track (its name), seconds, cars (how many), kept,
+## by (whose, if somebody else shared it)}], newest first.
 static func list() -> Array:
 	if not FileAccess.file_exists(LIST):
 		return []
@@ -67,7 +68,7 @@ static func save(replay: Dictionary) -> bool:
 			kept = e.kept
 	entries = entries.filter(func(e) -> bool: return e.id != replay.id)
 	entries.push_front({"id": replay.id, "at": replay.at, "what": replay.what, "track": str(replay.track.get("name", "")),
-		"seconds": replay.seconds, "cars": replay.cars.size(), "kept": kept})
+		"seconds": replay.seconds, "cars": replay.cars.size(), "kept": kept}.merged({"by": replay.by} if replay.has("by") else {}))
 	entries.sort_custom(func(a, b) -> bool: return a.at > b.at)
 	var recent := 0
 	var stay: Array = []

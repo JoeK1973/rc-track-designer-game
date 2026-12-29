@@ -91,7 +91,7 @@ func _run() -> void:
 	_check(absf(top - 3000.0 * 3.85 / 60.0 * CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12) / 1000.0) < 1e-6 and l.maxSpeedFactor == 1.0, "which its top speed is worked out from (%.0f km/h)" % (top * 3.6))
 	_check(absf(_with({"lmpPinion": 42.0}).lmp12.maxSpeedFactor - 42.0 / 39.0) < 1e-6 and absf(_with({"lmpRearSize": 41.5}).lmp12.maxSpeedFactor - 41.5 / 43.0) < 1e-6 and absf(_with({"lmpSpur": 80.0}).lmp12.maxSpeedFactor - 76.0 / 80.0) < 1e-6, "pinion, spur and worn rear tyres change it as they should")
 	var worn := _with({"lmpFrontSize": 41.3}).lmp12
-	_check(worn.maxSpeedFactor == 1.0 and absf(worn.wheelF - 0.02065) < 1e-9 and worn.wheel == l.wheel and absf(_with({"lmpRearSize": 42.9}).lmp12.maxSpeedFactor - 42.9 / 43.0) < 1e-9, "the front ones don't, and are a size of their own")
+	_check(worn.maxSpeedFactor == 1.0 and absf(worn.wheel - 0.02065) < 1e-9 and worn.wheel_back == l.wheel_back and absf(_with({"lmpRearSize": 42.9}).lmp12.maxSpeedFactor - 42.9 / 43.0) < 1e-9, "the front ones don't, and are a size of their own")
 	for sizes: Array in [[39.0, 46.0], [46.0, 39.0]]:
 		var odd := _with({"lmpFrontSize": sizes[0], "lmpRearSize": sizes[1]})
 		var level := CarPhysics.create_state(0.0, 0.0, 0.0)

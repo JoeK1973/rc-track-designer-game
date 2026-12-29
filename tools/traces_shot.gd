@@ -71,7 +71,7 @@ func _run() -> void:
 	main._start_session({"track": track, "mode": "race" if args.has("race") else "open", "minutes": 5, "speed_class": cls, "ai": 5, "skill": "medium", "race_laps": 9}, false)
 	await _frames(5)
 	main.countdown = 0.0
-	var top: float = CarPhysics.SPEED_CLASSES[cls].maxSpeed * main.derived.of(CarPhysics.car_of(cls)).maxSpeedFactor * 0.95
+	var top: float = CarPhysics.SPEED_CLASSES[cls].maxSpeed * main.derived.of(CarPhysics.feel_of(cls)).maxSpeedFactor * 0.95
 	var line = main.ai_line
 	if line == null or not line.ok:
 		main._join_field_thread()

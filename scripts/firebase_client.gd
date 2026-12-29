@@ -121,6 +121,17 @@ func _save_account() -> void:
 		f.store_string(JSON.stringify({"uid": uid, "email": email, "username": username, "refreshToken": _refresh_token}))
 
 
+## For the game's own services: who you are, for an hour ("" if that can't be had).
+func token() -> String:
+	return await _token()
+
+
+## Does your account look after the site? (Asked for each time.)
+func is_admin() -> bool:
+	var profile = await _get_document("profiles/" + uid) if is_signed_in() else null
+	return profile is Dictionary and profile.get("role") == "admin"
+
+
 ## A fresh ID token (they last an hour), or "" if signed out / it failed.
 func _token() -> String:
 	if not is_signed_in():
@@ -384,11 +395,11 @@ func save_event(ev: Dictionary, host_name: String, room_code: String, first: boo
 	var doc := {}
 	for k in ["stage", "config", "entries", "races", "finals", "current", "trackName"]:
 		doc[k] = ev.get(k)
-	doc["heats"] = ev.heats.map(func(h) -> Dictionary: return {"drivers": h})
+	doc["heats"] = ev.heats
 	doc["hostUid"] = uid
 	doc["hostName"] = host_name
 	doc["roomCode"] = room_code
-	doc["drivers"] = ev.entries.map(func(e) -> String: return e.id)
+	doc["drivers"] = ev.entries.filter(func(e) -> bool: return not e.has("ai")).map(func(e) -> String: return e.id)
 	if first:
 		return await firestore_commit("raceEvents/" + str(ev.id), doc, null, ["createdAt", "updatedAt"])
 	return await firestore_commit("raceEvents/" + str(ev.id), doc, doc.keys() + ["updatedAt"], ["updatedAt"], true)
@@ -514,12 +525,15 @@ func save_layout(l: Dictionary, first: bool) -> int:
 
 ## A stored event back in race_event.gd's shape.
 static func event_from_doc(ev: Dictionary) -> Dictionary:
-	ev["heats"] = (ev.get("heats", []) as Array).map(func(h) -> Array: return h.get("drivers", []) if h is Dictionary else [])
+	var rules = load("res://scripts/online/race_event.gd")
 	load("res://scripts/online/online_race.gd")._numbers(ev)
-	ev["config"] = load("res://scripts/online/race_event.gd").clean_config(ev.get("config", {}) if ev.get("config") is Dictionary else {})
-	for k in ["entries", "races", "finals"]:
+	for k in ["entries", "races", "finals", "heats"]:
 		if not (ev.get(k) is Array):
 			ev[k] = []
+	if not (ev.get("config") is Dictionary):
+		ev["config"] = {}
+	rules.upgrade(ev)
+	ev["config"] = rules.clean_config(ev.config)
 	return ev
 
 

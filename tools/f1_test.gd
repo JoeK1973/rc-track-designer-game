@@ -60,7 +60,8 @@ func _run() -> void:
 		var on := _bend("f1", at[0], at[1], 1.0, 0.0, s)
 		var off := _bend("f1", at[0], at[1], 0.0, 0.0, s)
 		var brake := _bend("f1", at[0], at[1], 0.0, 0.5, s)
-		_check(on[0] > -0.35 and on[0] < 0.35, "at %.1f m/s it follows its line on power (%d%%)" % [at[0], roundi(on[0] * 100)])
+		# (at walking pace it starts from a very tight circle, and is soon going too fast for it)
+		_check(on[0] > -0.55 and on[0] < 0.35, "at %.1f m/s it follows its line on power (%d%%)" % [at[0], roundi(on[0] * 100)])
 		_check(off[0] > -0.15 and off[0] < 0.5, "and off it (%d%%)" % roundi(off[0] * 100))
 		_check(maxf(maxf(on[1], off[1]), brake[1]) < 25.0, "without spinning, half brake included (%d°, %d°, %d°)" % [roundi(on[1]), roundi(off[1]), roundi(brake[1])])
 	# Only the back wheels brake: full brake locks them, and turning it spins round.
@@ -70,17 +71,21 @@ func _run() -> void:
 	gentle.pan.rearBrake = 30.0
 	var weak := _bend("f1", 5.5, 0.6, 0.0, 1.0, CarSetup.derive(gentle))
 	_check(weak[1] < 25.0, "but not with weak brakes on its setup sheet (%d°)" % roundi(weak[1]))
+	# (in a straight line it takes strong brakes on its sheet)
+	var strong := CarSetup.default_setup()
+	strong.pan.rearBrake = 100.0
+	var sb := CarSetup.derive(strong)
 	var b := CarPhysics.create_state(0.0, 0.0, 0.0)
 	while b.forwardSpeed < 8.0:
 		CarPhysics.step_car(b, 1.0, 0.0, 0.0, "f1", DT, open, s)
 	for i in 100:
-		CarPhysics.step_car(b, 0.0, 0.5, 0.0, "f1", DT, open, s)
+		CarPhysics.step_car(b, 0.0, 0.5, 0.0, "f1", DT, open, sb)
 	_check(b.lock == 0.0, "half brake in a straight line doesn't lock them")
 	for i in 100:
-		CarPhysics.step_car(b, 0.0, 1.0, 0.0, "f1", DT, open, s)
+		CarPhysics.step_car(b, 0.0, 1.0, 0.0, "f1", DT, open, sb)
 	_check(b.lock == 1.0 and b.slip > 1.0, "full brake does")
 	for i in 50:
-		CarPhysics.step_car(b, 0.0, 0.3, 0.0, "f1", DT, open, s)
+		CarPhysics.step_car(b, 0.0, 0.3, 0.0, "f1", DT, open, sb)
 	_check(b.lock == 0.0 and absf(b.heading) < 0.01, "easing off frees them")
 	var f := s.f1
 	_check(absf(f.a + f.b - 0.26) < 1e-6 and f.shift > 0.0 and f.a > f.b and f.feel.mass < s.feel.mass and f.tyre > s.tyre, "it's longer and lighter than the touring car, with fat tyres and its weight at the back")
@@ -88,12 +93,13 @@ func _run() -> void:
 	for i in 1500:
 		CarPhysics.step_car(c, 0.0, 0.0, 0.0, "f1", DT, open, s)
 	_check(c.wheels_down == 4 and absf(c.z - f.h) < 0.0006 and absf(c.pitch) < 0.01, "it sits level on its wheels at its ride height (%.1f mm out)" % ((c.z - f.h) * 1000.0))
+	var own := CarSetup.derive_all(CarSetup.baselines()) # (each on the setup it starts with)
 	var top := {}
 	var pull := {}
 	for cls: String in ["beginner", "mtc", "f1", "frontie", "club"]:
 		c = CarPhysics.create_state(0.0, 0.0, 0.0)
 		for i in 5000:
-			CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
+			CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, own[cls])
 			if i == 499:
 				pull[cls] = c.forwardSpeed
 		top[cls] = c.forwardSpeed
@@ -160,13 +166,14 @@ func _run() -> void:
 		car.set_car("f1")
 		await process_frame
 		_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - f.a) < 0.0005 and absf(car.pivots[2].position.x + f.b) < 0.0005, "its wheels are where the physics has them")
-		_check(absf(car.pivot_heights[0] - f.wheel) < 0.0015 and absf(car.pivot_heights[2] - f.wheel) < 0.0015, "on wheels of its own")
+		_check(absf(car.pivot_heights[0] - f.wheel) < 0.0015 and absf(car.pivot_heights[2] - f.wheel_back) < 0.0015, "on wheels of its own")
 		var wide := []
 		for i in [0, 2]:
 			var tyre := AABB()
 			for mi: MeshInstance3D in Assets.meshes(car.spinners[i]):
 				tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
-			_check(absf(tyre.size.y / 2.0 - car.pivot_heights[i]) < 0.0007, "which reach the ground")
+			var drawn: float = Assets.meshes(car.spinners[i])[0].global_basis.get_scale().y
+			_check(absf(tyre.size.y / 2.0 * drawn - car.pivot_heights[i]) < 0.0007, "which reach the ground")
 			wide.append(tyre.size.z)
 		_check(wide[1] > wide[0] + 0.002, "the back ones wider (%.0f and %.0f mm)" % [wide[0] * 1000.0, wide[1] * 1000.0])
 		for part: Array in Liveries.stock_for("f1"):

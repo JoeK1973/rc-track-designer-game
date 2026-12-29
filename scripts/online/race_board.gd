@@ -12,7 +12,11 @@ const RaceEvent = preload("res://scripts/online/race_event.gd")
 static func race_number(ev: Dictionary, race: Dictionary) -> int:
 	if race.kind != "final":
 		return int(race.heat)
-	return ev.finals.size() - RaceEvent.LETTERS.find(race.letter)
+	var order: Array = [] # (an A final's legs share a number)
+	for turn in RaceEvent.final_plan(ev):
+		if not order.has(turn[0]):
+			order.append(turn[0])
+	return order.find_custom(func(i: int) -> bool: return ev.finals[i].cls == race.cls and ev.finals[i].letter == race.letter) + 1
 
 
 ## The round; for finals, the leg.
@@ -22,12 +26,13 @@ static func round_number(race: Dictionary) -> int:
 
 ## What the announcer calls a race.
 static func spoken_name(race: Dictionary) -> String:
+	var tag: String = race.get("tag", "")
 	match race.kind:
 		"seed":
-			return "Seeding Heat %d" % race.heat
+			return "Seeding Heat %d" % race.heat + (", " + tag if tag != "" else "")
 		"qual":
-			return "Heat %d" % race.heat
-	return "%s Final" % race.letter + (", leg %d" % race.leg if int(race.get("legs", 1)) > 1 else "")
+			return "Heat %d" % race.heat + (", " + tag if tag != "" else "")
+	return (tag + " " if tag != "" else "") + "%s Final" % race.letter + (", leg %d" % race.leg if int(race.get("legs", 1)) > 1 else "")
 
 
 ## A driver's car number in a race: their place in its list.
@@ -40,7 +45,7 @@ static func car_number(race: Dictionary, id: String) -> int:
 static func start_order(ev: Dictionary, race: Dictionary) -> Array:
 	if race.kind != "qual" or int(race.round) <= 1:
 		return race.drivers.duplicate()
-	return RaceEvent.qualifying_table(ev).map(func(r) -> String: return r.id).filter(func(id) -> bool: return race.drivers.has(id))
+	return RaceEvent.qualifying_table(ev, race.cls).map(func(r) -> String: return r.id).filter(func(id) -> bool: return race.drivers.has(id))
 
 
 ## The result a car is heading for: {laps, time}, or null before its first
@@ -69,7 +74,7 @@ static func place(ev: Dictionary, index: int, results: Dictionary, id: String) -
 		best[driver] = {"id": driver, "laps": results[driver].laps, "time": results[driver].time}
 	for i in ev.races.size():
 		var r: Dictionary = ev.races[i]
-		if i == index or r.kind != race.kind or r.results == null or (not split and r.round != race.round):
+		if i == index or r.kind != race.kind or r.cls != race.cls or r.results == null or (not split and r.round != race.round):
 			continue
 		for x in r.results:
 			if int(x.laps) > 0 and (not best.has(x.id) or RaceEvent._better(x, best[x.id])):

@@ -26,6 +26,7 @@ const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const PdfExport = preload("res://scripts/designer/pdf_export.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const TrackOrder = preload("res://scripts/track_order.gd")
 const Assets = preload("res://scripts/assets.gd")
 
 ## The smallest window it fits in at full size (a smaller one shrinks it).
@@ -805,6 +806,11 @@ func _build_dialogs() -> void:
 		var page := VBoxContainer.new()
 		page.name = tab[1]
 		page.set_meta("source", tab[0])
+		var order := TrackOrder.new()
+		order.setup("designs_" + tab[0], true)
+		order.changed.connect(func() -> void: _fill_open_tab(page))
+		page.add_child(order)
+		page.set_meta("order", order)
 		var list := ItemList.new()
 		list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		list.add_theme_font_size_override("font_size", 16)
@@ -1320,12 +1326,13 @@ func _show_open() -> void:
 
 func _fill_open_tab(page: Control) -> void:
 	var source: String = page.get_meta("source")
-	var list: ItemList = page.get_child(0)
-	var status: Label = page.get_child(1).get_child(0)
+	var list: ItemList = page.get_child(1)
+	var status: Label = page.get_child(2).get_child(0)
+	var order: TrackOrder = page.get_meta("order")
 	list.clear()
 	var items: Array = []
 	if source == "local":
-		items = DesignStore.list()
+		items = order.sorted(DesignStore.list(), func(d) -> String: return _design_name(d.data))
 		for d in items:
 			list.add_item("%s   %s × %s m   %d pieces   %s" % [_design_name(d.data), d.data.get("trackLength", "?"), d.data.get("trackWidth", "?"),
 				(d.data.get("placedPieces", []) as Array).size(), Time.get_datetime_string_from_unix_time(d.modified, true).substr(0, 16)])
@@ -1342,7 +1349,7 @@ func _fill_open_tab(page: Control) -> void:
 				status.text = r.error
 		return
 	else:
-		items = _website_lists[source]
+		items = order.sorted(_website_lists[source], _design_name)
 		for t in items:
 			var line := "%s   %s × %s m" % [_design_name(t), str(snappedf(t.trackLength, 0.01)), str(snappedf(t.trackWidth, 0.01))]
 			if source == "public" and str(t.get("owner", "")) != "":
@@ -1371,7 +1378,7 @@ func _open_item(source: String, i: int) -> void:
 		load_design(d.data, d.id)
 		return
 	var t: Dictionary = items[i]
-	var status: Label = page.get_child(1).get_child(0)
+	var status: Label = page.get_child(2).get_child(0)
 	status.text = "Opening…"
 	# The full design (measurements, locks, track set) isn't in the list.
 	var full = await client.fetch_design(str(t.id))
