@@ -22,6 +22,9 @@ extends RefCounted
 const CarSetup = preload("res://scripts/car_setup.gd")
 const CarFeel = preload("res://scripts/car_feel.gd")
 
+## Outdoor tracks the 1:5 car can't race at (Southend: Joe; the club is for 1:10 electric cars).
+const NO_BIG := ["southend"]
+
 ## Wheel speed (m/s) per motor kV: a 2S LiPo under load (7.7 V), the setup sheet's
 ## default 5.5:1 final drive and 64 mm tyres. A class's maxSpeed is the
 ## motor's no-load speed (the drive force falls to nothing there, like a
@@ -92,9 +95,15 @@ static func ahead_of(speed_class: String, derived: CarSetup.Derived) -> float:
 
 
 ## Whether this class can drive on a track (as main.gd has them): nobody runs a petrol
-## car in a sports hall, so the 1:5 car is for the outdoor tracks only.
+## car in a sports hall, so the 1:5 car is for the outdoor tracks only, but for the ones
+## in NO_BIG.
 static func suits_track(speed_class: String, track) -> bool:
-	return not SPEED_CLASSES.get(speed_class, {}).get("outdoor", false) or (track is Dictionary and str(track.get("outdoor", "")) != "")
+	if not SPEED_CLASSES.get(speed_class, {}).get("outdoor", false):
+		return true
+	var where = track.get("outdoor") if track is Dictionary else null
+	if where is Dictionary: # (as an online room has it)
+		return not NO_BIG.has(str(where.get("track", "")))
+	return where is String and where != "" and not NO_BIG.has(where.get_base_dir().get_file())
 
 
 ## The class to drive there: the one asked for, or Club where it can't.

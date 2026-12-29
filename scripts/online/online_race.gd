@@ -1307,7 +1307,7 @@ func class_choices() -> Array:
 	return RaceEvent.CLASS_NAMES.keys().filter(func(c) -> bool:
 		if c in NEW_CLASSES and is_host() and not (event != null and event.config.classes.has(c)):
 			return _abilities.values().all(func(a) -> bool: return c in a.get("classes", []))
-		return c != "tc5" or OutdoorRooms.is_outdoor_room(track))
+		return CarPhysics.suits_track(c, track))
 
 
 ## Has this player's version got classes and computer drivers in its meetings?

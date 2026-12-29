@@ -822,7 +822,7 @@ func _show_classes() -> void:
 		var can: bool = t == null or CarPhysics.suits_track(TYPES[i][2][0], t)
 		b.disabled = not can
 		b.modulate.a = 1.0 if can else 0.45
-		_two_lines_sub(b).text = b.get_meta("about") if can else "Outdoor tracks only"
+		_two_lines_sub(b).text = b.get_meta("about") if can else ("Not at this track" if str(t.get("outdoor", "")) != "" else "Outdoor tracks only")
 		b.set_pressed_no_signal(i == at)
 	var classes: Array = TYPES[at][2] if at >= 0 else []
 	_class_row.visible = classes.size() > 1

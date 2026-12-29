@@ -290,6 +290,10 @@ func _outdoors_only() -> void:
 	var circuit: Dictionary = load("res://scripts/track_loader.gd").outdoor_tracks()[0]
 	_check(CarPhysics.class_on("tc5", circuit) == "tc5" and CarPhysics.class_on("tc5", hall) == "club", "it races outdoors, and is Club indoors")
 	_check(CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c == "tc5" or CarPhysics.suits_track(c, hall)), "every other class goes indoors")
+	var all: Array = load("res://scripts/track_loader.gd").outdoor_tracks()
+	var not_at: Array = all.filter(func(t) -> bool: return not CarPhysics.suits_track("tc5", t)).map(func(t) -> String: return t.name)
+	_check(not_at == ["Southend"] and CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c == "tc5" or all.all(func(t) -> bool: return CarPhysics.suits_track(c, t))), "every outdoor track but Southend has it (not at %s)" % [not_at])
+	_check(CarPhysics.class_on("tc5", {"outdoor": {"track": "southend"}, "pieces": null}) == "club" and CarPhysics.class_on("tc5", {"outdoor": {"track": "ashby"}, "pieces": null}) == "tc5", "online rooms and their meetings too")
 	var page = load("res://scripts/single_player_page.gd").new()
 	page.local_tracks = [circuit, hall]
 	page.prefs.speed_class = "tc5"
