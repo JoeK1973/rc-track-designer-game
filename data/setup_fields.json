@@ -335,6 +335,10 @@
             "mini": {
               "min": 155,
               "max": 161
+            },
+            "gt12": {
+              "min": 159,
+              "max": 165
             }
           }
         }
@@ -930,6 +934,10 @@
             "mini": {
               "min": 155,
               "max": 161
+            },
+            "gt12": {
+              "min": 159,
+              "max": 165
             }
           }
         },
@@ -2239,6 +2247,20 @@
           }
         },
         {
+          "key": "steeringAngle",
+          "label": "Steering angle",
+          "unit": "°",
+          "axle": false,
+          "min": 12,
+          "max": 35,
+          "step": 0.5,
+          "help": {
+            "up": "The front wheels turn further: sharper turn-in and tighter corners, and easier to scrub or spin.",
+            "down": "The front wheels turn less: calmer, but wider in slow corners.",
+            "note": "The most the front wheels turn, at full lock. At speed the game still turns them less, in proportion, so they don't just slide."
+          }
+        },
+        {
           "key": "steeringRate",
           "label": "Steering dual rate",
           "unit": "%",
@@ -2714,7 +2736,7 @@
           "pan": true,
           "min": 0,
           "max": 40,
-          "step": 2,
+          "step": 1,
           "help": {
             "up": "More drag brake: slows more when you lift off, and unsettles the back.",
             "down": "Less drag brake: coasts more freely, steadier."
@@ -2772,7 +2794,7 @@
           "classic": true,
           "min": 0,
           "max": 40,
-          "step": 2,
+          "step": 1,
           "help": {
             "up": "More drag brake: slows more when you lift off, and unsettles the back.",
             "down": "Less drag brake: coasts more freely, steadier."
@@ -2859,7 +2881,7 @@
           "axle": false,
           "min": 0,
           "max": 40,
-          "step": 2,
+          "step": 1,
           "help": {
             "up": "More drag brake: the car slows more off-throttle and turns in more easily.",
             "down": "Less drag brake: the car coasts more freely off-throttle."
@@ -2943,7 +2965,7 @@
           "lmp12": true,
           "min": 0,
           "max": 40,
-          "step": 2,
+          "step": 1,
           "help": {
             "up": "More drag brake: slows more when you lift off, and unsettles the back.",
             "down": "Less drag brake: coasts more freely, steadier."
@@ -3334,11 +3356,7 @@
     },
     {
       "problem": "Nervous on the straight",
-      "fixes": [
-        "Less front toe-out",
-        "Thicker kingpin oil",
-        "More caster"
-      ]
+      "fixes": ["Less front toe-out", "Thicker kingpin oil", "More caster"]
     }
   ],
   "defaultSetup": {
@@ -3387,6 +3405,7 @@
     "brakeStrength": 85,
     "dragBrake": 18,
     "steeringRate": 100,
+    "steeringAngle": 0,
     "pan": {
       "frontRide": 4.5,
       "frontDroop": 1,
@@ -3479,8 +3498,8 @@
       "lmpKingpinSpring": 1,
       "lmpKingpinOil": 30000,
       "lmpFrontCamber": -1.5,
-      "lmpFrontToe": -0.5,
-      "lmpKingpinCaster": 5,
+      "lmpFrontToe": -1,
+      "lmpKingpinCaster": 4,
       "lmpFrontWidth": 172,
       "lmpRearRide": 3.75,
       "lmpRearDroop": 1,
@@ -3496,13 +3515,13 @@
       "lmpBalance": 45,
       "lmpFrontTyre": 35,
       "lmpRearTyre": 35,
-      "lmpFrontSize": 43,
-      "lmpRearSize": 43,
+      "lmpFrontSize": 40.5,
+      "lmpRearSize": 41.5,
       "lmpPinion": 39,
       "lmpSpur": 76,
       "lmpTiming": 40,
       "lmpRearBrake": 50,
-      "lmpRearDrag": 5,
+      "lmpRearDrag": 10,
       "lmpFrontGlue": "none"
     }
   }

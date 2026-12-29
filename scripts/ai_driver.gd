@@ -30,6 +30,8 @@ const STEER_COURSE := 3.5
 ## However far off the line, come back at no more than this angle to it (rad): any
 ## more and a car that turns tightly goes round and round instead of rejoining.
 const STEER_REJOIN := 1.0
+const SNAPPY_STEER := 0.7
+const SNAPPY_CATCH := 0.17 # how far its tail's out (rad) before they steer into it
 ## Cornering (g) past which the car starts to run wide or spin.
 const LIMIT_G := 1.92
 
@@ -535,6 +537,7 @@ class AiDriver:
 	var rng := RandomNumberGenerator.new()
 	var wheelbase := 0.257
 	var big := false # the 1:5 car
+	var snappy := false # a 1:12 car: more lock, and quicker to turn and to slide
 	var pedal := 1.0 # the hardest it presses the brake (less in a corner)
 	var pace_cap := 1.0 # the fastest an ordinary corner gets (speed factor)
 	var size: Dictionary # its car (CarSetup.CARS)
@@ -568,6 +571,7 @@ class AiDriver:
 		top = top_speed
 		wheelbase = car_size.length
 		big = wheelbase > 0.4
+		snappy = wheelbase <= 0.2
 		pedal = car_size.get("pedal", 1.0)
 		var brake: float = minf(_level("brake"), car_size.get("brake", INF))
 		line_noise = _level("line_noise")
@@ -821,6 +825,12 @@ class AiDriver:
 		var g_course := STEER_COURSE / (1.0 + au * 0.15)
 		var back := clampf(g_off * off, -g_course * STEER_REJOIN, g_course * STEER_REJOIN)
 		var steer := clampf(STEER_FEED * feed - back - g_course * course_err, -1.0, 1.0)
+		if snappy: # (its wheels go further than the rest's for the same stick)
+			var held := clampf(SNAPPY_STEER * CarPhysics.MAX_STEER / maxf(0.02, car.steer_most), 0.45, 1.0)
+			steer *= lerpf(held, 1.0, clampf(absf(course_err) - 0.5, 0.0, 1.0)) # (all of it, to turn round)
+			if u > 1.0: # caught as its tail comes out
+				var tail := wrapf(float(car.heading) - course, -PI, PI)
+				steer = clampf(steer - signf(tail) * maxf(0.0, absf(tail) - SNAPPY_CATCH) * 4.0, -1.0, 1.0)
 		# Speed: what the line allows a little ahead (time to react), at this
 		# corner's pace.
 		var v_target: float = _held_to(_speed_at((index + int(maxf(2.0, au * 0.8))) % n) * corner_pace)
@@ -838,6 +848,9 @@ class AiDriver:
 			var sliding := absf(wrapf(course - float(car.heading), -PI, PI)) if au > 2.0 else 0.0
 			throttle = minf(throttle, clampf(1.15 - used * used - sliding * 3.0, 0.12, 1.0))
 			brake = minf(brake, clampf(1.0 - used * 0.9 - sliding * 3.0, 0.1, 1.0))
+		if snappy:
+			var loose := absf(wrapf(course - float(car.heading), -PI, PI)) if au > 2.0 else 0.0
+			throttle = minf(throttle, clampf(1.3 - loose * 4.0, 0.15, 1.0))
 		return [throttle * _pull_away(dt), brake, steer]
 
 	## A poor starter is slow off the mark.

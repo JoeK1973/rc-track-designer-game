@@ -2805,6 +2805,8 @@ func _read_input(dt: float) -> Array:
 	var right := _action_down("right")
 	var target := (1.0 if right else 0.0) - (1.0 if left else 0.0)
 	var rate := 7.0 if target == 0.0 else 4.0
+	if CarSetup.TWELFTHS.has(CarPhysics.car_of(speed_class)): # (at 11 m/s they'd be 2.7 m on before it got there)
+		rate = 12.0
 	keyboard_steer += clampf(target - keyboard_steer, -rate * dt, rate * dt)
 	var throttle := 1.0 if _action_down("throttle") else 0.0
 	var brake := 1.0 if _action_down("brake") else 0.0
@@ -2883,7 +2885,7 @@ func _read_input(dt: float) -> Array:
 				# Right stick forward/back also works as throttle/brake.
 				throttle = maxf(throttle, maxf(0.0, -stick_y))
 				brake = maxf(brake, maxf(0.0, stick_y))
-	return [throttle, brake, steer]
+	return [throttle, brake, CarPhysics.slow_steer(speed_class, steer, car.forwardSpeed)]
 
 
 # --- Cameras -------------------------------------------------------------------------

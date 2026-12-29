@@ -51,19 +51,30 @@ const SPEED_CLASSES := {
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1), 8% quicker and a
 	# quarter stronger than worked out, as its two test drivers wanted (28 Dec 2026).
 	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635 * 1.08, "drive": 15.625, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
+	# (The 1:12 cars pull hard from the first touch: a LiPo cell gives all it has at once. Jon's, 29 Dec 2026.)
 	# The LMP12, the first of the 1:12 pan cars: with a 13.5 turn motor on one LiPo cell (3.85 V under load),
-	# going 69.3 mm for each turn of it (43 mm tyres, 39/76 gears). trial: its handling isn't
+	# going 66.9 mm for each turn of it (41.5 mm tyres, 39/76 gears). trial: its handling isn't
 	# settled and the website doesn't have it, so its laps aren't put on the leaderboards.
-	"lmp12": {"label": "LMP12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmp12", "trial": true},
-	# The GT12: the LMP12's motor and cell in a heavier car, on any tyres, 67.5 mm a turn.
-	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.043 * 38.0 / 76.0, "drive": 8.4, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
-	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 86.3 mm a turn.
-	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 2300.0, "maxSpeed": 2300.0 * 3.85 / 60.0 * PI * 0.043 * 46.0 / 72.0, "drive": 6.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
+	"lmp12": {"label": "LMP12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.0415 * 39.0 / 76.0, "drive": 17.3, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmp12", "trial": true},
+	# The GT12: the LMP12's motor and cell in a heavier car, on any tyres, 65.2 mm a turn.
+	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.0415 * 38.0 / 76.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
+	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 83.3 mm a turn.
+	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 2300.0, "maxSpeed": 2300.0 * 3.85 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 12.1, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 70.2 mm a turn.
-	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
-	# The 1:12 Mini (Mini Masters' Sport class): the same motor and cells, on 32 pitch gears, 69.1 mm a turn.
-	"mini": {"label": "Mini (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.046 * 22.0 / 46.0, "drive": 9.0, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
+	# The 1:12 Mini (Mini Masters' Sport class): the same motor and cells, on 32 pitch gears, 72.1 mm a turn.
+	"mini": {"label": "Mini (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.048 * 22.0 / 46.0, "drive": 14.2, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 }
+## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
+const SOFT_CENTRE := 0.4
+## How much of a 1:12 car's steering a driver gets when it's slow (slow_steer).
+const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.64} # (the Mini's shorter)
+## At a crawl, what turns them as tightly as the real ones, outside edge to outside edge (Jon's, 29 Dec
+## 2026): 1.2 m for the LMP12 and GTs (a Schumacher Eclipse 3 set to 30°), 1.24 m for the Mini (a
+## Mardave Assassin set to 28°). Real wheels turn less than the angle they're set to.
+const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.7}
+## And at speed: the LMP12's a touch less, so it answers the wheel as the LMGT3 does.
+const FAST_STEER := {"lmp12": 0.84, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.0}
 ## The 1:5 car's engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
 const IDLE_REVS := 3300.0
@@ -133,6 +144,19 @@ static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
 	return [Vector3(rear, 0.0, half), Vector3(rear, 0.0, -half), Vector3(front, 0.0, half), Vector3(front, 0.0, -half)]
 
 
+## What a driver's steering (-1 to 1) asks of the wheels. A 1:12 car's are gentle about the middle and
+## go all the way at the end of it: enough that a transmitter needs about 50% of expo to feel as 80%
+## did without. They'd go nearly twice as far when it's slow, so there it counts for less (Jon's, 29 Dec
+## 2026). The computer drivers steer the wheels themselves.
+static func slow_steer(speed_class: String, steer: float, speed: float) -> float:
+	if not CarSetup.TWELFTHS.has(car_of(speed_class)):
+		return steer
+	steer *= SOFT_CENTRE + (1.0 - SOFT_CENTRE) * absf(steer)
+	var car := car_of(speed_class)
+	var slow := lerpf(CRAWL_STEER[car], SLOW_STEER[car], _smooth(1.0, 3.0, absf(speed)))
+	return steer * lerpf(slow, FAST_STEER[car], _smooth(4.0, 8.0, absf(speed)))
+
+
 ## Is this class front-wheel drive?
 static func is_fwd(speed_class: String) -> bool:
 	return SPEED_CLASSES.has(speed_class) and SPEED_CLASSES[speed_class].get("fwd", false)
@@ -171,8 +195,8 @@ const SHAPE := 1.3
 const TYRE_K := 20000.0
 ## How a foam tyre's sidewall folds (CarSetup.Derived.tuckAt): all the way by this many times
 ## the push it starts at, taking this long (s).
-const TUCK_RANGE := 1.1
-const TUCK_TIME := 0.03
+const TUCK_RANGE := 1.06
+const TUCK_TIME := 0.02
 const TUCK_GIVES := 0.6
 const TUCK_LETS_GO := 0.12
 const TYRE_C := 5.0
@@ -449,6 +473,7 @@ static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: flo
 	var wheel := s.wheel if s != null else WHEEL_RADIUS
 	var back := s.wheel_back if s != null else WHEEL_RADIUS
 	var tyre := s.tyre if s != null else TYRE_WIDTH
+	var tyre_back := s.tyre_back if s != null and s.tyre_back > 0.0 else tyre
 	if s != null and s.petrol:
 		# (the 1:5 car's: two rows of five, and two across the nose)
 		for row: Array in [[0.375, 0.13], [0.19, 0.145], [0.0, 0.145], [-0.19, 0.145], [-0.375, 0.14]]:
@@ -465,7 +490,7 @@ static func _spheres(s: CarSetup.Derived, at: float, a: float, b: float, tf: flo
 	var hub_f := h - ride - wheel + ride_f
 	var hub_r := h - ride - back + ride_r
 	var yf := tf / 2.0 + tyre / 2.0 - wheel
-	var yr := tr / 2.0 + tyre / 2.0 - back
+	var yr := tr / 2.0 + tyre_back / 2.0 - back
 	out.append_array([a, -yf, hub_f, wheel, a, yf, hub_f, wheel])
 	out.append_array([-b, -yr, hub_r, back, -b, yr, hub_r, back])
 	return out
@@ -838,8 +863,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	# near the front tyres' peak slip, plus a servo-like slew rate.
 	var front_now := axle_grip(load_front, lat_transfer_f, mu, s.cornerF, front_bias, feel)
 	var peak_slip := (tan(PI / (2.0 * feel.shape)) * feel.shape * front_now.peak) / maxf(1.0, front_now.stiffness)
-	var max_steer := feel.max_steer * s.steerRate
-	var steer_limit := minf(max_steer, peak_slip * feel.steer_fast + (L * mu * G) / maxf(1.0, u * u))
+	var max_steer := feel.max_steer * s.steerLock * s.steerRate
+	var steer_limit := minf(max_steer, (peak_slip * feel.steer_fast + (L * mu * G) / maxf(1.0, u * u)) * s.steerLock)
 	if front_now.peak <= 1e-6:
 		steer_limit = max_steer
 	var target_steer := clampf(steer_in, -1.0, 1.0) * steer_limit * float(cls.steer)
@@ -978,8 +1003,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var sd := sin(delta)
 	var vf_long := uf * cd + vf * sd
 	var vf_lat := -uf * sd + vf * cd
-	var alpha_f := atan(vf_lat / maxf(absf(vf_long), 0.35))
-	var alpha_r := atan(vr_lat / maxf(absf(ur), 0.35))
+	# (At a crawl a light, sharp car's tyres would push it back harder than each step can follow.)
+	var alpha_f := atan(vf_lat / maxf(absf(vf_long), feel.crawl))
+	var alpha_r := atan(vr_lat / maxf(absf(ur), feel.crawl))
 	var fy_front := lateral_force(alpha_f, _remaining(front.peak, long_front, feel.share_front) * front_spin, front.stiffness, feel.shape)
 	var fy_rear := lateral_force(alpha_r, _remaining(rear.peak, long_rear, feel.share_rear) * rear_spin, rear.stiffness, feel.shape)
 	car.slip = absf(vr_lat)
@@ -1087,7 +1113,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		for i in 4:
 			var is_front := i < 2
 			var t := s.tf if is_front else s.tr
-			var by := (t / 2.0 + s.tyre / 2.0) * (-1.0 if i % 2 == 0 else 1.0)
+			var by := (t / 2.0 + (s.tyre_back if s.tyre_back > 0.0 and not is_front else s.tyre) / 2.0) * (-1.0 if i % 2 == 0 else 1.0)
 			var wheel := s.wheel if is_front else s.wheel_back
 			var hub := s.h - ride - wheel + (s.rideF if is_front else s.rideR)
 			_ground_point(car, R, acc, (s.a if is_front else -s.b) + wheel * dx, by, hub + wheel * dz, (1.0 - blend) * s.heavy, TYRE_SIDE_FRICTION, bumps, terrain)
@@ -1298,6 +1324,9 @@ static func _barrier_impulse(car: State, R: PackedFloat64Array, ax: float, ay: f
 	if not wall and nz > -0.5: # (not landing on top of it)
 		var into := ((car.vx - car.yawRate * ay) * nx + (car.vy + car.yawRate * ax) * ny) / LIFT_SPEED
 		az *= HARD_LIFT + (LIGHT_LIFT * car.feel.roll_hit - HARD_LIFT) / (1.0 + into * into)
+	if not wall and nz > -0.5 and car.feel.shell_give > 0.0: # (the shell gives, so less of it turns the car)
+		ax *= 1.0 - car.feel.shell_give
+		ay *= 1.0 - car.feel.shell_give
 	var pvx := car.vx + car.wy * az - car.yawRate * ay
 	var pvy := car.vy + car.yawRate * ax - car.wx * az
 	var pvz := -car.vz + car.wx * ay - car.wy * ax

@@ -667,7 +667,7 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	if travel.size() == 4:
 		for i in pivots.size():
 			pivots[i].position.y = pivot_heights[i] + float(travel[TRAVEL_INDEX[i]])
-	var lock_ratio := minf(1.5, absf(steer) / CarPhysics.MAX_STEER) # (some cars steer further: CarFeel)
+	var lock_ratio := minf(1.7, absf(steer) / CarPhysics.MAX_STEER) # (some cars steer further: CarFeel)
 	var sgn := signf(steer)
 	var inner := sgn * lock_ratio * CarPhysics.MAX_STEER_INNER
 	var outer := sgn * lock_ratio * CarPhysics.MAX_STEER_OUTER

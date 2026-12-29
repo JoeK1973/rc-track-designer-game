@@ -28,7 +28,7 @@ const FIELDS := [
 		"up": "More bite at the front, and a lighter, looser rear.", "down": "More weight on the back: steadier rear, less bite at the front."},
 	{"key": "cg_height", "group": 0, "label": "Height of the weight", "unit": "mm", "min": 12.0, "max": 40.0, "step": 0.25, "tc": 21.75, "pro": 19.25, "fwd": 21.75, "mtc": 21.75, "f1": 21.25, "classic": 22.75, "tc5": 45.0, "lmp12": 16.125, "gt12": 17.125, "gt12evo": 17.125, "lmgt3": 17.25, "mini": 18.125,
 		"up": "Rolls and pitches more, and tips over sooner.", "down": "Flatter and harder to tip over."},
-	{"key": "inertia_yaw", "group": 0, "label": "Turning inertia (yaw)", "unit": "g·m²", "min": 4.0, "max": 30.0, "step": 0.1, "tc": 12.0, "pro": 20.0, "fwd": 12.0, "mtc": 8.5, "f1": 9.5, "classic": 10.5, "tc5": 390.0, "lmp12": 5.8, "gt12": 6.6, "gt12evo": 6.0, "lmgt3": 6.2, "mini": 5.0,
+	{"key": "inertia_yaw", "group": 0, "label": "Turning inertia (yaw)", "unit": "g·m²", "min": 4.0, "max": 30.0, "step": 0.1, "tc": 12.0, "pro": 20.0, "fwd": 12.0, "mtc": 8.5, "f1": 9.5, "classic": 10.5, "tc5": 390.0, "lmp12": 4.6, "gt12": 5.3, "gt12evo": 4.8, "lmgt3": 4.9, "mini": 4.0,
 		"up": "Slower to start turning, and slower to stop once it's rotating.", "down": "Darts into a turn and settles quickly."},
 	{"key": "inertia_roll", "group": 0, "label": "Rolling inertia", "unit": "g·m²", "min": 2.0, "max": 12.0, "step": 0.1, "tc": 4.3, "pro": 7.4, "fwd": 4.3, "mtc": 3.0, "f1": 3.2, "classic": 3.4, "tc5": 76.0, "lmp12": 1.9, "gt12": 2.2, "gt12evo": 2.0, "lmgt3": 2.1, "mini": 2.1,
 		"up": "Leans over more slowly.", "down": "Leans over more quickly."},
@@ -37,9 +37,9 @@ const FIELDS := [
 
 	{"key": "yaw_damping", "group": 1, "label": "Resistance to rotating", "unit": "%", "min": 0.0, "max": 600.0, "step": 5.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "Calmer: it stops rotating sooner and is harder to spin.", "down": "Freer: it keeps rotating longer."},
-	{"key": "steer_lock", "group": 1, "label": "Steering lock", "unit": "°", "min": 12.0, "max": 32.0, "step": 0.5, "tc": 21.5, "pro": 25.0, "fwd": 25.0, "mtc": 21.5, "f1": 30.0, "classic": 29.0, "tc5": 24.0, "lmp12": 21.5, "gt12": 21.5, "gt12evo": 21.5, "lmgt3": 21.5, "mini": 21.5,
+	{"key": "steer_lock", "group": 1, "label": "Steering lock", "unit": "°", "min": 12.0, "max": 32.0, "step": 0.5, "tc": 21.5, "pro": 25.0, "fwd": 25.0, "mtc": 21.5, "f1": 30.0, "classic": 29.0, "tc5": 24.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 28.0,
 		"up": "Turns tighter at low speed.", "down": "Wider in slow corners."},
-	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "lmp12": 110.0, "gt12": 110.0, "gt12evo": 110.0, "lmgt3": 110.0, "mini": 110.0,
+	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "lmp12": 120.0, "gt12": 120.0, "gt12evo": 120.0, "lmgt3": 120.0, "mini": 120.0,
 		"up": "More steering allowed when going fast.", "down": "Less steering when going fast, so it's easier to hold straight."},
 	{"key": "servo_speed", "group": 1, "label": "Servo speed", "unit": "rad/s", "min": 2.0, "max": 40.0, "step": 0.5, "tc": 10.5, "pro": 10.5, "fwd": 30.0, "mtc": 10.5, "f1": 30.0, "classic": 30.0, "tc5": 8.0, "lmp12": 10.5, "gt12": 10.5, "gt12evo": 10.5, "lmgt3": 10.5, "mini": 10.5,
 		"up": "The wheels follow your hand sooner.", "down": "The wheels lag behind your hand."},
@@ -54,13 +54,13 @@ const FIELDS := [
 		"up": "More steering.", "down": "Pushes wide more (understeer)."},
 	{"key": "grip_rear", "group": 2, "label": "Rear grip", "unit": "%", "min": 60.0, "max": 140.0, "step": 0.5, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "The back is steadier.", "down": "The back slides out more (oversteer)."},
-	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -12.0, "pro": 0.0, "fwd": -20.0, "mtc": -20.0, "f1": -4.5, "classic": -10.0, "tc5": -8.0, "lmp12": -8.0, "gt12": -8.0, "gt12evo": -8.0, "lmgt3": -8.0, "mini": -8.0,
+	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -12.0, "pro": 0.0, "fwd": -20.0, "mtc": -20.0, "f1": -4.5, "classic": -10.0, "tc5": -8.0, "lmp12": 25.0, "gt12": 18.0, "gt12evo": 18.0, "lmgt3": 21.0, "mini": 29.0,
 		"up": "Holds its line better when you accelerate.", "down": "Pushes wide when you accelerate."},
-	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "pro": 0.0, "fwd": 8.0, "mtc": 8.0, "f1": -4.5, "classic": -7.0, "tc5": -3.0, "lmp12": -6.0, "gt12": -6.0, "gt12evo": -6.0, "lmgt3": -6.0, "mini": -6.0,
+	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "pro": 0.0, "fwd": 8.0, "mtc": 8.0, "f1": -4.5, "classic": -7.0, "tc5": -3.0, "lmp12": 26.5, "gt12": 28.5, "gt12evo": 28.5, "lmgt3": 33.5, "mini": 21.5,
 		"up": "Tucks in when you lift off or brake.", "down": "Stays calm when you lift off or brake."},
-	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "pro": 2.0, "fwd": 4.0, "mtc": 4.0, "f1": 5.0, "classic": 3.0, "tc5": 4.0, "lmp12": 8.5, "gt12": 5.0, "gt12evo": 5.0, "lmgt3": 8.5, "mini": 8.5,
+	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "pro": 2.0, "fwd": 4.0, "mtc": 4.0, "f1": 5.0, "classic": 3.0, "tc5": 4.0, "lmp12": 25.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 30.0,
 		"up": "The back stays planted when you accelerate.", "down": "The back steps out when you accelerate."},
-	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0, "lmp12": 15.0, "gt12": 8.0, "gt12evo": 8.0, "lmgt3": 15.0, "mini": 15.0,
+	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0, "lmp12": 38.0, "gt12": 48.0, "gt12evo": 48.0, "lmgt3": 48.0, "mini": 44.0,
 		"up": "The back stays planted when you lift off.", "down": "The back swings round when you lift off."},
 	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "pro": 80.0, "fwd": 120.0, "mtc": 120.0, "f1": 45.0, "classic": 60.0, "tc5": 50.0, "lmp12": 60.0, "gt12": 60.0, "gt12evo": 60.0, "lmgt3": 60.0, "mini": 60.0,
 		"up": "Driving or braking takes more away from the steering.", "down": "It steers nearly as well on the power as off it."},
@@ -70,7 +70,7 @@ const FIELDS := [
 		"up": "Spinning the wheels costs little cornering grip.", "down": "Spinning the wheels makes that end slide."},
 	{"key": "lock_grip", "group": 2, "label": "Grip while the brakes lock", "unit": "%", "min": 20.0, "max": 100.0, "step": 1.0, "tc": 75.0, "pro": 75.0, "fwd": 75.0, "mtc": 75.0, "f1": 70.0, "classic": 75.0, "tc5": 80.0, "lmp12": 75.0, "gt12": 75.0, "gt12evo": 75.0, "lmgt3": 75.0, "mini": 75.0, "cars": ["f1", "classic", "tc5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"],
 		"up": "Locked wheels still slow it well.", "down": "Locked wheels slide a long way."},
-	{"key": "tyre_shape", "group": 2, "label": "How suddenly it lets go", "unit": "", "min": 1.05, "max": 1.8, "step": 0.01, "tc": 1.3, "pro": 1.2, "fwd": 1.19, "mtc": 1.3, "f1": 1.19, "classic": 1.3, "tc5": 1.3, "lmp12": 1.3, "gt12": 1.3, "gt12evo": 1.3, "lmgt3": 1.3, "mini": 1.3,
+	{"key": "tyre_shape", "group": 2, "label": "How suddenly it lets go", "unit": "", "min": 1.05, "max": 1.8, "step": 0.01, "tc": 1.3, "pro": 1.2, "fwd": 1.19, "mtc": 1.3, "f1": 1.19, "classic": 1.3, "tc5": 1.3, "lmp12": 1.15, "gt12": 1.15, "gt12evo": 1.15, "lmgt3": 1.15, "mini": 1.15,
 		"up": "Grip falls away more once it slides: snappier.", "down": "Slides gently and progressively."},
 	{"key": "load_loss", "group": 2, "label": "Grip lost to leaning", "unit": "%", "min": 0.0, "max": 90.0, "step": 1.0, "tc": 35.0, "pro": 35.0, "fwd": 35.0, "mtc": 35.0, "f1": 35.0, "classic": 35.0, "tc5": 35.0, "lmp12": 35.0, "gt12": 35.0, "gt12evo": 35.0, "lmgt3": 35.0, "mini": 35.0,
 		"up": "Weight moving to the outside tyres costs more grip, so springs and bars matter more.", "down": "Body roll hardly changes the grip."},
@@ -124,13 +124,13 @@ const FIELDS := [
 	{"key": "dive", "group": 4, "label": "Dive and squat", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 60.0, "pro": 60.0, "fwd": 60.0, "mtc": 60.0, "f1": 60.0, "classic": 60.0, "tc5": 60.0, "lmp12": 60.0, "gt12": 60.0, "gt12evo": 60.0, "lmgt3": 60.0, "mini": 60.0,
 		"up": "The nose dives under braking and rises under power more.", "down": "It stays level."},
 
-	{"key": "bounce_light", "group": 5, "label": "Bounce off barriers, light touch", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 80.0, "pro": 45.0, "fwd": 80.0, "mtc": 80.0, "f1": 80.0, "classic": 80.0, "tc5": 80.0, "lmp12": 80.0, "gt12": 80.0, "gt12evo": 80.0, "lmgt3": 80.0, "mini": 80.0,
+	{"key": "bounce_light", "group": 5, "label": "Bounce off barriers, light touch", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 80.0, "pro": 45.0, "fwd": 80.0, "mtc": 80.0, "f1": 80.0, "classic": 80.0, "tc5": 80.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 30.0,
 		"up": "Springs away from a light touch.", "down": "A light touch just stops it."},
-	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 45.0, "pro": 45.0, "fwd": 45.0, "mtc": 45.0, "f1": 45.0, "classic": 45.0, "tc5": 45.0, "lmp12": 45.0, "gt12": 45.0, "gt12evo": 45.0, "lmgt3": 45.0, "mini": 45.0,
+	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 45.0, "pro": 45.0, "fwd": 45.0, "mtc": 45.0, "f1": 45.0, "classic": 45.0, "tc5": 45.0, "lmp12": 20.0, "gt12": 20.0, "gt12evo": 20.0, "lmgt3": 20.0, "mini": 20.0,
 		"up": "Thrown back further by a big hit.", "down": "A big hit stops it dead."},
-	{"key": "scrape", "group": 5, "label": "Barrier scraping", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
+	{"key": "scrape", "group": 5, "label": "Barrier scraping", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 40.0, "gt12": 40.0, "gt12evo": 40.0, "lmgt3": 40.0, "mini": 40.0,
 		"up": "Rubbing along a barrier slows it and pulls it round.", "down": "Slides along barriers."},
-	{"key": "roll_hit", "group": 5, "label": "Roll from a knock", "unit": "%", "min": 0.0, "max": 300.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
+	{"key": "roll_hit", "group": 5, "label": "Roll from a knock", "unit": "%", "min": 0.0, "max": 300.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 20.0, "gt12": 20.0, "gt12evo": 20.0, "lmgt3": 20.0, "mini": 20.0,
 		"up": "Knocks lean it over more.", "down": "Stays flat when it touches a barrier."},
 	{"key": "grass_drag", "group": 5, "label": "Slowed by grass", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "Grass slows it more.", "down": "Runs across grass more easily."},
@@ -151,6 +151,7 @@ const TC5_RANGES := {
 const TWELFTH_RANGES := {
 	"mass": [0.6, 1.4, 0.01], "cg_height": [8.0, 30.0, 0.125], "inertia_yaw": [2.0, 15.0, 0.1],
 	"inertia_roll": [0.6, 6.0, 0.1], "inertia_pitch": [2.0, 20.0, 0.1],
+	"rear_off": [-40.0, 50.0, 0.5],
 }
 
 
@@ -242,6 +243,8 @@ class Feel:
 	var pitch_share := 0.6
 	var light_bounce := 0.8
 	var hard_bounce := 0.45
+	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
+	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
 	var scrape := 1.0
 	var roll_hit := 1.0
 	var grass_drag := 1.0
@@ -322,34 +325,47 @@ static func _standard(car: String) -> Feel:
 		f.drag = 0.028
 	if car in ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]: # 1:12, light and low, and its back wheels drive
 		f.mass = 0.87
-		f.inertia = 0.0058
+		f.inertia = 0.0046
 		f.roll_inertia = 0.0019
 		f.pitch_inertia = 0.0072
 		f.drive_front = 0.0
 		f.share_rear = 1.0
 		f.rolling = 0.25
 		f.drag = 0.01
+		f.max_steer = 30.0 * PI / 180.0 # (Jon's, 29 Dec 2026)
+		f.crawl = 1.5
+		# A thin lexan shell, floating on plastic posts and body clips, takes the sting out of a knock.
+		f.light_bounce = 0.3
+		f.hard_bounce = 0.2
+		f.roll_hit = 0.2
+		f.shell_give = 0.5
+		f.scrape = 0.4
+		f.steer_fast = 1.2
+		f.shape = 1.15 # (foam doesn't let go: full lock turns it as hard as it goes)
+	if car == "lmp12": # (the slipperiest body of them)
+		f.drag = 0.003
 	if car == "gt12": # a taller body on it, and 950 g at least
 		f.mass = 0.96
-		f.inertia = 0.0066
+		f.inertia = 0.0053
 		f.roll_inertia = 0.0022
 		f.pitch_inertia = 0.0081
 		f.drag = 0.012
 	if car == "gt12evo": # lighter
 		f.mass = 0.86
-		f.inertia = 0.006
+		f.inertia = 0.0048
 		f.roll_inertia = 0.002
 		f.pitch_inertia = 0.0074
 		f.drag = 0.012
 	if car == "lmgt3": # the same, with two cells to carry
 		f.mass = 0.9
-		f.inertia = 0.0062
+		f.inertia = 0.0049
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0076
 		f.drag = 0.012
 	if car == "mini": # shorter and narrower, under a tall shell
 		f.mass = 0.85
-		f.inertia = 0.005
+		f.max_steer = 28.0 * PI / 180.0 # (Jon's Mardave Assassin)
+		f.inertia = 0.004
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0062
 		f.drag = 0.013

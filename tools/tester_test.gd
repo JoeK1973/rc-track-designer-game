@@ -110,8 +110,8 @@ func _init() -> void:
 				if d.key == "drag_brake" and not is_equal_approx(_coast(cls, CarSetup.derive(base, {car: {d.key: most[0]}})), _coast(cls, standard)):
 					continue # (the 1:5 car's engine only slows it while the clutch holds: faster than the box allows)
 				if CarSetup.TWELFTHS.has(car): # (small and slow away, they can be stopped at a wall when the brakes come on)
-					var room := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
-					var ends := [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v, "brakes": 200.0}}), 3000, false, room)[0]) \
+					var room = walls if d.group == 5 else TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
+					var ends := [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v, "brakes": 300.0}}), 3000, false, room)[0]) \
 							if d.key == "lock_grip" else [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v}}), 3000, false, room)[0])
 					if not _same(ends[0], ends[1]):
 						continue
@@ -119,6 +119,8 @@ func _init() -> void:
 					dead.append(d.key)
 		_check(off.is_empty(), "%s: every slider's standard number is the standard car %s" % [car, off])
 		_check(dead.is_empty(), "%s: every slider does something %s" % [car, dead])
+		if CarSetup.TWELFTHS.has(car): # (as it starts: its drag brake moves the back's hold off the power)
+			part = CarSetup.derive(CarSetup.baseline(cls)).of(car)
 		_check(is_equal_approx(part.h * 1000.0, CarFeel.field("cg_height")[car]) and absf((1.0 - part.a / part.L) * 100.0 - CarFeel.field("front_weight")[car]) < 0.01
 			and absf(part.gripF.on * 100.0 - CarFeel.field("front_on")[car]) < 1e-6 and absf(part.gripF.off * 100.0 - CarFeel.field("front_off")[car]) < 1e-6
 			and absf(part.gripR.on * 100.0 - CarFeel.field("rear_on")[car]) < 1e-6 and absf(part.gripR.off * 100.0 - CarFeel.field("rear_off")[car]) < 1e-6, "%s: the numbers shown are the car's real ones" % car)

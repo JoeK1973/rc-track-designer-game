@@ -5,7 +5,7 @@ axles, 161 mm wide at most, 840 g at least, a solid axle, 32 pitch gears (24/40 
 cars in `TWELFTHS` (`car_setup.gd`); the settings its rules don't allow aren't on its sheet, and `setup_fields.json` gives the
 rest its own choices ("own").
 
-It starts on 47 shore fronts with half their sidewalls glued, at 44.5 mm, and 35 shore rears at 46 mm; 22/46 gears, 69.1 mm a
-turn. Its grip, balance and how hard it pulls are estimates and need driving.
+It starts on 45 shore fronts with half their sidewalls glued, at 46 mm, and 35 shore rears at 48 mm; 22/46 gears, 72.1 mm a
+turn. It has 28° of steering, turns in 1.24 m at a crawl and a 0.10 s/60° servo. Its grip, balance and how hard it pulls are estimates and need driving.
 
 `stand_in.py` makes its body, a small hatchback of our own, 162 mm wide.

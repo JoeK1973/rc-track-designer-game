@@ -51,6 +51,7 @@ const DEFAULT_SETUP := {
 	"brakeStrength": 85.0,
 	"dragBrake": 18.0,
 	"steeringRate": 100.0,
+	"steeringAngle": 0.0, # (0: as far as the class's car usually goes, which for_class fills in)
 	# The F1 car's own settings (see _derive_pan): it isn't built like a touring car.
 	"pan": {
 		"frontRide": 4.5,
@@ -148,8 +149,8 @@ const DEFAULT_SETUP := {
 		"lmpKingpinSpring": 1.0,
 		"lmpKingpinOil": 30000.0,
 		"lmpFrontCamber": -1.5,
-		"lmpFrontToe": -0.5,
-		"lmpKingpinCaster": 5.0,
+		"lmpFrontToe": -1.0,
+		"lmpKingpinCaster": 4.0,
 		"lmpFrontWidth": 172.0,
 		"lmpRearRide": 3.75,
 		"lmpRearDroop": 1.0,
@@ -166,13 +167,13 @@ const DEFAULT_SETUP := {
 		"lmpFrontTyre": 35.0, # (shore: how hard the foam is, see SHORES)
 		"lmpRearTyre": 35.0,
 		"lmpFrontGlue": "none", # (round the front tyres' sidewalls)
-		"lmpFrontSize": 43.0,
-		"lmpRearSize": 43.0,
+		"lmpFrontSize": 40.5,
+		"lmpRearSize": 41.5,
 		"lmpPinion": 39.0,
 		"lmpSpur": 76.0,
 		"lmpTiming": 40.0,
 		"lmpRearBrake": 50.0,
-		"lmpRearDrag": 5.0,
+		"lmpRearDrag": 10.0,
 	},
 }
 
@@ -225,6 +226,7 @@ class Derived:
 	var wheel := 0.032
 	var wheel_back := 0.032 # the back ones, which are bigger on the F1 car
 	var tyre := 0.026
+	var tyre_back := 0.0 # its back ones, where they aren't as wide
 	var long := 1.0
 	var wide := 1.0
 	var ahead := 0.0
@@ -259,6 +261,7 @@ class Derived:
 	var brakeDecel := 0.0
 	var dragDecel := 0.0
 	var steerRate := 1.0
+	var steerLock := 1.0 # its steering angle as set, against its car's usual one
 	var gripF: PhaseGrip
 	var gripR: PhaseGrip
 	var rearBrakeGrip := 0.0
@@ -372,13 +375,17 @@ const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "m
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
 ## cars and the 1:5 one).
-const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate"]
+const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle"]
 const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12"}
 ## The 1:12 pan cars' balance: the F1 car's kind, on foam tyres. With a solid axle they're
 ## steadier off the power and drive harder on it, and turn less (as _derive_pan_car has it
-## for a change of diff, measured from what each starts with).
-const DIFF_GRIP := {"front": 0.04, "front_on": -0.08, "front_off": -0.06, "rear": 0.08, "rear_on": 0.05, "rear_off": 0.08}
-const SOLID_GRIP := {"front": -0.005, "front_on": -0.08, "front_off": -0.06, "rear": 0.08, "rear_on": 0.085, "rear_off": 0.15}
+## for a change of diff, measured from what each starts with). They turn in hard, and harder
+## still off the power (Jon's, 29 Dec 2026, on an 18 x 8 m carpet track).
+const DIFF_GRIP := {"front": 0.17, "front_on": 0.18, "front_off": 0.285, "rear": 0.02, "rear_on": 0.3, "rear_off": 0.48}
+## (The LMP12 has the most grip, so the back of it needs holding more as it lifts.)
+const LMP12_GRIP := {"front": 0.114, "front_on": 0.25, "front_off": 0.265, "rear": 0.02, "rear_on": 0.25, "rear_off": 0.38}
+const SOLID_GRIP := {"front": 0.17, "front_on": 0.21, "front_off": 0.335, "rear": 0.02, "rear_on": 0.3, "rear_off": 0.48}
+const MINI_GRIP := {"front": 0.15, "front_on": 0.29, "front_off": 0.215, "rear": -0.017, "rear_on": 0.3, "rear_off": 0.44}
 ## The 1:12 pan cars, which are the same kind of car and share their settings (each class
 ## has a setup of its own). setup: what each starts with, where that isn't the LMP12's;
 ## fixed: the settings its rules leave no choice of (control tyres, a fixed-timing motor).
@@ -387,16 +394,16 @@ const SOLID_GRIP := {"front": -0.005, "front_on": -0.08, "front_off": -0.06, "re
 ## damp: its damping against the F1 car's (front, back, side to side); tuck: the push that
 ## folds its front tyres (Derived.tuckAt) at 35 shore and 43 mm, with no glue.
 const TWELFTHS := {
-	"lmp12": {"setup": {}, "fixed": [], "grip": SOLID_GRIP, "low": 0.0125, "high": 0.6, "down": [0.006, 0.0085], "damp": [0.6, 0.7, 0.5], "tuck": 1.94},
-	"gt12": {"setup": {"lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 1.22},
-	"gt12evo": {"setup": {"lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpRearDrag": 0.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 1.22},
-	"lmgt3": {"setup": {"lmpPinion": 40.0, "lmpSpur": 77.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 1.2},
+	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
+	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
+	"gt12evo": {"setup": {"lmpKingpinCaster": 6.0, "lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 3.08},
+	"lmgt3": {"setup": {"lmpPinion": 40.0, "lmpSpur": 77.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 3.5},
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
 	# bands and springs are all there is) and a fixed-timing motor.
-	"mini": {"setup": {"lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
-		"lmpFrontTyre": 47.0, "lmpRearTyre": 35.0, "lmpFrontSize": 44.5, "lmpRearSize": 46.0, "lmpFrontGlue": "half", "lmpPinion": 22.0, "lmpSpur": 46.0},
+	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
+		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpPinion": 22.0, "lmpSpur": 46.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": SOLID_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 0.85},
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 3.23},
 }
 
 
@@ -487,7 +494,16 @@ static func for_class(value, cls: String) -> Dictionary:
 		s.motor = DEFAULT_SETUP.motor
 	var own_timing: bool = cls == "mtc" and not MOTORS[s.motor].fixed and (s.motorTiming is float or s.motorTiming is int)
 	s.motorTiming = clampf(float(s.motorTiming), 0.0, 60.0) if own_timing else DEFAULT_SETUP.motorTiming
+	# (setups from before it could be set have the car's usual angle)
+	if not (s.steeringAngle is float or s.steeringAngle is int) or not is_finite(float(s.steeringAngle)) or float(s.steeringAngle) <= 0.0:
+		s.steeringAngle = steering_angle(cls)
 	return s
+
+
+## How far a class's front wheels usually turn (degrees).
+static func steering_angle(cls: String) -> float:
+	var car := cls if cls in CarFeel.CARS else ("fwd" if cls == "frontie" else "tc")
+	return snappedf(rad_to_deg(CarFeel.standard(car).max_steer), 0.1)
 
 
 ## A setup as a race meeting's rules let it be raced (race_event.gd's limits):
@@ -563,7 +579,7 @@ static func lmp12_ratio(s: Dictionary) -> float:
 	return float(s.lmpSpur) / float(s.lmpPinion) * float(DEFAULT_SETUP.lmp12.lmpRearSize) / float(s.lmpRearSize)
 
 
-## mm a turn of the motor: 69.3 as the LMP12 comes.
+## mm a turn of the motor: 66.9 as the LMP12 comes.
 static func lmp12_rollout(s: Dictionary) -> float:
 	return PI * float(s.lmpRearSize) * float(s.lmpPinion) / float(s.lmpSpur)
 
@@ -621,11 +637,11 @@ const CARS := {
 	"f1": {"length": 0.26, "nose": -7.0, "narrower": -2.0, "wheel": 0.0295, "wheel_back": 0.031, "tyre": 0.036, "long": 1.08, "wide": 1.0, "ahead": 0.018, "grip": 1.104, "bite": 0.95, "yaw": 1.1, "punch": 3.0, "brake": 5.5, "pedal": 0.5, "indoors": 0.96},
 	"classic": {"length": NOMINAL_LENGTH, "nose": -7.0, "narrower": -4.0, "wheel": 0.0275, "tyre": 0.035, "long": 1.06, "wide": 1.0, "ahead": 0.012, "grip": 1.023, "bite": 0.9, "yaw": 1.05, "punch": 2.4, "brake": 5.0, "pedal": 0.48, "indoors": 0.93},
 	"tc5": {"length": 0.52, "nose": -3.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.15, "wide": 2.1, "ahead": 0.0, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
-	"lmp12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "long": 0.79, "wide": 0.9, "ahead": 0.0025, "grip": 1.08, "bite": 0.8, "yaw": 0.75, "brake": 5.5, "pedal": 0.5},
-	"gt12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.03, "bite": 0.76, "yaw": 0.65, "brake": 5.0, "pedal": 0.5},
-	"gt12evo": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.0, "bite": 0.76, "yaw": 0.65, "brake": 5.0, "pedal": 0.5},
-	"lmgt3": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.0, "bite": 0.77, "yaw": 0.82, "brake": 5.0, "pedal": 0.5},
-	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.02225, "wheel_back": 0.023, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 0.95, "bite": 0.78, "yaw": 0.6, "brake": 4.8, "pedal": 0.5},
+	"lmp12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "tyre_back": 0.039, "long": 0.79, "wide": 0.9, "ahead": 0.0025, "grip": 2.42, "bite": 1.648, "yaw": 8.835, "punch": 3.0, "brake": 8.5, "pedal": 0.43, "indoors": 1.3},
+	"gt12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 8.64, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
+	"gt12evo": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 7.824, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
+	"lmgt3": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "tyre_back": 0.039, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 7.968, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
+	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.023, "wheel_back": 0.024, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.92, "bite": 1.7, "yaw": 6.72, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.03},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
@@ -637,8 +653,12 @@ const F1_BRAKES := 18.0 # m/s², at 100%
 ## The rest of its feel: its back tyres' hold, how sharp each end is, and its drag brake (m/s², at 100%).
 const F1_FEEL := {"rear": 1.04, "front_bite": 117.6, "rear_bite": 94.0, "drag": 9.6}
 ## The 1:12 pan cars', which are worked out the same way (_derive_twelfth).
-const TWELFTH_FEEL := {"rear": 1.0, "front_bite": 112.0, "rear_bite": 100.0, "drag": 12.0}
-const TWELFTH_BRAKES := 20.0
+const TWELFTH_FEEL := {"rear": 1.0, "front_bite": 112.0, "rear_bite": 100.0, "drag": 18.0}
+## What each 1% more drag brake takes from the back's hold off the power: it's on the back wheels
+## alone, so it's what turns the car in on a lift (Jon's, 29 Dec 2026).
+const DRAG_TURN := 0.0006
+const TWELFTH_BRAKES := 30.0
+const TWELFTH_BRAKE_HOLD := 0.3 # what their back tyres gain on the brakes, or they'd spin
 ## The Formula Classic: the same kind of car, a little looser and lazier.
 const CLASSIC_BRAKES := 16.0
 const CLASSIC_GRIP := {"front": 0.05, "front_on": -0.1, "front_off": -0.07, "rear": 0.06, "rear_on": 0.03, "rear_off": 0.07}
@@ -666,6 +686,10 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	out.mini = _derive_twelfth(setup, "mini")
 	for car: String in CarFeel.CARS:
 		CarFeel.apply(out.of(car), tuned.get(car, {}), car)
+		if float(setup.steeringAngle) > 0.0:
+			out.of(car).steerLock = deg_to_rad(float(setup.steeringAngle)) / CarFeel.standard(car).max_steer
+			if absf(out.of(car).steerLock - 1.0) < 1e-6:
+				out.of(car).steerLock = 1.0
 	return out
 
 
@@ -933,7 +957,9 @@ static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
 	out.cornerF *= 1.0 + GLUE_BITE * glued
 	var tall := float(own.lmpFrontSize) - FOLD_LEAST
 	out.tuckBy = FOLD_TRIP * clampf(tall / 3.0, 0.0, 1.0)
-	out.tuckAt = float(kind.tuck) * exp(0.03 * (shore_of(own.lmpFrontTyre) - 35.0)) * (1.0 + GLUE_HOLD * glue) / (1.0 + 0.06 * (tall - 3.0))
+	out.tuckAt = float(kind.tuck) * exp(0.04 * (shore_of(own.lmpFrontTyre) - 35.0)) * (1.0 + GLUE_HOLD * glue) / (1.0 + 0.06 * (tall - 3.0)) / float(TRACK_GRIP[setup.trackGrip])
+	out.gripR.off -= DRAG_TURN * (float(own.lmpRearDrag) - float(base.lmpRearDrag))
+	out.rearBrakeGrip = TWELFTH_BRAKE_HOLD
 	out.heavy = 0.67
 	out.high = kind.high
 	out.downF = kind.down[0]
@@ -969,7 +995,8 @@ static func _derive_pan_car(setup: Dictionary, s: Dictionary, d: Dictionary, car
 	out.L = out.a + out.b
 	out.h = low + ride / 1000.0
 	out.tf = float(s.frontWidth) / 1000.0 - float(size.tyre)
-	out.tr = float(s.rearWidth) / 1000.0 - float(size.tyre)
+	out.tyre_back = size.get("tyre_back", 0.0)
+	out.tr = float(s.rearWidth) / 1000.0 - float(size.get("tyre_back", size.tyre))
 	out.hrf = 0.002 # (wheels that slide straight up and down: near the ground)
 	out.hrr = 0.005 + float(s.podPivot) / 1000.0 + (float(s.rearRide) - float(d.rearRide)) / 1000.0
 	out.shift = long * (50.0 - float(s.balance)) / 100.0

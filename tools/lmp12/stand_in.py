@@ -14,12 +14,14 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 FRONT, REAR = 0.110, -0.090            # axles
-WHEEL = 0.0215                          # radius
-# The body, to EFRA's 1:12 limits and the size real shells are: 325 mm long, 65 mm ahead of
-# the front axle and 60 behind the back one, 173 wide, 55 high at the roof, 65 at the
+WHEEL = 0.02075                         # the back ones' radius (41.5 mm)
+WHEEL_F = 0.02025                       # and the front ones' (40.5 mm)
+# The body, to the BRCA's (and EFRA's) 1:12 limits and the size real shells are: 325 mm long, 65 mm ahead of
+# the front axle and 60 behind the back one, 172 wide (176 at most, vents and all), 55 high at the roof, 65 at the
 # spoiler and 69 at the side dams, with at least 46 and 50 mm over the wheels.
-NOSE, TAIL, HALF = 0.175, -0.150, 0.0865
-WIDE_F, WIDE_R = 0.021, 0.031           # tyres
+NOSE, TAIL, HALF = 0.175, -0.150, 0.0860
+WIDE_F, WIDE_R = 0.026, 0.039           # tyres
+OUT = 0.0848                            # their outer faces, inside the shell
 
 
 def smooth(a, b, v):
@@ -228,8 +230,9 @@ def floor():
     return m
 
 
-def wheel(wide):
+def wheel(wide, WHEEL=None):
     """A foam tyre on a dish; its outer face is at +wide/2."""
+    WHEEL = WHEEL or globals()["WHEEL"]
     m = Mesh()
     n = 40
     a = np.linspace(0, 2 * np.pi, n + 1)
@@ -302,9 +305,9 @@ def paint(name, base, stripe, dark, car="lmp12"):
 
 
 if __name__ == "__main__":
-    zf, zr = 0.0835 - WIDE_F / 2, 0.0835 - WIDE_R / 2
-    save(ROOT / "assets/models/lmp12_car.glb", {"Body": body(), "Floor": floor(), "Wheel": wheel(WIDE_F), "WheelRear": wheel(WIDE_R)},
-         {"WheelFR": (FRONT, WHEEL, zf), "WheelFL": (FRONT, WHEEL, -zf), "WheelRR": (REAR, WHEEL, zr), "WheelRL": (REAR, WHEEL, -zr)})
+    zf, zr = OUT - WIDE_F / 2, OUT - WIDE_R / 2
+    save(ROOT / "assets/models/lmp12_car.glb", {"Body": body(), "Floor": floor(), "Wheel": wheel(WIDE_F, WHEEL_F), "WheelRear": wheel(WIDE_R)},
+         {"WheelFR": (FRONT, WHEEL_F, zf), "WheelFL": (FRONT, WHEEL_F, -zf), "WheelRR": (REAR, WHEEL, zr), "WheelRL": (REAR, WHEEL, -zr)})
     for name, base, stripe, dark in (("blaze", "#1f56d1", "#f4f6f8", "#0c1f52"), ("venom", "#2bbd3e", "#f4f6f8", "#0c3216"), ("scarlet", "#d91f26", "#f4f6f8", "#4a090c"),
                                      ("sunburst", "#ffc412", "#141416", "#e0520c"), ("silver", "#b4bac1", "#d91f26", "#2a2d32")):
         paint(name, base, stripe, dark)

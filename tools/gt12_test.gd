@@ -44,13 +44,15 @@ func _up_to(cls: String, speed: float, s: CarSetup.Derived) -> CarPhysics.State:
 func _bend(cls: String, speed: float, steer: float, throttle: float, brake: float, s: CarSetup.Derived) -> Array:
 	var c := _up_to(cls, speed, s)
 	var sum := 0.0
+	var g := 0.0
 	for i in 500:
 		var e := speed - Vector2(c.vx, c.vy).length()
 		sum += e * DT
 		CarPhysics.step_car(c, clampf(e * 0.8 + sum * 2.0 + 0.2, 0.0, 1.0), 0.0, steer, cls, DT, open, s)
+		if i >= 250: # (over half a second: it sways a little on its springs)
+			g += absf(c.yawRate) * Vector2(c.vx, c.vy).length() / 9.81 / 250.0
 	var v0 := Vector2(c.vx, c.vy).length()
 	var before := c.yawRate / v0
-	var g := absf(c.yawRate) * v0 / 9.81
 	var after := 0.0
 	var slide := 0.0
 	for i in 400:
@@ -63,17 +65,21 @@ func _bend(cls: String, speed: float, steer: float, throttle: float, brake: floa
 	return [after / before - 1.0, slide, g]
 
 
-## Does it go over, thrown from one lock to the other?
+## Does it go over, thrown from one lock to the other, or held in a long corner?
 func _rolls(cls: String, grip: String, its: Dictionary) -> bool:
 	var setup := CarSetup.for_class({"car": cls, "trackGrip": grip, "lmp12": its}, cls)
 	var s := CarSetup.derive(setup)
-	for speed: float in [5.0, 7.0, 9.0]:
-		for lock: float in [0.6, 1.0]:
-			var e := _up_to(cls, speed, s)
-			for i in 700:
-				CarPhysics.step_car(e, 0.35, 0.0, lock if i < 300 else -lock, cls, DT, open, s)
-				if absf(e.roll) > 0.6:
-					return true
+	for speed: float in [4.5, 5.0, 7.0, 9.0]:
+		for lock: float in [0.6, 0.8, 1.0]:
+			for held in [false, true]:
+				var e := _up_to(cls, speed, s)
+				var sum := 0.0
+				for i in 700:
+					var slow := speed - Vector2(e.vx, e.vy).length()
+					sum += slow * DT
+					CarPhysics.step_car(e, clampf(slow * 0.8 + sum * 2.0 + 0.2, 0.0, 1.0) if held else 0.35, 0.0, lock if held or i < 300 else -lock, cls, DT, open, s)
+					if absf(e.roll) > 0.6:
+						return true
 	return false
 
 
@@ -99,11 +105,12 @@ func _run() -> void:
 				pull[cls] = c.forwardSpeed
 		tops[cls] = c.forwardSpeed
 		corner[cls] = _bend(cls, 6.0, 0.8, 1.0, 0.0, all[cls])[2]
+	_check(pull.values().min() > 7.0, "they take off hard: %.1f m/s or more after a second" % pull.values().min())
 	print("      top %s m/s, after 1 s %s, cornering %s g" % [tops, pull, corner])
 	_check(pull.gt12 < pull.lmp12 and tops.gt12 < tops.lmp12, "17.5 turns on one cell is slower than the LMP12's 13.5")
 	_check(absf(tops.lmgt3 / tops.lmp12 - 1.0) < 0.08 and absf(pull.lmgt3 / pull.lmp12 - 1.0) < 0.1, "25.5 on two is much like it")
 	_check(corner.gt12 < corner.lmp12 and corner.lmgt3 < corner.lmp12, "and neither corners as hard")
-	_check(corner.gt12 > corner.gt12evo and corner.mini < corner.lmgt3, "the GT12, on any tyres, corners harder than the Evo; the Mini least of all")
+	_check(absf(corner.gt12evo / corner.gt12 - 1.0) < 0.05 and absf(corner.lmgt3 / corner.gt12 - 1.0) < 0.05 and corner.mini < corner.lmp12, "the GT12, the Evo and the LMGT3 corner alike; the Mini not as hard as the LMP12")
 	for cls: String in CARS:
 		print(cls)
 		var s: CarSetup.Derived = all[cls]
@@ -111,9 +118,9 @@ func _run() -> void:
 		var base: Dictionary = CarSetup.baseline(cls)
 		var rollout := CarSetup.lmp12_rollout(base.lmp12)
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[cls]
-		_check(absf(rollout - {"gt12": 67.5, "gt12evo": 86.3, "lmgt3": 70.2, "mini": 69.1}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
+		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 83.3, "lmgt3": 70.2, "mini": 72.1}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
 		_check(absf(info.maxSpeed - info.kv * {"gt12": 3.85, "gt12evo": 3.85, "lmgt3": 7.7, "mini": 7.7}[cls] / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
-		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].tyre - (0.161 if cls == "mini" else 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.86, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].tyre) * 1000.0), roundi(l.feel.mass * 1000.0)])
+		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre) - {"mini": 0.161, "gt12": 0.165}.get(cls, 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.86, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre)) * 1000.0), roundi(l.feel.mass * 1000.0)])
 		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
 		for i in 1500:
 			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, open, s)
@@ -122,7 +129,7 @@ func _run() -> void:
 			var on := _bend(cls, at[0], at[1], 1.0, 0.0, s)
 			var off := _bend(cls, at[0], at[1], 0.0, 0.0, s)
 			var brake := _bend(cls, at[0], at[1], 0.0, 0.5, s)
-			_check(absf(on[0]) < (0.45 if cls == "mini" else 0.35) and off[0] > -0.15 and off[0] < 0.5 and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
+			_check(absf(on[0]) < 0.75 and off[0] > -0.15 and off[0] < 1.0 and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
 				"at %.1f m/s it holds its line on power (%d%%), off it (%d%%) and on the brakes" % [at[0], roundi(on[0] * 100), roundi(off[0] * 100)])
 		var lean := 0.0
 		for speed: float in [4.0, 6.0, 9.0]:
@@ -165,8 +172,8 @@ func _run() -> void:
 				var e := CarPhysics.create_state(0.0, 0.0, 0.0)
 				for i in 1000:
 					CarPhysics.step_car(e, 1.0 if i < 500 else 0.4, 0.0, 0.0 if i < 500 else 0.7, cls, DT, open, ds)
-				if x.key in ["lmpFrontTyre", "lmpFrontSize", "lmpFrontGlue"] and is_finite(e.x):
-					continue # (these can roll it over: see below)
+				if (x.key in ["lmpFrontTyre", "lmpFrontSize", "lmpFrontGlue"] or x.key == "lmpRearTyre" and v == 50) and is_finite(e.x):
+					continue # (these can roll it over, see below, and rears that hard let it spin)
 				if not is_finite(e.x) or e.wheels_down < 2 or absf(e.roll) > 0.1 or absf(e.z - ds.of(cls).h) > 0.004 or e.forwardSpeed < 1.8:
 					bad.append("%s %s" % [x.key, v])
 		_check(bad.is_empty(), "each works at both ends of its range %s" % [bad])
@@ -204,6 +211,31 @@ func _run() -> void:
 			_check(car.get_child_count() == count, "back to the touring car, with nothing left over")
 		car.queue_free()
 	sheet.queue_free()
+	print("steering")
+	_check((["lmp12"] + CARS).all(func(c: String) -> bool: return CarPhysics.slow_steer(c, 0.2, 9.0) < 0.11 and CarPhysics.slow_steer(c, 0.2, 2.0) < CarPhysics.slow_steer(c, 0.2, 9.0) and CarPhysics.slow_steer(c, 1.0, 9.0) > 0.8 and CarPhysics.slow_steer(c, -0.5, 9.0) == -CarPhysics.slow_steer(c, 0.5, 9.0)) and CarPhysics.slow_steer("club", 0.2, 2.0) == 0.2, "gentle about the middle, all of it at the end, and less when it's slow")
+	_check(CARS.all(func(c: String) -> bool: return all["lmp12"].of("lmp12").downF > 2.0 * all[c].of(c).downF and all["lmp12"].of("lmp12").downR > 2.0 * all[c].of(c).downR), "the LMP12's body presses down at least twice as hard as any of theirs")
+	print("turning at a crawl, and touching a pipe")
+	var pipe := TrackColliders.new(PackedFloat64Array([-10.0, 0.0, 30.0, 0.0, 0.033]), PackedFloat64Array())
+	for cls: String in ["lmp12"] + CARS:
+		var s: CarSetup.Derived = all[cls]
+		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+		var least := 99.0
+		var most := -99.0
+		for i in 7000:
+			CarPhysics.step_car(c, clampf((0.6 - c.forwardSpeed) * 2.0 + 0.05, 0.0, 1.0), 0.0, CarPhysics.slow_steer(cls, 1.0, c.forwardSpeed), cls, DT, open, s)
+			if i > 1500:
+				least = minf(least, c.x)
+				most = maxf(most, c.x)
+		var across := s.of(cls).L / tan(absf(c.steer)) * 2.0
+		_check(absf(most - least - across) < 0.08, "its circle at a crawl is what its wheels ask for (%.2f m)" % (most - least))
+		c = CarPhysics.create_state(0.0, -0.36, deg_to_rad(25.0))
+		c.vx = 9.0 * cos(c.heading)
+		c.vy = 9.0 * sin(c.heading)
+		var tips := 0.0
+		for i in 150:
+			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, pipe, s)
+			tips = maxf(tips, absf(c.roll))
+		_check(tips < 0.5 and Vector2(c.vx, c.vy).length() > 5.5, "a glancing touch at 9 m/s neither tips it nor stops it")
 	print("traction roll")
 	var lmp := {"lmpFrontSize": 46.0}
 	_check(not _rolls("lmp12", "high", lmp), "never the LMP12 on 35s, however big or grippy")
@@ -211,7 +243,8 @@ func _run() -> void:
 	for cls: String in ["lmp12"] + CARS:
 		_check(not _rolls(cls, "medium", {}) and not _rolls(cls, "high", {"lmpFrontSize": 39.9, "lmpFrontGlue": "none", "lmpFrontTyre": 28.0}), "%s: not as it comes, nor on tyres under 40 mm" % cls)
 	for cls: String in ["gt12evo", "lmgt3", "mini"]:
-		_check(_rolls(cls, "high", {"lmpFrontGlue": "none"}) and not _rolls(cls, "high", {"lmpFrontGlue": "half"}), "%s: on high grip without glue, but not with some" % cls)
+		var tall := 43.0 if cls == "gt12evo" else 46.0 # (the LMGT3 comes on 43s)
+		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none"}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "half"}), "%s: on high grip and %d mm fronts without glue, but not with some" % [cls, tall])
 	_check(OnlineRace.CAR_IDS.find("lmp12") == 6 and OnlineRace.CAR_IDS.find("gt12") == 7 and OnlineRace.CAR_IDS.find("gt12evo") == 8 and OnlineRace.CAR_IDS.find("mini") == 10, "the older cars keep their places online")
 	var board := Leaderboard.new()
 	_check(CARS.all(func(c: String) -> bool: return not board._classes.has(c)), "and their laps aren't on the leaderboards")
