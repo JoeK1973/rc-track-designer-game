@@ -74,7 +74,8 @@ def mesh_(c,a,u,v,s,m,line=(.42,.43,.45)):
     q=np.full(len(u),9e9)
     for ox,oy in((0,0),(s*1.5,s*.866)): du=(u-ox+s*1.5)%(3*s)-1.5*s;dv=(v-oy+s*.866)%(1.732*s)-.866*s;du,dv=abs(du),abs(dv);q=np.minimum(q,np.maximum(dv,du*.866+dv*.5))
     c=lay(c,K_,a);return lay(c,line,a*aa(-(q-s*.866+m),.5))
-LP=lamps(x,ay,z);GR,MO,CH=fronts(x,y,z);VE=vents(x,y,z);DU=ducts(x,y,z);TL=tails(x,ay,z);EY,EZ=edge(x);BELT=belt(x);_,SG=side_glass(x,ay,z)
+if KEY!='sport': LP=lamps(x,ay,z);GR,MO,CH=fronts(x,y,z);VE=vents(x,y,z);DU=ducts(x,y,z);TL=tails(x,ay,z);EY,EZ=edge(x);BELT=belt(x);_,SG=side_glass(x,ay,z)
+else: EY,EZ=edge(x);BELT=np.full(len(x),200.);EZ=np.interp(x,[-364,-240,48,210],[206,262,262,194])
 def rbox(u,v,a,b,c,d,r): p=abs(u-(a+b)/2)-(b-a)/2+r;q=abs(v-(c+d)/2)-(d-c)/2+r;return np.hypot(np.maximum(p,0),np.maximum(q,0))+np.minimum(np.maximum(p,q),0)-r
 arch=np.minimum(np.hypot(x-265,z-63.5),np.hypot(x+265,z-63.5));EI=KEY=='eighties';MAST=KEY in('coupe','saloon','fastback')
 def trim(c):
@@ -118,7 +119,7 @@ def trim(c):
     c=lay(c,K_,aa(TL-2.2,.6));c=lay(c,(.62,.015,.03),aa(TL+.6,.5));mz=sum(p[1] for p in BD['tl'])/len(BD['tl']);c=lay(c,(1.,.13,.1),aa(np.maximum(TL+3,abs(z-mz-3)-3.4),.6));c=lay(c,(.95,.95,.96) if not EI else (1.,.5,.08),aa(np.maximum(TL+3,abs(z-mz+7)-2.),.6))
     b=isp('back')*1.;c=lay(c,K_,b*aa(rbox(y,z,-118,118,34,62,8),.6));c=lay(c,K_,b*aa(abs(rbox(y,z,-46,46,82,104,4))-.6,.5))
     e=WING*aa(150-3-ay if False else abs(ay-0)*0+99,.5);return c
-up_=0 if EI else {'street':17,'gt':15,'coupe':8,'saloon':20,'fastback':16}[KEY]
+up_=0 if EI or KEY=='sport' else {'street':17,'gt':15,'coupe':8,'saloon':20,'fastback':16}[KEY]
 base=lambda col:np.repeat(C(col)[None],len(x),0)
 OVER=TOP|(ay<118)|WING
 LOWS=(SIDE|isp('front','back')|(z<112)|((x<-380)&(z<170)))&~WING
@@ -211,6 +212,9 @@ def pin(c,col):
     s=SIDE&(ay>120);
     for e,w in((abs(z-60),2.4),(abs(z-66),.8),(abs(z-(BELT-9)),1.2)): c=mix(c,col,s*(arch>92)*aa(e-w,.5))
     t=OVER*1.;c=mix(c,col,t*aa(abs(ay-92)-1.4,.5));c=mix(c,col,t*aa(abs(ay-97)-.6,.5));return mix(c,col,SIDE*aa(abs(arch-88)-1.6,.5))
+if KEY=='sport':                                                    # the body measured from photos: its own details and liveries
+    from sport_paint import trim,designs
+    DES['sport']=designs(globals())
 LIV={k:(lambda f:lambda:trim(f()))(v[1]) for k,v in DES[KEY].items()}
 def sheet(c,n=H,back=(.93,.94,.95),pad=10):
     im=np.full((H,H,3),back,'f4');im[IX]=np.clip(c,0,1);return im

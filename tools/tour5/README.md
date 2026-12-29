@@ -1,11 +1,17 @@
 # The 1:5 four-wheel drive touring car
 
-The "1:5 4WD Touring (23cc petrol)" class: one car with six bodies. The bodies are our own designs, shaped by eye after
+The "1:5 4WD Touring (23cc petrol)" class: one car with seven bodies. The bodies are our own designs, shaped by eye after
 the kinds of shell in Joe's photos, with no maker's names, badges or stickers. The photos and pictures are in
 `Downloads/RC-Sim/touring5` on Joe's PC, not in the repo.
 
-- `shell/`: the six bodies. `bodies.py` has each one's numbers (roof, nose, arches, tail) and `regions.py` its windows, lamps
-  and grilles. `build.sh <body>...` makes the models, liveries and template: street, gt, coupe, saloon, fastback, eighties.
+- `shell/`: the bodies. `bodies.py` has each one's numbers (roof, nose, arches, tail) and `regions.py` its windows, lamps
+  and grilles. `build.sh <body>...` makes the models, liveries and template: sport, street, gt, coupe, saloon, fastback, eighties.
+- **Sports saloon** (`sport`), the first one measured instead of judged by eye: the places Joe's three photos were taken from were worked
+  out, then points on the shell measured from two photos at once. `sport_body.py` is its shape (tables of heights and widths),
+  `sport.py` its windows, lamps, grilles, bonnet pocket, lamp recesses and corner blocks, `shell2.py` puts them together and
+  `sport_paint.py` its details and liveries. `flames.json` is the outline of the flames, traced off his own shell's paint; the maker's name on it is left out.
+  Joe (29 Dec 2026): a rear wing like the Masters saloon's, a deep bonnet scoop, lamps in a sculpted recess, the corner intakes
+  standing proud of the bumper, sculpted doors, and low side sills. He is replacing the other six the same way, one at a time.
 - `build_tour5_chassis.py` (Blender, `-- <chassis.glb>`): the hatchback's chassis (`tools/hatch5/`) let out by 20 mm, with
   bumpers and body posts of its own.
 

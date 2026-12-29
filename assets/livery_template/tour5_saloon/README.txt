@@ -1,6 +1,6 @@
 RC Track Designer - livery template (1-5 4WD Touring Masters saloon)
 
-This is one of the 1:5 four-wheel drive touring car's six bodies, laid out flat: the sides,
+This is one of the 1:5 four-wheel drive touring car's bodies, laid out flat: the sides,
 the top, the front and the back, each as you see it on the car and all at one scale. Each
 body has a layout of its own, so a design fits only the body it was made for.
 

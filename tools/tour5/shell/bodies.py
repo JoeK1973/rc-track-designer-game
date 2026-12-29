@@ -82,3 +82,9 @@ body('eighties',name='Eighties',C=[(478,120),(462,142),(440,148),(400,152),(340,
  grille=[[(20,130),(150,130),(152,104),(20,104)],[(0,132),(16,130),(16,102),(10,97),(0,96)]],lamp=None,round=[(132,117,11.5),(105,117,11.5)],beams=[],
  mouth=[(-74,56),(74,56),(70,34),(-70,34)],cheek=[(92,54),(140,56),(138,38),(94,36)],tl=[(80,160),(162,158),(162,124),(80,126)],
  vents=[],duct=None,gills=None,louvre=False,wing='box',split=10.,flick=0,rfin=0,edgez=9,tuck=0,qs=.38,qr=7,beltup=-2,squares=[],slot=None,pods=None,dome=None,crease=[[(480,96),(0,96),(-480,96)],1.2])
+
+# measured from photos: its surfaces are in sport_body.py and sport.py. What's here is only what parts.py needs.
+body('sport',name='Sports saloon',C=[(478,128),(440,144),(400,160),(352,164),(289,185),(187,193),(20,202),(-220,209),(-343,210),(-402,210),(-478,209)],F=[(478,90),(0,199),(-478,190)],YF=[(478,110),(0,160),(-478,118)],
+ W=[(478,146),(0,186),(-478,150)],ZW=ZW,tuck=0,cab=dict(xc=210,zc=194,xf=48,zf=275,xr=-240,zr=272,xb=-364,zb=206,yw=157,yr=122,yb=118),pillars=[(-62,.1,6)],quarter=-262,qs=0,qr=5,beltup=0,
+ nose=[(0,462),(75,457),(120,448),(165,428),(205,371)],nprof=[(0,0),(300,100)],tail=[(0,464),(98,449),(133,434),(155,404),(205,360)],tprof=[(0,0),(300,100)],grille=[],lamp=None,beams=[],squares=[],mouth=None,cheek=None,slot=None,tl=[],
+ vents=[],duct=None,gills=None,louvre=False,wing='low',split=0.,flick=0,rfin=0,edgez=9,pods=None,dome=None,crease=None,posts=(352,-402),plainnose=True,mirrors=False)

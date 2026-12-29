@@ -40,13 +40,13 @@ def make(hi):
         if panel: OUT[name]['panel']=panel
     k=D['wing'];zt=CAB['zr']
     if k in('high','low','swan','swan2'):
-        W={'gt':158.,'saloon':176.}.get(KEY,182.);x0=-404.;z={'gt':262.,'coupe':246.,'saloon':248.,'fastback':258.}[KEY];plane('wing',W,x0,46,z,9,6)
+        W={'gt':158.,'saloon':176.,'sport':176.}.get(KEY,182.);x0=-404.;z={'gt':262.,'coupe':246.,'saloon':248.,'fastback':258.,'sport':262.}[KEY];plane('wing',W,x0,46,z,9,6)
         if k in('low','swan2'): plane('wing2',W,x0-30,24,z-24,8,4)
-        SP={'saloon':84,'gt':50}.get(KEY,62)
+        SP={'saloon':84,'gt':50,'sport':75}.get(KEY,62)
         for sg in SG:
             v,f=plate(rnd([(x0+4,z-22),(x0+4,z+8),(x0-50,z+15),(x0-52,z-24)],5,4 if hi else 1),sg*W,sg*(W+2.6));add(f'end{sg}',v,f,'Underside')
             if k[:4]=='swan': pts=[(x0+22,184),(x0+4,184),(x0+16,z+10),(x0-4,z+17),(x0-30,z+15),(x0-30,z+4),(x0-8,z+6),(x0+2,z-2)];pts=[(x0+30,183),(x0+26,z),(x0+12,z+16),(x0-14,z+19),(x0-30,z+14),(x0-30,z+4),(x0-10,z+8),(x0+4,z+4),(x0+12,z-8),(x0+8,183)]
-            else: pts=[(x0+4,182),(x0-6,z-6),(x0-12,z+1),(x0-34,z+3),(x0-34,z-8),(x0-30,z-24),(x0-30,182)]
+            else: g=208. if KEY=='sport' else 182.;pts=[(x0+4,g),(x0-6,z-6),(x0-12,z+1),(x0-34,z+3),(x0-34,z-8),(x0-30,z-24),(x0-30,g)]
             v,f=plate(rnd(pts,5,3 if hi else 1),sg*SP-1.8,sg*SP+1.8);add(f'stand{sg}',v,f,'Underside')
     elif k=='box':                                         # a plane on two uprights and a middle one, painted with the car
         plane('wing',150.,-404,58,232,9,9,'Paint','wing',-10.)
@@ -57,7 +57,7 @@ def make(hi):
     q=D['split'];ys=np.linspace(-1,1,25 if hi else 11)
     def lip(y): return nose(y)-2+q*(1-.35*(abs(y)/196)**3)
     YS=[196*t for t in ys];pts=[(max(lip(y),338.) if abs(y)<190 else 340.,y) for y in YS]
-    v,f=slab(pts,6,10.5);add('splitter',v,f,'Underside',30)
+    if not D.get('plainnose'): v,f=slab(pts,6,10.5);add('splitter',v,f,'Underside',30)
     if q>8:
         for sg in SG: v,f=slab([(188,sg*176),(188,sg*202),(-188,sg*203),(-188,sg*176)],6,10);add(f'sill{sg}',v,f,'Underside')
         W=150;v,f=slab([(-380,-W),(-380,W)]+[(tail(y)-3,y) for y in np.linspace(W,-W,9)],30,34);add('diff',v,f,'Underside')
@@ -72,14 +72,15 @@ def make(hi):
             for i in range(D['rfin']):
                 z=60+i*24;x=-372.;P=np.array([[(x,186+18*t,z+3*t) for t in(0,1)],[(x-46,166+40*t,z+15+8*t) for t in(0,1)]]);P[...,1]*=sg;Q=P.copy();Q[...,2]-=2;v,f=solid(P,Q) if sg>0 else solid(P[:,::-1],Q[:,::-1]);add(f'rflick{sg}{i}',v,f,'Underside')
         # ------------------------------------------------ mirrors
-        m=np.array([CAB['xc']-84,sg*(CAB['yw']+25),CAB['zc']+24.]);n,o=(12,8) if hi else (7,4);v=[];sq=KEY=='eighties'
-        for i in range(o+1):
-            a=pi*i/o
-            for j in range(n): b=2*pi*j/n;e=np.array([cos(a),sin(a)*cos(b),sin(a)*sin(b)]);e=np.sign(e)*abs(e)**(.55 if sq else .8);v.append(tuple(m+e*[9,15,9]))
-        f=[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(o) for j in range(n)];add(f'mirror{sg}',v,f,'Underside',60)
-        v,f=cyl(m+[2,-sg*8,-4],(m[0]+2,sg*(CAB['yw']-8),CAB['zc']+12),2.6,8 if hi else 5);add(f'stalk{sg}',v,f,'Underside')
+        if D.get('mirrors',True):
+         m=np.array([CAB['xc']-84,sg*(CAB['yw']+25),CAB['zc']+24.]);n,o=(12,8) if hi else (7,4);v=[];sq=KEY=='eighties'
+         for i in range(o+1):
+             a=pi*i/o
+             for j in range(n): b=2*pi*j/n;e=np.array([cos(a),sin(a)*cos(b),sin(a)*sin(b)]);e=np.sign(e)*abs(e)**(.55 if sq else .8);v.append(tuple(m+e*[9,15,9]))
+         f=[(i*n+j,(i+1)*n+j,(i+1)*n+(j+1)%n,i*n+(j+1)%n) for i in range(o) for j in range(n)];add(f'mirror{sg}',v,f,'Underside',60)
+         v,f=cyl(m+[2,-sg*8,-4],(m[0]+2,sg*(CAB['yw']-8),CAB['zc']+12),2.6,8 if hi else 5);add(f'stalk{sg}',v,f,'Underside')
         # ------------------------------------------------ posts, clips and screws
-        for i,(x,zz) in enumerate([(338,float(pchip(*np.array(D['C']).T,338))),(-378,float(pchip(*np.array(D['C']).T,-378)))]):
+        for i,(x,zz) in enumerate([(q_,float(pchip(*np.array(D['C']).T,q_))) for q_ in D.get('posts',(338,-378))]):
             v,f=cyl((x,sg*60,zz-34),(x,sg*60,zz+13),3.3,18 if hi else 7);add(f'post{sg}{i}',v,f,'Clip')
             if hi:
                 c=np.array([x,sg*60,zz+7.]);u=np.array([.8,sg*.6,0]);w=np.array([-sg*.6,.8,0]);L=[c-u*7,c+u*8,c+u*13+w*3,c+u*18+w*3.6,c+u*21,c+u*18-w*3.6,c+u*13-w*2.4,c+u*8-w*3.4,c+u*2-w*2,c-u*5-w*3.4];v,f=[],[]

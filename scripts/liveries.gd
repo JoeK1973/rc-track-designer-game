@@ -41,9 +41,10 @@ const CLASSIC_OWN := {"ember": "Ember", "greenwood": "Greenwood", "chequer": "Ch
 const TC5_OWN := {"apex": "Apex", "regatta": "Regatta", "hornet": "Hornet", "graphite": "Graphite", "heritage": "Heritage"}
 ## The 1:5 four-wheel drive car's own (assets/textures/livery/hatch5_<id>.jpg, tools/hatch5/shell/paint.py).
 const HATCH5_OWN := {"tiger": "Tiger", "rally": "Rally", "wasp": "Wasp", "candy": "Candy", "ivy": "Ivy"}
-## The 1:5 four-wheel drive touring car's, for each of its six bodies: which body it
+## The 1:5 four-wheel drive touring car's, for each of its seven bodies: which body it
 ## has is which livery it wears (assets/textures/livery/tour5_<id>.jpg, tools/tour5/shell/paint.py).
 const TOUR5_OWN := {
+	"tour5_sport": {"ss_wildfire": "Wildfire", "ss_glacier": "Glacier", "ss_copper": "Copper", "ss_jade": "Jade"},
 	"tour5_saloon": {"ms_orbit": "Orbit", "ms_sterling": "Sterling", "ms_grove": "Grove", "ms_volt": "Volt"},
 	"tour5_coupe": {"mc_tricolour": "Tricolour", "mc_bolt": "Bolt", "mc_crimson": "Crimson", "mc_arctic": "Arctic"},
 	"tour5_street": {"st_pearl": "Pearl", "st_lagoon": "Lagoon", "st_ember": "Ember", "st_midnight": "Midnight"},
@@ -53,7 +54,7 @@ const TOUR5_OWN := {
 }
 ## The bodies a car can have, and what the Livery Viewer calls them.
 const SHELLS := {"mtc": {"mtc": "Shell 1", "mtc_b": "Shell 2"},
-	"tour5": {"tour5_saloon": "Masters saloon", "tour5_coupe": "Masters coupé", "tour5_street": "Street", "tour5_gt": "GT", "tour5_fastback": "Fastback", "tour5_eighties": "Eighties"}}
+	"tour5": {"tour5_sport": "Sports saloon", "tour5_saloon": "Masters saloon", "tour5_coupe": "Masters coupé", "tour5_street": "Street", "tour5_gt": "GT", "tour5_fastback": "Fastback", "tour5_eighties": "Eighties"}}
 const CUSTOM := "custom:"
 const TEMPLATE_DIR := "res://assets/livery_template/"
 const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted example.psd", "Painted example.png",
@@ -62,7 +63,7 @@ const TEMPLATE_GUIDE := "Livery template.png"
 ## The other cars' folders, templates (in TEMPLATE_DIR, the guide first; the
 ## layered ones are packed, and unpacked into the player's folder).
 const FOLDERS := {"fwd": "Frontie", "mtc": "MTC", "mtc_b": "MTC 2", "f1": "F1", "classic": "Formula Classic", "tc5": "1-5 Touring", "hatch5": "1-5 4WD Hatch",
-	"tour5_saloon": "1-5 4WD Touring Masters saloon", "tour5_coupe": "1-5 4WD Touring Masters coupe", "tour5_street": "1-5 4WD Touring Street", "tour5_gt": "1-5 4WD Touring GT", "tour5_fastback": "1-5 4WD Touring Fastback", "tour5_eighties": "1-5 4WD Touring Eighties"}
+	"tour5_sport": "1-5 4WD Touring Sports saloon", "tour5_saloon": "1-5 4WD Touring Masters saloon", "tour5_coupe": "1-5 4WD Touring Masters coupe", "tour5_street": "1-5 4WD Touring Street", "tour5_gt": "1-5 4WD Touring GT", "tour5_fastback": "1-5 4WD Touring Fastback", "tour5_eighties": "1-5 4WD Touring Eighties"}
 const FILES := {
 	"fwd": ["Frontie template.png", "Frontie template.psd.gz", "Painted frontie.psd.gz", "Painted frontie.png", "README.txt"],
 	"mtc": ["MTC template.png", "MTC template.psd.gz", "Painted MTC.psd.gz", "Painted MTC.png", "README.txt"],
@@ -71,6 +72,7 @@ const FILES := {
 	"classic": ["Formula Classic template.png", "Formula Classic template.psd.gz", "Painted Formula Classic.psd.gz", "Painted Formula Classic.png", "README.txt"],
 	"tc5": ["1-5 Touring template.png", "1-5 Touring template.psd.gz", "Painted 1-5 Touring.psd.gz", "Painted 1-5 Touring.png", "README.txt"],
 	"hatch5": ["1-5 4WD Hatch template.png", "1-5 4WD Hatch template.psd.gz", "Painted 1-5 4WD Hatch.psd.gz", "Painted 1-5 4WD Hatch.png", "README.txt"],
+	"tour5_sport": ["Sports saloon template.png", "Sports saloon template.psd.gz", "README.txt"],
 	"tour5_saloon": ["Masters saloon template.png", "Masters saloon template.psd.gz", "README.txt"],
 	"tour5_coupe": ["Masters coupe template.png", "Masters coupe template.psd.gz", "README.txt"],
 	"tour5_street": ["Street template.png", "Street template.psd.gz", "README.txt"],

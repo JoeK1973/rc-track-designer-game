@@ -62,7 +62,8 @@ const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange"
 	"rally", "wasp", "tiger", "candy", "ivy",
 	"st_pearl", "st_lagoon", "st_ember", "st_midnight", "gt_endurance", "gt_coast", "gt_stealth", "gt_verde",
 	"mc_tricolour", "mc_bolt", "mc_crimson", "mc_arctic", "ms_orbit", "ms_sterling", "ms_grove", "ms_volt",
-	"fb_shard", "fb_titan", "fb_reef", "fb_solar", "ei_ribbon", "ei_nightrun", "ei_works", "ei_seaside"]
+	"fb_shard", "fb_titan", "fb_reef", "fb_solar", "ei_ribbon", "ei_nightrun", "ei_works", "ei_seaside",
+	"ss_wildfire", "ss_glacier", "ss_copper", "ss_jade"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 ## Remote cars are drawn this far in the past, so there's a packet either side.
 const INTERPOLATION_DELAY_MS := 100.0

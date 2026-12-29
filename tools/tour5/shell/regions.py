@@ -79,3 +79,5 @@ def regions(x,y,z,EX=None,EY=None):
     rw=np.where((x<c['xr'])&(z>c['zb']-4),np.maximum.reduce([x-(c['xr']-13),c['xb']+9-x+.0015*ay*ay,ay-ey+9]),99.)
     glass=np.minimum.reduce([ws,sg,rw]);front=np.where(x>D['pillars'][0][0],sg,99.);hole=front+8
     g,m,k=fronts(x,y,z);dark=np.minimum.reduce([g,m,k,vents(x,y,z),ducts(x,y,z)]);return glass,hole,dark
+
+if KEY=='sport': from sport import regions                    # measured from photos: its own openings

@@ -1,4 +1,4 @@
-## The 1:5 four-wheel drive touring car: its belt, diffs and brakes, how it handles, and its six bodies. (Its engine
+## The 1:5 four-wheel drive touring car: its belt, diffs and brakes, how it handles, and its seven bodies. (Its engine
 ## and sound are the 1:5 touring car's: tc5_test.gd.)
 ##   godot --headless --path . --script res://tools/tour5_test.gd -- --liveries-dir=<somewhere>/tour5_test_liveries
 extends SceneTree
@@ -253,16 +253,16 @@ func _run() -> void:
 		_check(car.get_child_count() == count and car.livery == "blaze", "back to the touring car, with nothing left over")
 	car.set_car("tour5")
 	car.set_livery("scarlet")
-	_check(car.livery == "ms_orbit" and car._shell == "tour5_saloon", "another car's livery isn't for it: it has its plain one")
-	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("hatch5") == 6 and OnlineRace.CAR_IDS.find("tour5") == 7 and OnlineRace.LIVERY_IDS.find("speckle") == 27 and OnlineRace.LIVERY_IDS.find("ember") == 32 and OnlineRace.LIVERY_IDS.find("apex") == 37 and OnlineRace.LIVERY_IDS.find("rally") == 42 and OnlineRace.LIVERY_IDS.find("st_pearl") == 47 and OnlineRace.LIVERY_IDS.size() == 71, "the older cars and liveries keep their places online")
+	_check(car.livery == "ss_wildfire" and car._shell == "tour5_sport", "another car's livery isn't for it: it has its plain one")
+	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("hatch5") == 6 and OnlineRace.CAR_IDS.find("tour5") == 7 and OnlineRace.LIVERY_IDS.find("speckle") == 27 and OnlineRace.LIVERY_IDS.find("ember") == 32 and OnlineRace.LIVERY_IDS.find("apex") == 37 and OnlineRace.LIVERY_IDS.find("rally") == 42 and OnlineRace.LIVERY_IDS.find("st_pearl") == 47 and OnlineRace.LIVERY_IDS.find("ss_wildfire") == 71 and OnlineRace.LIVERY_IDS.size() == 75, "the older cars and liveries keep their places online")
 	for other: String in ["tc", "fwd", "mtc", "f1", "classic", "tc5", "hatch5"]:
 		_check(not Liveries.fits("gt_coast", other) and not Liveries.fits(Liveries.plain(other), "tour5"), "%s: neither wears the other's" % other)
-	for mine: String in ["ms_orbit", "gt_verde", "custom:nothing.png", ""]:
+	for mine: String in ["ss_wildfire", "ms_orbit", "gt_verde", "custom:nothing.png", ""]:
 		var others := Liveries.rivals("tour5", mine)
 		var had := {}
 		for i in 5:
 			had[Liveries.body_for(others[i], "tour5")] = true
-		_check(had.size() == 5 and not had.has(Liveries.body_for(mine, "tour5")) and not mine in others and others.all(func(id) -> bool: return Liveries.fits(id, "tour5")), "five computer cars have the five other bodies (%s)" % mine)
+		_check(had.size() == 5 and not had.has(Liveries.body_for(mine, "tour5")) and not mine in others and others.all(func(id) -> bool: return Liveries.fits(id, "tour5")), "five computer cars have five other bodies (%s)" % mine)
 	_check(Liveries.rivals("tc5").is_empty(), "(only this car's)")
 
 	_check(Liveries.folder().ends_with("tour5_test_liveries"), "(run with -- --liveries-dir=<somewhere>/tour5_test_liveries)")
@@ -303,12 +303,12 @@ func _run() -> void:
 	viewer._body_button.pressed.emit()
 	viewer._list.item_selected.emit(viewer._ids.find("ms_volt"))
 	_check(not viewer._car._body_off, "choosing a livery puts it back on")
-	viewer.current = "ms_orbit"
-	viewer._body = "tour5_saloon"
+	viewer.current = "ss_wildfire"
+	viewer._body = "tour5_sport"
 	viewer._show_shells()
 	var pick: OptionButton = viewer._shells.get_child(1)
-	_check(pick.item_count == 6 and pick.selected == 0, "its six bodies are in a drop-down")
-	for i in [1, 2, 3, 4, 5, 0]:
+	_check(pick.item_count == 7 and pick.selected == 0, "its seven bodies are in a drop-down")
+	for i in [1, 2, 3, 4, 5, 6, 0]:
 		pick.select(i)
 		pick.item_selected.emit(i)
 		_check(viewer._car._shell == Liveries.TOUR5_OWN.keys()[i] and viewer._car.livery == Liveries.TOUR5_OWN.values()[i].keys()[0], "%s shows that body" % pick.get_item_text(i))

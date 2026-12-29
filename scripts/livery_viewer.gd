@@ -20,7 +20,7 @@ signal closed
 
 const TEMPLATE_ID := "template"
 
-var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze", "tc5": "apex", "hatch5": "tiger", "tour5": "ms_orbit"} # each car's livery in the game
+var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze", "tc5": "apex", "hatch5": "tiger", "tour5": "ss_wildfire"} # each car's livery in the game
 var current: String: # the shown car's
 	get: return currents[car]
 	set(id): currents[car] = id

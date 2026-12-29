@@ -299,7 +299,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"classic_livery": "ember", # and the Formula Classic's
 	"tc5_livery": "apex", # and the 1:5 car's
 	"hatch5_livery": "tiger", # and the 1:5 four-wheel drive one's
-	"tour5_livery": "ms_orbit", # and the 1:5 four-wheel drive touring car's, which says which body too
+	"tour5_livery": "ss_wildfire", # and the 1:5 four-wheel drive touring car's, which says which body too
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
