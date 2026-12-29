@@ -123,12 +123,16 @@ func _init() -> void:
 	_check(CarFeel.STANDARD.mass == 1.3 and CarFeel.STANDARD_FWD.mass == 1.3 and CarPhysics.create_state(0, 0, 0).feel.mass == 1.3, "and every other car")
 
 	# Reports from before 28 Dec 2026 were made on the older frontie, F1 car and Formula Classic.
-	for car: String in CarFeel.WAS:
+	for car: String in ["fwd", "f1", "classic"]:
 		var now := CarFeel.from_older({"grip": 110.0, "mass": 1.0}, car, 1)
 		_check(is_equal_approx(now.grip * CarFeel.WAS[car].by.grip, 110.0) and now.mass == 1.0 and now.servo_speed == 10.5 and CarFeel.from_older({}, car, 1).is_empty() \
 			and CarFeel.from_older({"grip": 110.0}, car, CarFeel.BASE) == {"grip": 110.0}, "%s: an older report still drives as it did" % car)
 		var e := Tester.clean_entry({"car": car, "values": {"grip": 110.0}})
 		_check(Tester.clean_entry(e).values == e.values and e.values.size() > 5, "and is only brought up to date once")
+	# The 1:5 changed after that (BASE 3).
+	var five := CarFeel.from_older({"grip_rear": 120.0, "rc_rear": 3.0}, "tc5", 2)
+	_check(is_equal_approx(five.grip_rear, 96.0) and is_equal_approx(five.grip_front * 1.21, 100.0) and five.rc_rear == 0.0 and five.pull_front == 60.0, "a 1:5's older report still drives as it did")
+	_check(CarFeel.from_older({"grip": 110.0}, "tc5", 3) == {"grip": 110.0} and CarFeel.from_older({"grip": 110.0}, "f1", 2) == {"grip": 110.0}, "and newer ones are left alone, as are the other cars' since they changed")
 	_check(CarFeel.from_older({"grip": 110.0}, "tc", 1) == {"grip": 110.0}, "a touring car's gets the newer car's brakes")
 
 	# The Pro 17.5T is a Club car with these on Test mode's sliders, and nobody else's.
