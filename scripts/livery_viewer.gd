@@ -20,7 +20,7 @@ signal closed
 
 const TEMPLATE_ID := "template"
 
-var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze", "tc5": "apex"} # each car's livery in the game
+var currents := {"tc": "blaze", "fwd": "blaze", "mtc": "blaze", "f1": "blaze", "classic": "blaze", "tc5": "apex", "hatch5": "tiger"} # each car's livery in the game
 var current: String: # the shown car's
 	get: return currents[car]
 	set(id): currents[car] = id
@@ -164,7 +164,7 @@ func _build_panel() -> void:
 	panel.add_child(col)
 	UiStyle.header(col, "Liveries", "brush", func() -> void: closed.emit())
 
-	var cars := GridContainer.new() # (in two rows, or they'd push the panel over the car)
+	var cars := GridContainer.new() # (in rows, or they'd push the panel over the car)
 	cars.columns = 3
 	cars.add_theme_constant_override("h_separation", 10)
 	cars.add_theme_constant_override("v_separation", 8)
@@ -196,7 +196,7 @@ func _build_panel() -> void:
 
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.custom_minimum_size = Vector2(0, 190)
+	_list.custom_minimum_size = Vector2(0, 116) # (it takes what room there is)
 	_list.add_theme_font_size_override("font_size", 22)
 	_list.item_selected.connect(func(i: int) -> void:
 		if _ids[i] != "": # (a heading)
@@ -276,8 +276,8 @@ func _build_panel() -> void:
 ## The shell off, to see the chassis, or back on.
 func _set_body_off(off: bool) -> void:
 	_car.set_body_off(off)
-	for light in _lights: # (they'd glare off the 1:5 car's big alloy plate)
-		light.light_specular = 0.12 if off and car == "tc5" else 1.0
+	for light in _lights: # (they'd glare off a 1:5 car's big alloy plate)
+		light.light_specular = 0.12 if off and car in ["tc5", "hatch5"] else 1.0
 	_body_button.text = "Put the body back on" if off else "Take the body off"
 	_idle = 0.0
 

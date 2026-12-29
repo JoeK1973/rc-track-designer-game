@@ -102,7 +102,7 @@ func _init() -> void:
 			if d.key not in ["grass_drag", "grass_pull"] and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: most[1]}}), 1500)[0], plain) \
 					and _same(_drive(cls, CarSetup.derive(base, {car: {d.key: most[0]}}), 1500)[0], plain):
 				# (the frontie's motor only spins its wheels with more pull, and the 1:5 car's brakes only lock with more push)
-				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {("brakes" if d.key == "lock_grip" else "acceleration"): 200.0, d.key: v}}), 1500)[0]
+				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {("brakes" if d.key == "lock_grip" else "acceleration"): 250.0 if car == "hatch5" and d.key == "lock_grip" else 200.0, d.key: v}}), 1500)[0]
 				if d.key == "drag_brake" and not is_equal_approx(_coast(cls, CarSetup.derive(base, {car: {d.key: most[0]}})), _coast(cls, standard)):
 					continue # (the 1:5 car's engine only slows it while the clutch holds: faster than the box allows)
 				if d.key not in ["spin_grip", "lock_grip"] or _same(hard.call(most[0]), hard.call(most[1])):

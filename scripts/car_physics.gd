@@ -51,8 +51,11 @@ const SPEED_CLASSES := {
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1), 8% quicker and a
 	# quarter stronger than worked out, as its two test drivers wanted (28 Dec 2026).
 	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635 * 1.08, "drive": 15.625, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
+	# The 1:5 four-wheel drive car: the same engine (5.33:1) in a heavier, blunter car, and the belt
+	# and second diff take a little of its pull. (Without the 8% of top speed the drivers added there.)
+	"hatch5": {"label": "1:5 4WD Hatch (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "hatch5", "outdoor": true},
 }
-## The 1:5 car's engine (rpm): where a class's top speed is, and ticking over.
+## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
 const IDLE_REVS := 3300.0
 ## What it pulls at some revs, against its best: a tuned pipe makes a two-stroke come
@@ -78,7 +81,7 @@ static func engine_revs(speed: float, throttle: float, max_speed: float, engage:
 	return turning if turning > engage * 0.7 else IDLE_REVS
 
 
-## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic" or "tc5".
+## Which car this class races (CarSetup.CARS): "tc", "fwd" (the frontie), "mtc", "f1", "classic", "tc5" or "hatch5".
 static func car_of(speed_class: String) -> String:
 	return SPEED_CLASSES[speed_class].get("car", "tc") if SPEED_CLASSES.has(speed_class) else "tc"
 
@@ -95,7 +98,7 @@ static func ahead_of(speed_class: String, derived: CarSetup.Derived) -> float:
 
 
 ## Whether this class can drive on a track (as main.gd has them): nobody runs a petrol
-## car in a sports hall, so the 1:5 car is for the outdoor tracks only, but for the ones
+## car in a sports hall, so the 1:5 cars are for the outdoor tracks only, but for the ones
 ## in NO_BIG.
 static func suits_track(speed_class: String, track) -> bool:
 	if not SPEED_CLASSES.get(speed_class, {}).get("outdoor", false):
@@ -114,7 +117,7 @@ static func class_on(speed_class: String, track) -> String:
 ## Where the tyres touch, for the marks and dust, in the car's own frame (nose
 ## along +x, right +z): rear right, rear left, front right, front left.
 static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
-	var own := car in ["mtc", "f1", "classic", "tc5"]
+	var own := car in ["mtc", "f1", "classic", "tc5", "hatch5"]
 	var front := s.a if own else CAR_A + s.shift
 	var rear := -s.b if own else -CAR_B + s.shift
 	var half := s.tf / 2.0 if own else 0.082
@@ -348,17 +351,13 @@ static func fit_size(car: State, s: CarSetup.Derived) -> void:
 	car.sph = _spheres(s, s.shift + s.ahead, s.a, s.b, s.tf, s.tr, s.h, (s.rideF + s.rideR) / 2.0, s.rideF, s.rideR)
 
 
-static var _remote_part: CarSetup.Derived
-
-
 ## Someone else's 1:5 car, as big and heavy as it is (the others are near enough the touring car).
 static func fit_remote(car: State, id: String) -> void:
-	if id != "tc5":
+	if not id in CarSetup.BIG:
 		return
-	if _remote_part == null:
-		_remote_part = CarSetup.baseline_part("tc5")
-	fit_size(car, _remote_part)
-	car.feel = _remote_part.feel
+	var part := CarSetup.baseline_part(id) # (worked out once)
+	fit_size(car, part)
+	car.feel = part.feel
 
 
 ## Sets the orientation from heading, roll and pitch (as a remote car's
@@ -687,6 +686,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var fwd: bool = cls.get("fwd", false)
 	var rwd: bool = cls.get("rwd", false)
 	s = s.of(cls.get("feel", cls.get("car", "tc")))
+	var touring := not fwd and not rwd and not s.petrol # the electric four-wheel drive ones
 	var feel := s.feel
 	car.feel = feel
 	if not car.placed:
@@ -874,6 +874,16 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		# loaded outside wheel use more of it.
 		var cap_f := _traction(front, s.frontLock)
 		var cap_r := _traction(rear, s.rearLock * (0.35 + 0.65 * throttle) if s.petrol else s.rearLock)
+		if s.belt:
+			# Its belt turns both ends at one speed, so whatever one can't hold goes to the other,
+			# and they only spin together.
+			cap_r = maxf(0.0, _traction(rear, s.rearLock))
+			var holds := maxf(1e-6, cap_f + cap_r)
+			if pull > holds:
+				demand = pull * cap_f / holds
+			else:
+				demand = clampf(pull * load_front / maxf(1e-9, load_front + load_rear), pull - cap_r, cap_f)
+			demand_r = pull - demand
 		drive_front = minf(demand, cap_f)
 		drive_rear = minf(demand_r, maxf(0.0, cap_r))
 		# Wheelspin uses up lateral grip.
@@ -882,7 +892,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		if not fwd and demand_r > cap_r:
 			rear_spin = spin_r
 	if s.petrol:
-		car.spin += (clampf(1.0 - rear.peak / maxf(1.0, throttle * float(cls.drive) * s.driveFactor * m), 0.0, 1.0) * (1.0 if rear_spin < 1.0 else 0.0) - car.spin) * minf(1.0, dt / 0.05)
+		car.spin += (clampf(1.0 - (rear.peak + (front.peak if s.belt else 0.0)) / maxf(1.0, throttle * float(cls.drive) * s.driveFactor * m), 0.0, 1.0) * (1.0 if rear_spin < 1.0 else 0.0) - car.spin) * minf(1.0, dt / 0.05)
 	var brake_force := 0.0
 	var disc_f := 0.0
 	var disc_r := 0.0
@@ -893,8 +903,17 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# Off the throttle the engine slows it, until the clutch lets go.
 			if throttle == 0.0 and absf(u) / max_speed * TOP_REVS > s.engage * 0.7:
 				disc_r += s.overrun * absf(u) / max_speed * m
-		car.lockF = _locking(car.lockF, disc_f, front.peak, car.fyF, u, dt)
-		car.lock = _locking(car.lock, disc_r, rear.peak, car.fyR, u, dt)
+		if s.belt:
+			# One disc on the gears, one on each front hub, and the belt between: they stop all four
+			# together, each end doing what it can hold, until all four lock.
+			var total := disc_f + disc_r
+			car.lock = _locking(car.lock, total, front.peak + rear.peak, absf(car.fyF) + absf(car.fyR), u, dt)
+			car.lockF = car.lock
+			disc_f = clampf(total * load_front / maxf(1e-9, load_front + load_rear), minf(total - 0.98 * rear.peak, 0.98 * front.peak), 0.98 * front.peak)
+			disc_r = total - disc_f
+		else:
+			car.lockF = _locking(car.lockF, disc_f, front.peak, car.fyF, u, dt)
+			car.lock = _locking(car.lock, disc_r, rear.peak, car.fyR, u, dt)
 		disc_f = minf(disc_f, 0.98 * front.peak)
 		disc_r = minf(disc_r, 0.98 * rear.peak)
 		brake_force = disc_f + disc_r
@@ -904,7 +923,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		elif throttle == 0.0:
 			brake_force = s.dragDecel * m # ESC drag brake
 	var most_rear := 0.98 * rear.peak
-	if not fwd and not rwd:
+	if touring:
 		# Four-wheel drive: the belts tie both ends to the motor, and the spool ties the front
 		# wheels to each other, so asked for too much the front pair stops turning first and
 		# the car goes straight on. The back ones, with a diff between them, keep some hold.
@@ -928,7 +947,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	if s.petrol:
 		brake_front = disc_f
 	var brake_rear := brake_force - brake_front
-	if not fwd and not rwd:
+	if touring:
 		brake_front = minf(brake_front, 0.98 * front.peak)
 		brake_rear = minf(brake_rear, most_rear)
 	var rolling := ((feel.rolling + s.toeDrag * absf(u) + grass_drag * m * G) * _sign(u) if absf(u) > 0.02 else 0.0) * ground
@@ -1012,7 +1031,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	acc.fx -= drag * fx
 	acc.fy -= drag * fy
 	acc.tz -= s.yawDamping * car.yawRate * ground
-	if not fwd and not rwd:
+	if touring:
 		if throttle <= 0.0 and feel.spool > 0.0 and load_front > 0.0:
 			# Off the power the spool makes both front wheels turn at one speed, though the
 			# outside one has further to go: they drag the car straight.
@@ -1022,12 +1041,19 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# The air presses the shell and its wing down, the back most.
 			_push(acc, R[0] * s.a, R[3] * s.a, R[6] * s.a, 0.0, 0.0, AERO_FRONT * feel.down_front * u * u)
 			_push(acc, -R[0] * s.b, -R[3] * s.b, -R[6] * s.b, 0.0, 0.0, AERO_REAR * feel.down_rear * u * u)
-	if s.petrol:
+	if s.belt:
+		# The oil in each gear diff resists its two wheels turning at different speeds, which
+		# holds the car straighter.
+		for end: Array in [[s.frontLock, front.peak, s.tf, car.lockF], [s.rearLock, rear.peak, s.tr, car.lock]]:
+			var across := minf(0.25 * float(end[0]) * float(end[1]), 900.0 * float(end[0]) * absf(car.yawRate) * float(end[2]) / 2.0 / maxf(1.0, absf(u)))
+			acc.tz -= _sign(car.yawRate) * across * float(end[2]) * (1.0 - float(end[3])) * ground
+	elif s.petrol:
 		# The diff's pads drag the inside back wheel round as fast as the outside one,
 		# which holds the car straighter.
 		var held := s.lsdOn * throttle if throttle > 0.0 else s.lsdOff * minf(1.0, 0.4 + brake)
 		var across := minf(0.25 * held * rear.peak, 900.0 * absf(car.yawRate) * s.tr / 2.0 / maxf(1.0, absf(u)))
 		acc.tz -= _sign(car.yawRate) * across * s.tr * ground
+	if s.petrol:
 		# And the air presses it down.
 		var press := u * u
 		_push(acc, R[0] * s.a, R[3] * s.a, R[6] * s.a, -s.wingDrag * u * absf(u) * fx, -s.wingDrag * u * absf(u) * fy, s.downF * press)

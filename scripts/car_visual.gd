@@ -9,6 +9,7 @@ extends Node3D
 
 const Assets = preload("res://scripts/assets.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 
 const WHEEL_TRACK := 0.082
@@ -39,7 +40,9 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	# The Formula Classic's (Liveries.CLASSIC_OWN).
 	"ember": Color("#ff5a0c"), "greenwood": Color("#0b4a2b"), "chequer": Color("#ffd21a"), "nineties": Color("#f5f6f8"), "cobalt": Color("#0a2fa8"),
 	# The 1:5 car's (Liveries.TC5_OWN).
-	"apex": Color("#d3131b"), "regatta": Color("#0d2f7c"), "hornet": Color("#ffc800"), "graphite": Color("#2a2d32"), "heritage": Color("#0f4a30")}
+	"apex": Color("#d3131b"), "regatta": Color("#0d2f7c"), "hornet": Color("#ffc800"), "graphite": Color("#2a2d32"), "heritage": Color("#0f4a30"),
+	# The 1:5 four-wheel drive car's (Liveries.HATCH5_OWN).
+	"rally": Color("#d3121b"), "wasp": Color("#ffc60a"), "tiger": Color("#0f5fd6"), "candy": Color("#ff1f8f"), "ivy": Color("#0b4023")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -52,16 +55,17 @@ var hi_detail := false
 ## car; "fwd", the "frontie" hatchback (frontie_car.glb, made by tools/frontie/);
 ## "mtc", the small front-wheel drive car (mtc_car.glb, made by tools/mtc/);
 ## "f1", the open-wheeler (f1_car.glb, made by tools/f1/); "classic", the older
-## kind (classic_car.glb, made by tools/classic/); or "tc5", the big 1:5 touring car
-## (tc5_car.glb, made by tools/tc5/).
+## kind (classic_car.glb, made by tools/classic/); "tc5", the big 1:5 touring car
+## (tc5_car.glb, made by tools/tc5/); or "hatch5", the 1:5 four-wheel drive hatchback
+## (hatch5_car.glb, made by tools/hatch5/).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b", Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
-const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car"}
-const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis"}
-const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5"}
+const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car"}
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis"}
+const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -76,7 +80,7 @@ var _inside: MeshInstance3D # the detailed shell's dark lining, on the cars that
 var _body_off := false # the shell lifted off, to see the chassis (set_body_off)
 var _lift: Tween
 const LIFT := 0.16 # how far the shell rises before it's gone (m, on a 1:10 car)
-## How big the 1:5 car is against the others: its shadow, and the cameras that follow it.
+## How big the 1:5 cars are against the others: their shadows, and the cameras that follow them.
 const BIG := 2.1
 var wheelbase := 0.0 # its wheelbase as set (m): the wheels move, half of it each end (0: as the model is)
 var _body_material: StandardMaterial3D
@@ -94,13 +98,13 @@ var spinners: Array[Node3D] = []
 
 ## Its size against a 1:10 car.
 static func size_of(id: String) -> float:
-	return BIG if id == "tc5" else 1.0
+	return BIG if id in CarSetup.BIG else 1.0
 
 
-## The 1:5 car's wheelbase, from its setup sheet.
+## A 1:5 car's wheelbase, from its setup sheet.
 func set_wheelbase(m: float) -> void:
 	wheelbase = m
-	if car != "tc5" or m <= 0.0 or pivots.size() < 4:
+	if not car in CarSetup.BIG or m <= 0.0 or pivots.size() < 4:
 		return
 	var front := pivots[0].position.x
 	var rear := pivots[2].position.x
@@ -391,7 +395,7 @@ func _fit_chassis(model: Node3D) -> void:
 		_own_layer(part)
 		_chassis.append(part)
 	chassis_model.free()
-	if car in ["mtc", "f1", "classic", "tc5"]: # (their shells have an inside of their own)
+	if car in ["mtc", "f1", "classic", "tc5", "hatch5"]: # (their shells have an inside of their own)
 		_body_material.cull_mode = BaseMaterial3D.CULL_BACK
 	else:
 		_line()
@@ -495,7 +499,7 @@ func _show_body() -> void:
 
 ## How far behind the steering axis the track rods join the hubs (m).
 const STEER_ARM := 0.0287
-const STEER_ARM_BIG := 0.045 # (the 1:5 car's)
+const STEER_ARM_BIG := 0.045 # (the 1:5 cars')
 
 
 ## Swaps between the game's body and the detailed one.
@@ -670,7 +674,7 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	front_pivots[0].rotation.y = -(inner if steer > 0.0 else outer)
 	front_pivots[1].rotation.y = -(outer if steer > 0.0 else inner)
 	if _steer_link != null:
-		_steer_link.position.z = (STEER_ARM_BIG if car == "tc5" else STEER_ARM) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
+		_steer_link.position.z = (STEER_ARM_BIG if car in CarSetup.BIG else STEER_ARM) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
 	if _pod != null and pivots.size() == 4:
 		var right := pivots[2].position.y - pivot_places[2].y
 		var left := pivots[3].position.y - pivot_places[3].y
