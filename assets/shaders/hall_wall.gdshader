@@ -108,7 +108,7 @@ void fragment() {
 	base = mix(base, olive_block, h2 * 0.5);
 	base = mix(base, vec3(0.330, 0.195, 0.120), step(0.965, h3) * 0.5); // the odd reddish one
 	vec3 pale = mix(vec3(0.365, 0.315, 0.225), vec3(0.475, 0.415, 0.300), clamp(h1 * 0.8 + (big - 0.5) * 0.7 + 0.1, 0.0, 1.0));
-	base = mix(base, pale * mix(vec3(1.0), vec3(0.52, 0.46, 0.41), step(gable, p.y)), buff);
+	base = mix(base, pale * mix(vec3(1.0), vec3(0.74, 0.68, 0.62), step(gable, p.y)), buff);
 	vec3 grey = mix(vec3(0.38, 0.355, 0.33), vec3(0.52, 0.495, 0.465), h1);
 	base = mix(base, grey, max(in_band, lintel));
 	// Darker towards the edges of a block, mottled in the middle.

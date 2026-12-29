@@ -24,6 +24,7 @@ const Menu = preload("res://scripts/menu.gd")
 const CarAudio = preload("res://scripts/car_audio.gd")
 const InfoBoard = preload("res://scripts/info_board.gd")
 const RaceTv = preload("res://scripts/race_tv.gd")
+const TimingBoard = preload("res://scripts/timing_board.gd")
 const RaceVoice = preload("res://scripts/race_voice.gd")
 const Announcer = preload("res://scripts/online/announcer.gd")
 const RaceBoard = preload("res://scripts/online/race_board.gd")
@@ -112,6 +113,7 @@ var car_visual: CarVisual
 ## On the hall's walls, if the track has them (see HallBoards).
 var info_board: InfoBoard
 var race_tv: RaceTv
+var timing_board: TimingBoard
 var boards_timer := 0.0
 var board_clock := 0.0
 var voice: RaceVoice
@@ -2018,6 +2020,15 @@ func _build_world(track: Dictionary) -> void:
 		b.add_child(bracket)
 		for mi: GeometryInstance3D in b.find_children("*", "GeometryInstance3D", true, false):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # (the key light isn't really overhead)
+	# The timing board in a corner, if the track has one, facing the drivers.
+	timing_board = null
+	var corner := HallBoards.corner_spot(track.get("hallBoards"), rostrum_side, hb, Vector2(placement.x, placement.y))
+	if not corner.is_empty():
+		timing_board = TimingBoard.new()
+		world.add_child(timing_board)
+		timing_board.build()
+		timing_board.position = Vector3(corner.x, 0, corner.y)
+		timing_board.rotation.y = PI / 2.0 - corner.facing
 	boards_timer = 0.0
 
 	# Soft contact shadows on the floor and carpet from everything standing
@@ -2026,7 +2037,7 @@ func _build_world(track: Dictionary) -> void:
 	world.add_child(bake)
 	var ground: Array[MeshInstance3D] = builder.ground
 	bake.finished.connect(func(tex: Texture2D) -> void: _apply_ground_occlusion(ground, tex, hb))
-	bake.bake([builder.hall], hb)
+	bake.bake([builder.hall, timing_board] if timing_board != null else [builder.hall], hb)
 
 	var f: float = placement.facing
 	rostrum_middle = Vector3(placement.x + cos(f) * 0.45, rostrum_deck + 1.7, placement.y + sin(f) * 0.45)
@@ -2143,6 +2154,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	# and the race lights box across the track from the rostrum.
 	info_board = null
 	race_tv = null
+	timing_board = null
 	club_board = null
 	race_lights = null
 	gantry_lights = null
@@ -2515,7 +2527,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
 		audio.wheel_radius = _own_part().wheel_back
 		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, CarSetup.ratio_of(setup, speed_class), brake, dt, _engine(car, top_speed))
-	if info_board != null or race_tv != null:
+	if info_board != null or race_tv != null or timing_board != null:
 		boards_timer -= dt
 		if boards_timer <= 0.0:
 			boards_timer = 0.1
@@ -3714,6 +3726,8 @@ func _update_boards() -> void:
 		info_board.show_state(state)
 	if race_tv != null:
 		race_tv.show_state(state)
+	if timing_board != null:
+		timing_board.show_state(state)
 
 
 ## The same for single player: you are car 1, the computer's cars 2 on.

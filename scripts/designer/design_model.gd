@@ -1054,6 +1054,7 @@ func hall_bounds() -> Dictionary:
 
 
 ## Changes one of the boards on the walls ("info" or "tv"): its "on", "side" or "at".
+## Or the timing board in a corner ("timing"): its "on" or "corner".
 func set_board(key: String, what: String, value) -> void:
 	if hall_boards == null:
 		hall_boards = HallBoards.standard(rostrum, hall_bounds())

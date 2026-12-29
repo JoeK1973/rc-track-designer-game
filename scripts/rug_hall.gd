@@ -44,6 +44,15 @@ const CELLS := {
 	"green": Rect2(0, 1800, 1024, 248), "yellow": Rect2(1024, 1800, 1024, 248), "score": Rect2(1750, 0, 298, 260), "stripes": Rect2(1680, 0, 64, 1040),
 }
 
+## The lamps' shades cut their light off about 72 degrees from straight down, so it
+## stops in arcs on the walls a little below the lamps, with only what comes back up
+## off the black carpet above (measured from the photos).
+const LAMP_CUT := Vector2(0.27, 0.35)
+## What's above the lamps gets this much of the light, from here to there up.
+const DIM := 0.2
+const DIM_FROM := 6.3
+const DIM_TO := 7.7
+
 ## The balcony's opening in wall_c (nothing: the hall's too small for it).
 var _balcony := Rect2()
 
@@ -79,6 +88,9 @@ static func sheet_material() -> StandardMaterial3D:
 
 
 func _plan_bays() -> void:
+	_lamp_cut = LAMP_CUT
+	_light_rows = 56
+	_light_step = 0.28
 	bays = []
 	var n := maxi(2, roundi(width / 6.46))
 	for i in n + 1:
@@ -103,10 +115,23 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("stripe", Vector2(1000.0, 1000.0))
 	wall.set_shader_parameter("buff", 1.0)
 	wall.set_shader_parameter("gable", GABLE)
-	wall.set_shader_parameter("bounced", 0.42)
-	wall.set_shader_parameter("lamps", 0.9)
-	_materials.roof.set_shader_parameter("bounce", Vector3(0.35, 0.34, 0.32))
+	wall.set_shader_parameter("bounced", 0.07)
+	wall.set_shader_parameter("lamps", 1.65)
+	_materials.roof.set_shader_parameter("bounce", Vector3(0.18, 0.175, 0.165))
 	_materials["sign"] = sheet_material()
+
+
+## Everything on the walls up there is in the same gloom.
+func _commit() -> void:
+	for key: String in _batches:
+		var b: Dictionary = _batches[key]
+		if b.mat in ["wall", "roof", "glow", "sign"]:
+			continue
+		for i in b.verts.size():
+			var c: Color = b.colours[i]
+			var k := lerpf(1.0, DIM, smoothstep(DIM_FROM, DIM_TO, b.verts[i].y))
+			b.colours[i] = Color(c.r * sqrt(k), c.g * sqrt(k), c.b * sqrt(k), c.a) # (sRGB)
+	super()
 
 
 # --- The shell ---------------------------------------------------------------

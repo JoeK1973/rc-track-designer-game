@@ -15,7 +15,7 @@ const WALL := Color("c9b48a")
 const FLOOR := Color("8a6a48")
 const CARPET := Color("1b1f24")
 const TABLE := Color("f2f2ee")
-const BOARDS := {"info": Color("ff3b24"), "tv": Color("39a9ff")}
+const BOARDS := {"info": Color("ff3b24"), "tv": Color("39a9ff"), "timing": Color("ffb01f")}
 
 const PICKED := Color("ff8a1f")
 const CLASH := Color("ff3b24")
@@ -181,6 +181,12 @@ func _draw() -> void:
 		var flat: bool = board.side in ["top", "bottom"]
 		var plate := Vector2(wide, thick) if flat else Vector2(thick, wide)
 		draw_rect(Rect2(Vector2(board.x, board.y) - plate / 2.0, plate), BOARDS[key])
+	# The timing board in its corner, facing the rostrum.
+	var corner := HallBoards.corner_spot(model.hall_boards, model.rostrum,
+		{"minX": hall.position.x, "maxX": hall.end.x, "minZ": hall.position.y, "maxZ": hall.end.y}, Vector2(spot.x, spot.y))
+	if not corner.is_empty():
+		var along := Vector2.from_angle(corner.facing + PI / 2.0) * HallBoards.TIMING.x / 2.0
+		draw_line(Vector2(corner.x, corner.y) - along, Vector2(corner.x, corner.y) + along, BOARDS.timing, 5.0 * px)
 	# The marshal and spectator points, numbered, a set size on the screen.
 	draw_set_transform(Vector2.ZERO)
 	var labels := ViewPoints.labels(model.view_points)

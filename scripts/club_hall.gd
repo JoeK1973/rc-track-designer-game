@@ -86,6 +86,10 @@ var floor_light: Texture2D
 
 var _parent: Node3D
 var _roof_layer := 1
+## How the lamps' shades cut their light off, and how finely it's worked out on the walls (see HallLight).
+var _lamp_cut := Vector2.ZERO
+var _light_rows := HallLight.WALL_ROWS
+var _light_step := HallLight.STEP
 var _materials := {}
 var _batches := {}
 var _shapes := {}
@@ -161,11 +165,11 @@ func _plan_bays() -> void:
 ## What the lamps give the floor and the walls.
 func _light_up(bounds: Dictionary) -> void:
 	var sizes := [width, length, width, length]
-	var light := HallLight.bake(lamps, bounds, [wall_a, wall_b, wall_c, wall_d], sizes, ridge)
+	var light := HallLight.bake(lamps, bounds, [wall_a, wall_b, wall_c, wall_d], sizes, ridge, _lamp_cut, _light_rows, _light_step)
 	floor_light = light.floor
 	var wall: ShaderMaterial = _materials.wall
 	wall.set_shader_parameter("lamp_tex", light.walls)
-	wall.set_shader_parameter("lamp_rows", float(HallLight.WALL_ROWS))
+	wall.set_shader_parameter("lamp_rows", float(_light_rows))
 	wall.set_shader_parameter("lengths", Vector4(width, length, width, length))
 	wall.set_shader_parameter("ridge", ridge)
 

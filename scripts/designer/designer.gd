@@ -85,6 +85,8 @@ var _hall: OptionButton
 var _rostrum_buttons := {}
 var _margin_rows := {} # side: {on: CheckBox, gap: SpinBox, tables: CheckBox}
 var _margin_note: Label
+var _timing_on: CheckBox
+var _timing_corner: OptionButton
 var _board_rows := {} # "info" / "tv": {on: CheckBox, side: OptionButton, at: HSlider}
 var _hall_plan: HallPlan
 var _table_add: Button
@@ -459,6 +461,26 @@ func _build_boards(row: HBoxContainer) -> void:
 			line.add_child(c)
 		boards.add_child(line)
 		_board_rows[key] = {"on": on, "side": side, "at": at}
+	# The timing board, in a corner of the hall.
+	_timing_on = CheckBox.new()
+	_timing_on.text = "Timing board"
+	_timing_on.add_theme_color_override("font_color", HallPlan.BOARDS.timing)
+	_timing_on.add_theme_font_size_override("font_size", 15)
+	_timing_on.custom_minimum_size = Vector2(130, 0)
+	_timing_on.focus_mode = Control.FOCUS_NONE
+	_timing_on.tooltip_text = "Is there a big timing board in a corner of the hall? It turns to face the rostrum"
+	_timing_on.toggled.connect(func(yes: bool) -> void: _set_board("timing", "on", yes))
+	_timing_corner = OptionButton.new()
+	_timing_corner.add_theme_font_size_override("font_size", 15)
+	_timing_corner.tooltip_text = "Which corner, as on the plan"
+	for c: String in HallBoards.CORNERS:
+		_timing_corner.add_item(c.capitalize())
+	_timing_corner.item_selected.connect(func(i: int) -> void: _set_board("timing", "corner", HallBoards.CORNERS[i]))
+	var timing := HBoxContainer.new()
+	timing.add_theme_constant_override("separation", 8)
+	timing.add_child(_timing_on)
+	timing.add_child(_timing_corner)
+	boards.add_child(timing)
 
 
 func _set_margin(side: String, gap: float, tables: bool) -> void:
@@ -491,6 +513,10 @@ func _refresh_margins() -> void:
 		r.on.disabled = read_only
 		r.side.disabled = read_only or not walls[key].on
 		r.at.editable = not read_only and walls[key].on
+	_timing_on.set_pressed_no_signal(walls.timing.on)
+	_timing_corner.select(HallBoards.CORNERS.find(HallBoards.corner_of(walls, model.rostrum)))
+	_timing_on.disabled = read_only
+	_timing_corner.disabled = read_only or not walls.timing.on
 	var m: Dictionary = model.hall_margins if model.hall_margins != null else HallMargins.standard(model.rostrum)
 	var real := HallMargins.effective(HallMargins.with_mats(m, model.mats_side()), model.rostrum)
 	var notes: Array[String] = []

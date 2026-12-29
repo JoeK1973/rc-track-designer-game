@@ -123,9 +123,12 @@ func _run() -> void:
 	m.set_board("tv", "side", "left")
 	m.set_board("tv", "at", 0.25)
 	m.set_board("info", "on", false)
+	m.set_board("timing", "on", true)
+	m.set_board("timing", "corner", "bottom left")
 	n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
 	check("boards round trip", n.hall_boards == m.hall_boards and n.hall_boards.tv.side == "left" and not n.hall_boards.info.on, n.hall_boards)
 	check("boards reach the sim", TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hallBoards.tv.at == 0.25)
+	check("so does the timing board", TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hallBoards.timing == {"on": true, "corner": "bottom left"})
 	# How high the rostrum is.
 	check("a rostrum is 1 m high unless it says", TrackLoader.normalise({"pieces": []}).rostrumHeight == 1.0 and data.rostrumHeight == 1.0)
 	m.rostrum_height = 1.4
