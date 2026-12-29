@@ -45,3 +45,39 @@ static func offered(own: Array, shared: Array, uid: String) -> Array:
 		var first: bool = a.get("officialClubTrackSet") == true
 		return first if first != (b.get("officialClubTrackSet") == true) else by_name.call(a, b))
 	return mine + others
+
+
+static func _same_pieces(a: Array, b: Array) -> bool:
+	var list := func(pieces: Array) -> Array:
+		var out := pieces.map(func(p) -> String: return "%s %.4f %.4f" % [p.type, _or(p.get("length"), 0.0), _or(p.get("quantity"), 1.0)])
+		out.sort()
+		return out
+	return list.call(a) == list.call(b)
+
+
+static func _or(v, otherwise: float) -> float:
+	return otherwise if v == null else float(v)
+
+
+## The id of the copy you already have of somebody else's set, if it still
+## has the same pieces ("": none).
+static func copy_of(s: Dictionary, sets: Array, uid: String) -> String:
+	for mine in sets:
+		if mine.get("ownerId") == uid and mine.get("copiedFrom") == s.id and _same_pieces(mine.pieces, s.pieces):
+			return mine.id
+	return ""
+
+
+## What to save as your own, private copy of somebody else's set (the times
+## are added when it's saved).
+static func copied(s: Dictionary, uid: String, display_name: String, username: String, new_id: Callable) -> Dictionary:
+	return {
+		"name": "%s (Copy)" % str(s.get("name", "Track set")),
+		"description": s.description if s.get("description") is String else "",
+		"ownerId": uid, "ownerName": display_name, "ownerUsername": username,
+		"copiedFrom": s.id,
+		"pieces": s.pieces.map(func(p) -> Dictionary: return {"id": new_id.call(), "type": p.type,
+			"length": _or(p.get("length"), 0.0), "quantity": _or(p.get("quantity"), 1.0)}),
+		"visibility": "private",
+		"officialClubTrackSet": false, "officialClubTrackSetBy": null, "officialClubTrackSetAt": null,
+	}
