@@ -5,7 +5,7 @@
 // instead of shimmering.
 //
 // Vertex colour: r = a soldier-brick lintel instead of blocks, g = blocks
-// drilled for climbing holds. UV2.x tells the walls apart; UV2.y is which wall's
+// drilled for climbing holds, b = how much in shadow, a = 0 for plain concrete. UV2.x tells the walls apart; UV2.y is which wall's
 // row of lamp_tex to use.
 //
 // The light is the hall's even glow times what the lamps give each spot (see
@@ -34,6 +34,10 @@ uniform vec2 stripe = vec2(1000.0, 1000.0);
 uniform vec3 stripe_paint = vec3(0.05, 0.15, 0.09);
 uniform vec3 board_paint = vec3(0.78, 0.75, 0.70);
 uniform vec2 board = vec2(1.2, 1.75);
+// The Rug Racers hall's: how buff its blocks are (0: the club hall's tan and
+// brown), and the height its darker gables start at.
+uniform float buff = 0.0;
+uniform float gable = 1000.0;
 
 varying flat float wall_id;
 varying flat float wall_row;
@@ -103,6 +107,8 @@ void fragment() {
 	vec3 base = mix(brown_block, tan_block, clamp(h1 * 0.75 + (big - 0.5) * 0.9 + 0.08, 0.0, 1.0));
 	base = mix(base, olive_block, h2 * 0.5);
 	base = mix(base, vec3(0.330, 0.195, 0.120), step(0.965, h3) * 0.5); // the odd reddish one
+	vec3 pale = mix(vec3(0.365, 0.315, 0.225), vec3(0.475, 0.415, 0.300), clamp(h1 * 0.8 + (big - 0.5) * 0.7 + 0.1, 0.0, 1.0));
+	base = mix(base, pale * mix(vec3(1.0), vec3(0.52, 0.46, 0.41), step(gable, p.y)), buff);
 	vec3 grey = mix(vec3(0.38, 0.355, 0.33), vec3(0.52, 0.495, 0.465), h1);
 	base = mix(base, grey, max(in_band, lintel));
 	// Darker towards the edges of a block, mottled in the middle.
@@ -118,6 +124,9 @@ void fragment() {
 	vec3 albedo = mix(base, mortar_colour, mortar);
 	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar);
 	albedo = mix(albedo, white, painted);
+	float concrete = 1.0 - tint.a;
+	albedo = mix(albedo, vec3(0.43, 0.395, 0.335) * (0.80 + 0.22 * mid + 0.22 * big + 0.10 * (grain - 0.5)), concrete);
+	albedo *= 1.0 - tint.b;
 	float striped = step(stripe.x, p.y);
 	float boarded = step(stripe.y, p.y);
 	if (striped > 0.0) {
@@ -139,7 +148,7 @@ void fragment() {
 	ALBEDO = albedo * (bounced + lamps * lamp);
 
 	// Joints are raked back a little: tilt the normal at the block edges.
-	float near = (1.0 - smoothstep(0.05, 0.3, w.y)) * (1.0 - striped);
+	float near = (1.0 - smoothstep(0.05, 0.3, w.y)) * (1.0 - striped) * tint.a;
 	vec2 tilt = vec2(0.0);
 	if (near > 0.0) {
 		vec2 c = fract(g) - 0.5;

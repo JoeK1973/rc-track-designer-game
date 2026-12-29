@@ -59,6 +59,11 @@ func ridge_for(_hall_width: float, hall_length: float) -> float:
 	return ridge_height(hall_length)
 
 
+## Where the long walls end and the roof starts.
+func _eaves() -> float:
+	return TOP
+
+
 func stands_out(_side: Transform3D) -> float:
 	return 0.15 # HallMargins.WALL_DEPTH
 
@@ -88,7 +93,7 @@ func _plan_bays() -> void:
 
 ## The roof rises from the drivers' wall and the far one to the middle.
 func _roof_over(deep: float) -> float:
-	return TOP + (ridge - TOP) * (1.0 - absf(2.0 * deep / length - 1.0))
+	return _eaves() + (ridge - _eaves()) * (1.0 - absf(2.0 * deep / length - 1.0))
 
 
 func _make_materials(noise: Texture2D) -> void:
@@ -124,7 +129,8 @@ func _build_walls() -> void:
 func _wall_round(side: Transform3D, long: float, end: bool) -> void:
 	var id := float([wall_a, wall_b, wall_c, wall_d].find(side))
 	var across: Array[float] = [0.0, long]
-	var up: Array[float] = [0.0, TOP]
+	var eaves := _eaves()
+	var up: Array[float] = [0.0, eaves]
 	if end:
 		across.append(long / 2.0)
 	for hole: Rect2 in _holes[side]:
@@ -144,9 +150,9 @@ func _wall_round(side: Transform3D, long: float, end: bool) -> void:
 			if not _holes[side].any(func(hole: Rect2) -> bool: return hole.has_point(mid)):
 				_wall_piece(side, [Vector2(u0, up[k]), Vector2(u1, up[k]), Vector2(u1, up[k + 1]), Vector2(u0, up[k + 1])], id)
 		if end: # the gable
-			var corners := [Vector2(u0, TOP), Vector2(u1, TOP)]
+			var corners := [Vector2(u0, eaves), Vector2(u1, eaves)]
 			for u in [u1, u0]: # (a triangle at each end)
-				if _roof_over(u) > TOP + 0.001:
+				if _roof_over(u) > eaves + 0.001:
 					corners.append(Vector2(u, _roof_over(u)))
 			_wall_piece(side, corners, id)
 

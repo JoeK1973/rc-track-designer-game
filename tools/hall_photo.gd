@@ -32,8 +32,10 @@ func _go(main: Node) -> void:
 		size = Vector2i(int(asked.size[0]), int(asked.size[1]))
 	var hall: Node3D = main.world.find_child("Hall", true, false)
 	var bounds := AABB()
-	for mi: MeshInstance3D in hall.find_children("Club_wall*", "MeshInstance3D", true, false):
-		bounds = mi.get_aabb()
+	# (its floor: a balcony goes back beyond the walls)
+	var floor_: MeshInstance3D = hall.get_child(0)
+	var across: Vector2 = (floor_.mesh as PlaneMesh).size
+	bounds = AABB(floor_.position - Vector3(across.x, 0, across.y) / 2.0, Vector3(across.x, 1, across.y))
 	var f := Vector3(roundf(cos(main.placement.facing)), 0, roundf(sin(main.placement.facing)))
 	var r := Vector3(-f.z, 0, f.x)
 	var mid := bounds.get_center() * Vector3(1, 0, 1)

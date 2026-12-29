@@ -166,6 +166,17 @@ func _run() -> void:
 		var spot := TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
 		var off: float = {"bottom": room.maxX - spot.x, "top": spot.x - room.minX, "left": room.maxZ - spot.y, "right": spot.y - room.minZ}[side]
 		check("between the heaters with the rostrum at the %s" % side, off - spot.span / 2.0 > 0.3313 * 26.07 + 0.83 and off + spot.span / 2.0 < 0.5842 * 26.07 - 0.83, [off, spot.span])
+		# And the Rug Racers' one.
+		m.track_length = 28.0 if side in ["top", "bottom"] else 18.0
+		m.track_width = 18.0 if side in ["top", "bottom"] else 28.0
+		m.set_hall(HallKind.RUG)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("Rug Racers round trip", n.hall == "rugracers" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "rugracers", n.hall)
+		room = n.hall_bounds()
+		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the Rug Racers hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(32.31, 25.74) if side in ["top", "bottom"] else Vector2(25.74, 32.31)) < 0.02, ends)
+		check("no crash mats at the Rug Racers", m.mats_side() == "")
+		check("its rostrum is 8 m long and 1.5 m high", is_equal_approx(TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall).span, 8.0) and m.rostrum_height == 1.5)
 		m.track_length = had[0]
 		m.track_width = had[1]
 		m.set_hall(HallKind.CLUB)
