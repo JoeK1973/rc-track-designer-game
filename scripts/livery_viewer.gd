@@ -282,7 +282,7 @@ func _show_shells() -> void:
 		_shells.remove_child(n)
 		n.queue_free()
 	var shells: Dictionary = Liveries.SHELLS.get(car, {})
-	_shells.visible = not shells.is_empty()
+	_shells.visible = shells.size() > 1
 	if shells.size() > 2:
 		var title := Label.new()
 		title.text = "Body"

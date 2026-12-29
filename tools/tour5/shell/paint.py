@@ -77,49 +77,7 @@ def mesh_(c,a,u,v,s,m,line=(.42,.43,.45)):
 if KEY!='sport': LP=lamps(x,ay,z);GR,MO,CH=fronts(x,y,z);VE=vents(x,y,z);DU=ducts(x,y,z);TL=tails(x,ay,z);EY,EZ=edge(x);BELT=belt(x);_,SG=side_glass(x,ay,z)
 else: EY,EZ=edge(x);BELT=np.full(len(x),200.);EZ=np.interp(x,[-364,-240,48,210],[206,262,262,194])
 def rbox(u,v,a,b,c,d,r): p=abs(u-(a+b)/2)-(b-a)/2+r;q=abs(v-(c+d)/2)-(d-c)/2+r;return np.hypot(np.maximum(p,0),np.maximum(q,0))+np.minimum(np.maximum(p,q),0)-r
-arch=np.minimum(np.hypot(x-265,z-63.5),np.hypot(x+265,z-63.5));EI=KEY=='eighties';MAST=KEY in('coupe','saloon','fastback')
-def trim(c):
-    """lamps, grilles, window frames, vents and panel lines: the same on each livery"""
-    ln=lambda q,w=.45:np.where(abs(q)<4,abs(q)-w,99.)
-    sd=SIDE&(ay>120);low=sd&(z<BELT-2)&(z>20);xa=CAB['xc']-62;xd=-88 if KEY!='saloon' else -54
-    L=[np.where(low,ln(x-xa+np.where(z<70,0,0)),99.),np.where(low,ln(x-xd-.0*z),99.)]
-    if KEY=='saloon': L.append(np.where(low&(x>-196)&(arch>84),ln(x+176-.25*np.maximum(z-120,0)),99.))
-    t=TOP&(z<np.interp(x,[CAB['xb']-10,CAB['xb'],CAB['xc'],CAB['xc']+10],[999,0,0,999]))&(z>104)
-    yb=np.interp(x,[-470,-330,190,330,470],[104,112,146,136,100]);L.append(np.where(t&(x>CAB['xc']+6)&(x<452),ln(ay-yb),99.));L.append(np.where(t&(x<CAB['xb']-8),ln(ay-yb),99.));L.append(np.where(t&(ay<yb)&(x>300),ln(x-452+.0011*ay*ay),99.))
-    bk=isp('back')&(z<200);L.append(np.where(bk&(ay<104)&(z>90),ln(z-(112 if EI else 118)),99.));L.append(np.where(bk&(z>90),ln(np.maximum(ay-104,(112 if EI else 118)-z)),99.))
-    fuel=np.hypot(x+232,z-(BELT-22))-9;L.append(np.where(sd&(y<0),ln(fuel),99.))
-    for q in L: c=lay(c,c*.42,aa(q,.5))
-    if sd.any(): c=lay(c,K_,sd*aa(rbox(x,z-BELT,xd+8,xd+30,-17,-12,2),.5))                          # door handles
-    if KEY=='saloon': c=lay(c,K_,sd*aa(rbox(x,z-BELT,-168,-146,-17,-12,2),.5))
-    c=lay(c,K_,aa(np.minimum(GLASS,99)-4.2,.6));c=lay(c,K_,sd*aa(SG-3.2,.6)) if MAST or EI or KEY=='gt' else c
-    if BD['louvre']:                                                                                  # the gaps between the louvres over each wheel
-        for xo in(265,-265): q=np.maximum(abs(x-xo)-45,abs(ay-180)-13);c=lay(c,K_,(z>140)*aa(np.maximum(q,-1.6-abs(((x-xo)/11.5+.5)%1-.5)*11.5+4.),.6))
-    c=lay(c,K_,aa(DU-1.2,.6));c=lay(c,K_,aa(VE-1,.6))
-    if BD.get('blacknose'): c=lay(c,K_,(x>330)*aa(inpoly(rnd(BD['blacknose'],7),y,z),.6))
-    if KEY=='coupe': c=lay(c,K_,(x>330)*aa(z-np.interp(ay,[0,118,170,200],[30,30,17,12]),.6))
-    for d,fr in((GR,2.5),(MO,2.),(CH,2.)): c=lay(c,K_,aa(d-fr-(2. if EI else 0),.6))
-    if KEY in('saloon','fastback'):
-        g=isp('front','top')&(GR<-1);c=mesh_(c,g*aa(GR+1,.6),y,z,4.6,.7);c=lay(c,(.75,.76,.78),aa(abs(GR-.6)-1.4,.5))
-    elif EI:
-        s=GR<-1;c=lay(c,(.3,.31,.33),s*(ay>18)*aa(abs((z/4.2)%1-.5)*4.2-.7,.5));c=lay(c,(.3,.31,.33),s*(ay<17)*aa(abs((y/3.6)%1-.5)*3.6-.7,.5));c=lay(c,(.75,.76,.78),(ay<21)*aa(abs(GR-.6)-1.1,.5))
-    else: c=lay(c,(.36,.37,.39),aa(np.maximum(GR+2,abs((y/5.2)%1-.5)*5.2-.8),.5));c=lay(c,(.75,.76,.78),aa(abs(GR-.6)-1.3,.5))
-    c=mesh_(c,aa(MO+1,.6),y,z,5.2,.75);c=mesh_(c,aa(CH+1,.6),y,z,5.2,.75)
-    # headlamps
-    c=lay(c,K_,aa(LP-2.6,.6));inn=LP<-.4
-    if BD['lamp']:
-        c=lay(c,(.24,.26,.29),aa(LP+.4,.5));sh=np.clip((z-np.interp(ay,[70,180],[88,112])-up_)/30,0,1);c=lay(c,(.45,.48,.53),inn*sh*.6)
-        for a,b,r in BD['beams']: q=np.hypot(ay-a,z-b);c=lay(c,(.1,.11,.13),inn*aa(q-r-1.6,.5));c=lay(c,(.95,.97,1.),inn*aa(q-r,.5));c=lay(c,(.62,.68,.76),inn*aa(q-r*.55,.6));c=lay(c,(1.,1.,1.),inn*aa(np.hypot(ay-a-2,z-b-2)-r*.2,.6))
-        for a,b,w,h in BD['squares']: q=abs(rbox(ay,z,a-w/2,a+w/2,b-h/2+up_,b+h/2+up_,3.));c=lay(c,(.97,.98,1.),inn*aa(q-1.2,.5))
-        if KEY=='gt': c=lay(c,(1.,.62,.05),inn*.62)
-        lo=poly_(ay,z-4.2,BD['lamp'],x>330);c=lay(c,(.97,.98,1.),inn*aa(np.maximum(LP+1.4,-lo+.5),.5)*(ay>80))
-    else:
-        for a,b,r in BD['round']: q=np.hypot(ay-a,z-b);m=x>380;c=lay(c,(.8,.81,.83),m*aa(abs(q-r)-.9,.5));c=lay(c,(.93,.95,1.),m*aa(q-r+1,.5));c=lay(c,(.66,.71,.78),m*aa(q-r*.6,.6));c=lay(c,(1.,1.,1.),m*aa(np.hypot(ay-a-2.5,z-b-3)-2.2,.6))
-        m=(x>345)*1.;c=lay(c,(1.,.45,.05),m*aa(rbox(ay,z,148,170,70,82,2),.5));c=lay(c,K_,m*aa(abs(rbox(ay,z,148,170,70,82,2))-.8,.5))
-    # tail lamps, number plate, bumper line
-    c=lay(c,K_,aa(TL-2.2,.6));c=lay(c,(.62,.015,.03),aa(TL+.6,.5));mz=sum(p[1] for p in BD['tl'])/len(BD['tl']);c=lay(c,(1.,.13,.1),aa(np.maximum(TL+3,abs(z-mz-3)-3.4),.6));c=lay(c,(.95,.95,.96) if not EI else (1.,.5,.08),aa(np.maximum(TL+3,abs(z-mz+7)-2.),.6))
-    b=isp('back')*1.;c=lay(c,K_,b*aa(rbox(y,z,-118,118,34,62,8),.6));c=lay(c,K_,b*aa(abs(rbox(y,z,-46,46,82,104,4))-.6,.5))
-    e=WING*aa(150-3-ay if False else abs(ay-0)*0+99,.5);return c
-up_=0 if EI or KEY=='sport' else {'street':17,'gt':15,'coupe':8,'saloon':20,'fastback':16}[KEY]
+arch=np.minimum(np.hypot(x-265,z-63.5),np.hypot(x+265,z-63.5))
 base=lambda col:np.repeat(C(col)[None],len(x),0)
 OVER=TOP|(ay<118)|WING
 LOWS=(SIDE|isp('front','back')|(z<112)|((x<-380)&(z<170)))&~WING
@@ -170,31 +128,7 @@ def flame(c,col,edge,z0=70.,amp=26.):
 dark='#15171b'
 def spoiler(c,col): return mix(c,col,WING*1.)
 Z=lambda *p:list(p)
-DES={
-'street':{'pearl':('Pearl',lambda:number(bars(below(base('#f4f5f3'),dark,Z((-480,40),(-200,40),(180,52),(480,30)),'#0fa3a3',5.),['#0fa3a3','#123a5e','#f07a1a'],-150,24,.75,3.),'8',cz=112)),
- 'lagoon':('Lagoon',lambda:number(bonnet(below(base('#0c8f94'),'#0a3c46',Z((-480,96),(-250,70),(120,44),(480,40)),'#f3efe2',4.),['#0c8f94','#f3efe2','#f3efe2'],[5,30,4],4.),'27',shape='disc',cz=116)),
- 'ember':('Ember',lambda:number(flame(base('#ff5a14'),'#17181c','#ffd23c'),'16',plate=None,ink='#ffd23c',h=44,cz=112)),
- 'midnight':('Midnight',lambda:number(bonnet(below(base('#241a52'),'#120d2b',Z((-480,120),(0,58),(480,40)),'#b8f21c',3.),['#241a52','#b8f21c','#241a52','#b8f21c'],[34,3,6,1.6],0.),'5',plate='#b8f21c',ink='#120d2b',shape='disc',cz=116))},
-'gt':{'endurance':('Endurance',lambda:number(bars(bars(base('#f5f6f7'),['#1fb6c9','#17306b','#f0641e'],440,24,.5,0.,(x>300)*1.),['#1fb6c9','#17306b','#f0641e'],-96,26,.5,0.,SIDE*1.),'61',plate='#17306b',ink='#ffffff',cz=112,h=40)),
- 'coast':('Coast',lambda:number(bonnet(below(base('#7cc3e8'),'#123a5e',Z((-480,36),(480,36)),'#ff7a1a',9.),['#ff7a1a','#123a5e'],[34,5],0.),'14',shape='disc',cz=110)),
- 'stealth':('Stealth',lambda:number(shards(base('#3a3e44'),['#3a3e44','#44494f','#33373c','#2b2e33','#4d5258'],4),'99',plate=None,ink='#ff6a13',h=48,cz=112)),
- 'verde':('Verde',lambda:number(below(bars(base('#f4f6f2'),['#0f7a3d','#0f7a3d','#c8102e'],70,120,.9,0.),'#0a4a26',Z((-480,40),(480,40))),'33',cz=112))},
-'coupe':{'tricolour':('Tricolour',lambda:number(bars(below(below(base('#f6f7f8'),'#123a8c',Z((-480,64),(-200,58),(180,40),(480,58)),'#19b4a6',6.),dark,Z((-480,30),(480,22))),['#19b4a6','#123a8c','#ff6a1a'],420,26,.4,0.,TOP*(ay<150)),'46',cz=122,h=32)),
- 'bolt':('Bolt',lambda:number(bolt(base('#ffcf0f'),dark),'11',plate='#ffffff',cz=122,h=32)),
- 'crimson':('Crimson',lambda:number(chevrons(base('#c70f22'),'#ffffff'),'7',plate='#ffffff',cz=122,h=36)),
- 'arctic':('Arctic',lambda:number(shards(base('#dfeaf2'),['#eef5fa','#bcd7e8','#8fbfdd','#d5e6f0','#5a9cc7','#ffffff'],11),'52',plate='#0d2f4d',ink='#ffffff',cz=122,h=32))},
-'saloon':{'orbit':('Orbit',lambda:number(orbit('#ff6410','#4a4e54'),'88',plate=None,ink='#ffffff',h=50,cz=120)),
- 'sterling':('Sterling',lambda:number(below(bars(base('#f7f8f9'),['#0a8f8a'],-40,120,-.35,0.,SIDE*(z<150)*(z>118)),'#a9aeb4',Z((-480,150),(-200,120),(-20,74),(200,60),(480,84)),'#5c6167',3.),'9',cz=108,h=36)),
- 'grove':('Grove',lambda:number(bonnet(below(base('#0d4a2c'),'#072a19',Z((-480,52),(480,44)),'#d3a94a',3.),['#0d4a2c','#d3a94a','#f0e6cc','#d3a94a'],[18,2.5,24,2.5],0.),'3',plate='#f0e6cc',ink='#0d4a2c',shape='disc',cz=118)),
- 'volt':('Volt',lambda:number(bolt(base('#17181c'),'#b9f51a'),'24',plate='#b9f51a',ink='#17181c',cz=116,h=34))},
-'fastback':{'shard':('Shard',lambda:number(shards(base('#b9bec4'),['#c9cdd2','#a7adb4','#8b9199','#d9dce0','#6f757d','#b9bec4'],21),'36',plate='#d51f2c',ink='#ffffff',cz=122,h=34)),
- 'titan':('Titan',lambda:number(bars(base('#16171a'),['#d3121b','#7c0b11'],20,60,-.6,6.),'71',plate='#ffffff',cz=122,h=34)),
- 'reef':('Reef',lambda:number(flame(base('#10b7b0'),'#14305e','#ffffff'),'18',plate='#ffffff',ink='#14305e',cz=120,h=34)),
- 'solar':('Solar',lambda:number(below(bonnet(base('#ffd018'),['#111215'],[46],0.),'#111215',Z((-480,120),(-200,90),(60,60),(480,40)),'#ffffff',4.),'40',plate='#ffffff',cz=122,h=34))},
-'eighties':{'ribbon':('Ribbon',lambda:number(spoiler(bars(base('#f7f7f5'),['#f2761b','#8e1b3a','#1c2f6e'],-40,34,.95,0.),'#f7f7f5'),'15',cx=66,cz=108,h=38,plate='#111215',ink='#ffffff')),
- 'nightrun':('Night run',lambda:number(spoiler(pin(base('#121316'),'#c9a14a'),'#121316'),'2',plate='#c9a14a',ink='#121316',shape='disc',cz=112,cx=40)),
- 'works':('Works',lambda:number(spoiler(below(bars(base('#d8141c'),['#ffffff','#1a1b1f','#ffffff'],-90,20,.8,4.),'#1a1b1f',Z((-480,48),(480,48)),'#ffffff',4.),'#d8141c'),'44',cz=112,cx=50,h=36)),
- 'seaside':('Seaside',lambda:number(spoiler(below(roof(base('#f3e9d2'),'#1aa6a0'),'#1aa6a0',Z((-480,110),(480,96)),'#e8623a',7.),'#1aa6a0'),'63',shape='disc',cz=112,cx=40,h=32))}}
+DES={}
 def bolt(c,col):
     v=np.where(SIDE,z,150+(200-ay)*.9);u=x+.0*v;zz=np.interp(x,[-480,-330,-250,-150,-60,20,120,200,300,480],[165,150,178,96,140,70,112,58,92,46]);return mix(c,col,LOWS*aa(z-zz,.7)+OVER*(ay>0)*aa(abs(ay-np.interp(x,[-480,-300,-200,-60,60,200,330,480],[40,60,28,66,30,58,24,50]))-9,.7))
 def chevrons(c,col):
@@ -203,15 +137,6 @@ def chevrons(c,col):
     t=x+ay*.9
     for i in range(3): c=mix(c,col,TOP*(z<EZ+99)*aa(abs(t-(420-i*52))-(10-2*i),.7))
     return mix(c,dark,SIDE*aa(z-40,.6))
-def orbit(a,b):
-    v=np.where(SIDE,z,150+(200-ay)*.6);c=base(a);c=mix(c,b,aa(x-(120+.35*(v-120)),.7))
-    for cx,cz,r in((96,150,34),(34,164,30),(-44,146,26),(-110,166,22),(-180,142,18),(-250,168,14),(-330,150,20),(-390,176,14)): c=mix(c,a,aa(np.hypot(x-cx,v-cz)-r,.7))
-    for cx,cz in((300,196),(350,214),(270,232),(330,250)): q=np.maximum(abs(x-cx)*.9+(v-cz)*.5,-(v-cz)-8)-11;c=mix(c,b,TOP*aa(q,.7))
-    return c
-def pin(c,col):
-    s=SIDE&(ay>120);
-    for e,w in((abs(z-60),2.4),(abs(z-66),.8),(abs(z-(BELT-9)),1.2)): c=mix(c,col,s*(arch>92)*aa(e-w,.5))
-    t=OVER*1.;c=mix(c,col,t*aa(abs(ay-92)-1.4,.5));c=mix(c,col,t*aa(abs(ay-97)-.6,.5));return mix(c,col,SIDE*aa(abs(arch-88)-1.6,.5))
 if KEY=='sport':                                                    # the body measured from photos: its own details and liveries
     from sport_paint import trim,designs
     DES['sport']=designs(globals())

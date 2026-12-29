@@ -7,7 +7,9 @@ def designs(g):
     return {'wildfire':('Wildfire',wildfire),
      'glacier':('Glacier',lambda:number(bars(below(base('#eef4f8'),'#0e2c52',[(-480,70),(-200,70),(60,60),(480,56)],'#25b4e8',5.),['#25b4e8','#0e2c52','#25b4e8'],-60,22,-.55,5.,(f['ay']>158)*~f['WING']*1.),'12',plate=None,ink='#0e2c52',cx=70,cz=140,h=34)),
      'copper':('Copper',lambda:number(bonnet(below(base('#1b1d21'),'#c46a2b',[(-480,78),(-200,78),(60,70),(480,58)],'#f1e4d2',3.),['#c46a2b','#1b1d21','#c46a2b'],[26,5,4],0.),'48',plate='#f1e4d2',ink='#1b1d21',shape='disc',cx=60,cz=140,h=28)),
-     'jade':('Jade',lambda:number(shards(base('#0c8a5c'),['#0c8a5c','#0a6e4a','#12a870','#085a3d','#1cc98a','#f2f5f0'],17),'31',plate='#f2f5f0',ink='#085a3d',cx=60,cz=140,h=28))}
+     'jade':('Jade',lambda:number(shards(base('#0c8a5c'),['#0c8a5c','#0a6e4a','#12a870','#085a3d','#1cc98a','#f2f5f0'],17),'31',plate='#f2f5f0',ink='#085a3d',cx=60,cz=140,h=28)),
+     'crimson':('Crimson',lambda:number(bonnet(below(base('#c70f22'),'#f6f7f8',[(-480,96),(-200,84),(60,62),(480,52)],'#17181c',4.),['#c70f22','#f6f7f8','#c70f22','#f6f7f8'],[40,10,5,3],0.),'7',plate='#f6f7f8',shape='disc',cx=60,cz=142,h=28)),
+     'solar':('Solar',lambda:number(f['bolt'](base('#ffd018'),'#17181c'),'40',plate='#ffffff',cx=60,cz=150,h=26))}
 def ln(q,w=.45): return np.where(abs(q)<4,abs(q)-w,99.)
 def trim(c):
     x,y,z,ay,aa,lay,SIDE,TOP,isp,K,mesh_,GLASS,WING,LP=(G[k] for k in('x','y','z','ay','aa','lay','SIDE','TOP','isp','K_','mesh_','GLASS','WING','inpoly'));car=~WING

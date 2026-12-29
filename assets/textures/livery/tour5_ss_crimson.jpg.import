@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://clolifnck6ce0"
-path="res://.godot/imported/tour5_gt_stealth.jpg-dfada3a00c39cc4b3653a1ddc02bf488.ctex"
+uid="uid://dnk2iq0n3y45h"
+path="res://.godot/imported/tour5_ss_crimson.jpg-6b11f1be39a2382d866d9f657f0fa256.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/livery/tour5_gt_stealth.jpg"
-dest_files=["res://.godot/imported/tour5_gt_stealth.jpg-dfada3a00c39cc4b3653a1ddc02bf488.ctex"]
+source_file="res://assets/textures/livery/tour5_ss_crimson.jpg"
+dest_files=["res://.godot/imported/tour5_ss_crimson.jpg-6b11f1be39a2382d866d9f657f0fa256.ctex"]
 
 [params]
 

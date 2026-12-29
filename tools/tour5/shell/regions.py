@@ -1,7 +1,7 @@
-"""Where the windows and openings are in the shells: shared by shell.py, asm.py and paint.py. Which body: the BODY variable."""
+"""Where the windows and openings are in the shells: shared by asm.py and paint.py. Which body: the BODY variable."""
 import os,numpy as np
 from bodies import B
-KEY=os.environ.get('BODY','saloon');D=B[KEY];CAB=D['cab']
+KEY=os.environ.get('BODY','sport');D=B[KEY];CAB=D['cab']
 def pchip(x,y,q):
     x=np.asarray(x,float);y=np.asarray(y,float);k=np.argsort(x);x,y=x[k],y[k];h=np.diff(x);d=np.diff(y)/h;m=np.zeros_like(y)
     for i in range(1,len(x)-1):

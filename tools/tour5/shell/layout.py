@@ -1,4 +1,4 @@
-"""The livery sheet: a square 1400 mm across, every panel a straight-on view at the same scale. The same for all six bodies.
+"""The livery sheet: a square 1400 mm across, every panel a straight-on view at the same scale. The same for every body.
 panel: (left, top, width, height, how a point goes on to it)"""
 S=1400.
 P={

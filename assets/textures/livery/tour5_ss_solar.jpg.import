@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1a35dmqfnvt1"
-path="res://.godot/imported/tour5_fb_solar.jpg-cb3ccaf2b272867e42c62f757709fd81.ctex"
+uid="uid://c4x20bbp8jlbq"
+path="res://.godot/imported/tour5_ss_solar.jpg-06f6a2c9e8f44b7918589d01102a5427.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/livery/tour5_fb_solar.jpg"
-dest_files=["res://.godot/imported/tour5_fb_solar.jpg-cb3ccaf2b272867e42c62f757709fd81.ctex"]
+source_file="res://assets/textures/livery/tour5_ss_solar.jpg"
+dest_files=["res://.godot/imported/tour5_ss_solar.jpg-06f6a2c9e8f44b7918589d01102a5427.ctex"]
 
 [params]
 
