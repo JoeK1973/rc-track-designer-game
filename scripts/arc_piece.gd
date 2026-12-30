@@ -119,7 +119,7 @@ static func smooth_bend(a: Vector2, b: Vector2, into: Vector2, at_end: bool) -> 
 static func for_room(pieces: Array, track_length: float, track_width: float) -> Array:
 	var out: Array = []
 	for p in pieces:
-		if FlexPiece.has(p.type): # (sent by themselves: FlexPiece.laid_for_room)
+		if FlexPiece.is_laid(p.type): # (sent by themselves: FlexPiece.laid_for_room)
 			continue
 		var plain := {"type": p.type, "length": float(p.length), "x": float(p.x), "y": float(p.y), "rotation": float(p.rotation)}
 		if p.type != "arc":
@@ -150,7 +150,7 @@ static func from_room(pieces: Array, laid = null) -> Array:
 			out.append(whole)
 		elif not (whole is bool and whole):
 			out.append(p)
-	var on_floor := func(p) -> bool: return p is Dictionary and FlexPiece.has(p.get("type"))
+	var on_floor := func(p) -> bool: return p is Dictionary and FlexPiece.is_laid(p.get("type"))
 	if laid is Array and not out.any(on_floor):
 		out.append_array(laid.filter(on_floor))
 	return out

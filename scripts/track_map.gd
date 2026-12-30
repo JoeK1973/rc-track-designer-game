@@ -67,6 +67,10 @@ func _draw() -> void:
 		draw_polyline(PackedVector2Array(Array(t).map(to)), Color(0.93, 0.42, 0.18), maxf(1.5, 0.05 * k), true)
 	for t: PackedVector2Array in _built.tapes:
 		draw_polyline(PackedVector2Array(Array(t).map(to)), Color(0.85, 0.72, 0.35), maxf(1.5, 0.05 * k), true)
+	for l in _built.lows:
+		draw_line(to.call(l[0]), to.call(l[1]), Color(0.72, 0.74, 0.78), maxf(2.0, 0.1 * k), true)
+	for d in _built.dots:
+		draw_circle(to.call(d.c), maxf(1.5, d.r * k), Color(0.95, 0.36, 0.1) if d.colour == "orange" else Color(0.1, 0.72, 0.32))
 	for p in _built.pipes:
 		draw_line(to.call(p.a), to.call(p.b), Color(0.93, 0.36, 0.3) if p.has("flex") else Color(0.93, 0.94, 0.96), beam, true)
 		if p.oval:

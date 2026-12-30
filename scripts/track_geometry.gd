@@ -18,6 +18,7 @@ const HallKind = preload("res://scripts/hall_kind.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
 const FlexPiece = preload("res://scripts/flex_piece.gd")
+const FloorPiece = preload("res://scripts/floor_piece.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 
 const PIPE_RADIUS := 0.033
@@ -49,6 +50,10 @@ class Built:
 	## Tape on the floor (rendering only), masking and orange: a PackedVector2Array each.
 	var tapes: Array = []
 	var orange_tapes: Array = []
+	## Low white straights, [from, to] (Vector2), and bot dots, a curve's among them:
+	## {c: Vector2, r, colour: "orange"|"green"}. Cars don't feel either.
+	var lows: Array = []
+	var dots: Array = []
 	## Corner markers (rendering, and bumps for the physics): Array of
 	## {c: Vector2, colour: "yellow"|"red"}
 	var markers: Array = []
@@ -57,11 +62,16 @@ class Built:
 	## piece of them (TrackColliders' strips).
 	var strips := PackedFloat64Array()
 
-	## What a careful driver keeps off: the barriers, and the flexible ones.
+	## What a careful driver keeps off: the barriers, the flexible ones, and the low
+	## straights and dots that mark the track's edge.
 	func edges() -> PackedFloat64Array:
 		var out := segments.duplicate()
 		for k in range(0, strips.size(), 4):
 			out.append_array([strips[k], strips[k + 1], strips[k + 2], strips[k + 3], FlexPiece.FLEX_WIDE / 2.0])
+		for l in lows:
+			out.append_array([l[0].x, l[0].y, l[1].x, l[1].y, FloorPiece.LOW_WIDE / 2.0])
+		for d in dots:
+			out.append_array([d.c.x, d.c.y, d.c.x, d.c.y, d.r])
 		return out
 
 	## The markers' centres as x, y pairs (TrackColliders' bumps).
@@ -259,6 +269,15 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 			built.markers.append({"c": Vector2(cx, cy), "colour": "yellow" if type == "yellow-marker" else "red"})
 			continue
 
+		if FloorPiece.is_dot(type):
+			built.dots.append({"c": Vector2(cx, cy), "r": FloorPiece.dot_size(piece.get("length")) / 2.0, "colour": FloorPiece.colour_of(type)})
+			continue
+		if FloorPiece.is_dots(type):
+			var at := FlexPiece.dots(piece, track_length, track_width)
+			for i in range(0, at.size(), 2):
+				built.dots.append({"c": Vector2(at[i], at[i + 1]), "r": FloorPiece.CURVE_DOT / 2.0, "colour": FloorPiece.colour_of(type)})
+			continue
+
 		if FlexPiece.has(type):
 			# (both lie on the floor: nothing to hit, though cars feel the barrier)
 			var line := FlexPiece.path(piece, track_length, track_width)
@@ -286,6 +305,10 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 		var ay := cy - dy
 		var bx := cx + dx
 		var by := cy + dy
+
+		if type == FloorPiece.LOW:
+			built.lows.append([Vector2(ax, ay), Vector2(bx, by)])
+			continue
 
 		if type == "arc":
 			var pts := ArcPiece.points(ax, ay, bx, by, ArcPiece.clean_bend(piece.get("bend"), length))

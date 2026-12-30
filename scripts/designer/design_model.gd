@@ -20,6 +20,7 @@ const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
 const FlexPiece = preload("res://scripts/flex_piece.gd")
+const FloorPiece = preload("res://scripts/floor_piece.gd")
 
 const MARKER_DIAMETER := 0.3
 const MARKER_RADIUS := MARKER_DIAMETER / 2.0
@@ -28,7 +29,7 @@ const SNAP_DISTANCE := 0.35
 const FLEX_SNAP := 0.12
 const COLLISION_WIDTH := 0.2
 const TRACK_HALF_WIDTH := 0.1
-const PIECE_TYPES := ["straight", "oval", "arc", "flex", "tape", "orange-tape", "yellow-marker", "red-marker"]
+const PIECE_TYPES := ["straight", "oval", "arc", "flex", "tape", "orange-tape", "orange-dots", "green-dots", "low-straight", "orange-dot", "green-dot", "yellow-marker", "red-marker"]
 const CONNECTOR_TYPES := ["forty-five", "ninety-degree-join", "t-piece", "straight-join"]
 
 var name := ""
@@ -82,8 +83,23 @@ static func normalise_rotation(r: float) -> float:
 	return fposmod(r, 360.0)
 
 
+## The round ones: corner markers and single bot dots.
 static func is_marker(type: String) -> bool:
-	return type == "yellow-marker" or type == "red-marker"
+	return type == "yellow-marker" or type == "red-marker" or FloorPiece.is_dot(type)
+
+
+static func marker_radius(p: Dictionary) -> float:
+	return FloorPiece.dot_size(p.get("length")) / 2.0 if FloorPiece.is_dot(p.type) else MARKER_RADIUS
+
+
+## Whether nothing's joined to a piece's ends: tape and bot dots.
+static func has_no_ends(type: String) -> bool:
+	return FlexPiece.is_tape(type) or FloorPiece.is_dot(type) or FloorPiece.is_dots(type)
+
+
+## What lies flat on the carpet, under everything else.
+static func is_under(type: String) -> bool:
+	return FlexPiece.is_tape(type) or FloorPiece.is_flat(type)
 
 
 static func format_length(metres: float) -> String:
@@ -166,6 +182,19 @@ func flex_points(p: Dictionary) -> PackedVector2Array:
 	return _pairs(FlexPiece.points(p, safe_length(), safe_width()))
 
 
+## Where the dots of a curve of bot dots go (metres).
+func dots(p: Dictionary) -> PackedVector2Array:
+	return _pairs(FlexPiece.dots(p, safe_length(), safe_width()))
+
+
+## What's written beside a piece drawn through points.
+func flex_note(p: Dictionary) -> String:
+	if not FloorPiece.is_dots(p.type):
+		return format_length(float(p.length))
+	var n := dots(p).size()
+	return "%d dot%s" % [n, "" if n == 1 else "s"]
+
+
 ## The places halfway between them, where another can be pulled out.
 func flex_middles(p: Dictionary) -> PackedVector2Array:
 	return FlexPiece.middles(p.type, FlexPiece.points(p, safe_length(), safe_width()))
@@ -211,9 +240,9 @@ func flex_label(p: Dictionary, gap: float) -> Vector2:
 
 
 ## The ends that must connect: both ends of a straight or curve, the open end of an
-## oval. A flexible barrier can lie anywhere.
+## oval. A flexible barrier, or anything flat, can lie anywhere.
 func required_endpoints(p: Dictionary) -> Array:
-	if is_marker(p.type) or FlexPiece.has(p.type):
+	if is_marker(p.type) or FlexPiece.has(p.type) or FloorPiece.is_low(p.type):
 		return []
 	var e := endpoints(p)
 	return [e[0]] if p.type == "oval" else e
@@ -282,6 +311,8 @@ func picking_list(connector_types: Array = []) -> Array:
 	var ovals := {}
 	var curves := {}
 	var flexible := {}
+	var low := {}
+	var bot_dots := {}
 	var tape := 0.0
 	var orange := 0.0
 	var yellow := 0
@@ -300,6 +331,12 @@ func picking_list(connector_types: Array = []) -> Array:
 				curves[l] = curves.get(l, 0) + 1
 			"flex":
 				flexible[l] = flexible.get(l, 0) + 1
+			"low-straight":
+				if is_finite(l) and l > 0.0:
+					low[l] = low.get(l, 0) + 1
+			"orange-dot", "green-dot", "orange-dots", "green-dots":
+				for d in dot_counts(p):
+					bot_dots[d] = bot_dots.get(d, 0) + dot_counts(p)[d]
 			"tape":
 				tape += l
 			"orange-tape":
@@ -315,6 +352,10 @@ func picking_list(connector_types: Array = []) -> Array:
 	keys.sort_custom(desc)
 	for l in keys:
 		rows.append({"key": "straight-%s" % l, "label": format_length(l) + " Straight", "quantity": straights[l], "section": "Track Pieces"})
+	keys = low.keys()
+	keys.sort_custom(desc)
+	for l in keys:
+		rows.append({"key": "low-straight-%s" % l, "label": format_length(l) + " White straight (low)", "quantity": low[l], "section": "Track Pieces"})
 	keys = ovals.keys()
 	keys.sort_custom(desc)
 	for l in keys:
@@ -331,6 +372,11 @@ func picking_list(connector_types: Array = []) -> Array:
 		rows.append({"key": "tape", "label": format_length(roundf(tape * 10.0) / 10.0) + " Masking tape", "quantity": 1, "section": "Track Pieces"})
 	if orange > 0.0:
 		rows.append({"key": "orange-tape", "label": format_length(roundf(orange * 10.0) / 10.0) + " Orange tape", "quantity": 1, "section": "Track Pieces"})
+	for type in FloorPiece.DOTS:
+		for size in [0.3, 0.25]:
+			var key := _inventory_key(type, size)
+			if bot_dots.get(key, 0) > 0:
+				rows.append({"key": key, "label": dot_label(type, size), "quantity": bot_dots[key], "section": "Markers"})
 	if yellow > 0:
 		rows.append({"key": "yellow-marker", "label": "Yellow Marker", "quantity": yellow, "section": "Markers"})
 	if red > 0:
@@ -344,6 +390,18 @@ func picking_list(connector_types: Array = []) -> Array:
 	if req.straight_join > 0:
 		rows.append({"key": "straight-join", "label": "Straight Join", "quantity": req.straight_join, "section": "Connectors"})
 	return rows
+
+
+## "250mm Orange dot"
+static func dot_label(type: String, size: float) -> String:
+	return "%dmm %s dot" % [roundi(size * 1000.0), FloorPiece.colour_of(type).capitalize()]
+
+
+## The dots a piece is made of, as a track set counts them: {key: how many}.
+func dot_counts(p: Dictionary) -> Dictionary:
+	if FloorPiece.is_dots(p.type):
+		return {_inventory_key(FloorPiece.colour_of(p.type) + "-dot", FloorPiece.CURVE_DOT): dots(p).size()}
+	return {_inventory_key(p.type, FloorPiece.dot_size(p.get("length"))): 1}
 
 
 static func _orientation(a: Vector2, b: Vector2, c: Vector2) -> int:
@@ -384,7 +442,7 @@ static func segment_distance(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> 
 
 
 func pieces_collide(p: Dictionary, q: Dictionary) -> bool:
-	if is_marker(p.type) or is_marker(q.type) or FlexPiece.has(p.type) or FlexPiece.has(q.type):
+	if is_marker(p.type) or is_marker(q.type) or FlexPiece.has(p.type) or FlexPiece.has(q.type) or FloorPiece.is_low(p.type) or FloorPiece.is_low(q.type):
 		return false # (a flexible barrier is often laid against another)
 	var a := endpoints(p)
 	var b := endpoints(q)
@@ -448,9 +506,10 @@ func disconnected_endpoints() -> Array:
 	return out
 
 
+## Whether the edge of the track carries on there without a barrier.
 func _flexible_at(e: Vector2) -> bool:
 	for p in pieces:
-		if p.type != "flex":
+		if p.type != "flex" and not FloorPiece.is_flat(p.type):
 			continue
 		var line := path(p)
 		for i in line.size() - 1:
@@ -483,7 +542,8 @@ func boundary_violations() -> Array:
 		var amount := 0.0
 		if is_marker(p.type):
 			var c := centre(p)
-			amount = maxf(maxf(-(c.x - MARKER_RADIUS), c.x + MARKER_RADIUS - L), maxf(-(c.y - MARKER_RADIUS), c.y + MARKER_RADIUS - W))
+			var r := marker_radius(p)
+			amount = maxf(maxf(-(c.x - r), c.x + r - L), maxf(-(c.y - r), c.y + r - W))
 			amount = maxf(amount, 0.0)
 		else:
 			var e := path(p)
@@ -491,7 +551,7 @@ func boundary_violations() -> Array:
 				var d: Vector2 = e[i + 1] - e[i]
 				if d.length() == 0.0:
 					continue
-				var perp := Vector2(-d.y, d.x) / d.length() * (TRACK_HALF_WIDTH if p.type != "arc" and not FlexPiece.has(p.type) else 0.0) # (a curve may end at the edge, at a slant)
+				var perp := Vector2(-d.y, d.x) / d.length() * (FloorPiece.LOW_WIDE / 2.0 if FloorPiece.is_low(p.type) else TRACK_HALF_WIDTH if p.type != "arc" and not FlexPiece.has(p.type) else 0.0) # (a curve may end at the edge, at a slant)
 				for corner in [e[i] + perp, e[i] - perp, e[i + 1] + perp, e[i + 1] - perp]:
 					amount = maxf(amount, maxf(maxf(-corner.x, corner.x - L), maxf(-corner.y, corner.y - W)))
 		if amount > 0.000001:
@@ -503,7 +563,7 @@ func boundary_violations() -> Array:
 # --- Track set inventory -----------------------------------------------------------------
 
 static func _inventory_key(type: String, length) -> String:
-	if is_marker(type) or type in CONNECTOR_TYPES:
+	if (is_marker(type) and not FloorPiece.is_dot(type)) or type in CONNECTOR_TYPES:
 		return type
 	return "%s-%s" % [type, roundf(float(length) * 1000.0) / 1000.0]
 
@@ -524,6 +584,13 @@ func inventory_issues(track_set) -> Array:
 	var used := {}
 	var used_order: Array = []
 	for p in pieces:
+		if FloorPiece.is_dot(p.type) or FloorPiece.is_dots(p.type): # (a curve's dots are the set's own)
+			var counts := dot_counts(p)
+			for key in counts:
+				if not used.has(key):
+					used_order.append(key)
+				used[key] = used.get(key, 0) + counts[key]
+			continue
 		if p.type == "arc" or FlexPiece.has(p.type): # made to measure: not in track sets
 			continue
 		var key := _inventory_key(p.type, p.length)
@@ -536,10 +603,10 @@ func inventory_issues(track_set) -> Array:
 		var have: float = available.get(key, 0.0)
 		if have >= n:
 			continue
-		var sep: int = key.find("-") if not (is_marker(key)) else -1
+		var sep: int = key.rfind("-") if not (is_marker(key)) else -1
 		var type: String = key if sep == -1 else key.substr(0, sep)
-		var label := "Yellow Marker" if type == "yellow-marker" else "Red Marker" if type == "red-marker" \
-			else "%s %s" % [format_length(float(key.substr(sep + 1))), "Straight" if type == "straight" else "Oval end"]
+		var label := dot_label(type, float(key.substr(sep + 1))) if FloorPiece.is_dot(type) else "Yellow Marker" if type == "yellow-marker" else "Red Marker" if type == "red-marker" \
+			else "%s %s" % [format_length(float(key.substr(sep + 1))), "Straight" if type == "straight" else "White straight (low)" if type == FloorPiece.LOW else "Oval end"]
 		issues.append("%s: uses %d, but your track set has %s" % [label, n, "none" if have == 0.0 else str(int(have))])
 	var req := connector_requirements()
 	for c in [["t-piece", req.t_piece, "T-Piece"], ["forty-five", req.forty_five, "45° Join"],
@@ -590,6 +657,31 @@ func _snap_red(p: Dictionary, others: Array) -> Dictionary:
 	return {"x": pc.x, "y": pc.y, "target": best.target}
 
 
+## A bot dot lies just off the end of a piece, or DOT_GAP from another dot.
+func _snap_dot(p: Dictionary, others: Array) -> Dictionary:
+	var c := centre(p)
+	var r := marker_radius(p)
+	var best = null
+	for o in others:
+		var spots: Array = []
+		if FloorPiece.is_dot(o.type):
+			var away := c - centre(o)
+			if away.length() > 0.001:
+				spots.append([centre(o) + away.normalized() * (r + marker_radius(o) + FloorPiece.DOT_GAP), centre(o)])
+		elif o.type in ["straight", "arc", "flex", "low-straight", "oval"]:
+			var e := endpoints(o)
+			for end in [e[0]] if o.type == "oval" else e:
+				spots.append([end - inward(o, end) * (r + FloorPiece.DOT_GAP), end])
+		for s in spots:
+			var dist: float = c.distance_to(s[0])
+			if dist <= FLEX_SNAP and (best == null or dist < best.distance):
+				best = {"distance": dist, "at": s[0], "target": s[1]}
+	if best == null:
+		return {"x": p.x, "y": p.y, "target": null}
+	var pc := to_percent(best.at)
+	return {"x": pc.x, "y": pc.y, "target": best.target}
+
+
 func _snap_boundary(p: Dictionary) -> Dictionary:
 	var L := safe_length()
 	var W := safe_width()
@@ -632,6 +724,9 @@ func snap_position(p: Dictionary, others: Array) -> Vector2:
 	if p.type == "red-marker":
 		var s := _snap_red(p, others)
 		return Vector2(s.x, s.y)
+	if FloorPiece.is_dot(p.type):
+		var s := _snap_dot(p, others)
+		return Vector2(s.x, s.y)
 	if FlexPiece.has(p.type): # (it goes just where it's put: only its ends snap, as they're drawn)
 		return Vector2(p.x, p.y)
 	var b := _snap_boundary(p)
@@ -640,7 +735,7 @@ func snap_position(p: Dictionary, others: Array) -> Vector2:
 	var mine := endpoints(p)
 	var closest = null
 	for o in others:
-		if FlexPiece.is_tape(o.type):
+		if has_no_ends(o.type):
 			continue
 		var theirs := endpoints(o)
 		for m in mine:
@@ -659,12 +754,14 @@ func snap_target(p: Dictionary, others: Array):
 		return _snap_yellow(p, others).target
 	if p.type == "red-marker":
 		return _snap_red(p, others).target
+	if FloorPiece.is_dot(p.type):
+		return _snap_dot(p, others).target
 	if FlexPiece.has(p.type):
 		return null
 	var mine := endpoints(p)
 	var closest = null
 	for o in others:
-		if FlexPiece.is_tape(o.type):
+		if has_no_ends(o.type):
 			continue
 		for t in endpoints(o):
 			for m in mine:
@@ -753,7 +850,7 @@ func add_arc(a: Vector2, b: Vector2, bend: float) -> String:
 func snap_end(at: Vector2, but := ""):
 	var best = null
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
+		if p.instanceId == but or is_marker(p.type) or has_no_ends(p.type):
 			continue
 		for e in endpoints(p):
 			if at.distance_to(e) <= SNAP_DISTANCE and (best == null or at.distance_to(e) < at.distance_to(best)):
@@ -774,7 +871,7 @@ func arc_bend(a: Vector2, b: Vector2, at: Vector2, but := "") -> Dictionary:
 	var best := {"bend": bend, "smooth": false}
 	var gap := ArcPiece.SMOOTH_SNAP
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
+		if p.instanceId == but or is_marker(p.type) or has_no_ends(p.type):
 			continue
 		for e in endpoints(p):
 			for at_end in [false, true]:
@@ -840,7 +937,7 @@ func snap_flex(type: String, at: Vector2, from = null, but := ""):
 		return from + Vector2.from_angle(straight) * way.length() if absf(angle_difference(way.angle(), straight)) <= deg_to_rad(3.0) else null
 	var best = null
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
+		if p.instanceId == but or is_marker(p.type) or has_no_ends(p.type):
 			continue
 		for e in endpoints(p):
 			if at.distance_to(e) <= FLEX_SNAP and (best == null or at.distance_to(e) < at.distance_to(best)):
@@ -901,7 +998,7 @@ static func available_lengths(p, track_set) -> Array:
 
 func change_length(id: String, direction: int, lengths: Array) -> void:
 	var p = find(id)
-	if p == null or p.get("locked", false) or is_marker(p.type) or FlexPiece.has(p.type) or lengths.is_empty():
+	if p == null or p.get("locked", false) or (is_marker(p.type) and not FloorPiece.is_dot(p.type)) or FlexPiece.has(p.type) or lengths.is_empty():
 		return
 	var i := -1
 	for k in lengths.size():
