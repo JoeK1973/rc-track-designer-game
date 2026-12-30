@@ -11,11 +11,16 @@ const BAD := Color(1.0, 0.5, 0.42)
 const MAX_ROWS := 10
 ## The window height (px) it's drawn at its own size for.
 const HEIGHT := 900.0
+const SMALL := 0.85
 
 ## Window px kept clear at each side (triple screens: the side screens).
 var side := 0.0
 ## Window px kept clear at the top right (the FPS counter).
 var right_drop := 0.0
+## Drawn smaller, by SMALL (Options → Graphics → Text size).
+var small := false
+## The sector times top right, above the race positions, instead of under the lap times.
+var sectors_right := false
 
 var _laps_panel: PanelContainer
 var _laps: Label
@@ -352,18 +357,24 @@ func below_clock() -> float:
 func _place() -> void:
 	var window := get_viewport_rect().size
 	var each := window.x - side * 2.0
-	var k := clampf(minf(window.y / HEIGHT, each / 1100.0), 0.6, 2.5)
+	var k := clampf(minf(window.y / HEIGHT, each / 1100.0), 0.6, 2.5) * (SMALL if small else 1.0)
 	scale = Vector2(k, k)
 	position = Vector2(side, 0)
 	size = Vector2(each, window.y) / k
 	for p: PanelContainer in [_laps_panel, _sectors_panel, _clock_panel, _prompt_panel, _camera_panel, _flash_panel, _places_panel]:
 		p.size = p.get_combined_minimum_size()
 	_laps_panel.position = Vector2(14, 14)
-	_sectors_panel.position = Vector2(14, 14 + _laps_panel.size.y + 8.0)
 	_clock_panel.position = Vector2((size.x - _clock_panel.size.x) / 2.0, 14)
 	var y := _clock_panel.position.y + _clock_panel.size.y + 8.0
 	for p: PanelContainer in [_prompt_panel, _camera_panel, _flash_panel]:
 		if p.visible:
 			p.position = Vector2((size.x - p.size.x) / 2.0, y)
 			y += p.size.y + 8.0
-	_places_panel.position = Vector2(size.x - _places_panel.size.x - 14, 14 + right_drop / k)
+	var right := 14 + right_drop / k
+	if sectors_right:
+		_sectors_panel.position = Vector2(size.x - _sectors_panel.size.x - 14, right)
+		if _sectors_panel.visible:
+			right += _sectors_panel.size.y + 8.0
+	else:
+		_sectors_panel.position = Vector2(14, 14 + _laps_panel.size.y + 8.0)
+	_places_panel.position = Vector2(size.x - _places_panel.size.x - 14, right)

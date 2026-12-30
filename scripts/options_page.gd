@@ -20,6 +20,8 @@ const TABS := [["Graphics", "device-desktop"], ["Sound", "volume"], ["Controls",
 const QUALITY := ["low", "medium", "high", "ultra"]
 const UPSCALING := ["off", "quality", "balanced", "performance"]
 const FOVEATION := ["off", "low", "high"]
+const HUD_SIZES := ["normal", "small"]
+const SECTORS_AT := ["left", "right"]
 
 var bindings: Dictionary = {}
 var on_back: Callable
@@ -34,6 +36,10 @@ var _colour: OptionButton
 var _fps: TextureButton
 var _people: TextureButton
 var _sectors: TextureButton
+var _sectors_at: PanelContainer
+var _hud_size: PanelContainer
+var _help: TextureButton
+var _help_row: HBoxContainer
 var _msaa: PanelContainer
 var _quality: PanelContainer
 var _upscaling: PanelContainer
@@ -124,8 +130,16 @@ func _build_graphics(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "FPS counter", "Also shown in the headset", _fps)
 	_people = UiStyle.switch(func(on: bool) -> void: action.emit("people", on))
 	UiStyle.setting_row(g, "People", "The other drivers on the rostrum, and marshals round the track", _people)
+
+	g = UiStyle.group(p, "While you drive", "flag")
+	_hud_size = UiStyle.segmented(["Normal", "Small"], func(i: int) -> void: action.emit("hud_size", HUD_SIZES[i]))
+	UiStyle.setting_row(g, "Text size", "Lap times, clock, positions and messages on the monitor", _hud_size)
 	_sectors = UiStyle.switch(func(on: bool) -> void: action.emit("sectors", on))
 	UiStyle.setting_row(g, "Sector times", "While you drive. Off, they're still on the Lap times page", _sectors)
+	_sectors_at = UiStyle.segmented(["Under lap time", "Top right"], func(i: int) -> void: action.emit("sectors_at", SECTORS_AT[i]))
+	UiStyle.setting_row(g, "Sector times position", "Top right, they're above the race positions", _sectors_at)
+	_help = UiStyle.switch(func(on: bool) -> void: action.emit("help", on))
+	_help_row = UiStyle.setting_row(g, "On-screen controls", "", _help)
 
 	g = UiStyle.group(p, "Quality", "sparkles")
 	_quality = UiStyle.segmented(["Low", "Medium", "High", "Ultra"], func(i: int) -> void: action.emit("quality", QUALITY[i]))
@@ -535,6 +549,10 @@ func refresh(s: Dictionary) -> void:
 	_fps.set_pressed_no_signal(s.get("show_fps", false))
 	_people.set_pressed_no_signal(s.get("people", true))
 	_sectors.set_pressed_no_signal(s.get("sectors", true))
+	UiStyle.segmented_select(_sectors_at, SECTORS_AT.find(s.get("sectors_at", "left")))
+	UiStyle.segmented_select(_hud_size, HUD_SIZES.find(s.get("hud_size", "normal")))
+	_help.set_pressed_no_signal(s.get("help", true))
+	UiStyle.set_note(_help_row, "The list of keys along the bottom. Key: %s" % _keys_text("help"))
 	_colour.clear()
 	for k in s.get("colour_modes", []):
 		_colour.add_item(s.colour_labels[k])

@@ -118,6 +118,31 @@ func _go(main, from: int, to: int, speeds: Array) -> void:
 		i = next
 
 
+## Where the display puts them, and its smaller size.
+func _places_it(main) -> void:
+	var was: Dictionary = {"at": main.settings.sectors_at, "size": main.settings.hud_size}
+	var hud = main.race_hud
+	var seen := {}
+	for at in ["left", "right"]:
+		for size in ["normal", "small"]:
+			main.settings.sectors_at = at
+			main.settings.hud_size = size
+			main._lay_race_hud()
+			var state: Dictionary = main._hud_state(1.0)
+			state.places = [{"car": "1", "name": "You", "laps": 2, "finished": false, "you": true}]
+			hud.show_state(state)
+			seen[at + size] = {"k": hud.scale.x, "laps": Rect2(hud._laps_panel.position, hud._laps_panel.size),
+				"sectors": Rect2(hud._sectors_panel.position, hud._sectors_panel.size), "places": Rect2(hud._places_panel.position, hud._places_panel.size), "wide": hud.size.x}
+	_check(is_equal_approx(seen.leftsmall.k, seen.leftnormal.k * 0.85), "small is 15% smaller")
+	_check(seen.leftnormal.sectors.position.y > seen.leftnormal.laps.end.y and seen.leftnormal.sectors.position.x == 14.0, "sectors under the lap times")
+	for size in ["normal", "small"]:
+		var r: Dictionary = seen["right" + size]
+		_check(absf(r.sectors.end.x - (r.wide - 14.0)) < 0.01 and r.places.position.y > r.sectors.end.y and not r.sectors.intersects(r.laps), "or top right, above the positions (%s)" % size)
+	main.settings.sectors_at = was.at
+	main.settings.hud_size = was.size
+	main._lay_race_hud()
+
+
 func _drives(main, track: Dictionary, picture: bool) -> void:
 	main._start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": "club"})
 	main._join_field_thread()
@@ -152,6 +177,7 @@ func _drives(main, track: Dictionary, picture: bool) -> void:
 	_go(main, after, g.at[g.thirds[1]] + 2, [6.3, 6.3, 6])
 	var state: Dictionary = main._hud_state(1.0).sectors
 	_check(state.rows[0].kind == "green" and state.rows[1].kind == "purple" and state.split.sector == 2 and state.split.gap < 0.0 and state.flash, "up on the best after two sectors: %s" % Sectors.gap_text(state.split.gap))
+	_places_it(main)
 	for arg in OS.get_cmdline_user_args():
 		if picture and arg.begins_with("--shot="):
 			main._set_menu(false)
