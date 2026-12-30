@@ -46,11 +46,23 @@ class Built:
 	## a curve is several, one after another, with the same `curve` number,
 	## and a flexible barrier the same with a `flex` one.
 	var pipes: Array = []
-	## Masking tape on the floor (rendering only): a PackedVector2Array each.
+	## Tape on the floor (rendering only), masking and orange: a PackedVector2Array each.
 	var tapes: Array = []
+	var orange_tapes: Array = []
 	## Corner markers (rendering, and bumps for the physics): Array of
 	## {c: Vector2, colour: "yellow"|"red"}
 	var markers: Array = []
+
+	## The flexible barriers, which cars ride over: x1, y1, x2, y2 for each short
+	## piece of them (TrackColliders' strips).
+	var strips := PackedFloat64Array()
+
+	## What a careful driver keeps off: the barriers, and the flexible ones.
+	func edges() -> PackedFloat64Array:
+		var out := segments.duplicate()
+		for k in range(0, strips.size(), 4):
+			out.append_array([strips[k], strips[k + 1], strips[k + 2], strips[k + 3], FlexPiece.FLEX_WIDE / 2.0])
+		return out
 
 	## The markers' centres as x, y pairs (TrackColliders' bumps).
 	func bumps() -> PackedFloat64Array:
@@ -248,18 +260,18 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 			continue
 
 		if FlexPiece.has(type):
-			# (tape's only stuck to the floor: nothing to hit)
+			# (both lie on the floor: nothing to hit, though cars feel the barrier)
 			var line := FlexPiece.path(piece, track_length, track_width)
 			curves += 1
-			if type == "tape":
+			if FlexPiece.is_tape(type):
 				var strip := PackedVector2Array()
 				for i in range(0, line.size(), 2):
 					strip.append(Vector2(line[i], line[i + 1]))
 				if strip.size() > 1:
-					built.tapes.append(strip)
+					(built.tapes if type == "tape" else built.orange_tapes).append(strip)
 				continue
 			for i in range(0, line.size() - 2, 2):
-				segments.append_array(PackedFloat64Array([line[i], line[i + 1], line[i + 2], line[i + 3], PIPE_RADIUS]))
+				built.strips.append_array(PackedFloat64Array([line[i], line[i + 1], line[i + 2], line[i + 3]]))
 				var from := Vector2(line[i], line[i + 1])
 				var to := Vector2(line[i + 2], line[i + 3])
 				built.pipes.append({"a": from, "b": to, "oval": false, "length": from.distance_to(to), "flex": curves})

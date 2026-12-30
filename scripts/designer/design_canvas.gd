@@ -61,7 +61,7 @@ var arc_mode := false:
 			set_selection([], "")
 		queue_redraw()
 
-## Drawing a flexible barrier ("flex") or masking tape ("tape"): click each of its
+## Drawing a flexible barrier ("flex") or tape ("tape", "orange-tape"): click each of its
 ## points, then the last one again to finish. "": not.
 var flex_mode := "":
 	set(v):
@@ -182,7 +182,7 @@ func piece_at(px: Vector2):
 	for i in range(model.pieces.size() - 1, -1, -1):
 		var p: Dictionary = model.pieces[i]
 		if FlexPiece.has(p.type):
-			if _path_distance(px, model.path(p)) <= (8.0 if p.type == "tape" else 11.0):
+			if _path_distance(px, model.path(p)) <= (8.0 if FlexPiece.is_tape(p.type) else 11.0):
 				if p.type == "flex":
 					return p
 				if under == null: # (tape's under everything else)
@@ -817,10 +817,10 @@ func _draw() -> void:
 			boundary_ids[b.id] = true
 	var pulse := 0.65 + 0.35 * (0.5 + 0.5 * sin(_time * TAU / 1.4))
 	for p in model.pieces: # (tape first: it's on the floor)
-		if p.type == "tape" and not selected.has(p.instanceId):
+		if FlexPiece.is_tape(p.type) and not selected.has(p.instanceId):
 			_draw_piece(p, false, boundary_ids.has(p.instanceId), pulse, font)
 	for p in model.pieces:
-		if p.type != "tape" and not selected.has(p.instanceId):
+		if not FlexPiece.is_tape(p.type) and not selected.has(p.instanceId):
 			_draw_piece(p, collisions.has(p.instanceId), boundary_ids.has(p.instanceId), pulse, font)
 	for p in model.pieces: # selected on top
 		if selected.has(p.instanceId):
@@ -1117,10 +1117,11 @@ func _draw_flex(type: String, at: PackedVector2Array, color: Color, alpha: float
 		return
 	if glow:
 		draw_polyline(at, Color(ACCENT, 0.25), 13.0, true)
-	if type == "tape":
-		var wide := clampf(FlexPiece.TAPE_WIDE * _ppm, 3.5, 8.0)
-		draw_polyline(at, Color(color if color == WARN else Color("a8842a"), alpha), wide + 1.6, true)
-		draw_polyline(at, Color(Color("f1d98a"), alpha), wide, true)
+	if FlexPiece.is_tape(type):
+		var orange := type == "orange-tape"
+		var wide := clampf((FlexPiece.ORANGE_WIDE if orange else FlexPiece.TAPE_WIDE) * _ppm, 3.5, 8.0)
+		draw_polyline(at, Color(color if color == WARN else Color("9c3a12" if orange else "a8842a"), alpha), wide + 1.6, true)
+		draw_polyline(at, Color(Color("ff6a2b" if orange else "f1d98a"), alpha), wide, true)
 		return
 	draw_polyline(at, Color(color, alpha), 7.0, true)
 	draw_polyline(at, Color(Color.WHITE, alpha), 5.0, true)
@@ -1157,7 +1158,7 @@ func _say(text: String, area: Rect2, font: Font) -> void:
 
 ## The flexible barrier or tape being drawn, and what to do next.
 func _draw_new_flex(area: Rect2, font: Font) -> void:
-	var what := "tape" if flex_mode == "tape" else "barrier"
+	var what := "tape" if FlexPiece.is_tape(flex_mode) else "barrier"
 	var say := "Click where the %s starts" % what
 	if _flex.size() > 0:
 		say = "Click each point it goes through" if _flex.size() < 2 else "Click the next point, or the last one again to finish (or press Enter). Right-click takes one back"

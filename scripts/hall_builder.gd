@@ -52,10 +52,11 @@ const DOWEL_LONG := 0.07
 const CURVE_TAPE := 0.045 # how far the tape reaches, each way from the join
 ## A flexible barrier's strip, and its bands (15 cm each: half of TAPE_TILE).
 const HOSE_W := FlexPiece.FLEX_WIDE
-const HOSE_H := 0.018
+const HOSE_H := CarPhysics.STRIP_HEIGHT
 const HOSE_RED := Color8(0xc4, 0x1f, 0x22)
 const HOSE_WHITE := Color8(0xee, 0xec, 0xe6)
 const TAPE_COLOUR := Color8(0xe6, 0xc8, 0x6a)
+const ORANGE_TAPE := Color8(0xdc, 0x38, 0x10)
 
 const TEX := "res://assets/textures/"
 ## Render layer for the roof, lamps and basketball hoops, which the top-down
@@ -347,7 +348,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	_build_perimeter(track_length, track_width)
 	_build_barriers(_fitted(track.pipes, track_length, track_width))
 	_build_markers(track)
-	_build_tapes(track.tapes)
+	_build_tapes(track.tapes, track.orange_tapes)
 	_build_start_line(track)
 	_build_grid(track)
 	if fod:
@@ -730,13 +731,14 @@ func _build_hoses(runs: Array) -> void:
 	_lines_on_floor(skirts, 0.0022, 0.6)
 
 
-## Masking tape stuck to the floor.
-func _build_tapes(tapes: Array) -> void:
-	var lines: Array = []
-	for t: PackedVector2Array in tapes:
-		for i in range(1, t.size()):
-			lines.append([t[i - 1], t[i], FlexPiece.TAPE_WIDE, TAPE_COLOUR])
-	_lines_on_floor(lines, 0.0017, 0.85)
+## Tape stuck to the floor: masking tape, and the orange kind under it.
+func _build_tapes(tapes: Array, orange: Array) -> void:
+	for kind in [[orange, FlexPiece.ORANGE_WIDE, ORANGE_TAPE, 0.0016], [tapes, FlexPiece.TAPE_WIDE, TAPE_COLOUR, 0.0019]]:
+		var lines: Array = []
+		for t: PackedVector2Array in kind[0]:
+			for i in range(1, t.size()):
+				lines.append([t[i - 1], t[i], kind[1], kind[2]])
+		_lines_on_floor(lines, kind[3], 0.85)
 
 
 ## Every curve's strips, dowels and tape: one mesh of each for all of them.
@@ -1436,10 +1438,9 @@ func _build_fence(placement: Dictionary, side: String, track_length: float, trac
 ## The orange tape the Rug Racers lay round the inside of the track's edge.
 func _build_edge_tape(track_length: float, track_width: float) -> void:
 	const IN := 0.2
-	const WIDE := 0.045
 	_lines_on_floor([[Vector2(IN, IN), Vector2(track_length - IN, IN)], [Vector2(track_length - IN, IN), Vector2(track_length - IN, track_width - IN)],
 		[Vector2(track_length - IN, track_width - IN), Vector2(IN, track_width - IN)], [Vector2(IN, track_width - IN), Vector2(IN, IN)]].map(func(l: Array) -> Array:
-			return [l[0], l[1], WIDE, Color8(0xdc, 0x38, 0x10)]), 0.0015, 0.8)
+			return [l[0], l[1], FlexPiece.ORANGE_WIDE, ORANGE_TAPE]), 0.0015, 0.8)
 
 
 ## Straight lines on the floor, [from, to, how wide, colour], as one mesh.

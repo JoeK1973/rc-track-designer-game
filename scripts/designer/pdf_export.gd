@@ -175,6 +175,8 @@ static func _piece_colour(p: Dictionary) -> String:
 		return "dc2626"
 	if p.type == "tape":
 		return "d8a900"
+	if p.type == "orange-tape":
+		return "ea580c"
 	return TRACK_COLOURS.get(DesignModel._trim(float(p.length), 3), "646464")
 
 
@@ -270,8 +272,8 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 				pdf.line(from.x, from.y, to.x, to.y, 1) # (round ends: no gaps round the bend)
 			_label(pdf, DesignModel.format_length(DesignModel.piece_length(p)), to_pdf.call(model.arc_label(p, 0.7)))
 			continue
-		if p.type in ["flex", "tape"]:
-			if p.type == "tape":
+		if DesignModel.FlexPiece.has(p.type):
+			if p.type != "flex":
 				pdf.line_width(maxf(0.6, 0.05 * scale))
 			var pts := model.path(p)
 			for i in pts.size() - 1:

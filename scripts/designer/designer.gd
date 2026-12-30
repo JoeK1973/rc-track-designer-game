@@ -700,7 +700,8 @@ func _build_area(work: HBoxContainer) -> void:
 		_refresh_tools(), g, "A curved barrier: click its two ends (they snap to the ends of other pieces), then move the mouse to bend it and click again. Select it later to drag its ends, or the blue dot for its apex")
 	g = _group(tools, "Flexible barrier & tape")
 	_tools.flex = _button("Draw flexible barrier", func() -> void: _draw_flex("flex"), g, "The red and white one that bends: click each point it goes through, then the last one again to finish. Select it later to move its points, pull out new ones from the small dots, or right-click one to take it out")
-	_tools.tape = _button("Lay tape", func() -> void: _draw_flex("tape"), g, "Masking tape stuck to the floor, to show where cars are put down or pulled off: click each point, then the last one again to finish. Cars drive over it")
+	_tools.orange = _button("Lay orange tape", func() -> void: _draw_flex("orange-tape"), g, "Orange tape on the floor, to help drivers see the inside and outside edges of the track. It's only a guide: cars drive over it. Click each point it curves through, then the last one again to finish")
+	_tools.tape = _button("Lay masking tape", func() -> void: _draw_flex("tape"), g, "Masking tape stuck to the floor, to show where cars are put down or pulled off: click each point, then the last one again to finish. Cars drive over it")
 	g = _group(tools, "Measure")
 	_tools.measure = _button("Measure", func() -> void:
 		canvas.measure_mode = not canvas.measure_mode
@@ -1899,7 +1900,9 @@ func _refresh_tools() -> void:
 	_tools.arc.text = "Cancel" if canvas.arc_mode else "Draw curve"
 	_tools.arc.disabled = read_only
 	_tools.flex.text = "Cancel" if canvas.flex_mode == "flex" else "Draw flexible barrier"
-	_tools.tape.text = "Cancel" if canvas.flex_mode == "tape" else "Lay tape"
+	_tools.tape.text = "Cancel" if canvas.flex_mode == "tape" else "Lay masking tape"
+	_tools.orange.text = "Cancel" if canvas.flex_mode == "orange-tape" else "Lay orange tape"
+	_tools.orange.disabled = read_only
 	_tools.flex.disabled = read_only
 	_tools.tape.disabled = read_only
 	_tools.measure.text = "Exit measure" if canvas.measure_mode else "Measure"

@@ -1,6 +1,7 @@
 ## Pieces drawn through as many points as wanted: the flexible red and white
-## barrier ("flex"), a smooth curve through its points, and masking tape stuck to
-## the floor ("tape"), straight between them, which cars drive over. Port of the
+## strip ("flex"), a smooth curve through its points and a low bump to cars, and
+## tape stuck to the floor: masking tape ("tape"), straight between them, and
+## orange tape ("orange-tape"), which curves like the barrier. Port of the
 ## website's lib/flexPiece.ts: keep the two the same.
 ##
 ## Saved like any piece (x, y: % of the track; rotation: degrees) plus `pts`: its
@@ -8,7 +9,7 @@
 ## `length` is how long it is, along the curve.
 extends RefCounted
 
-const TYPES := ["flex", "tape"]
+const TYPES := ["flex", "tape", "orange-tape"]
 const MOST_POINTS := 60
 ## Points nearer than this to the one before are left out (m).
 const NEAREST := 0.02
@@ -16,6 +17,7 @@ const NEAREST := 0.02
 const FURTHEST := 60.0
 const FLEX_WIDE := 0.085
 const TAPE_WIDE := 0.05
+const ORANGE_WIDE := 0.045 # (as the Rug Racers' round the edge)
 ## The curve is made of short straight barriers: each turns about this much at
 ## most (degrees), and is this long at most (m).
 const STEP_ANGLE := 8.0
@@ -24,6 +26,11 @@ const STEP_LENGTH := 0.5
 
 static func has(type) -> bool:
 	return type is String and type in TYPES
+
+
+## Tape, of either kind: only seen, never felt.
+static func is_tape(type) -> bool:
+	return type is String and (type == "tape" or type == "orange-tape")
 
 
 ## The points as they may be used: numbers only, in range, none on top of the
@@ -53,12 +60,12 @@ static func _long(x: float, y: float) -> float:
 	return sqrt(x * x + y * y)
 
 
-## The line through these points [x, y, ...]: the points themselves for tape, a
-## smooth curve for a barrier. At each point it runs the way from the point
+## The line through these points [x, y, ...]: the points themselves for masking
+## tape, a smooth curve for the others. At each point it runs the way from the point
 ## before to the one after; evenly spaced points on a circle make that circle.
 static func run(type: String, pts: PackedFloat64Array) -> PackedFloat64Array:
 	var n := pts.size() / 2
-	if type != "flex" or n < 3:
+	if type == "tape" or n < 3:
 		return pts
 	# The way along at each point (the ends are worked out below).
 	var ux := PackedFloat64Array()
@@ -182,30 +189,17 @@ static func middles(type: String, pts: PackedFloat64Array) -> PackedVector2Array
 	return out
 
 
-## The short straights a barrier goes to an online room as; the first carries the
-## piece itself (see ArcPiece.for_room).
-static func for_room(piece: Dictionary, track_length: float, track_width: float) -> Array:
-	var out: Array = []
-	var line := path(piece, track_length, track_width)
-	for i in range(0, line.size() - 2, 2):
-		var ex := line[i + 2] - line[i]
-		var ey := line[i + 3] - line[i + 1]
-		out.append({"type": "straight", "length": _long(ex, ey),
-			"x": (line[i] + line[i + 2]) / 2.0 / track_length * 100.0, "y": (line[i + 1] + line[i + 3]) / 2.0 / track_width * 100.0,
-			"rotation": atan2(ey, ex) * 180.0 / PI, "flex": plain(piece) if i == 0 else true})
-	return out
-
-
 ## Only what's saved of it.
 static func plain(piece: Dictionary) -> Dictionary:
 	return {"type": piece.type, "length": float(piece.get("length", 0.0)), "x": float(piece.x), "y": float(piece.y),
 		"rotation": float(piece.get("rotation", 0.0)), "pts": Array(clean(piece.get("pts")))}
 
 
-## The tape on a track, for a room's own `tape` list: older versions ignore it.
-static func tape_for_room(pieces: Array) -> Array:
+## The flexible barriers and tape on a track, for a room's own `laid` list. Older
+## versions ignore it: cars ride over both, so nothing they'd hit is missing.
+static func laid_for_room(pieces: Array) -> Array:
 	var out: Array = []
 	for p in pieces:
-		if p.type == "tape" and not clean(p.get("pts")).is_empty():
+		if has(p.type) and not clean(p.get("pts")).is_empty():
 			out.append(plain(p))
 	return out

@@ -63,6 +63,8 @@ func _draw() -> void:
 	var glow := Color(UiStyle.ACCENT, 0.18)
 	for p in _built.pipes:
 		draw_line(to.call(p.a), to.call(p.b), glow, beam + 6.0, true)
+	for t: PackedVector2Array in _built.orange_tapes:
+		draw_polyline(PackedVector2Array(Array(t).map(to)), Color(0.93, 0.42, 0.18), maxf(1.5, 0.05 * k), true)
 	for t: PackedVector2Array in _built.tapes:
 		draw_polyline(PackedVector2Array(Array(t).map(to)), Color(0.85, 0.72, 0.35), maxf(1.5, 0.05 * k), true)
 	for p in _built.pipes:

@@ -28,7 +28,7 @@ const SNAP_DISTANCE := 0.35
 const FLEX_SNAP := 0.12
 const COLLISION_WIDTH := 0.2
 const TRACK_HALF_WIDTH := 0.1
-const PIECE_TYPES := ["straight", "oval", "arc", "flex", "tape", "yellow-marker", "red-marker"]
+const PIECE_TYPES := ["straight", "oval", "arc", "flex", "tape", "orange-tape", "yellow-marker", "red-marker"]
 const CONNECTOR_TYPES := ["forty-five", "ninety-degree-join", "t-piece", "straight-join"]
 
 var name := ""
@@ -283,6 +283,7 @@ func picking_list(connector_types: Array = []) -> Array:
 	var curves := {}
 	var flexible := {}
 	var tape := 0.0
+	var orange := 0.0
 	var yellow := 0
 	var red := 0
 	for p in pieces:
@@ -301,6 +302,8 @@ func picking_list(connector_types: Array = []) -> Array:
 				flexible[l] = flexible.get(l, 0) + 1
 			"tape":
 				tape += l
+			"orange-tape":
+				orange += l
 			"yellow-marker":
 				yellow += 1
 			"red-marker":
@@ -326,6 +329,8 @@ func picking_list(connector_types: Array = []) -> Array:
 		rows.append({"key": "flex-%s" % l, "label": format_length(l) + " Flexible", "quantity": flexible[l], "section": "Track Pieces"})
 	if tape > 0.0:
 		rows.append({"key": "tape", "label": format_length(roundf(tape * 10.0) / 10.0) + " Masking tape", "quantity": 1, "section": "Track Pieces"})
+	if orange > 0.0:
+		rows.append({"key": "orange-tape", "label": format_length(roundf(orange * 10.0) / 10.0) + " Orange tape", "quantity": 1, "section": "Track Pieces"})
 	if yellow > 0:
 		rows.append({"key": "yellow-marker", "label": "Yellow Marker", "quantity": yellow, "section": "Markers"})
 	if red > 0:
@@ -635,7 +640,7 @@ func snap_position(p: Dictionary, others: Array) -> Vector2:
 	var mine := endpoints(p)
 	var closest = null
 	for o in others:
-		if o.type == "tape":
+		if FlexPiece.is_tape(o.type):
 			continue
 		var theirs := endpoints(o)
 		for m in mine:
@@ -659,7 +664,7 @@ func snap_target(p: Dictionary, others: Array):
 	var mine := endpoints(p)
 	var closest = null
 	for o in others:
-		if o.type == "tape":
+		if FlexPiece.is_tape(o.type):
 			continue
 		for t in endpoints(o):
 			for m in mine:
@@ -748,7 +753,7 @@ func add_arc(a: Vector2, b: Vector2, bend: float) -> String:
 func snap_end(at: Vector2, but := ""):
 	var best = null
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type) or p.type == "tape":
+		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
 			continue
 		for e in endpoints(p):
 			if at.distance_to(e) <= SNAP_DISTANCE and (best == null or at.distance_to(e) < at.distance_to(best)):
@@ -769,7 +774,7 @@ func arc_bend(a: Vector2, b: Vector2, at: Vector2, but := "") -> Dictionary:
 	var best := {"bend": bend, "smooth": false}
 	var gap := ArcPiece.SMOOTH_SNAP
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type) or p.type == "tape":
+		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
 			continue
 		for e in endpoints(p):
 			for at_end in [false, true]:
@@ -825,7 +830,7 @@ func delete_flex_point(id: String, i: int) -> void:
 
 
 ## Where a point of one snaps to (metres), or null: the end of a barrier close by.
-## Tape lies level, upright or at 45 degrees when it's nearly so from `from`.
+## Masking tape lies level, upright or at 45 degrees when it's nearly so from `from`.
 func snap_flex(type: String, at: Vector2, from = null, but := ""):
 	if type == "tape":
 		if from == null or at.distance_to(from) < 0.1:
@@ -835,7 +840,7 @@ func snap_flex(type: String, at: Vector2, from = null, but := ""):
 		return from + Vector2.from_angle(straight) * way.length() if absf(angle_difference(way.angle(), straight)) <= deg_to_rad(3.0) else null
 	var best = null
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type) or p.type == "tape":
+		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
 			continue
 		for e in endpoints(p):
 			if at.distance_to(e) <= FLEX_SNAP and (best == null or at.distance_to(e) < at.distance_to(best)):
