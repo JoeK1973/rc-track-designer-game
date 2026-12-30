@@ -1,0 +1,179 @@
+# Working on RC Track Designer
+
+How Joe (`JoeK1973`, commits as JK) and Jon (`jonXmack`) work on this game, for both of us and for any AI
+assistant helping us. Put together from the commits so far and what we've each asked for along the way.
+If something here is wrong or out of date, change it in the same branch as the work that showed it.
+
+Some things below (the 1:12 classes, `data/indoor_tracks/`) are on Jon's branches until they're merged.
+
+## The one rule behind the rest
+
+**The game should be like the real thing, and the real thing wins.** We race these cars at these tracks. When
+the game and a real car, photo, measurement or lap time disagree, the game is what changes. In order of trust:
+
+1. Measured from the real car or track (ruler in the photo, laser scan, a club's drawing)
+2. Published rules and makers' figures (BRCA, the club's or series' rules, a motor's kv table)
+3. Real race results (rc-results.com)
+4. How it feels to someone who drives the real one
+5. An estimate: allowed, but **say it's an estimate** in the code comment and the tool's README
+
+Never present an estimate as a fact, and never quietly swap one for another. If evidence is missing, ask for it.
+
+## Working together
+
+- **Branches.** One piece of work, one branch, from an up-to-date `master`: `jm/<topic>` for Jon's, `<topic>` for
+  Joe's. Keep unrelated work apart so each can be merged alone. `jm/all-work` only joins Jon's branches for playing;
+  it's never the source of a pull request.
+- **Bring `master` in** by merging it into your branch before you ask for a review, and re-run the tests.
+- **Pull requests** go to Joe, from one topic branch. Say what changes for a player, what it was checked against,
+  and what's still an estimate.
+- **An assistant commits, pushes or raises a pull request only when asked to.** Jon pushes his own.
+- **Don't push to `mac-trial`:** every push starts a Mac build and cancels the one running. A `v*` tag publishes a
+  release to every player: Joe's decision only.
+- **Never commit:** `data/google_oauth.json`, `.DS_Store`, your own custom tracks and setups, `Claude outputs/`,
+  screenshots, source photos, or Godot's own rewrites of `project.godot`. Look through `git status` first.
+  Do commit a new script's `.uid` and an asset's `.import`.
+- **Change only what was asked.** If a driver says the other cars feel great, their numbers don't move. If you find
+  another fault, report it and leave it.
+- **Commit messages** say what's different for a player, in plain English, then why, and whose measurement or
+  correction it came from. "Stonehaven: smooth kerbs, a shallower hut", not "refactor track.json".
+
+## Testing
+
+Godot 4.8. Quit and reopen the editor after switching branches.
+
+```
+godot --headless --fixed-fps 60 --path . --script res://tools/<name>_test.gd
+```
+
+- Run the tests for what you touched, and write one for new behaviour. Some say "Runs the game itself": give
+  `config/name` in `project.godot` a name with "dev" in it first, and put it back afterwards.
+- `menu_fit_test` for anything on a menu; `setups_test` and `tester_test` for a setting or a car's numbers.
+- If a test fails, run it on `master` too before deciding whose fault it is, and say which failures were there already.
+- Then **look at it in the game**, from the rostrum. For a track or hall, set the view beside the photo it came from
+  (`tools/hall_photo.gd`).
+- Physics runs at 500 steps a second. Measure at that: coarser steps invent wobbles that aren't there.
+- Say what you checked and what you didn't. "Tests pass" isn't "it feels right".
+
+## Adding a car class
+
+**Ask for these before building.** Don't start on shapes or handling from memory.
+
+Photos of the real car, **two rulers in every picture** (one along, one across), taken from well back and zoomed in,
+as a phone's wide lens stretches whatever's nearest:
+
+- [ ] Body: both sides, front, back, top, both front corners, both back corners, inside
+- [ ] Chassis with the body off: top, underneath, both sides, front and back ends close up
+- [ ] Rear pod and axle, front end and steering, side springs, damper, where the battery and electronics sit
+- [ ] Wheels and tyres: face on, and edge on for the width
+
+Figures:
+
+- [ ] The rules it's raced to, with a link: sizes, weights, control tyres, gears, what's banned
+- [ ] Wheelbase, width over the wheels front and back, ride height, ready-to-race weight, balance front to back
+- [ ] Tyres: diameter and width at each end, shore, glue; the smallest and biggest anyone really runs, and on what grip
+- [ ] Motor turns and **kv from a maker's table** (1:12 classes use Surpass's V3), cells, pinion and spur
+- [ ] What people actually ran at a recent meeting: gears, tyres, drag brake
+- [ ] **Turning circle at a crawl on full lock**, outside edge to outside edge, and the steering angle it was set to
+- [ ] Servo speed, and the voltage it gets
+- [ ] How it slows with the throttle off and **no drag brake set**, and what drag brake people run
+- [ ] Lap times at a club track we have, or can build
+
+Then:
+
+- **Bodies and chassis are our own designs** in the right proportions. No makers' names, badges, stickers or copied shapes.
+  Check that nothing pokes through the shell, with the body on and off.
+- Say in `tools/<car>/README.md` what was measured, what's from the rules and what's estimated.
+- Settings the rules don't allow don't go on its setup sheet. Ranges cover what people run, no further.
+- New ids go at the **end** of `CAR_IDS` and `LIVERY_IDS`: older versions count along them.
+- `"trial": true` keeps its laps off the leaderboards until its handling is settled and the website has the class.
+- Similar classes should differ only where the real ones do. The GT12, GT12 Evo and LMGT3 steer alike; change them together.
+
+## Handling
+
+- **Find out where on the lap.** Turn-in, mid-corner, on the power, off it, slow hairpin or sweeper: they're different
+  faults. Ask for the tyres, gears, grip and drag brake being used, and how they drive. Jon turns a car in by lifting
+  and letting the drag brake slow the back, not by braking.
+- **Measure what the driver means.** Understeer is the *path* running wide, so measure how deep and how wide the car goes,
+  and the speed it loses. How far the nose turns counts sliding as turning: we got the Mini wrong twice that way.
+- Compare with a car that feels right, at the same speed and stick, on medium and high grip, on the standard tyres and
+  on the ones people run. Look for spins as well as for turning.
+- Compare with the version before too. If a driver liked an earlier one, find out what's changed.
+- **Follow the real direction of every setting.** If cutting tyres down makes a real car turn in harder, it must here.
+- Prefer the real cause over a fudge: gearing, tyre size, drag and wheelbase before grip numbers.
+- A change to a car's standard feel means its Test mode numbers in `car_feel.gd` change with it.
+- The feel is settled by someone driving it, not by the numbers. Joe's test drivers and Jon's club racing both count;
+  when they disagree, say so and don't average them.
+- Hitting things: a glancing touch slides along, clipping a board's end is a nudge, square on stops the car.
+
+### Real figures for the 1:12 cars
+
+| | Motor, kv | Gears | Tyres front/rear (mm) | Turning circle |
+|---|---|---|---|---|
+| LMP12 | 13.5T, 3200, 1S | 39/76 (45/72 run at the 2026 Schumacher GP) | 40.5 / 41.5 | 1.2 m |
+| GT12 | 13.5T, 3200, 1S | 38/76 (estimate) | 40.5 / 41.5 | 1.2 m |
+| GT12 Evo | 17.5T, 2300, 1S | 46/72 (estimate) | 40.5 / 41.5, 38 shore | 1.2 m |
+| LMGT3 | 25.5T, 1650, 2S | 40/77 | 43 / 43, 38 shore | 1.2 m |
+| Mini Sport | 25.5T, 1650, 2S | 22/40 | 46 / 48; a regular Mini racer runs 41.5 to 44.5 | 1.24 m |
+| Mini Clubman | 30.5T, 1200 (estimate), 2S | 24/40 | as the Sport | 1.24 m |
+
+No tyre under 39 mm. 43 mm is the most on anything but a Mini, and what a Mini runs at most where grip is high.
+
+## Adding a track
+
+**Ask for:**
+
+- [ ] An overhead picture (drone, or from a balcony) or the club's drawing
+- [ ] Photos from every corner and from the rostrum, all of the floor in view, with the finished barriers down
+- [ ] Something of known size: indoors, **how many rolls of carpet and how wide they are**, and their length
+- [ ] What's a board, a flexible barrier or only tape; where the timing line is; which way round; the grid; pit lane
+- [ ] Where the drivers stand, and the hall: signs, doors, windows, curtains
+- [ ] Results from a meeting **on that same layout** (an rc-results.com link)
+
+Outdoors, heights come from the Environment Agency's laser scan (OpenDataNI in Northern Ireland). Satellite views are for
+measuring only: they don't go in the game.
+
+**Then:**
+
+1. Work the size out from the photos, and say how sure you are. Lay the result over the photos to check it.
+2. Check that a lap counts, there's no way round a checkpoint, and nothing leaks between two parts of the lap
+   (`lap_gates_test.gd`). Close small gaps that only drawing left.
+3. Run computer drivers round it, one alone and then six. Nobody should need a marshal.
+4. **Compare with the real lap times**, per class, on the gears people ran:
+
+   | | Fastest qualifier | Middle of the field | Computer | Gap |
+   |---|---|---|---|---|
+
+   Use average laps from qualifying, not just best laps. The computer drivers are careful: in the 1:12 Minis they're
+   10 to 15% off the fastest. So look at whether **every class is out by the same amount**. If they all are, suspect the track's size or
+   the computer drivers; if one is, suspect that car. The gaps between classes matter as much as the times.
+5. Have someone who's driven there try it. Expect a round of corrections, and record them in the commit.
+
+- Outdoor tracks live in `tracks/<name>/` and in `BUILT_IN_OUTDOOR`, and need `tools/make_racing_lines.gd` run. Changing
+  anything in `tracks/` makes players download it, so small shared things go elsewhere.
+- Indoor ones live in `data/indoor_tracks/`. Use the real hall if we have it (`HallKind`).
+
+Results used so far (rc-results.com listing numbers): Mini Masters Crewe 126321, Mini Masters Forest of Dean 128573, LMP Nationals
+Crewe 127896 and 128016, Schumacher GP at Tamworth 129318 (no track yet).
+
+## The website and older versions
+
+The game shares accounts, tracks, rooms and much of its physics with https://rc-track-sim.vercel.app.
+
+- Where a comment says "keep the same as the website", change both or tell Joe. An assistant without the website's code
+  says so and doesn't guess.
+- `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
+- Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.
+- Saved setups, designs and replays from before a change must still load.
+
+## Words on screen
+
+Plain English for someone at a club night. Say what a setting does to the car, not how the code works. British spelling,
+real units (mm, shore, teeth, km/h). Short: one sentence beside a setting. Show a worked-out figure, such as rollout, rather
+than explaining how to work it out.
+
+## Still open
+
+- `tester_test`'s "60 cars at the ends of the sliders" fails and has for a while.
+- The other 1:12 cars slow very little with no drag brake set. Nobody has checked that against real ones.
+- Real figures wanted: a GT12's rear axle, brake strength, a rated 30.5T kv, GT12 and Evo gearing.
