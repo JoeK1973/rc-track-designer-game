@@ -569,15 +569,16 @@ static func _motor(motor: Dictionary, timing: float) -> Array:
 
 
 ## The belt cars' gears. inside: the internal ratio, from the pulleys between the spur gear and
-## the diffs; spur: the one it starts with (Jon's internal ratios, 30 Dec 2026; the teeth are our own,
+## the diffs; spur: the one it starts with (the touring car's and Frontie's
+## are 36 and 22 teeth, 1.636364 on a real one's gear chart; the MTC's is Jon's, 30 Dec 2026; the gears are our own,
 ## about the size of the 85 he runs on an MTC: hardly anyone runs 110).
 ## Final drive ratio = spur / pinion x inside.
 const GEARBOXES := {
-	"beginner": {"inside": 1.64, "spur": 82},
-	"club": {"inside": 1.64, "spur": 82},
-	"pro": {"inside": 1.64, "spur": 82},
-	"modified": {"inside": 1.64, "spur": 82},
-	"frontie": {"inside": 1.64, "spur": 84},
+	"beginner": {"inside": 36.0 / 22.0, "spur": 85},
+	"club": {"inside": 36.0 / 22.0, "spur": 85},
+	"pro": {"inside": 36.0 / 22.0, "spur": 85},
+	"modified": {"inside": 36.0 / 22.0, "spur": 85},
+	"frontie": {"inside": 36.0 / 22.0, "spur": 84},
 	"mtc": {"inside": 1.636, "spur": 84},
 }
 ## The MTC's wheelbases (mm; Jon's, 30 Dec 2026). What it handles like is measured at 225.
