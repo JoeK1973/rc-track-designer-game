@@ -297,7 +297,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true, "sectors": true, "zoom": {},
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "zoom": {},
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -605,6 +605,13 @@ func _load_settings() -> void:
 			settings.show_fps = data.show_fps
 		if data.get("sectors") is bool:
 			settings.sectors = data.sectors
+		if data.get("sectors_at") in ["left", "right"]:
+			settings.sectors_at = data.sectors_at
+		if data.get("hud_size") in ["normal", "small"]:
+			settings.hud_size = data.hud_size
+		if data.get("help") is bool:
+			settings.help = data.help
+			help_shown = data.help
 		if data.get("people") is bool:
 			settings.people = data.people
 		if data.get("vr_scale") is float:
@@ -1124,7 +1131,6 @@ func _build_scene_graph() -> void:
 	toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toast_label.offset_top = 60
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.add_theme_font_size_override("font_size", 32)
 	toast_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	toast_label.add_theme_constant_override("outline_size", 8)
 	layer.add_child(toast_label)
@@ -1134,11 +1140,32 @@ func _build_scene_graph() -> void:
 	help_label.offset_top = -120
 	help_label.offset_bottom = -10
 	help_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	help_label.add_theme_font_size_override("font_size", 15)
 	help_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	help_label.add_theme_constant_override("outline_size", 5)
 	_update_help_text()
 	layer.add_child(help_label)
+	_size_hud_text()
+
+
+## Options → Graphics → Text size, for what isn't on the race display itself.
+func _size_hud_text() -> void:
+	var k: float = RaceHud.SMALL if settings.hud_size == "small" else 1.0
+	toast_label.add_theme_font_size_override("font_size", roundi(32 * k))
+	help_label.add_theme_font_size_override("font_size", roundi(15 * k))
+
+
+## The list of keys at the bottom of the screen: kept for next time.
+func _show_help(on: bool) -> void:
+	help_shown = on
+	settings.help = on
+	_save_settings()
+
+
+## How the race display's laid out, before it's shown.
+func _lay_race_hud() -> void:
+	race_hud.right_drop = 30.0 if fps_label.visible else 0.0
+	race_hud.small = settings.hud_size == "small"
+	race_hud.sectors_right = settings.sectors_at == "right"
 
 
 func _update_help_text() -> void:
@@ -1431,6 +1458,7 @@ func _menu_state() -> Dictionary:
 		"show_fps": settings.show_fps,
 		"people": settings.people,
 		"sectors": settings.sectors,
+		"sectors_at": settings.sectors_at, "hud_size": settings.hud_size, "help": help_shown,
 		"triple": settings.triple, "triple_bezel": float(settings.triple_bezel),
 		"triple_angle": float(settings.triple_angle), "triple_fov": float(settings.triple_fov),
 		"triple_rostrum": settings.triple_rostrum,
@@ -1639,6 +1667,14 @@ func _on_menu_action(what: String, arg) -> void:
 		"sectors":
 			settings.sectors = bool(arg) if arg != null else not settings.sectors
 			_save_settings()
+			menu.refresh(_menu_state())
+		"sectors_at", "hud_size":
+			settings[what] = str(arg)
+			_size_hud_text()
+			_save_settings()
+			menu.refresh(_menu_state())
+		"help":
+			_show_help(bool(arg) if arg != null else not help_shown)
 			menu.refresh(_menu_state())
 		"people":
 			settings.people = bool(arg) if arg != null else not settings.people
@@ -2748,7 +2784,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_save_settings()
 				_toast("Sound " + ("off" if float(settings.volume) <= 0.0 else "on"))
 			"help":
-				help_shown = not help_shown
+				_show_help(not help_shown)
 			"pause":
 				_menu_key()
 
@@ -3391,7 +3427,7 @@ func _update_hud() -> void:
 		return
 	var current = null if lap_start == null else sim_time - lap_start
 	if race_hud.visible:
-		race_hud.right_drop = 30.0 if fps_label.visible else 0.0
+		_lay_race_hud()
 		race_hud.show_state(_hud_state(current))
 	toast_label.offset_top = maxf(60.0, race_hud.below_clock() + 8.0) if race_hud.visible else 60.0
 	var timing := "Lap %s   Last %s   Best %s   Laps %d%s" % [
@@ -5608,7 +5644,7 @@ func _show_replay_hud() -> void:
 	var time := _clock_text(-since) if since < 0.0 else _elapsed_text(since)
 	var speed := Replay.speed(replay, index, replay_t) * 3.6
 	if race_hud.visible:
-		race_hud.right_drop = 30.0 if fps_label.visible else 0.0
+		_lay_race_hud()
 		race_hud.show_state({"what": "Replay · " + str(replay.what), "time": time, "note": note, "driving": true, "laps": p.laps,
 			"total": replay.laps if replay.laps > 0 else null, "lap": _format_time(lap), "last": _format_time(p.last if p.last > 0.0 else null),
 			"best": _format_time(p.best if p.best > 0.0 else null), "valid": true, "timing": built.has_start_line, "speed": speed,
