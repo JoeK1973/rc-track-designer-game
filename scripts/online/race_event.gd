@@ -115,7 +115,7 @@ static func clean_config(c: Dictionary) -> Dictionary:
 	out.seeding = out.seeding == true
 	out.seedMinutes = clampi(int(out.seedMinutes), 1, 10)
 	out.finalSize = clampi(int(out.finalSize), 2, MAX_HEAT)
-	out.finalMinutes = clampi(int(out.finalMinutes), 1, 30)
+	out.finalMinutes = clampi(int(out.finalMinutes), 1, 60)
 	out.bumpUps = out.bumpUps == true
 	out.bumpCount = clampi(int(out.bumpCount), 1, out.finalSize - 1)
 	out.aLegs = clampi(int(out.aLegs), 1, 5)

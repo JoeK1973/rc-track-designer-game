@@ -77,7 +77,8 @@ func refresh() -> void:
 	visible = race != null and race.is_host() and race.event == null
 	if not visible:
 		return
-	var key := JSON.stringify([race.phase, race.waiting, race.laps, race.race_minutes, race.grid_by, race.practice_minutes, race.practice_on(), racing, race.track.get("name", ""), race.cant_change_track()])
+	var key := JSON.stringify([race.phase, race.waiting, race.laps, race.race_minutes, race.grid_by, race.practice_minutes, race.practice_on(), racing, race.track.get("name", ""), race.cant_change_track(),
+		race.fuel, race.fuel_matters(), race.without_fuel()])
 	if key == _key:
 		return
 	_key = key
@@ -121,6 +122,7 @@ func _before() -> void:
 		second.add_child(pick)
 		_gap(second)
 		_start(second)
+		_fuel_row()
 		_track_row()
 		return
 	_stepper("practice", race.PRACTICE_OPTIONS, race.practice_minutes, "min", race.set_practice_minutes, top)
@@ -129,7 +131,34 @@ func _before() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start(under)
+	_fuel_row()
 	_track_row()
+
+
+## Refuelling: for the 1:5 cars, where there are pits.
+func _fuel_row() -> void:
+	if not race.fuel_matters():
+		return
+	var r := _row()
+	_label("Refuelling", r)
+	var pick := UiStyle.select(func(i: int) -> void: race.set_fuel(race.FUEL_OPTIONS[i]), 190)
+	pick.name = "fuel"
+	for n in race.FUEL_OPTIONS:
+		pick.add_item("Off" if n == 0 else "%d minute tank" % n)
+	pick.select(maxi(0, race.FUEL_OPTIONS.find(race.fuel)))
+	r.add_child(pick)
+	var note := _label(fuel_note(race), r, 17)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+static func fuel_note(of) -> String:
+	if of.fuel == 0:
+		return "Nobody needs to stop."
+	var old: Array = of.without_fuel()
+	if not old.is_empty():
+		return "Off for now: %s need%s the latest version of the game." % [" and ".join(old) if old.size() < 3 else "%d drivers" % old.size(), "s" if old.size() == 1 else ""]
+	return "Each driver stops in the pit box with their car's number."
 
 
 ## Where the room is, and the way to somewhere else.

@@ -18,6 +18,7 @@ const BLOCK := 32
 const FIRST_TEETH := 34.0
 const IDLE := 55.0 # turns a second
 
+var running := true # (false: out of fuel, and only rolling)
 var rate := 44100.0
 var _bank := PackedFloat32Array()
 var _rng := RandomNumberGenerator.new()
@@ -27,6 +28,7 @@ var _wheel := 0.0
 var _slip := 0.0
 var _servo := 0.0
 var _level := 0.0
+var _firing := 1.0
 var _at := 0.0 # samples into this run
 var _run := 0
 var _last := 1
@@ -92,7 +94,8 @@ func render(frames: int, turn: float, load: float, wheel: float, slip: float, se
 		var up := clampf(log(f / BANDS[b]) / log(BANDS[b + 1] / BANDS[b]), 0.0, 1.0)
 		var pull := clampf(_load, 0.0, 1.0)
 		var high := clampf((f - 60.0) / 190.0, 0.0, 1.0)
-		var engine := (0.2 + 0.8 * pow(high, 0.8)) * (0.5 + 0.5 * pull)
+		_firing += ((1.0 if running else 0.0) - _firing) * (1.0 - exp(-t / 0.05))
+		var engine := (0.2 + 0.8 * pow(high, 0.8)) * (0.5 + 0.5 * pull) * _firing
 		var a00 := (1.0 - up) * pull * engine
 		var a01 := (1.0 - up) * (1.0 - pull) * engine
 		var a10 := up * pull * engine

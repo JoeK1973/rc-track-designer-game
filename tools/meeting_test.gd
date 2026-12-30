@@ -2,7 +2,7 @@
 ## guest (only its room), with every packet passed between them. One heat or final
 ## is run on a track, and its result has to be the same for both.
 ##   godot --headless --xr-mode off --path . --script res://tools/meeting_test.gd -- --no-update --desktop
-##     [--race=<track, e.g. cmcc>] [--cls=frontie] [--final] [--watch] [--people=2] [--shot=<picture.png>]
+##     [--race=<track, e.g. cmcc>] [--cls=frontie] [--final] [--fuel] [--watch] [--people=2] [--shot=<picture.png>]
 ## (Give config/name a test name first. It takes about a minute and a half.)
 extends SceneTree
 
@@ -33,6 +33,8 @@ class FakeConn extends RoomConnection:
 
 
 var failures := 0
+var _stops := 0
+var _dry := 0
 
 
 func _init() -> void:
@@ -93,6 +95,20 @@ func _run() -> void:
 	online.create_event({"classes": [cls], "fill": true, "rounds": 1, "heatMinutes": 1, "finalMinutes": 1, "limits": {cls: limit}})
 	for i in 5:
 		await process_frame
+	if _arg("fuel") != "": # (1:5 cars, at a track with pits)
+		check("there's refuelling to choose", online.fuel_matters())
+		online.set_fuel(5)
+		for i in 3:
+			await process_frame
+		check("the guest hears of it", online.fuel_on() == 5 and guest.fuel == 5, [online.fuel_on(), guest.fuel])
+		check("a tank, and a box each", main.fuel != null and main.fuel_minutes == 5 and main.pits.kits.visible_instance_count >= 2)
+		online._abilities["g"].erase("fuel")
+		online._publish_roster()
+		await process_frame
+		check("none while there's someone without it", online.fuel_on() == 0 and guest.fuel == 0 and online.without_fuel() == ["Guest"], online.without_fuel())
+		online._abilities["g"]["fuel"] = true
+		online._publish_roster()
+		await process_frame
 	check("the host's car is the meeting's", main.speed_class == cls, main.speed_class)
 	if cls in RaceEvent.GEARED:
 		check("and held to its rules", main.derived.of(main.CarPhysics.car_of(cls)).maxSpeedFactor < main.CarSetup.derive(main.setups[cls]).of(main.CarPhysics.car_of(cls)).maxSpeedFactor)
@@ -115,6 +131,12 @@ func _run() -> void:
 	for c in main.room_drivers.cars:
 		spots["%.2f %.2f" % [c.d.car.x, c.d.car.y]] = true
 	check("each in its own place", spots.size() == bots.size(), spots.keys())
+	if _arg("fuel") != "":
+		check("fuel in the race, for the guest too", online.race_fuel == 5 and guest.race_fuel == 5 and (main.race.watching or (main.fuel != null and main.fuel.full())), [online.race_fuel, guest.race_fuel])
+		check("everyone's box is their car's number", (main.race.watching or main.pits.number == online._car_number("h")) and main.room_drivers.cars.all(func(c) -> bool: return c.d.pit != null and c.d.pit._place.box == main.pits.place(online._car_number(c.id)).box))
+		check("ten boxes are enough", main.pits.kits.visible_instance_count == 8, main.pits.kits.visible_instance_count)
+		for c in main.room_drivers.cars: # (so they have to stop)
+			c.d.pit.fuel.left = 48.0
 	# No need to wait half a minute here.
 	online._start_at_host -= HURRY
 	online.count_to -= HURRY
@@ -138,6 +160,11 @@ func _run() -> void:
 		if guest.phase == "countdown" and online.phase == "racing":
 			guest.mark_racing()
 		if online.phase == "racing":
+			if _arg("fuel") != "":
+				_stops = 0
+				for c in main.room_drivers.cars:
+					_stops += 1 if c.d.pit.stops > 0 or c.d.pit.lifted() else 0
+					_dry += 1 if c.d.pit.fuel.out() and not c.d.finished else 0
 			var seen: Array = guest.remote_cars()
 			for c in seen:
 				if online.live.has(c.id):
@@ -154,13 +181,17 @@ func _run() -> void:
 			guest.finish(70.0, 0)
 		if online.phase == "results":
 			break
+	if _arg("fuel") != "":
+		var stops: Array = main.room_drivers.cars.map(func(c) -> int: return c.d.pit.stops)
+		print("      stops: ", stops)
+		check("they stopped for fuel, and nobody's empty", _stops >= bots.size() - 1 and _dry == 0, [_stops, _dry])
 	check("it finished", online.phase == "results", [online.phase, online._finish_times])
 	var results: Array = online.event.races[online.race_index].results if online.event.races[online.race_index].results != null else []
 	print("      ", results.map(func(r) -> String: return "%s %d/%.2f" % [r.id, r.laps, r.time]))
 	var ran: Array = results.filter(func(r) -> bool: return str(r.id).begins_with("ai"))
-	check("every computer driver has a result past the time", ran.size() == bots.size() and ran.all(func(r) -> bool: return r.laps >= 2 and r.time >= 60.0), ran)
+	check("every computer driver has a result past the time", ran.size() == bots.size() and ran.all(func(r) -> bool: return r.laps >= (2 if _arg("fuel") == "" else 1) and r.time >= 60.0), ran)
 	var where := func(id: String) -> int: return ran.find_custom(func(r) -> bool: return r.id == id)
-	check("the hard one beat the easy one", where.call("ai1") < where.call("ai2"), [where.call("ai1"), where.call("ai2")])
+	check("the hard one beat the easy one", _arg("fuel") != "" or where.call("ai1") < where.call("ai2"), [where.call("ai1"), where.call("ai2")])
 	check("the guest has the same results", JSON.stringify(guest.event) == JSON.stringify(online.event))
 	# (a tenth of a second behind; one that's been marshalled jumps)
 	apart.sort()

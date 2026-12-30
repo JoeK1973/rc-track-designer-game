@@ -64,7 +64,7 @@ static func outgoing(replay: Dictionary, room_track: Dictionary, you: String, wi
 	if not OutdoorRooms.is_outdoor_room(track):
 		track.id = str(replay.track.get("id", "")) # (so laps match the ones you've done there)
 	var out := {"shared": FORMAT, "track": track}
-	for key in ["at", "what", "speedClass", "start", "minutes", "laps", "seconds", "events", "frames", "fine", "line", "version", "test"]:
+	for key in ["at", "what", "speedClass", "start", "minutes", "laps", "seconds", "events", "frames", "fine", "line", "version", "test", "fuel"]:
 		if replay.has(key):
 			out[key] = replay[key]
 	out.cars = []
@@ -154,13 +154,15 @@ static func clean(got, id: String, by: String) -> Dictionary:
 	var where := track_of(got.track)
 	if where.error != "":
 		return no.call(where.error)
-	if CarPhysics.class_on(got.speedClass, where.track) != got.speedClass:
+	# (Outdoors any will do: the 1:5 cars used to race at more of the tracks.)
+	if str(where.track.get("outdoor", "")) == "" and not CarPhysics.suits_track(got.speedClass, where.track):
 		return no.call(UNREADABLE)
 
 	var out := {"id": "shared-" + id, "by": by, "at": int(_num(got.get("at"), 0.0, 1e14)), "what": _words(got.get("what"), 60), "track": where.track,
 		"speedClass": got.speedClass, "start": _num(got.get("start"), 0.0, seconds), "minutes": int(_num(got.get("minutes"), 0.0, 1440.0)),
 		"laps": int(_num(got.get("laps"), 0.0, 10000.0)), "seconds": seconds, "cars": [], "events": [], "frames": got.frames,
-		"version": _words(got.get("version"), 30), "test": got.get("test") is bool and got.test}
+		"version": _words(got.get("version"), 30), "test": got.get("test") is bool and got.test,
+		"fuel": int(_num(got.get("fuel"), 0.0, 60.0))}
 	var theirs := false # (only one is the driver's own)
 	for i in n:
 		var c = got.cars[i]

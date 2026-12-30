@@ -45,6 +45,7 @@ var wheel_radius := 0.032 # the car's wheels (CarSetup.Derived.wheel)
 
 ## Which engine: the electric motor, or the petrol one (turns a second; 0: electric).
 var _in_engine := 0.0
+var engine_runs := true # (a petrol engine with fuel in it)
 var _petrol = null # petrol_voice.gd, once one has been driven
 
 var volume := 1.0 # 0..1, from the options
@@ -345,6 +346,7 @@ func render(frames: int) -> PackedVector2Array:
 	_in_hit = 0.0
 	_mutex.unlock()
 	if engine > 0.0 and _petrol != null:
+		_petrol.running = engine_runs
 		return _petrol.render(frames, engine, load, wheel, slip, servo, hit, enabled)
 
 	var out := PackedVector2Array()

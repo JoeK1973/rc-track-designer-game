@@ -39,6 +39,7 @@ const RaceEnd = preload("res://scripts/race_end.gd")
 const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
 const CarStream = preload("res://scripts/online/car_stream.gd")
 const RoomList = preload("res://scripts/online/room_list.gd")
 
@@ -102,8 +103,10 @@ const PACKET_SENT := 4 + PACKET_FLOATS * 4
 const MEETING := 2
 ## The classes added since then: a meeting has them only while everyone in the room does.
 const NEW_CLASSES := ["pro", "hatch5", "tour5"]
-const LAP_OPTIONS := [3, 5, 10, 15, 20]
-const MINUTE_OPTIONS := [2, 3, 5, 8, 10, 15, 20]
+const LAP_OPTIONS := [3, 5, 10, 15, 20, 30, 50, 100]
+const MINUTE_OPTIONS := [2, 3, 5, 8, 10, 15, 20, 30, 45, 60]
+## The 1:5 cars' tanks: how many minutes a full one lasts (0: no refuelling).
+const FUEL_OPTIONS := [0, 5, 10, 15, 20, 30]
 const PRACTICE_OPTIONS := [3, 5, 10, 15, 20, 30]
 const GRIDS := ["room", "practice", "result", "reversed", "random"]
 
@@ -130,6 +133,9 @@ var laps := 5
 var race_minutes := 0 # the next race's length, not an event's (0: it's over laps)
 ## Host: what order the next race's grid is in (GRIDS).
 var grid_by := "room"
+var fuel := 0 # refuelling, for the 1:5 cars (FUEL_OPTIONS): what the host has set (fuel_on(): whether it's in use)
+var race_fuel := 0 # the same for the race being run
+var pits_here := false # this track has somewhere to refuel (main.gd)
 var practice_minutes := 5 # host: how long the next timed practice is
 ## The timed practice being run, or the last one until something else starts:
 ## {minutes, ends_at (local time), over, rows: [{id, name, laps, best}] fastest first}.
@@ -272,6 +278,29 @@ func set_race_minutes(n: int) -> void:
 		_publish_roster()
 
 
+## Refuelling, on or off, and the tank's size.
+func set_fuel(n: int) -> void:
+	if is_host() and n in FUEL_OPTIONS:
+		fuel = n
+		_publish_roster()
+
+
+## The tank everyone has just now (minutes, 0: no refuelling). It has to be the same for all of them, so
+## there's none while anyone's here whose version doesn't know about it.
+func fuel_on() -> int:
+	return fuel if not is_host() or (pits_here and without_fuel().is_empty()) else 0
+
+
+## Host: the names of those.
+func without_fuel() -> Array:
+	return sorted_players().filter(func(p) -> bool: return p.id != self_id and _abilities.get(p.id, {}).get("fuel") != true).map(func(p) -> String: return str(p.name))
+
+
+## Host: whether there's anything to choose: 1:5 cars, on a track with pits.
+func fuel_matters() -> bool:
+	return pits_here and (event.config.classes if event != null else [speed_class]).any(func(c) -> bool: return CarPhysics.car_of(c) in CarSetup.BIG)
+
+
 func set_grid(by: String) -> void:
 	if is_host() and by in GRIDS:
 		grid_by = by
@@ -290,7 +319,7 @@ func _on_open(_peer_id: String) -> void:
 	if not is_host():
 		connected = true
 		message = ""
-		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "late": true, "meeting": MEETING, "classes": NEW_CLASSES, "outdoor": OutdoorRooms.versions()})
+		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "late": true, "meeting": MEETING, "classes": NEW_CLASSES, "fuel": true, "outdoor": OutdoorRooms.versions()})
 		_ping()
 		changed.emit()
 
@@ -330,7 +359,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 		"hello":
 			if not host:
 				return
-			_abilities[from_id] = {"classes": msg.classes if msg.get("classes") is Array else [], "outdoor": msg.get("outdoor"), "web": msg.get("web") == true,
+			_abilities[from_id] = {"classes": msg.classes if msg.get("classes") is Array else [], "outdoor": msg.get("outdoor"), "web": msg.get("web") == true, "fuel": msg.get("fuel") == true,
 				"meeting": int(msg.meeting) if msg.get("meeting") is float or msg.get("meeting") is int else 0}
 			# (they're told before they join; this is for versions that don't
 			# look, and for someone joining just as the room moves)
@@ -379,6 +408,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			waiting = msg.get("waiting") == true
 			room_track_no = int(msg.trackNo) if msg.get("trackNo") is float else 0
 			race_minutes = int(msg.minutes) if msg.get("minutes") is float else 0
+			fuel = clampi(int(msg.fuel), 0, 60) if msg.get("fuel") is float else 0
 			changed.emit()
 		"ready":
 			if host:
@@ -423,6 +453,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				_late_start = msg # (its times are by the host's clock)
 				return
 			_late_start = {}
+			race_fuel = clampi(int(msg.fuel), 0, 60) if msg.get("fuel") is float else 0
 			var grid: Array = msg.get("grid", []) if msg.get("grid") is Array else []
 			var who: Array = msg.get("drivers") if msg.get("drivers") is Array else []
 			_begin_race(float(msg.get("startAt", 0.0)), int(msg.get("laps", 5)), grid,
@@ -520,7 +551,7 @@ func clock_ms() -> float:
 # --- host actions ---------------------------------------------------------------------
 
 func _publish_roster() -> void:
-	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "minutes": race_minutes, "waiting": waiting, "trackNo": room_track_no})
+	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "minutes": race_minutes, "waiting": waiting, "trackNo": room_track_no, "fuel": fuel_on()})
 	changed.emit()
 
 
@@ -642,7 +673,8 @@ func _run_race(grid: Array) -> void:
 	var title := "Race" if race_minutes > 0 else ""
 	event_race = false
 	_last_grid = grid
-	_start_msg = {"t": "start", "startAt": start_at, "laps": over_laps, "grid": grid, "drivers": who, "minutes": race_minutes, "title": title}
+	race_fuel = fuel_on()
+	_start_msg = {"t": "start", "startAt": start_at, "laps": over_laps, "grid": grid, "drivers": who, "minutes": race_minutes, "title": title, "fuel": race_fuel}
 	connection.send_control(_start_msg)
 	_begin_race(start_at, over_laps, grid, race_minutes, who, title)
 
@@ -956,8 +988,9 @@ func start_event_race() -> void:
 	event_race = true
 	# Seeding and qualifying are run as at a club meeting: one car at a time.
 	var roll: bool = next.kind in ["seed", "qual"]
+	race_fuel = fuel_on()
 	_start_msg = {"t": "start", "startAt": start_at, "laps": 0, "grid": grid, "drivers": grid,
-		"minutes": int(next.minutes), "title": title, "rolling": roll, "countTo": zero}
+		"minutes": int(next.minutes), "title": title, "rolling": roll, "countTo": zero, "fuel": race_fuel}
 	connection.send_control(_start_msg)
 	_begin_race(start_at, 0, grid, int(next.minutes), grid, title, roll, zero)
 

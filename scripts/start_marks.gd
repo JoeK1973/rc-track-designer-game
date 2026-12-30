@@ -12,6 +12,8 @@
 ## Crystal Palace and Cotswold are right as they are.
 extends RefCounted
 
+const FenceGaps = preload("res://scripts/fence_gaps.gd")
+
 const TRACKS := {
 	# The club's grid from the satellite picture: ten rows of two marks, with
 	# one car to a row, on alternate sides (Joe): pole furthest down the
@@ -66,6 +68,7 @@ const STEP := 0.1 # m between points along the paint, to follow the ground
 
 ## track.json's data with a track's changes (itself if it has none).
 static func apply(name: String, data: Dictionary) -> Dictionary:
+	data = FenceGaps.apply(name, data)
 	if not TRACKS.has(name):
 		return data
 	var t: Dictionary = TRACKS[name]
