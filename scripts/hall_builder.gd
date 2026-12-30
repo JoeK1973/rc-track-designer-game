@@ -50,9 +50,9 @@ const STRIP_H := 0.047
 const DOWEL_H := 0.044
 const DOWEL_LONG := 0.07
 const CURVE_TAPE := 0.045 # how far the tape reaches, each way from the join
-## A flexible barrier's hose, and its bands (15 cm each: half of TAPE_TILE).
+## A flexible barrier's strip, and its bands (15 cm each: half of TAPE_TILE).
 const HOSE_W := FlexPiece.FLEX_WIDE
-const HOSE_H := 0.038
+const HOSE_H := 0.018
 const HOSE_RED := Color8(0xc4, 0x1f, 0x22)
 const HOSE_WHITE := Color8(0xee, 0xec, 0xe6)
 const TAPE_COLOUR := Color8(0xe6, 0xc8, 0x6a)
@@ -688,26 +688,27 @@ static func _curves(pipes: Array, key := "curve") -> Array:
 	return out
 
 
-## The flexible barriers, from the Rug Racers' photos: a low rounded hose in red and
-## white bands, held down with grey tape across it. Two meshes for all of them.
+## The flexible barriers, from the Rug Racers' photos: the low rubber strip that covers
+## cables, flat underneath with sloping sides, in red and white bands. The grey tape that
+## holds it down sticks out from under it. One mesh for all of them.
 func _build_hoses(runs: Array) -> void:
 	if runs.is_empty():
 		return
 	var hose := SurfaceTool.new()
-	var bands := SurfaceTool.new()
-	for st in [hose, bands]:
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var counts := [0, 0]
+	hose.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var section: Array = [Vector2(0.5, 0.0), Vector2(0.5, 0.15), Vector2(0.25, 0.92), Vector2(0.2, 1.0), Vector2(-0.2, 1.0), Vector2(-0.25, 0.92), Vector2(-0.5, 0.15), Vector2(-0.5, 0.0), Vector2(0.5, 0.0)]
+	section = section.map(func(v: Vector2) -> Vector2: return v * Vector2(HOSE_W, HOSE_H))
+	var count := 0
 	var skirts: Array = []
 	for pts: PackedVector2Array in runs:
-		counts[0] = _sweep(hose, counts[0], pts, HOSE_W, HOSE_H, HOSE_H * 0.49)
+		count = _sweep(hose, count, pts, HOSE_W, HOSE_H, 0.0, section)
 		var total := 0.0
 		for i in range(1, pts.size()):
 			total += pts[i].distance_to(pts[i - 1])
-		# Tape at both ends and about every 1.5 m.
-		var gaps := maxi(1, roundi(total / 1.5))
+		# Tape near both ends and about every 70 cm.
+		var gaps := maxi(1, roundi(total / 0.7))
 		for k in gaps + 1:
-			var at := clampf(total * k / gaps, 0.04, maxf(total - 0.04, 0.04))
+			var at := clampf(total * k / gaps, 0.09, maxf(total - 0.09, 0.09))
 			for i in range(1, pts.size()):
 				var step := pts[i].distance_to(pts[i - 1])
 				if at > step and i < pts.size() - 1:
@@ -715,12 +716,9 @@ func _build_hoses(runs: Array) -> void:
 					continue
 				var u := (pts[i] - pts[i - 1]) / step
 				var mid := pts[i - 1] + u * minf(at, step)
-				counts[1] = _sweep(bands, counts[1], PackedVector2Array([mid - u * 0.024, mid + u * 0.024]), HOSE_W * 1.05, HOSE_H * 1.05, HOSE_H * 0.5)
-				var n := Vector2(-u.y, u.x)
-				skirts.append([mid - n * 0.05, mid + n * 0.05, 0.048, Color8(0x7f, 0x82, 0x86)])
+				skirts.append([mid - u * 0.055, mid + u * 0.055, HOSE_W + 0.05, Color8(0x5c, 0x5f, 0x64)])
 				break
 	hose.generate_normals()
-	bands.generate_normals()
 	var picture := Image.create(1, 64, false, Image.FORMAT_RGB8)
 	for y in 64:
 		picture.set_pixel(0, y, HOSE_RED if y < 32 else HOSE_WHITE)
@@ -729,7 +727,6 @@ func _build_hoses(runs: Array) -> void:
 	skin.albedo_texture = ImageTexture.create_from_image(picture)
 	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_mesh(hall, hose.commit(), skin, Vector3.ZERO)
-	_mesh(hall, bands.commit(), _plain(Color8(0x7f, 0x82, 0x86), 0.6), Vector3.ZERO, false)
 	_lines_on_floor(skirts, 0.0022, 0.6)
 
 
@@ -863,8 +860,9 @@ static func _add_strips(st: SurfaceTool, base: int, pts: PackedVector2Array) -> 
 
 ## Adds a beam like _beam_mesh's, bent along a line of points on the floor.
 ## Returns how many vertices there are now.
-static func _sweep(st: SurfaceTool, base: int, pts: PackedVector2Array, wide: float, high: float, corner: float) -> int:
-	var section := _beam_section(wide, high, corner)
+static func _sweep(st: SurfaceTool, base: int, pts: PackedVector2Array, wide: float, high: float, corner: float, section: Array = []) -> int:
+	if section.is_empty():
+		section = _beam_section(wide, high, corner)
 	var n := section.size()
 	var along := [0.0]
 	for i in range(1, n):
