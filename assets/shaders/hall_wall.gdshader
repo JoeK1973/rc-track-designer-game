@@ -40,6 +40,8 @@ uniform float buff = 0.0;
 uniform float gable = 1000.0;
 // The Essex Winter Series': 1 makes the drilled blocks pale ribbed cladding instead.
 uniform float cladding = 0.0;
+// How much the joints between painted blocks show (Kettering's: faintly).
+uniform float joints = 1.0;
 
 varying flat float wall_id;
 varying flat float wall_row;
@@ -124,7 +126,7 @@ void fragment() {
 
 	vec3 mortar_colour = vec3(0.62, 0.55, 0.43) * (0.85 + 0.3 * grain);
 	vec3 albedo = mix(base, mortar_colour, mortar);
-	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar);
+	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar * joints);
 	albedo = mix(albedo, white, painted);
 	float clad = cladding * step(0.5, tint.g);
 	float rib_w = max(fwidth(p.x), 1e-4) / 0.2;
@@ -154,7 +156,7 @@ void fragment() {
 	ALBEDO = albedo * (bounced + lamps * lamp);
 
 	// Joints are raked back a little: tilt the normal at the block edges.
-	float near = (1.0 - smoothstep(0.05, 0.3, w.y)) * (1.0 - striped) * tint.a * (1.0 - clad);
+	float near = (1.0 - smoothstep(0.05, 0.3, w.y)) * (1.0 - striped) * tint.a * (1.0 - clad) * joints;
 	vec2 tilt = vec2(0.0);
 	if (near > 0.0) {
 		vec2 c = fract(g) - 0.5;
