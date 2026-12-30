@@ -66,9 +66,12 @@ HOSES = [[(750, 581), (758, 568), (765, 553)], [(454, 600), (445, 585), (440.6, 
 PIT_OUT = [(475, 497), (455, 502), (439, 512), (427, 527), (420, 545), (418, 563), (420, 582), (427, 600), (439, 616), (455, 630), (470, 639), (605, 638), (711, 637), (731, 628), (748, 612), (754, 609), (765, 596), (778, 577), (786, 557), (790, 533), (791, 505), (793, 478)]
 PIT_LANE = [(764, 455), (776, 478), (781.5, 500), (782, 520), (780, 540), (775, 557), (766, 574), (754, 589.5), (742, 603), (727, 615), (712, 623), (698, 627.5), (600, 628.5), (485, 629), (468, 626.5), (451, 616), (438, 602), (430.5, 585), (428, 565), (430, 545), (437, 526), (448, 512), (463, 504.5), (490, 504.5), (522, 511)]
 
-# --- The dashes down the straight, 2.14 m apart, and the grid either side of them (the start line's a guess).
+# --- The timing line, half way round the second corner (from Jon, and a photo of the chequers painted on it),
+# and how far before it practice and heats start: on the straight before that corner. The dashes down the main
+# straight are 2.14 m apart, with the grid either side of them.
 DASHES = [(431 + 25.15 * i, 186 - .22 * i) for i in range(15)]
-START = [(797, 142), (797, 217)]
+START = [(902, 610.5), (902, 552)]
+BACK = 14.0
 BOXES = [(783.1 - 25.15 * i, (200 if i % 2 == 0 else 166)) for i in range(10)]
 
 # --- Round it.

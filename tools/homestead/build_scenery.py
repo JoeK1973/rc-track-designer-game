@@ -95,7 +95,14 @@ def track():
         flat("Kerbs", "Red paint", unary_union(bars).intersection(aprons), .010)
     for x, y in DASHES:
         (a, b) = at([(x, y)])[0]; flat("Track_lines", "White line", box(a - .29, b - .035, a + .29, b + .035), .009)
-    flat("Track_lines", "White line", LineString(at(START)).buffer(.05, cap_style="flat"), .009)
+    # The timing loop: a thin line where it was cut in, chequers over the middle of it, and its lead outside the boards.
+    a, b = at(START); d = (b - a) / np.hypot(*(b - a)); n = np.array([-d[1], d[0]]); s = .15
+    flat("Track_lines", "Rubber hose", LineString([a, b]).buffer(.012, cap_style="flat"), .0075)
+    for i in range(14):
+        for j in range(3):
+            c = a + d * (np.hypot(*(b - a)) - .45 - s * (i + .5)) + n * s * (j - 1)
+            if (i + j) % 2: flat("Track_lines", "White line", Polygon([c + d * s / 2 * u + n * s / 2 * v for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]), .009)
+    flat("Track_lines", "White line", LineString(at([(902.5, 613), (902.5, 655)])).buffer(.05, cap_style="flat"), .004)
     red = aprons.buffer(.12)
     paint = lambda m: "Board red" if red.contains(Point(m)) else "Board green"
     for b in INNER_BOARDS:
