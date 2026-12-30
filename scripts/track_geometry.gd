@@ -17,10 +17,14 @@ const PitTables = preload("res://scripts/pit_tables.gd")
 const HallKind = preload("res://scripts/hall_kind.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
+const HallBoards = preload("res://scripts/hall_boards.gd")
 
 const PIPE_RADIUS := 0.033
 const OVAL_LOOP_RADIUS := 0.075
 const MARKER_RADIUS := 0.15
+## Each foot of the timing board's tripod, where it stands on the track.
+const FOOT_RADIUS := 0.035
 ## The perimeter is 100 mm square downpipe, its outside along the track's edges.
 const FENCE_RADIUS := 0.05
 ## The hall's walls: solid for cars that get over the perimeter. (This radius
@@ -39,11 +43,26 @@ class Built:
 	var segments := PackedFloat64Array()
 	var circles := PackedFloat64Array()
 	## Rendering: Array of {a: Vector2, b: Vector2, oval: bool, length: float};
-	## a curve is several, one after another, with the same `curve` number.
+	## a curve is several, one after another, with the same `curve` number,
+	## and a flexible barrier the same with a `flex` one.
 	var pipes: Array = []
+	## Tape on the floor (rendering only), masking and orange: a PackedVector2Array each.
+	var tapes: Array = []
+	var orange_tapes: Array = []
 	## Corner markers (rendering, and bumps for the physics): Array of
 	## {c: Vector2, colour: "yellow"|"red"}
 	var markers: Array = []
+
+	## The flexible barriers, which cars ride over: x1, y1, x2, y2 for each short
+	## piece of them (TrackColliders' strips).
+	var strips := PackedFloat64Array()
+
+	## What a careful driver keeps off: the barriers, and the flexible ones.
+	func edges() -> PackedFloat64Array:
+		var out := segments.duplicate()
+		for k in range(0, strips.size(), 4):
+			out.append_array([strips[k], strips[k + 1], strips[k + 2], strips[k + 3], FlexPiece.FLEX_WIDE / 2.0])
+		return out
 
 	## The markers' centres as x, y pairs (TrackColliders' bumps).
 	func bumps() -> PackedFloat64Array:
@@ -219,8 +238,9 @@ static func _add_ring(segments: PackedFloat64Array, x0: float, y0: float, x1: fl
 
 
 ## margins: the track's hallMargins (see hall_margins.gd), or null. hall: which
-## one it's in (HallKind): only the club's has crash mats.
-static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom", start_line = null, grid = null, pit_tables: Array = [], hall := "") -> Built:
+## one it's in (HallKind): only the club's has crash mats. boards: the
+## track's hallBoards: a timing board that stands on the track can be hit.
+static func build_track(pieces: Array, track_length: float, track_width: float, direction_arrow, margins = null, rostrum := "bottom", start_line = null, grid = null, pit_tables: Array = [], hall := "", boards = null) -> Built:
 	var built := Built.new()
 	var start := race_start(start_line, direction_arrow, track_length, track_width)
 	built.mats_side = CrashMats.side(rostrum, start[1], hall)
@@ -237,6 +257,24 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 		if type == "yellow-marker" or type == "red-marker":
 			# Rubber dishes on the carpet that cars drive over (bumps, not barriers).
 			built.markers.append({"c": Vector2(cx, cy), "colour": "yellow" if type == "yellow-marker" else "red"})
+			continue
+
+		if FlexPiece.has(type):
+			# (both lie on the floor: nothing to hit, though cars feel the barrier)
+			var line := FlexPiece.path(piece, track_length, track_width)
+			curves += 1
+			if FlexPiece.is_tape(type):
+				var strip := PackedVector2Array()
+				for i in range(0, line.size(), 2):
+					strip.append(Vector2(line[i], line[i + 1]))
+				if strip.size() > 1:
+					(built.tapes if type == "tape" else built.orange_tapes).append(strip)
+				continue
+			for i in range(0, line.size() - 2, 2):
+				built.strips.append_array(PackedFloat64Array([line[i], line[i + 1], line[i + 2], line[i + 3]]))
+				var from := Vector2(line[i], line[i + 1])
+				var to := Vector2(line[i + 2], line[i + 3])
+				built.pipes.append({"a": from, "b": to, "oval": false, "length": from.distance_to(to), "flex": curves})
 			continue
 
 		var angle := deg(float(piece.get("rotation", 0.0)))
@@ -265,6 +303,13 @@ static func build_track(pieces: Array, track_length: float, track_width: float, 
 		if type == "oval":
 			# The oval/hairpin loop sits around the "end" endpoint.
 			circles.append_array(PackedFloat64Array([bx, by, OVAL_LOOP_RADIUS + PIPE_RADIUS]))
+
+	if hall == HallKind.RUG:
+		var stand := rostrum_placement(rostrum, track_length, track_width, margins, pit_tables, hall)
+		var board := HallBoards.corner_spot(boards, rostrum, HallBoards.corner_bounds(hall, {}, track_length, track_width), Vector2(stand.x, stand.y))
+		if not board.is_empty():
+			for foot in HallBoards.feet(board):
+				circles.append_array(PackedFloat64Array([foot[0], foot[1], FOOT_RADIUS]))
 
 	# The downpipe perimeter along the edges, and the walls round it.
 	var m := HallMargins.effective(margins, rostrum)
