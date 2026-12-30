@@ -1982,7 +1982,7 @@ func _build_world(track: Dictionary) -> void:
 	race_lights = null
 	gantry_lights = null
 	_set_outdoor_look(false)
-	rostrum_deck = RostrumStand.normalise(track.get("rostrumHeight"))
+	rostrum_deck = HallKind.deck(HallKind.normalise(track.get("hall")), RostrumStand.normalise(track.get("rostrumHeight")))
 	rostrum_eye_raise = 0.0
 
 	track_length = track.trackLength

@@ -334,7 +334,7 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 	_hall.add_theme_font_size_override("font_size", 15)
 	_hall.focus_mode = Control.FOCUS_NONE
 	_hall.allow_reselect = true
-	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach and Rug Racers ones come at their real size: change the track's size and pick it again to make it fit"
+	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach, Rug Racers and Essex Winter Series ones come at their real size: change the track's size and pick it again to make it fit"
 	for kind: String in HallKind.KINDS:
 		_hall.add_item(HallKind.LABELS[kind])
 	_hall.item_selected.connect(func(i: int) -> void:
@@ -1812,7 +1812,7 @@ func _refresh_all() -> void:
 	_refresh_margins()
 	_length.editable = not read_only
 	_width.editable = not read_only
-	_rostrum_height.editable = not read_only
+	_rostrum_height.editable = not read_only and model.hall != HallKind.EWS # (they stand on its balcony)
 	_hall.select(HallKind.KINDS.find(model.hall))
 	_hall.disabled = read_only
 	_name.editable = not read_only

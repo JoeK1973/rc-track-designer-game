@@ -186,6 +186,19 @@ func _run() -> void:
 		check("the Rug Racers hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(32.31, 25.74) if side in ["top", "bottom"] else Vector2(25.74, 32.31)) < 0.02, ends)
 		check("no crash mats at the Rug Racers", m.mats_side() == "")
 		check("its rostrum is 8 m long and 1.5 m high", is_equal_approx(TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall).span, 8.0) and m.rostrum_height == 1.5)
+		# And the Essex Winter Series', where the drivers stand on a balcony.
+		m.track_length = 34.0 if side in ["top", "bottom"] else 24.0
+		m.track_width = 24.0 if side in ["top", "bottom"] else 34.0
+		m.set_hall(HallKind.EWS)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("Essex round trip", n.hall == "ews" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "ews", n.hall)
+		room = n.hall_bounds()
+		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the Essex hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(36.19, 47.44) if side in ["top", "bottom"] else Vector2(47.44, 36.19)) < 0.02, ends)
+		check("no crash mats at Essex", m.mats_side() == "")
+		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
+		off = {"bottom": spot.y - room.maxZ, "top": room.minZ - spot.y, "left": room.minX - spot.x, "right": spot.x - room.maxX}[side]
+		check("its drivers stand on the balcony, over the wall", absf(off - 0.6) < 0.01 and is_equal_approx(spot.span, 10.0) and HallKind.deck(m.hall, m.rostrum_height) == 3.08 and HallKind.deck("", 1.2) == 1.2, [off, spot.span])
 		m.track_length = had[0]
 		m.track_width = had[1]
 		m.set_hall(HallKind.CLUB)
