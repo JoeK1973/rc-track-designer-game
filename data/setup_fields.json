@@ -152,7 +152,7 @@
           "pan": true,
           "min": 184,
           "max": 190,
-          "step": 1,
+          "step": 0.25,
           "help": {
             "up": "Wider front: easier to drive, less steering.",
             "down": "Narrower front: more steering and a faster reaction."
@@ -326,7 +326,7 @@
           "lmp12": true,
           "min": 166,
           "max": 172,
-          "step": 1,
+          "step": 0.25,
           "help": {
             "up": "Wider front: easier to drive, less steering.",
             "down": "Narrower front: more steering and a faster reaction."
@@ -580,7 +580,7 @@
           "pan": true,
           "min": 184,
           "max": 190,
-          "step": 1,
+          "step": 0.25,
           "help": {
             "up": "Wider rear: more rear grip, easier to drive.",
             "down": "Narrower rear: more steering, harder to drive."
@@ -925,7 +925,7 @@
           "lmp12": true,
           "min": 166,
           "max": 172,
-          "step": 1,
+          "step": 0.25,
           "help": {
             "up": "Wider rear: more rear grip, easier to drive.",
             "down": "Narrower rear: more steering, harder to drive."
@@ -2616,7 +2616,7 @@
           "axle": true,
           "min": 184,
           "max": 190,
-          "step": 0.5,
+          "step": 0.25,
           "help": {
             "up": "Wider front: less front grip and steering response, easier to drive, reduces traction rolling.",
             "down": "Narrower front: more front grip and steering response; for low–medium grip tracks.",
