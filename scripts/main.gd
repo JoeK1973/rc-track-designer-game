@@ -378,6 +378,9 @@ var fuel = null # your car's tank (Fuel; null: not refuelling)
 var test_input: Array = [] # (tools/fuel_test.gd drives with it: throttle, brake, steer)
 var fuel_stop := 0.0 # s it's stood in the box
 var fuel_filling := false
+var fuel_done := false # it's been filled (or sent off early): not again till it's left the box
+var fuel_lift := 0.0 # how far your car is out of the pit lane: 0 in its box, 1 on the stand behind the wall
+var fuel_from := Vector3.ZERO # where it was picked up from: x, y, heading
 var fuel_empty := 0.0 # s it's stood on the track with none
 var sectors := Sectors.new() # the lap in three: their times, and the best of them
 var _gates_made = null # [the built track, its gates], from the thread that traces the line
@@ -2469,6 +2472,8 @@ func _reset_pressed() -> void:
 func _marshal() -> void:
 	if race.active and RoomConnection.now_ms() < race.release_at:
 		return
+	if fuel_lift > 0.0:
+		return # (it's on the stand already)
 	_join_field_thread() # the distance field must be finished
 	var travel = null
 	for p in trail:
@@ -2580,6 +2585,15 @@ func _process(delta: float) -> void:
 		prev_heading = car.heading
 		prev_origin = CarPhysics.view_origin(car)
 		prev_quat = CarPhysics.view_quat(car)
+		if fuel_lift > 0.0: # (being refuelled: in the mechanic's hands, not on the track)
+			sim_time += PHYSICS_DT
+			_step_refuel(input[0])
+			if not ai_cars.is_empty():
+				_step_ai(PHYSICS_DT)
+				_check_race_over()
+			_collide_cars()
+			accumulator -= PHYSICS_DT
+			continue
 		var gas: float = input[0] if fuel == null else fuel.feed(input[0], PHYSICS_DT)
 		CarPhysics.step_car(car, gas, input[1], input[2], speed_class, PHYSICS_DT, colliders, own)
 		if CarPhysics.update_tipped(car, PHYSICS_DT):
@@ -3297,7 +3311,10 @@ func _within_line(x: float, y: float) -> bool:
 	if len_sq < 1e-6:
 		return false
 	var t := ((x - built.line_ax) * lx + (y - built.line_ay) * ly) / len_sq
-	return (t >= -0.05 and t <= 1.05) or (fuel != null and pits.on_lane(Vector2(x, y))) # (past the end of the line, in the pit lane)
+	if t >= -0.05 and t <= 1.05:
+		return true
+	# (just past the end of the line, in the pit lane beside it)
+	return fuel != null and maxf(-t, t - 1.0) * sqrt(len_sq) < 3.0 and pits.on_lane(Vector2(x, y))
 
 
 ## Seconds on this car's race clock: from the start signal or, in a heat,
@@ -3310,6 +3327,7 @@ func _race_clock() -> float:
 # --- Refuelling the 1:5 cars (scripts/fuel.gd, scripts/pits.gd) -------------------------
 
 const FUEL_WAIT := 0.6 # s stopped in the box before the mechanic has the nozzle in
+const FUEL_LIFT := 0.9 # s to lift it over the wall, and to put it back
 const FUEL_CARRY := 15.0 # s stood empty on the track before it's in the pits
 
 
@@ -3319,6 +3337,8 @@ func _fresh_tank(minutes: int) -> void:
 	fuel_stop = 0.0
 	fuel_filling = false
 	fuel_empty = 0.0
+	fuel_done = false
+	fuel_lift = 0.0
 	if pit_box != null and is_instance_valid(pit_box):
 		pit_box.visible = fuel != null
 	if people != null and is_instance_valid(people):
@@ -3334,16 +3354,16 @@ func _step_fuel(throttle: float) -> void:
 	if had and fuel.out():
 		_fuel_says("Out of fuel", "voice")
 	var speed := Vector2(car.vx, car.vy).length()
-	# In the box: it fills for as long as the car stands there off the throttle.
-	if speed < Pits.STOPPED and throttle < 0.05 and pits.in_box(Vector2(car.x, car.y), car.heading):
+	# Stopped in the box, off the throttle: the mechanic lifts it out over the wall.
+	if not pits.in_box(Vector2(car.x, car.y), car.heading):
+		fuel_done = false
+	elif speed < Pits.STOPPED and throttle < 0.05 and not fuel_done:
 		fuel_empty = 0.0
 		fuel_stop += PHYSICS_DT
-		var was: bool = fuel.full()
-		fuel_filling = fuel_stop >= FUEL_WAIT and not was
-		if fuel_filling:
-			fuel.fill(PHYSICS_DT)
-			if fuel.full():
-				_fuel_says("Full tank", "voice")
+		if fuel_stop >= FUEL_WAIT:
+			fuel_from = Vector3(car.x, car.y, car.heading)
+			fuel_filling = true
+			fuel_lift = 0.001
 		return
 	fuel_stop = 0.0
 	fuel_filling = false
@@ -3355,6 +3375,43 @@ func _step_fuel(throttle: float) -> void:
 	var reminder: Dictionary = fuel.due()
 	if not reminder.is_empty():
 		_fuel_says(reminder.text, reminder.how)
+
+
+## While it's out of the pit lane: up over the wall, filled on the stand, and back down into the
+## box once it's full, or sooner if the driver's on the throttle.
+func _step_refuel(throttle: float) -> void:
+	if fuel_filling and fuel_lift >= 1.0:
+		fuel.fill(PHYSICS_DT)
+		if fuel.full():
+			_fuel_says("Full tank", "voice")
+		fuel_filling = not fuel.full() and throttle < 0.2
+	fuel_lift = clampf(fuel_lift + PHYSICS_DT / FUEL_LIFT * (1.0 if fuel_filling else -1.0), 0.0, 1.0)
+	prev_x = car.x
+	prev_y = car.y
+	prev_heading = car.heading
+	prev_origin = CarPhysics.view_origin(car)
+	prev_quat = CarPhysics.view_quat(car)
+	if fuel_lift <= 0.0:
+		car = _new_car(fuel_from.x, fuel_from.y, fuel_from.z)
+		trail.clear()
+		fuel_done = true
+		fuel_stop = 0.0
+		return
+	var part := _own_part()
+	var t := smoothstep(0.0, 1.0, fuel_lift)
+	var ground: float = outdoor.terrain.height_at(fuel_from.x, fuel_from.y)
+	var stand: float = outdoor.terrain.height_at(pits.stand.x, pits.stand.y) + Pits.STAND
+	car.x = lerpf(fuel_from.x, pits.stand.x, t)
+	car.y = lerpf(fuel_from.y, pits.stand.y, t)
+	car.heading = lerp_angle(fuel_from.z, pits.heading, t)
+	car.vx = 0.0
+	car.vy = 0.0
+	car.yawRate = 0.0
+	car.forwardSpeed = 0.0
+	car.throttle = 0.0
+	car.steer = 0.0
+	CarPhysics.place(car, part)
+	car.z = part.h + lerpf(ground, stand, t) + sin(t * PI) * 0.35
 
 
 func _fuel_says(text: String, how: String, message := true) -> void:
@@ -3371,6 +3428,9 @@ func _fuel_says(text: String, how: String, message := true) -> void:
 func _carry_to_pits() -> void:
 	fuel_empty = 0.0
 	car = _new_car(pits.box.x, pits.box.y, pits.heading)
+	fuel_from = Vector3(car.x, car.y, car.heading)
+	fuel_filling = true
+	fuel_lift = 1.0
 	trail.clear()
 	previous_side = _line_side(car.x, car.y) if built.has_start_line else 0.0
 	cam_initialised = false
@@ -3381,20 +3441,20 @@ func _carry_to_pits() -> void:
 		lap_valid = gates.done <= gates.at.size() / 4
 		sectors.begin(-INF)
 	fuel.broken_lap()
-	_toast("In the pits: hold still while it's filled", 3.0)
+	_toast("In the pits: it's being filled", 3.0)
 
 
 ## What to do about it now, under the clock.
 func _pit_text() -> String:
-	if fuel_filling:
-		return "Refuelling %d%%" % floori(fuel.part() * 100.0)
+	if fuel_lift > 0.0:
+		return "Refuelling %d%%: throttle to go now" % floori(fuel.part() * 100.0) if fuel_filling else "Going back down"
 	if fuel.out():
 		return "Out of fuel: the marshal's bringing it in, %d s" % ceili(FUEL_CARRY - fuel_empty) if fuel_empty > 0.0 else "Out of fuel"
 	if pits.on_lane(Vector2(car.x, car.y)):
-		if fuel_stop > 0.0 and fuel.full():
-			return "Full: go!"
+		if fuel_done:
+			return "Go!"
 		if fuel.part() < 0.9 and Vector2(car.x, car.y).distance_to(pits.box) < 12.0 and (pits.box - Vector2(car.x, car.y)).dot(Vector2.from_angle(pits.heading)) > -0.5:
-			return "Stop in the yellow box"
+			return "Stop in box %d" % pits.number
 	return ""
 
 
@@ -4745,7 +4805,8 @@ func _clear_ai() -> void:
 ## by their own game, so only ours takes its share here.
 func _collide_cars() -> void:
 	for i in ai_cars.size():
-		CarPhysics.collide_cars(car, ai_cars[i].car)
+		if fuel_lift <= 0.0:
+			CarPhysics.collide_cars(car, ai_cars[i].car)
 		for k in range(i + 1, ai_cars.size()):
 			CarPhysics.collide_cars(ai_cars[i].car, ai_cars[k].car)
 	for other in remote_states:
