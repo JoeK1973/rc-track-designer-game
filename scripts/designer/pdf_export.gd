@@ -171,6 +171,10 @@ static func _piece_colour(p: Dictionary) -> String:
 		return "dc2626"
 	if p.type == "arc":
 		return "646464"
+	if p.type == "flex":
+		return "dc2626"
+	if p.type == "tape":
+		return "d8a900"
 	return TRACK_COLOURS.get(DesignModel._trim(float(p.length), 3), "646464")
 
 
@@ -262,6 +266,16 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 				var to: Vector2 = to_pdf.call(pts[i + 1])
 				pdf.line(from.x, from.y, to.x, to.y, 1) # (round ends: no gaps round the bend)
 			_label(pdf, DesignModel.format_length(DesignModel.piece_length(p)), to_pdf.call(model.arc_label(p, 0.7)))
+			continue
+		if p.type in ["flex", "tape"]:
+			if p.type == "tape":
+				pdf.line_width(maxf(0.6, 0.05 * scale))
+			var pts := model.path(p)
+			for i in pts.size() - 1:
+				var from: Vector2 = to_pdf.call(pts[i])
+				var to: Vector2 = to_pdf.call(pts[i + 1])
+				pdf.line(from.x, from.y, to.x, to.y, 1)
+			_label(pdf, DesignModel.format_length(float(p.length)), to_pdf.call(model.flex_label(p, 0.5)))
 			continue
 		pdf.line(s.x, s.y, t.x, t.y)
 		var mid: Vector2 = (e[0] + e[1]) / 2.0

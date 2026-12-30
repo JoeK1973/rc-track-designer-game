@@ -9,6 +9,7 @@ extends RefCounted
 
 const Assets = preload("res://scripts/assets.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const ClubHall = preload("res://scripts/club_hall.gd")
 const FodHall = preload("res://scripts/fod_hall.gd")
@@ -49,6 +50,12 @@ const STRIP_H := 0.047
 const DOWEL_H := 0.044
 const DOWEL_LONG := 0.07
 const CURVE_TAPE := 0.045 # how far the tape reaches, each way from the join
+## A flexible barrier's hose, and its bands (15 cm each: half of TAPE_TILE).
+const HOSE_W := FlexPiece.FLEX_WIDE
+const HOSE_H := 0.038
+const HOSE_RED := Color8(0xc4, 0x1f, 0x22)
+const HOSE_WHITE := Color8(0xee, 0xec, 0xe6)
+const TAPE_COLOUR := Color8(0xe6, 0xc8, 0x6a)
 
 const TEX := "res://assets/textures/"
 ## Render layer for the roof, lamps and basketball hoops, which the top-down
@@ -340,6 +347,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	_build_perimeter(track_length, track_width)
 	_build_barriers(_fitted(track.pipes, track_length, track_width))
 	_build_markers(track)
+	_build_tapes(track.tapes)
 	_build_start_line(track)
 	_build_grid(track)
 	if fod:
@@ -582,8 +590,9 @@ func _build_barriers(pipes: Array) -> void:
 
 	# Where piece ends meet, and in which directions the pieces leave.
 	var ends := {}
+	_build_hoses(_curves(pipes, "flex"))
 	var curves := _curves(pipes)
-	pipes = pipes.filter(func(p) -> bool: return not p.has("curve"))
+	pipes = pipes.filter(func(p) -> bool: return not p.has("curve") and not p.has("flex"))
 	for pts in curves:
 		_add_end(ends, pts[0], (pts[1] - pts[0]).normalized())
 		_add_end(ends, pts[-1], (pts[-2] - pts[-1]).normalized())
@@ -666,17 +675,71 @@ func _build_barriers(pipes: Array) -> void:
 
 ## The curves among the pipes, each as the points along it. (One that runs off
 ## the track's edge and back is more than one.)
-static func _curves(pipes: Array) -> Array:
+static func _curves(pipes: Array, key := "curve") -> Array:
 	var out: Array = []
 	var number := -1
 	for pipe in pipes:
-		if not pipe.has("curve") or (pipe.a as Vector2).distance_to(pipe.b) < 0.001:
+		if not pipe.has(key) or (pipe.a as Vector2).distance_to(pipe.b) < 0.001:
 			continue
-		if pipe.curve != number or (out.back()[-1] as Vector2).distance_to(pipe.a) > 0.001:
+		if pipe[key] != number or (out.back()[-1] as Vector2).distance_to(pipe.a) > 0.001:
 			out.append(PackedVector2Array([pipe.a]))
-			number = pipe.curve
+			number = pipe[key]
 		out.back().append(pipe.b)
 	return out
+
+
+## The flexible barriers, from the Rug Racers' photos: a low rounded hose in red and
+## white bands, held down with grey tape across it. Two meshes for all of them.
+func _build_hoses(runs: Array) -> void:
+	if runs.is_empty():
+		return
+	var hose := SurfaceTool.new()
+	var bands := SurfaceTool.new()
+	for st in [hose, bands]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var counts := [0, 0]
+	var skirts: Array = []
+	for pts: PackedVector2Array in runs:
+		counts[0] = _sweep(hose, counts[0], pts, HOSE_W, HOSE_H, HOSE_H * 0.49)
+		var total := 0.0
+		for i in range(1, pts.size()):
+			total += pts[i].distance_to(pts[i - 1])
+		# Tape at both ends and about every 1.5 m.
+		var gaps := maxi(1, roundi(total / 1.5))
+		for k in gaps + 1:
+			var at := clampf(total * k / gaps, 0.04, maxf(total - 0.04, 0.04))
+			for i in range(1, pts.size()):
+				var step := pts[i].distance_to(pts[i - 1])
+				if at > step and i < pts.size() - 1:
+					at -= step
+					continue
+				var u := (pts[i] - pts[i - 1]) / step
+				var mid := pts[i - 1] + u * minf(at, step)
+				counts[1] = _sweep(bands, counts[1], PackedVector2Array([mid - u * 0.024, mid + u * 0.024]), HOSE_W * 1.05, HOSE_H * 1.05, HOSE_H * 0.5)
+				var n := Vector2(-u.y, u.x)
+				skirts.append([mid - n * 0.05, mid + n * 0.05, 0.048, Color8(0x7f, 0x82, 0x86)])
+				break
+	hose.generate_normals()
+	bands.generate_normals()
+	var picture := Image.create(1, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		picture.set_pixel(0, y, HOSE_RED if y < 32 else HOSE_WHITE)
+	picture.generate_mipmaps()
+	var skin := _plain(Color.WHITE, 0.45)
+	skin.albedo_texture = ImageTexture.create_from_image(picture)
+	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mesh(hall, hose.commit(), skin, Vector3.ZERO)
+	_mesh(hall, bands.commit(), _plain(Color8(0x7f, 0x82, 0x86), 0.6), Vector3.ZERO, false)
+	_lines_on_floor(skirts, 0.0022, 0.6)
+
+
+## Masking tape stuck to the floor.
+func _build_tapes(tapes: Array) -> void:
+	var lines: Array = []
+	for t: PackedVector2Array in tapes:
+		for i in range(1, t.size()):
+			lines.append([t[i - 1], t[i], FlexPiece.TAPE_WIDE, TAPE_COLOUR])
+	_lines_on_floor(lines, 0.0017, 0.85)
 
 
 ## Every curve's strips, dowels and tape: one mesh of each for all of them.

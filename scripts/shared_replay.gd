@@ -47,7 +47,9 @@ static func course_of(track: Dictionary) -> String:
 	# (to the centimetre and the degree: they're not quite the same after being sent)
 	var say := func(from, keys: Array) -> String:
 		return ",".join(keys.map(func(k: String) -> String: return str(roundi(float(from.get(k, 0.0)) * (1.0 if k == "rotation" else 100.0))))) if from is Dictionary else "-"
-	var pieces: Array = track.get("pieces", []).map(func(p: Dictionary) -> String: return str(p.type) + ":" + say.call(p, ["length", "x", "y", "rotation", "bend"]))
+	# (masking tape doesn't change a lap)
+	var pieces: Array = track.get("pieces", []).filter(func(p: Dictionary) -> bool: return str(p.type) != "tape").map(func(p: Dictionary) -> String:
+		return str(p.type) + ":" + say.call(p, ["length", "x", "y", "rotation", "bend"]) + ("," + ",".join(p.pts.map(func(v) -> String: return str(roundi(float(v) * 100.0)))) if p.get("pts") is Array else ""))
 	pieces.sort()
 	var line = TrackGeometry.clean_start_line(track.get("startLine"))
 	return "|".join([say.call(track, ["trackLength", "trackWidth"]), say.call(track.get("directionArrow"), ["x", "y", "rotation"]),

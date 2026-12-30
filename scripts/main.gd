@@ -5,6 +5,7 @@ extends Node3D
 
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
 const TrackColliders = preload("res://scripts/track_colliders.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
@@ -1971,7 +1972,7 @@ func _build_world(track: Dictionary) -> void:
 	track_length = track.trackLength
 	track_width = track.trackWidth
 	rostrum_side = track.rostrum
-	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"), track.get("pitTables", []), HallKind.normalise(track.get("hall")))
+	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"), track.get("pitTables", []), HallKind.normalise(track.get("hall")), track.get("hallBoards"))
 	colliders = TrackColliders.new(built.segments, built.circles, built.bumps())
 
 	# Distance to the nearest barrier everywhere, for the marshal (on a thread).
@@ -2055,7 +2056,7 @@ func _build_world(track: Dictionary) -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # (the key light isn't really overhead)
 	# The timing board in a corner, if the track has one, facing the drivers.
 	timing_board = null
-	var corner := HallBoards.corner_spot(track.get("hallBoards"), rostrum_side, hb, Vector2(placement.x, placement.y))
+	var corner := HallBoards.corner_spot(track.get("hallBoards"), rostrum_side, HallBoards.corner_bounds(HallKind.normalise(track.get("hall")), hb, track_length, track_width), Vector2(placement.x, placement.y))
 	if not corner.is_empty():
 		timing_board = TimingBoard.new()
 		world.add_child(timing_board)
@@ -3849,6 +3850,9 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		"gridPositions": TrackGeometry.clean_grid(t.get("gridPositions")),
 		"pieces": ArcPiece.for_room(t.pieces, float(t.trackLength), float(t.trackWidth)),
 	}
+	var tape := FlexPiece.tape_for_room(t.pieces)
+	if not tape.is_empty(): # (older versions leave it out)
+		out["tape"] = tape
 	if HallKind.normalise(t.get("hall")) != HallKind.CLUB: # (older versions draw the club hall round it)
 		out["hall"] = t.hall
 	return out
