@@ -45,8 +45,8 @@ const DEFAULT_SETUP := {
 	"tyre": "medium",
 	"trackGrip": "medium",
 	"fdr": 5.5,
-	"gearPinion": 34.0, # the belt cars' gears, which make the final drive ratio (GEARBOXES)
-	"gearSpur": 114.0,
+	"gearPinion": 25.0, # the belt cars' gears, which make the final drive ratio (GEARBOXES)
+	"gearSpur": 84.0,
 	"mtcBase": 225.0, # the MTC's wheelbase (MTC_BASES)
 	"motor": "21.5T", # the MTC's (MOTORS); other classes keep these two
 	"motorTiming": 40.0,
@@ -569,15 +569,16 @@ static func _motor(motor: Dictionary, timing: float) -> Array:
 
 
 ## The belt cars' gears. inside: the internal ratio, from the pulleys between the spur gear and
-## the diffs; spur: the one it starts with (Jon's internal ratios, 30 Dec 2026; the teeth are our own).
+## the diffs; spur: the one it starts with (Jon's internal ratios, 30 Dec 2026; the teeth are our own,
+## about the size of the 85 he runs on an MTC: hardly anyone runs 110).
 ## Final drive ratio = spur / pinion x inside.
 const GEARBOXES := {
-	"beginner": {"inside": 1.64, "spur": 120},
-	"club": {"inside": 1.64, "spur": 120},
-	"pro": {"inside": 1.64, "spur": 120},
-	"modified": {"inside": 1.64, "spur": 120},
-	"frontie": {"inside": 1.64, "spur": 114},
-	"mtc": {"inside": 1.636, "spur": 111},
+	"beginner": {"inside": 1.64, "spur": 82},
+	"club": {"inside": 1.64, "spur": 82},
+	"pro": {"inside": 1.64, "spur": 82},
+	"modified": {"inside": 1.64, "spur": 82},
+	"frontie": {"inside": 1.64, "spur": 84},
+	"mtc": {"inside": 1.636, "spur": 84},
 }
 ## The MTC's wheelbases (mm; Jon's, 30 Dec 2026). What it handles like is measured at 225.
 const MTC_BASES := [210.0, 225.0, 237.0]
@@ -593,14 +594,17 @@ static func mtc_base(v) -> float:
 	return best
 
 
-## The fewest and most teeth (as setup_fields.json has them), for ratios from 3.5 to 9.
-const PINIONS := [23, 45]
-const SPURS := [96, 126]
+## The fewest and most teeth (as setup_fields.json has them), and the ratios they may make.
+const PINIONS := [18, 45]
+const SPURS := [70, 100]
+const FDRS := [3.5, 9.0]
 ## The F1 Modern's, which has no pulleys: its ratio (2 to 4) is spur / pinion.
 const F1_PINIONS := [23, 38]
 const F1_SPURS := [76, 92]
 ## Two final drive ratios this close are the same one, to the two places the sheet shows.
 const FDR_CLOSE := 0.005
+## Finding gears for a ratio, this close will do if they're nearer the usual size (0.3% of the speed).
+const FDR_NEAR := 0.015
 
 
 ## The final drive ratio a class's gears make.
@@ -617,11 +621,11 @@ static func _fit_gears(s: Dictionary, cls: String) -> void:
 		s.gearPinion = DEFAULT_SETUP.gearPinion
 		s.gearSpur = DEFAULT_SETUP.gearSpur
 		return
-	_fit(s, "gearPinion", "gearSpur", "fdr", GEARBOXES[cls].inside, PINIONS, SPURS, GEARBOXES[cls].spur)
+	_fit(s, "gearPinion", "gearSpur", "fdr", GEARBOXES[cls].inside, PINIONS, SPURS, GEARBOXES[cls].spur, FDR_NEAR)
 
 
 ## pinion, spur, ratio: what they're called in s. usual: the spur it starts with.
-static func _fit(s: Dictionary, pinion: String, spur: String, ratio: String, inside: float, pinions: Array, spurs: Array, usual: float) -> void:
+static func _fit(s: Dictionary, pinion: String, spur: String, ratio: String, inside: float, pinions: Array, spurs: Array, usual: float, near := FDR_CLOSE) -> void:
 	var wanted := float(s[ratio])
 	if _teeth(s[pinion], pinions) and _teeth(s[spur], spurs) and absf(float(s[spur]) / float(s[pinion]) * inside - wanted) <= FDR_CLOSE:
 		return
@@ -630,7 +634,7 @@ static func _fit(s: Dictionary, pinion: String, spur: String, ratio: String, ins
 		for small: int in range(pinions[0], pinions[1] + 1):
 			# (of those that make it, the spur nearest its usual one)
 			var off := absf(float(big) / float(small) * inside - wanted)
-			var score := (0.0 if off <= FDR_CLOSE else off * 1000.0) + absf(big - usual) * 0.001 + off * 0.01
+			var score := (0.0 if off <= near else off * 1000.0) + absf(big - usual) * 0.001 + off * 0.01
 			if score < best:
 				best = score
 				s[pinion] = float(small)

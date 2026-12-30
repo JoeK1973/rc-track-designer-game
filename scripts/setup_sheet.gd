@@ -372,6 +372,11 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 		next = float(String.num(v, _decimals(step)))
 	if _same(next, current):
 		return
+	if f.key in ["gearPinion", "gearSpur"]:
+		var makes := CarSetup.geared(next if f.key == "gearPinion" else setup.gearPinion, next if f.key == "gearSpur" else setup.gearSpur, cls)
+		if makes < CarSetup.FDRS[0] - CarSetup.FDR_CLOSE or makes > CarSetup.FDRS[1] + CarSetup.FDR_CLOSE:
+			_flash("Those gears would make it %.2f: the final drive ratio can be from 3.5 to 9" % makes)
+			return
 	_last = {"field": f, "axle": axle, "dir": "up" if _rank(f, next) > _rank(f, current) else "down"}
 	_selected = {"field": f, "axle": axle}
 	var s := setup.duplicate(true)
