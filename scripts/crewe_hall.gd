@@ -81,6 +81,10 @@ func _big() -> bool:
 
 
 func _plan_bays() -> void:
+	# (lamps shine down, not every way)
+	_lamp_cut = Vector2(-0.1, 1.0)
+	_light_rows = 40
+	_gloom = Vector3(0.85, 3.0, 6.0)
 	bays = []
 	var n := maxi(1, roundi(width / TRUSS_STEP))
 	for i in n + 1:
@@ -104,10 +108,11 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("brick_tint", Vector3(0.88, 0.71, 0.69))
 	wall.set_shader_parameter("band_bottom", 1000.0)
 	wall.set_shader_parameter("joints", 1.0)
-	wall.set_shader_parameter("bounced", 0.5)
-	wall.set_shader_parameter("lamps", 0.62)
+	wall.set_shader_parameter("bounced", 0.42)
+	wall.set_shader_parameter("lamps", 0.95)
 	var roof: ShaderMaterial = _materials.roof
 	roof.set_shader_parameter("tiles", 0.0)
+	roof.set_shader_parameter("level", 0.75)
 	roof.set_shader_parameter("ribs", 0.5)
 	roof.set_shader_parameter("rib_wide", 0.1)
 	roof.set_shader_parameter("bounce", Vector3(0.40, 0.42, 0.44))

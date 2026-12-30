@@ -22,8 +22,8 @@ uniform sampler2D lamp_tex : hint_default_white, filter_linear, repeat_disable;
 uniform vec4 lengths = vec4(1.0); // of walls a, b, c, d
 uniform float ridge = 8.0;
 uniform float lamp_rows = 24.0; // for each wall
-uniform float bounced = 0.05;
-uniform float lamps = 1.8;
+uniform float bounced = 0.12;
+uniform float lamps = 2.2;
 // 1: blocks painted white all over, with faint joints and no grey band (the
 // Forest of Dean hall).
 uniform float painted = 0.0;

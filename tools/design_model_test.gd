@@ -222,6 +222,19 @@ func _run() -> void:
 		check("no crash mats at Crewe", m.mats_side() == "")
 		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
 		check("its rostrum is 8.5 m long, with room behind it for the pits", is_equal_approx(spot.span, 8.5) and m.real_margins()[side].gap > 8.0 and m.real_margins()[side].pitTables, spot)
+		# And the Ulster Model Car Club's, whose track all but fills it.
+		m.track_length = 27.0 if side in ["top", "bottom"] else 14.3
+		m.track_width = 14.3 if side in ["top", "bottom"] else 27.0
+		m.set_hall(HallKind.UMCC)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("UMCC round trip", n.hall == "umcc" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "umcc", n.hall)
+		room = n.hall_bounds()
+		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the UMCC hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(27.88, 16.63) if side in ["top", "bottom"] else Vector2(16.63, 27.88)) < 0.02, ends)
+		check("no crash mats at UMCC", m.mats_side() == "")
+		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
+		off = {"bottom": room.maxX - spot.x, "top": spot.x - room.minX, "left": room.maxZ - spot.y, "right": spot.y - room.minZ}[side]
+		check("its stage is where the club's is, 1 m high", absf(off - 27.88 * 0.444) < 0.02 and is_equal_approx(m.rostrum_height, 1.0), [off, m.rostrum_height, spot.span])
 		m.track_length = had[0]
 		m.track_width = had[1]
 		m.set_hall(HallKind.CLUB)

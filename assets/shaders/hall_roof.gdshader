@@ -15,6 +15,8 @@ uniform float tiles = 0.0;
 // How dark the sheets' ribs are, and how wide (Crewe's decking has deep ones).
 uniform float ribs = 0.10;
 uniform float rib_wide = 0.03;
+// How much of the light gets up there: lamps shine down, so a roof is duller than the floor.
+uniform float level = 1.0;
 
 varying vec4 paint;
 
@@ -44,6 +46,9 @@ void fragment() {
 		albedo *= 1.0 - 0.22 * lines(UV.x, 0.076, 0.012);
 		albedo *= 1.0 - 0.18 * lines(UV.y, 0.11, 0.012);
 		albedo *= 1.0 + 0.35 * lines(UV.x + 0.2, 0.5, 0.03);
+	}
+	if (paint.a < 0.25 || paint.a > 0.75) { // (daylight still comes in at a rooflight)
+		albedo *= level;
 	}
 	ALBEDO = albedo;
 	ROUGHNESS = 0.7;
