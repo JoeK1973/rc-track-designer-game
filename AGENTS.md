@@ -24,7 +24,7 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 - **Branches.** One piece of work, one branch, from an up-to-date `master`: `jm/<topic>` for Jon's, `<topic>` for
   Joe's. Keep unrelated work apart so each can be merged alone. `jm/all-work` only joins Jon's branches for playing;
   it's never the source of a pull request.
-- **Bring `master` in** by merging it into your branch before you ask for a review, and re-run the tests.
+- **Bring `master` in** by merging it into your branch before you ask for a review, then offer a test session (below).
 - **Pull requests** go to Joe, from one topic branch. Say what changes for a player, what it was checked against,
   and what's still an estimate.
 - **An assistant commits, pushes or raises a pull request only when asked to.** Jon pushes his own.
@@ -42,11 +42,22 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 
 Godot 4.8. Quit and reopen the editor after switching branches.
 
+**An assistant doesn't run headless tests while making changes.** That covers the test scripts, computer-driven laps and
+any other run of Godot without a window. Instead, once the changes are finished:
+
+1. Say what's changed, and that it hasn't been tested.
+2. Ask whether whoever asked for it would like a test session, naming what it would run and **about how many minutes**
+   it's likely to take.
+3. Run it only if they say yes. If they'd rather test it themselves, leave it to them.
+
+A yes covers that session, not the next change. The rest of this section is for when a session has been agreed, or
+you're running the tests yourself.
+
 ```
 godot --headless --fixed-fps 60 --path . --script res://tools/<name>_test.gd
 ```
 
-- Run the tests for what you touched, and write one for new behaviour. Some say "Runs the game itself": give
+- Run the tests for what you touched. Write or update one with the change itself, even though it isn't run yet. Some say "Runs the game itself": give
   `config/name` in `project.godot` a name with "dev" in it first, and put it back afterwards.
 - `menu_fit_test` for anything on a menu; `setups_test` and `tester_test` for a setting or a car's numbers.
 - If a test fails, run it on `master` too before deciding whose fault it is, and say which failures were there already.
