@@ -191,6 +191,7 @@ func _build_view() -> void:
 	round_.set_corner_radius_all(12)
 	var mask := Panel.new()
 	mask.custom_minimum_size = PICTURE
+	mask.size_flags_horizontal = Control.SIZE_SHRINK_CENTER # (all of the picture, however wide the page)
 	mask.add_theme_stylebox_override("panel", round_)
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	_view.add_child(mask)

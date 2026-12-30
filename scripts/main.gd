@@ -1414,23 +1414,20 @@ func _fit_vr_panel() -> void:
 		(vr_panel.mesh as QuadMesh).size = Vector2(px) / 1000.0
 
 
-## On the monitor the menu shrinks to fit a window that's too small for it, and is drawn bigger in
-## one that isn't: always as much wider, and as much taller as there's room for.
+## On the monitor the menu's panel is as big as the window has room for, from Menu.SIZE to
+## Menu.ROOMY, and the whole of it shrinks to fit a window that's smaller than that.
 func _fit_desktop_menu() -> void:
 	if menu_centre == null:
 		return
-	if in_vr:
-		if menu.custom_minimum_size != Menu.SIZE:
-			menu.custom_minimum_size = Menu.SIZE
-			menu.size = Menu.SIZE
-		return
-	var least := Vector2(Menu.HOME_WIDE if menu.current_page() == "home" else Menu.SIZE.x, maxf(Menu.SIZE.y, menu.get_combined_minimum_size().y))
-	FitWindow.fit(menu_centre, least, Menu.BIGGER)
-	var k := menu_centre.scale.x
-	var room := (get_viewport().get_visible_rect().size.x - FitWindow.EDGE * 2.0) / k
-	var wide := maxf(Menu.SIZE.x, minf(Menu.SIZE.x * Menu.BIGGER / k, room))
-	if absf(menu.custom_minimum_size.x - wide) > 0.5:
-		menu.custom_minimum_size.x = wide
+	const EDGE := 24.0 # (clear of the window, both sides together)
+	var panel: Vector2 = Menu.SIZE
+	if not in_vr:
+		panel = (get_viewport().get_visible_rect().size - Vector2(EDGE, EDGE)).clamp(Menu.SIZE, Menu.ROOMY).floor()
+	if not menu.custom_minimum_size.is_equal_approx(panel):
+		menu.custom_minimum_size = panel
+		menu.size = panel
+	if not in_vr:
+		FitWindow.fit(menu_centre, Menu.SIZE.max(menu.get_combined_minimum_size()))
 
 
 func _host_menu() -> void:

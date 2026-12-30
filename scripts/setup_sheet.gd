@@ -189,6 +189,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		heads.append(head)
 		var blank := Control.new()
 		blank.custom_minimum_size = Vector2(150, 0)
+		blank.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (as the labels under it)
 		head.add_child(blank)
 		for t in ["Front", "Rear"]:
 			var l := _label(t, 16, DIM)
@@ -201,6 +202,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		var text: String = f.label + ("  " + f.unit if f.has("unit") else "")
 		var l := _label(text, 17)
 		l.custom_minimum_size = Vector2(150, 0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (on one line, if the panel's wide enough)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(l)
@@ -225,6 +227,7 @@ func _build_rollout(table: VBoxContainer) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var l := _label("Rollout  mm", 17)
 	l.custom_minimum_size = Vector2(150, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
 	_rollout = _label("", 17)
 	_rollout.custom_minimum_size = Vector2(308, 0)
