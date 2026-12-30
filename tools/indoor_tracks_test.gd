@@ -24,7 +24,7 @@ func _run() -> void:
 	for i in 5:
 		await process_frame
 	var all := TrackLoader.indoor_tracks()
-	_check(all.size() == TrackLoader.BUILT_IN_INDOOR.size() and all.size() == 3, "all three are there")
+	_check(all.size() == TrackLoader.BUILT_IN_INDOOR.size() and all.size() == 3 and all.filter(func(t) -> bool: return t.hall == "crewe").size() == 2, "all three are there, two of them at Crewe")
 	for t: Dictionary in all:
 		print(t.name)
 		main._start_session({"track": t, "mode": "open", "minutes": 5, "speed_class": "club"})
@@ -36,6 +36,9 @@ func _run() -> void:
 		_check(main.gates.ok and length > 70.0 and length < 130.0, "a lap of %.0f m, with %d checkpoints" % [length, main.gates.at.size()])
 		var sent = TrackLoader.normalise(JSON.parse_string(JSON.stringify(main._room_track(t))))
 		_check(sent.pieces.size() == t.pieces.size() and sent.hall == t.hall and sent.hallTurned == t.hallTurned, "a room gets all of it")
+		if t.hall == "crewe":
+			var floor_: MeshInstance3D = main.world.find_child("Hall", true, false).get_child(0)
+			_check((floor_.mesh as PlaneMesh).size.distance_to(Vector2(34.05, 24.45)) < 0.02 and t.pitTables.size() == 20, "the hall at Crewe is its real size, with its pits behind the drivers")
 		if t.hall == "fod":
 			var sign_: Node3D = null
 			for m: Node in main.world.find_children("*", "MeshInstance3D", true, false):
