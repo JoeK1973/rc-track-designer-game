@@ -6,7 +6,7 @@
 extends RefCounted
 
 const TRACKS := {
-	"snetterton": {"node": "Straight_barrier", "rail": 0.05, "below": 33.4, "gaps": [[11.4, 14.4], [37.0, 40.8]]},
+	"snetterton": {"node": "Straight_barrier", "rail": 0.05, "below": 33.4, "gaps": [[10.6, 15.2], [37.0, 40.8]]},
 }
 const POST := Vector3(0.09, 0.12, 0.09) # (what finishes off each cut end)
 

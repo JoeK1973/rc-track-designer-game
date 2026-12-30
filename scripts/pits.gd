@@ -36,7 +36,7 @@ const TRACKS := {
 	"crystal_palace": {
 		"lane": [[21.5, 55.5], [22.1, 57.6], [22.6, 59.8], [22.45, 61.5], [22.2, 63.0], [21.85, 64.5], [21.3, 65.8], [20.5, 66.95],
 			[19.3, 67.95], [17.7, 68.7], [16.0, 69.05], [14.4, 69.1], [12.5, 68.85], [10.0, 68.1], [7.6, 66.7], [5.5, 64.6], [4.5, 62.0], [4.2, 58.5], [4.4, 56.0]],
-		"wide": 0.7, "first": 4.4, "gap": 1.5, "out": -1.7,
+		"wide": 0.7, "first": 4.9, "gap": 1.5, "out": -1.7,
 	},
 	# The club's pit lane, beside the start straight.
 	"mendip": {
@@ -55,11 +55,12 @@ const TRACKS := {
 		"lane": [[86.0, 58.6], [82.5, 62.1], [78.0, 63.4], [74.0, 63.6], [36.0, 63.6], [31.0, 62.9], [26.0, 60.6]],
 		"wide": 0.9, "first": 21.0, "gap": 1.6, "out": -2.3,
 	},
-	# No pit lane there: round the outside of the last corner, well off the racing line (Joe).
+	# No pit lane there: round the outside of the last corner, well off the racing line, the first box
+	# just before the kerb along the outside of the straight (Joe).
 	"wombwell": {
 		"lane": [[76.9, 34.5], [78.6, 37.0], [79.7, 39.5], [79.95, 42.0], [79.75, 44.5], [79.2, 47.0], [78.3, 49.2], [77.1, 51.0],
-			[75.6, 52.3], [73.9, 53.1], [71.5, 53.2], [68.5, 52.3], [65.5, 51.0]],
-		"wide": 0.7, "first": 6.0, "gap": 1.5, "out": -1.5,
+			[75.6, 52.3], [74.0, 53.1], [72.4, 53.35], [70.8, 53.3], [68.5, 52.7], [65.5, 51.4], [63.5, 50.7]],
+		"wide": 0.7, "first": 9.7, "gap": 1.5, "out": -1.25,
 	},
 }
 const BOXES := 10 # (a place on the grid each; a race meeting's heat has 8 at most)
