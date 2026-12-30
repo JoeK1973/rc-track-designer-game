@@ -56,9 +56,10 @@ signal bindings_changed(bindings: Dictionary)
 signal page_shown
 
 const SIZE := Vector2(820, 790)
-## The pages where you pick what to play, and how much bigger they are on a monitor with room for it.
-const PLAY_PAGES := ["single", "multi"]
-const PLAY_BIGGER := 1.2
+## How much bigger than that it is on a monitor with room for it.
+const BIGGER := 1.2
+## How wide the main menu's tiles and buttons are: more than the panel (_fit_home).
+const HOME_WIDE := 1000.0
 const STEPS := ["left", "right", "throttle", "brake", "reset", "camera", "test"]
 const STEP_TEXT := {
 	"wake": ["Wake the controller", "Switch the transmitter on, wiggle the steering a little and let it go back to centre.\n(The controller hasn't sent any readings yet.)", false],

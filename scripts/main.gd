@@ -1414,22 +1414,21 @@ func _fit_vr_panel() -> void:
 		(vr_panel.mesh as QuadMesh).size = Vector2(px) / 1000.0
 
 
-## On the monitor the menu shrinks to fit a window that's too small for it, and the pages where
-## you pick what to play are drawn bigger: always as much wider, and as much taller as there's room for.
+## On the monitor the menu shrinks to fit a window that's too small for it, and is drawn bigger in
+## one that isn't: always as much wider, and as much taller as there's room for.
 func _fit_desktop_menu() -> void:
 	if menu_centre == null:
 		return
-	if in_vr or not menu.current_page() in Menu.PLAY_PAGES:
+	if in_vr:
 		if menu.custom_minimum_size != Menu.SIZE:
 			menu.custom_minimum_size = Menu.SIZE
 			menu.size = Menu.SIZE
-		if not in_vr:
-			FitWindow.fit(menu_centre, Menu.SIZE.max(menu.get_combined_minimum_size()))
 		return
-	FitWindow.fit(menu_centre, Vector2(Menu.SIZE.x, maxf(Menu.SIZE.y, menu.get_combined_minimum_size().y)), Menu.PLAY_BIGGER)
+	var least := Vector2(Menu.HOME_WIDE if menu.current_page() == "home" else Menu.SIZE.x, maxf(Menu.SIZE.y, menu.get_combined_minimum_size().y))
+	FitWindow.fit(menu_centre, least, Menu.BIGGER)
 	var k := menu_centre.scale.x
 	var room := (get_viewport().get_visible_rect().size.x - FitWindow.EDGE * 2.0) / k
-	var wide := maxf(Menu.SIZE.x, minf(Menu.SIZE.x * Menu.PLAY_BIGGER / k, room))
+	var wide := maxf(Menu.SIZE.x, minf(Menu.SIZE.x * Menu.BIGGER / k, room))
 	if absf(menu.custom_minimum_size.x - wide) > 0.5:
 		menu.custom_minimum_size.x = wide
 

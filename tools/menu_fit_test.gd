@@ -105,6 +105,8 @@ func _look(what: String, on: Control) -> void:
 		for page in menu._pages:
 			var c: Control = menu._pages[page]
 			if c.is_visible_in_tree() and page != "home":
+				if root.size.x >= 1200 and not main.in_vr:
+					_check(absf(menu.get_global_rect().size.x - menu.SIZE.x * menu.BIGGER) < 2.0, "        the panel's its bigger size (%d x %d)" % [menu.get_global_rect().size.x, menu.get_global_rect().size.y])
 				var room: float = c.get_parent().size.x
 				_check(c.size.x <= room + 0.5 and c.get_combined_minimum_size().x <= room + 0.5, "        and inside its panel (%d of %d)" % [c.get_combined_minimum_size().x, room])
 	for line in bad:
@@ -179,8 +181,6 @@ func _pages() -> void:
 	main._set_menu(true, "home")
 	menu._go_single()
 	await _look("single", menu)
-	if root.size.x >= 1200:
-		_check(absf(menu.get_global_rect().size.x - menu.SIZE.x * menu.PLAY_BIGGER) < 2.0, "it's a fifth wider than the other pages (%d x %d)" % [menu.get_global_rect().size.x, menu.get_global_rect().size.y])
 	menu._single._toggle_browser()
 	await _look("single tracks", menu)
 	menu._single._toggle_browser()
