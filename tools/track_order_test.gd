@@ -5,6 +5,7 @@
 extends SceneTree
 
 const TrackOrder = preload("res://scripts/track_order.gd")
+const TrackLoader = preload("res://scripts/track_loader.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 
 var failed := 0
@@ -115,25 +116,34 @@ func _single() -> void:
 	p._toggle_browser()
 	await _frames()
 	var listed := func() -> Array: return p._shown.map(func(t) -> String: return t.name)
-	check("outdoor tracks start A to Z (%d)" % p._shown.size(), _in_order(listed.call()) and p._shown.size() == p.local_tracks.size(), listed.call())
-	check("and the rows say the same", range(p._shown.size()).all(func(i) -> bool: return p._list.get_item_text(i).begins_with(p._shown[i].name)))
+	# (each group in order, the UK's first)
+	var grouped := func(down: bool) -> bool:
+		var home: Array = p._shown.filter(func(t) -> bool: return TrackLoader.country(t) == "")
+		var abroad: Array = p._shown.filter(func(t) -> bool: return TrackLoader.country(t) != "")
+		return p._shown == home + abroad and [home, abroad].all(func(g: Array) -> bool: return _in_order(g.map(func(t) -> String: return t.name), down))
+	check("outdoor tracks start A to Z (%d)" % p._shown.size(), grouped.call(false) and p._shown.size() == p.local_tracks.size(), listed.call())
+	check("and the rows say the same, with the country of those abroad", range(p._shown.size()).all(func(i) -> bool:
+		var where := TrackLoader.country(p._shown[i])
+		return p._list.get_item_text(p._row(i)).begins_with(p._shown[i].name + (", " + where if where != "" else "") + "   ")))
+	var headings: Array = range(p._list.item_count).filter(func(i) -> bool: return not p._list.is_item_selectable(i)).map(func(i) -> String: return p._list.get_item_text(i))
+	check("headings over the UK's and the rest, if there are any abroad", headings == (["UK", "International"] if p._shown.any(func(t) -> bool: return TrackLoader.country(t) != "") else []), headings)
 	check("no Newest there", not p._order._newest.visible)
 	check("several rows show", p._list.size.y > 200.0, p._list.size)
 	await _shot("1-single-a-to-z")
 	await _click(p._order._name)
-	check("a click: Z to A", _in_order(listed.call(), true) and p._order._name.get_node("arrow").down, listed.call())
+	check("a click: Z to A", grouped.call(true) and p._order._name.get_node("arrow").down, listed.call())
 	check("the same track is still picked", str(p._selected_track().name) == first, p._selected_track().name)
 	check("and it shows the top of the list", p._list.get_v_scroll_bar().value == 0.0, p._list.get_v_scroll_bar().value)
 	await _shot("2-single-z-to-a")
 	check("remembered", JSON.parse_string(FileAccess.get_file_as_string(TrackOrder.PATH)) == {"single": "za"})
 	TrackOrder._saved = null
 	p.refresh()
-	check("and still so when the game's next opened", _in_order(listed.call(), true))
-	p._list.select(0)
+	check("and still so when the game's next opened", grouped.call(true))
+	p._list.select(p._row(0))
 	p._show_track()
 	check("a click on a row picks what it says", str(p._selected_track().name) == str(p._shown[0].name) and p._name.text == str(p._shown[0].name).to_upper(), p._name.text)
 	await _click(p._order._name)
-	check("again: A to Z", _in_order(listed.call()))
+	check("again: A to Z", grouped.call(false))
 	p._toggle_browser()
 
 

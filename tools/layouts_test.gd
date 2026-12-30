@@ -366,7 +366,7 @@ func _browser() -> void:
 	page.request.connect(func(what: String, arg) -> void: asked.append([what, arg]))
 	var seen := {}
 	for i in page._shown.size():
-		page._list.select(i)
+		page._list.select(page._row(i))
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
 	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short straight": true, "Brookland: Long straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true}, seen)

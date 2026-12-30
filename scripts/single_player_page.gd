@@ -760,15 +760,23 @@ func _fill_list(from_top := false) -> void:
 	_order.offer_newest(prefs.source != "local")
 	var first = _shown[0] if not _shown.is_empty() else null # (whatever the order: what's picked for you doesn't depend on it)
 	_shown = _order.sorted(_shown, _track_name)
-	for t in _shown:
-		var line := "%s   %s m" % [_track_name(t), _size_text(t)]
+	# The tracks that come with the game: those in the UK, then the rest, with a heading over each.
+	var abroad: Array = _shown.filter(func(t) -> bool: return TrackLoader.country(t) != "") if prefs.source == "local" else []
+	var home := _shown.size() - abroad.size()
+	if not abroad.is_empty():
+		_shown = _shown.filter(func(t) -> bool: return TrackLoader.country(t) == "") + abroad
+	for i in _shown.size():
+		var t = _shown[i]
+		if not abroad.is_empty() and (i == 0 or i == home):
+			_add_heading("UK" if i < home else "International")
+		var line := "%s   %s m" % [_listed_name(t), _size_text(t)]
 		if (prefs.source == "public" or prefs.source == "layouts" and _layouts_public) and str(t.get("owner", "")) != "":
 			line += "   by " + str(t.owner)
 		if t.get("official", false):
 			line += "   ★ official"
 		if prefs.source == "layouts" and not _layouts_public and t.layout.public:
 			line += "   shared"
-		_list.add_item(line)
+		_list.set_item_metadata(_list.add_item(line), i)
 	_status.text = text
 	# Keep the selection (same track) or pick the first.
 	var pick := maxi(0, _shown.find(first))
@@ -782,12 +790,40 @@ func _fill_list(from_top := false) -> void:
 		if _layouts_loading == "" and not _shown.is_empty():
 			_pick_layout = ""
 	if not _shown.is_empty():
-		_list.select(pick)
+		_list.select(_row(pick))
 		if from_top:
 			_list.get_v_scroll_bar().value = 0.0
 		else:
 			_list.ensure_current_is_visible()
 	_show_track()
+
+
+## A row that only says what's under it: it can't be picked.
+func _add_heading(text: String) -> void:
+	var i := _list.add_item(text)
+	_list.set_item_selectable(i, false)
+	_list.set_item_metadata(i, -1)
+	_list.set_item_custom_fg_color(i, UiStyle.ACCENT)
+	_list.set_item_custom_bg_color(i, Color(1, 1, 1, 0.04))
+
+
+## Where the list has _shown[i]: further down than i if there are headings above it.
+func _row(i: int) -> int:
+	for row in _list.item_count:
+		if int(_list.get_item_metadata(row)) == i:
+			return row
+	return -1
+
+
+## The same for a track; -1 if it isn't listed.
+func row_of(t) -> int:
+	return _row(_shown.find(t))
+
+
+## Its name in the list, with its country if that's not the UK.
+static func _listed_name(t) -> String:
+	var where := TrackLoader.country(t)
+	return _track_name(t) if where == "" else "%s, %s" % [_track_name(t), where]
 
 
 static func _track_name(t) -> String:
@@ -822,6 +858,8 @@ func _show_track() -> void:
 			bits.append("%d %s" % [n, OutdoorLayout.piece(t.layout.track, n)])
 		elif str(t.get("outdoor", "")) != "":
 			bits.append("outdoor circuit")
+		if TrackLoader.country(t) != "":
+			bits.append(TrackLoader.country(t))
 		else:
 			bits.append("%d pieces" % (t.pieces.size() if t.get("pieces") is Array else 0))
 		_details.text = " · ".join(bits)
@@ -883,9 +921,8 @@ func _big_tracks() -> String:
 
 func _selected_track():
 	var sel := _list.get_selected_items() if _list != null else PackedInt32Array()
-	if sel.is_empty() or sel[0] >= _shown.size():
-		return null
-	return _shown[sel[0]]
+	var i := int(_list.get_item_metadata(sel[0])) if not sel.is_empty() else -1
+	return _shown[i] if i >= 0 and i < _shown.size() else null
 
 
 ## Refuelling is for the 1:5 cars, on tracks with a box to do it in.

@@ -303,7 +303,7 @@ func _pages(main, track: Dictionary) -> void:
 		await process_frame
 	var page = main.menu.find_children("*", "", true, false).filter(func(n) -> bool: return n.get_script() != null and n.get_script().resource_path.ends_with("single_player_page.gd"))[0]
 	var k: int = page._shown.find_custom(func(t) -> bool: return str(t.get("outdoor", "")) == str(track.outdoor))
-	page._list.select(k)
+	page._list.select(page._row(k))
 	page._show_track()
 	_check(page._fuel_row.visible, "the tank's on the Single player page")
 	await _shot("single")
