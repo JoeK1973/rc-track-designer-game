@@ -157,6 +157,190 @@
             "up": "Wider front: easier to drive, less steering.",
             "down": "Narrower front: more steering and a faster reaction."
           }
+        },
+        {
+          "key": "lmpFrontRide",
+          "label": "Ride height",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 2.5,
+          "max": 5,
+          "step": 0.25,
+          "help": {
+            "up": "Higher front: slower reactions and less grip, but it clears bumps.",
+            "down": "Lower front: more steering and quicker reactions.",
+            "note": "Run it as low as it goes without the chassis touching. Foam tyres wear, so check it often on a real car."
+          }
+        },
+        {
+          "key": "lmpFrontDroop",
+          "label": "Droop",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 0,
+          "max": 1.5,
+          "step": 0.25,
+          "help": {
+            "up": "More front droop: keeps more steering on the power, a little lazier.",
+            "down": "Less front droop: quicker reactions.",
+            "note": "How far the front wheels hang down when the car's lifted."
+          }
+        },
+        {
+          "key": "lmpKingpinSpring",
+          "label": "Kingpin springs",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 0.7,
+              "label": "Soft"
+            },
+            {
+              "value": 1,
+              "label": "Medium"
+            },
+            {
+              "value": 1.4,
+              "label": "Hard"
+            },
+            {
+              "value": 1.9,
+              "label": "Very hard"
+            }
+          ],
+          "help": {
+            "up": "Harder front springs: sharper when you first turn, then steadier in the middle of the corner. For high grip.",
+            "down": "Softer front springs: rides bumps better and steers more in the middle of the corner.",
+            "note": "Each front wheel slides up and down its kingpin on one of these."
+          },
+          "own": {
+            "mini": {
+              "label": "Front springs",
+              "options": [
+                {
+                  "value": 1.77,
+                  "label": "Soft"
+                },
+                {
+                  "value": 2.13,
+                  "label": "Medium"
+                },
+                {
+                  "value": 4.31,
+                  "label": "Hard"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "key": "lmpKingpinOil",
+          "label": "Kingpin oil",
+          "unit": "cSt",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 5000,
+              "label": "5,000"
+            },
+            {
+              "value": 10000,
+              "label": "10,000"
+            },
+            {
+              "value": 20000,
+              "label": "20,000"
+            },
+            {
+              "value": 30000,
+              "label": "30,000"
+            },
+            {
+              "value": 50000,
+              "label": "50,000"
+            },
+            {
+              "value": 100000,
+              "label": "100,000"
+            }
+          ],
+          "help": {
+            "up": "Thicker oil on the kingpins: calmer and easier to drive; too thick feels lazy.",
+            "down": "Thinner oil: reacts sooner.",
+            "note": "This is the front end's only damping."
+          }
+        },
+        {
+          "key": "lmpFrontCamber",
+          "label": "Camber",
+          "unit": "°",
+          "axle": false,
+          "lmp12": true,
+          "min": -3,
+          "max": 0,
+          "step": 0.5,
+          "help": {
+            "up": "Less negative camber: less steering, and less likely to grip-roll.",
+            "down": "More negative camber: more steering, harder to drive.",
+            "note": "Fixed by the top plate on a real car, so it doesn't change as the wheel moves."
+          }
+        },
+        {
+          "key": "lmpFrontToe",
+          "label": "Toe (+ in / − out)",
+          "unit": "°",
+          "axle": false,
+          "lmp12": true,
+          "min": -2,
+          "max": 1,
+          "step": 0.25,
+          "help": {
+            "up": "Toe-in: calmer on the straight.",
+            "down": "Toe-out: more steering as you turn in, twitchier on the straight.",
+            "note": "Straight ahead to 1° out is usual."
+          }
+        },
+        {
+          "key": "lmpKingpinCaster",
+          "label": "Caster",
+          "unit": "°",
+          "axle": false,
+          "lmp12": true,
+          "min": 0,
+          "max": 10,
+          "step": 1,
+          "help": {
+            "up": "More caster: smoother turn-in, more steering through the corner.",
+            "down": "Less caster: sharper turn-in, less steering after it."
+          }
+        },
+        {
+          "key": "lmpFrontWidth",
+          "label": "Track width",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 166,
+          "max": 172,
+          "step": 1,
+          "help": {
+            "up": "Wider front: easier to drive, less steering.",
+            "down": "Narrower front: more steering and a faster reaction."
+          },
+          "own": {
+            "mini": {
+              "min": 155,
+              "max": 161
+            },
+            "gt12": {
+              "min": 159,
+              "max": 165
+            }
+          }
         }
       ]
     },
@@ -465,6 +649,329 @@
           "help": {
             "up": "Higher wing: more hold at the back.",
             "down": "Lower wing: the car turns more freely."
+          }
+        },
+        {
+          "key": "lmpRearRide",
+          "label": "Ride height",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 2.5,
+          "max": 5,
+          "step": 0.25,
+          "help": {
+            "up": "Higher rear: tips weight forwards for more steering, less settled on power.",
+            "down": "Lower rear: steadier on power, less steering.",
+            "note": "A little higher than the front is usual."
+          }
+        },
+        {
+          "key": "lmpRearDroop",
+          "label": "Droop",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 0.25,
+          "max": 2,
+          "step": 0.25,
+          "help": {
+            "up": "More rear droop: easier to drive and steadier on the brakes, turns less.",
+            "down": "Less rear droop: more aggressive, and lets go sooner under braking."
+          }
+        },
+        {
+          "key": "lmpCentreSpring",
+          "label": "Centre spring",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 0.6,
+              "label": "0.6 N/mm"
+            },
+            {
+              "value": 0.8,
+              "label": "0.8 N/mm"
+            },
+            {
+              "value": 1,
+              "label": "1.0 N/mm"
+            },
+            {
+              "value": 1.3,
+              "label": "1.3 N/mm"
+            },
+            {
+              "value": 1.7,
+              "label": "1.7 N/mm"
+            }
+          ],
+          "help": {
+            "up": "Harder centre spring: less steering as you turn in.",
+            "down": "Softer centre spring: more aggressive turn-in, more rear grip and better over bumps.",
+            "note": "The one spring that holds the back of the car up, over the motor pod."
+          },
+          "own": {
+            "mini": {
+              "options": [
+                {
+                  "value": 1.89,
+                  "label": "Super soft"
+                },
+                {
+                  "value": 2.19,
+                  "label": "Soft"
+                },
+                {
+                  "value": 2.61,
+                  "label": "Medium"
+                },
+                {
+                  "value": 3.13,
+                  "label": "Hard"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "key": "lmpCentreOil",
+          "label": "Centre damper oil",
+          "unit": "cSt",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 10000,
+              "label": "10,000"
+            },
+            {
+              "value": 15000,
+              "label": "15,000"
+            },
+            {
+              "value": 20000,
+              "label": "20,000"
+            },
+            {
+              "value": 30000,
+              "label": "30,000"
+            },
+            {
+              "value": 50000,
+              "label": "50,000"
+            },
+            {
+              "value": 100000,
+              "label": "100,000"
+            }
+          ],
+          "help": {
+            "up": "Thicker oil: weight moves off the back more slowly, so it's calmer when you lift off or brake.",
+            "down": "Thinner oil: reacts sooner when you lift off or brake."
+          }
+        },
+        {
+          "key": "lmpSideSpring",
+          "label": "Side springs",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 0.35,
+              "label": "0.35 N/mm"
+            },
+            {
+              "value": 0.5,
+              "label": "0.50 N/mm"
+            },
+            {
+              "value": 0.65,
+              "label": "0.65 N/mm"
+            },
+            {
+              "value": 0.8,
+              "label": "0.80 N/mm"
+            },
+            {
+              "value": 1,
+              "label": "1.00 N/mm"
+            },
+            {
+              "value": 1.3,
+              "label": "1.30 N/mm"
+            }
+          ],
+          "help": {
+            "up": "Harder side springs: more steering, more aggressive.",
+            "down": "Softer side springs: more rear hold, easier to drive.",
+            "note": "They hold the chassis level against the pod as it leans, as anti-roll bars do on a touring car."
+          },
+          "own": {
+            "mini": {
+              "label": "Side bands",
+              "options": [
+                {
+                  "value": 0.35,
+                  "label": "Softest"
+                },
+                {
+                  "value": 0.5,
+                  "label": "Soft"
+                },
+                {
+                  "value": 0.65,
+                  "label": "Medium"
+                },
+                {
+                  "value": 0.8,
+                  "label": "Firm"
+                },
+                {
+                  "value": 1,
+                  "label": "Firmest"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "key": "lmpSidePreload",
+          "label": "Side spring preload",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": -0.5,
+          "max": 1,
+          "step": 0.25,
+          "help": {
+            "up": "Screwed down: more steering.",
+            "down": "Backed off, so there's a gap: easier to drive.",
+            "note": "0 is both springs just touching with the car at rest."
+          }
+        },
+        {
+          "key": "lmpSideOil",
+          "label": "Side damper oil",
+          "unit": "cSt",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 5000,
+              "label": "5,000"
+            },
+            {
+              "value": 8000,
+              "label": "8,000"
+            },
+            {
+              "value": 12000,
+              "label": "12,000"
+            },
+            {
+              "value": 20000,
+              "label": "20,000"
+            },
+            {
+              "value": 30000,
+              "label": "30,000"
+            },
+            {
+              "value": 50000,
+              "label": "50,000"
+            }
+          ],
+          "help": {
+            "up": "Thicker oil: leans more slowly, so it's easier as you turn in; a little less rear hold in the middle.",
+            "down": "Thinner oil: leans at once, livelier as you turn in."
+          }
+        },
+        {
+          "key": "lmpPodPivot",
+          "label": "Pivot height",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 0,
+          "max": 3,
+          "step": 0.5,
+          "help": {
+            "up": "Higher pivot (roll centre): more steering, the back comes round more.",
+            "down": "Lower pivot: more roll and more rear grip.",
+            "note": "Spacers under the ball the motor pod swings on."
+          }
+        },
+        {
+          "key": "lmpPodAngle",
+          "label": "Pod angle (anti-squat)",
+          "unit": "°",
+          "axle": false,
+          "lmp12": true,
+          "min": 0,
+          "max": 3,
+          "step": 0.5,
+          "help": {
+            "up": "More angle: squats less, with more steering on the power.",
+            "down": "Level pod: squats freely, better over bumps."
+          }
+        },
+        {
+          "key": "lmpRearWidth",
+          "label": "Track width",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 166,
+          "max": 172,
+          "step": 1,
+          "help": {
+            "up": "Wider rear: more rear grip, easier to drive.",
+            "down": "Narrower rear: more steering, harder to drive."
+          },
+          "own": {
+            "mini": {
+              "min": 155,
+              "max": 161
+            },
+            "gt12": {
+              "min": 159,
+              "max": 165
+            }
+          }
+        },
+        {
+          "key": "lmpAxleDiff",
+          "label": "Diff",
+          "unit": "cSt",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 500,
+              "label": "Loose"
+            },
+            {
+              "value": 1000,
+              "label": "Medium"
+            },
+            {
+              "value": 3000,
+              "label": "Firm"
+            },
+            {
+              "value": 10000,
+              "label": "Very firm"
+            },
+            {
+              "value": 1000000,
+              "label": "Solid axle"
+            }
+          ],
+          "help": {
+            "up": "Firmer, or a solid axle: steadier off the power and on the brakes, and drives harder out of corners, with less steering in slow ones.",
+            "down": "Looser diff: turns more freely."
           }
         }
       ]
@@ -2401,6 +2908,20 @@
           }
         },
         {
+          "key": "steeringAngle",
+          "label": "Steering angle",
+          "unit": "°",
+          "axle": false,
+          "min": 12,
+          "max": 35,
+          "step": 0.5,
+          "help": {
+            "up": "The front wheels turn further: sharper turn-in and tighter corners, and easier to scrub or spin.",
+            "down": "The front wheels turn less: calmer, but wider in slow corners.",
+            "note": "The most the front wheels turn, at full lock. At speed the game still turns them less, in proportion, so they don't just slide."
+          }
+        },
+        {
           "key": "steeringRate",
           "label": "Steering dual rate",
           "unit": "%",
@@ -2628,6 +3149,197 @@
             "up": "Higher-grip carpet: more grip; stiffer settings and higher roll centres work better.",
             "down": "Lower-grip carpet: less grip; softer settings, lower roll centres and narrower track help."
           }
+        },
+        {
+          "key": "lmpBalance",
+          "label": "Weight on the front",
+          "unit": "%",
+          "axle": false,
+          "lmp12": true,
+          "min": 40,
+          "max": 50,
+          "step": 0.5,
+          "help": {
+            "up": "Battery forwards: steadier turn-in, but the back is lighter and lets go sooner on the brakes.",
+            "down": "Battery back: more grip for power and braking."
+          }
+        },
+        {
+          "key": "lmpFrontTyre",
+          "label": "Front tyre hardness",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 28,
+              "label": "28 shore"
+            },
+            {
+              "value": 30,
+              "label": "30 shore"
+            },
+            {
+              "value": 32,
+              "label": "32 shore"
+            },
+            {
+              "value": 35,
+              "label": "35 shore"
+            },
+            {
+              "value": 37,
+              "label": "37 shore"
+            },
+            {
+              "value": 38,
+              "label": "38 shore"
+            },
+            {
+              "value": 40,
+              "label": "40 shore"
+            },
+            {
+              "value": 42,
+              "label": "42 shore"
+            },
+            {
+              "value": 45,
+              "label": "45 shore"
+            },
+            {
+              "value": 47,
+              "label": "47 shore"
+            },
+            {
+              "value": 50,
+              "label": "50 shore"
+            }
+          ],
+          "help": {
+            "up": "Harder front foam: less steering, but it reacts sooner.",
+            "down": "Softer front foam: more steering, with a softer feel.",
+            "note": "Soft, tall front tyres can fold under on high grip and roll the car over."
+          }
+        },
+        {
+          "key": "lmpRearTyre",
+          "label": "Rear tyre hardness",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": 28,
+              "label": "28 shore"
+            },
+            {
+              "value": 30,
+              "label": "30 shore"
+            },
+            {
+              "value": 32,
+              "label": "32 shore"
+            },
+            {
+              "value": 35,
+              "label": "35 shore"
+            },
+            {
+              "value": 37,
+              "label": "37 shore"
+            },
+            {
+              "value": 38,
+              "label": "38 shore"
+            },
+            {
+              "value": 40,
+              "label": "40 shore"
+            },
+            {
+              "value": 42,
+              "label": "42 shore"
+            },
+            {
+              "value": 45,
+              "label": "45 shore"
+            },
+            {
+              "value": 47,
+              "label": "47 shore"
+            },
+            {
+              "value": 50,
+              "label": "50 shore"
+            }
+          ],
+          "help": {
+            "up": "Harder rear foam: the back slides and locks up sooner.",
+            "down": "Softer rear foam: more hold, and harder to lock up."
+          }
+        },
+        {
+          "key": "lmpFrontGlue",
+          "label": "Front sidewall glue",
+          "axle": false,
+          "lmp12": true,
+          "options": [
+            {
+              "value": "none",
+              "label": "None"
+            },
+            {
+              "value": "half",
+              "label": "Half way"
+            },
+            {
+              "value": "full",
+              "label": "Full"
+            }
+          ],
+          "help": {
+            "up": "More of the front sidewalls glued: they react sooner and resist traction roll, for a little less steering.",
+            "down": "Less glue: more front grip, but soft or tall tyres can fold under and roll the car."
+          }
+        },
+        {
+          "key": "lmpFrontSize",
+          "label": "Front tyre diameter",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 39,
+          "max": 43,
+          "step": 0.1,
+          "help": {
+            "up": "Bigger front tyres: more sidewall to flex, so it turns in softer and lazier, and is gentler when it lets go.",
+            "down": "Worn or trued down: sharper as you turn in, with a little more front bite.",
+            "note": "Under 40 mm there's too little foam left to fold under, so it won't traction roll. Ride height is set separately, as if you'd reset it after changing tyres. Hold the button to go faster."
+          },
+          "own": {
+            "mini": {
+              "max": 48
+            }
+          }
+        },
+        {
+          "key": "lmpRearSize",
+          "label": "Rear tyre diameter",
+          "unit": "mm",
+          "axle": false,
+          "lmp12": true,
+          "min": 39,
+          "max": 43,
+          "step": 0.1,
+          "help": {
+            "up": "Bigger rear tyres: more rollout, so more top speed and softer acceleration, and a softer feel.",
+            "down": "Worn or trued down: less rollout, so it pulls harder and tops out sooner, and it holds a little firmer.",
+            "note": "Only the rear tyres change the rollout. Gear up as they wear to keep it the same. Hold the button to go faster."
+          },
+          "own": {
+            "mini": {
+              "max": 48
+            }
+          }
         }
       ]
     },
@@ -2685,7 +3397,7 @@
           "pan": true,
           "min": 0,
           "max": 40,
-          "step": 2,
+          "step": 1,
           "help": {
             "up": "More drag brake: slows more when you lift off, and unsettles the back.",
             "down": "Less drag brake: coasts more freely, steadier."
@@ -2743,7 +3455,7 @@
           "classic": true,
           "min": 0,
           "max": 40,
-          "step": 2,
+          "step": 1,
           "help": {
             "up": "More drag brake: slows more when you lift off, and unsettles the back.",
             "down": "Less drag brake: coasts more freely, steadier."
@@ -2830,10 +3542,95 @@
           "axle": false,
           "min": 0,
           "max": 40,
-          "step": 2,
+          "step": 1,
           "help": {
             "up": "More drag brake: the car slows more off-throttle and turns in more easily.",
             "down": "Less drag brake: the car coasts more freely off-throttle."
+          }
+        },
+        {
+          "key": "lmpPinion",
+          "label": "Pinion",
+          "unit": "T",
+          "axle": false,
+          "lmp12": true,
+          "min": 30,
+          "max": 60,
+          "step": 1,
+          "help": {
+            "up": "Bigger pinion: more rollout, so more top speed and softer acceleration.",
+            "down": "Smaller pinion: harder acceleration, lower top speed.",
+            "note": "Rollout is how far the car goes for each turn of the motor."
+          },
+          "own": {
+            "mini": {
+              "min": 14,
+              "max": 24
+            }
+          }
+        },
+        {
+          "key": "lmpSpur",
+          "label": "Spur gear",
+          "unit": "T",
+          "axle": false,
+          "lmp12": true,
+          "min": 70,
+          "max": 84,
+          "step": 1,
+          "help": {
+            "up": "Bigger spur: harder acceleration, lower top speed. A finer change than the pinion.",
+            "down": "Smaller spur: more rollout and top speed.",
+            "note": "Rollout is how far the car goes for each turn of the motor."
+          },
+          "own": {
+            "mini": {
+              "min": 40,
+              "max": 50
+            }
+          }
+        },
+        {
+          "key": "lmpTiming",
+          "label": "Motor timing",
+          "unit": "°",
+          "axle": false,
+          "lmp12": true,
+          "min": 0,
+          "max": 60,
+          "step": 1,
+          "help": {
+            "up": "More timing: more revs and top speed, less pull out of slow corners.",
+            "down": "Less timing: more pull from low speed, lower top speed."
+          }
+        },
+        {
+          "key": "lmpRearBrake",
+          "label": "Brake strength",
+          "unit": "%",
+          "axle": false,
+          "lmp12": true,
+          "min": 10,
+          "max": 100,
+          "step": 5,
+          "help": {
+            "up": "Stronger: stops harder, but the back wheels lock sooner and the car can spin.",
+            "down": "Weaker: safer; below about 55% full brake won't lock them in a straight line.",
+            "note": "Only the back wheels brake. Squeeze the trigger, and ease off as you turn in."
+          }
+        },
+        {
+          "key": "lmpRearDrag",
+          "label": "Drag brake",
+          "unit": "%",
+          "axle": false,
+          "lmp12": true,
+          "min": 0,
+          "max": 40,
+          "step": 1,
+          "help": {
+            "up": "More drag brake: slows more when you lift off, and unsettles the back.",
+            "down": "Less drag brake: coasts more freely, steadier."
           }
         }
       ]
@@ -3218,6 +4015,83 @@
       ]
     }
   ],
+  "lmp12Help": [
+    {
+      "problem": "It traction rolls",
+      "fixes": [
+        "Glue the front sidewalls",
+        "Smaller front tyres",
+        "Harder front foams",
+        "Lower ride height"
+      ]
+    },
+    {
+      "problem": "The back locks up or spins under braking",
+      "fixes": [
+        "Brake earlier and more gently, and ease off as you turn in",
+        "Less brake strength",
+        "Softer rear foams",
+        "More rear droop",
+        "A firmer diff, or a solid axle",
+        "Less weight on the front"
+      ]
+    },
+    {
+      "problem": "Won't turn in",
+      "fixes": [
+        "Softer centre spring",
+        "Harder kingpin springs",
+        "Front toe-out",
+        "Narrower front track",
+        "Thinner kingpin oil",
+        "Lower front ride height"
+      ]
+    },
+    {
+      "problem": "Pushes wide in the middle of the corner",
+      "fixes": [
+        "Harder side springs",
+        "Softer kingpin springs",
+        "Side springs screwed down",
+        "Softer front foams",
+        "Higher pivot",
+        "More negative camber"
+      ]
+    },
+    {
+      "problem": "Pushes wide on the power",
+      "fixes": [
+        "More pod angle (anti-squat)",
+        "More front droop",
+        "Less ESC punch"
+      ]
+    },
+    {
+      "problem": "The back steps out as you turn in",
+      "fixes": [
+        "Thicker side damper oil",
+        "Thicker centre damper oil",
+        "Less drag brake",
+        "Softer side springs",
+        "Harder centre spring",
+        "More rear droop"
+      ]
+    },
+    {
+      "problem": "The back slides in the middle or on the way out",
+      "fixes": [
+        "Softer side springs",
+        "Lower pivot",
+        "Wider rear track",
+        "Softer rear foams",
+        "Less ESC punch"
+      ]
+    },
+    {
+      "problem": "Nervous on the straight",
+      "fixes": ["Less front toe-out", "Thicker kingpin oil", "More caster"]
+    }
+  ],
   "defaultSetup": {
     "name": "Baseline carpet",
     "front": {
@@ -3264,6 +4138,7 @@
     "brakeStrength": 85,
     "dragBrake": 18,
     "steeringRate": 100,
+    "steeringAngle": 0,
     "pan": {
       "frontRide": 4.5,
       "frontDroop": 1,
@@ -3415,6 +4290,38 @@
       "tyreFront": "medium",
       "tyreRear": "medium",
       "wingAngle": "middle"
+    },
+    "lmp12": {
+      "lmpFrontRide": 3.5,
+      "lmpFrontDroop": 0.5,
+      "lmpKingpinSpring": 1,
+      "lmpKingpinOil": 30000,
+      "lmpFrontCamber": -1.5,
+      "lmpFrontToe": -1,
+      "lmpKingpinCaster": 4,
+      "lmpFrontWidth": 172,
+      "lmpRearRide": 3.75,
+      "lmpRearDroop": 1,
+      "lmpCentreSpring": 1.3,
+      "lmpCentreOil": 30000,
+      "lmpSideSpring": 0.65,
+      "lmpSidePreload": 0,
+      "lmpSideOil": 12000,
+      "lmpPodPivot": 1,
+      "lmpPodAngle": 0,
+      "lmpRearWidth": 172,
+      "lmpAxleDiff": 1000000,
+      "lmpBalance": 45,
+      "lmpFrontTyre": 35,
+      "lmpRearTyre": 35,
+      "lmpFrontSize": 40.5,
+      "lmpRearSize": 41.5,
+      "lmpPinion": 39,
+      "lmpSpur": 76,
+      "lmpTiming": 40,
+      "lmpRearBrake": 50,
+      "lmpRearDrag": 10,
+      "lmpFrontGlue": "none"
     }
   }
 }

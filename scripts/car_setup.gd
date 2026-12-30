@@ -51,6 +51,7 @@ const DEFAULT_SETUP := {
 	"brakeStrength": 85.0,
 	"dragBrake": 18.0,
 	"steeringRate": 100.0,
+	"steeringAngle": 0.0, # (0: as far as the class's car usually goes, which for_class fills in)
 	# The F1 car's own settings (see _derive_pan): it isn't built like a touring car.
 	"pan": {
 		"frontRide": 4.5,
@@ -173,7 +174,8 @@ const DEFAULT_SETUP := {
 		"tyreFront": "medium",
 		"tyreRear": "medium",
 		"wingAngle": "middle",
-	},	# The 1:5 four-wheel drive touring car's: the same chassis, longer.
+	},
+	# The 1:5 four-wheel drive touring car's: the same chassis, longer.
 	"tour5": {
 		"longBase": 530.0,
 		"ballastFront": 0.0,
@@ -206,6 +208,40 @@ const DEFAULT_SETUP := {
 		"tyreFront": "medium",
 		"tyreRear": "medium",
 		"wingAngle": "middle",
+	},
+	# The 1:12 pan cars' (see _derive_twelfth; the others start from TWELFTHS): the F1 car's kind of suspension, smaller, on foam
+	# tyres. Each is one of the F1 car's with "lmp" in front, but for the gearing.
+	"lmp12": {
+		"lmpFrontRide": 3.5,
+		"lmpFrontDroop": 0.5,
+		"lmpKingpinSpring": 1.0,
+		"lmpKingpinOil": 30000.0,
+		"lmpFrontCamber": -1.5,
+		"lmpFrontToe": -1.0,
+		"lmpKingpinCaster": 4.0,
+		"lmpFrontWidth": 172.0,
+		"lmpRearRide": 3.75,
+		"lmpRearDroop": 1.0,
+		"lmpCentreSpring": 1.3,
+		"lmpCentreOil": 30000.0,
+		"lmpSideSpring": 0.65,
+		"lmpSidePreload": 0.0,
+		"lmpSideOil": 12000.0,
+		"lmpPodPivot": 1.0,
+		"lmpPodAngle": 0.0,
+		"lmpRearWidth": 172.0,
+		"lmpAxleDiff": 1000000.0, # (a solid axle: diff_lock isn't asked)
+		"lmpBalance": 45.0,
+		"lmpFrontTyre": 35.0, # (shore: how hard the foam is, see SHORES)
+		"lmpRearTyre": 35.0,
+		"lmpFrontGlue": "none", # (round the front tyres' sidewalls)
+		"lmpFrontSize": 40.5,
+		"lmpRearSize": 41.5,
+		"lmpPinion": 39.0,
+		"lmpSpur": 76.0,
+		"lmpTiming": 40.0,
+		"lmpRearBrake": 50.0,
+		"lmpRearDrag": 10.0,
 	},
 }
 
@@ -246,6 +282,11 @@ class Derived:
 	var tc5: Derived ## ... and on the 1:5 touring car
 	var hatch5: Derived ## ... and on the 1:5 four-wheel drive one
 	var tour5: Derived ## ... and on the 1:5 four-wheel drive touring car
+	var lmp12: Derived ## ... and on the 1:12 pan cars: the LMP12,
+	var gt12: Derived ## the GT12
+	var gt12evo: Derived ## the GT12 Evo
+	var lmgt3: Derived ## the LMGT3
+	var mini: Derived ## and the Mini
 	## The test drivers' numbers (standard unless Test mode changed them).
 	var feel: CarFeel.Feel = CarFeel.STANDARD
 	## How far the body sits ahead of where the 4WD car's does, from the centre of mass (m).
@@ -255,6 +296,7 @@ class Derived:
 	var wheel := 0.032
 	var wheel_back := 0.032 # the back ones, which are bigger on the F1 car
 	var tyre := 0.026
+	var tyre_back := 0.0 # its back ones, where they aren't as wide
 	var long := 1.0
 	var wide := 1.0
 	var ahead := 0.0
@@ -289,6 +331,7 @@ class Derived:
 	var brakeDecel := 0.0
 	var dragDecel := 0.0
 	var steerRate := 1.0
+	var steerLock := 1.0 # its steering angle as set, against its car's usual one
 	var gripF: PhaseGrip
 	var gripR: PhaseGrip
 	var rearBrakeGrip := 0.0
@@ -326,6 +369,11 @@ class Derived:
 	var heavy := 1.0
 	var high := 1.0
 	var reach := 0.3
+	## The 1:12 cars' front tyres: how hard they're pushed sideways (against the car's weight)
+	## before the outside one's sidewall folds under, and how hard that trips the car up (against
+	## its weight on half its track; 0: it never does).
+	var tuckAt := INF
+	var tuckBy := 0.0
 	## Its engine and clutch: the revs (rpm) the clutch takes up at, and how hard it grabs.
 	var engage := 12000.0
 	var grab := 1.0
@@ -353,6 +401,11 @@ class Derived:
 			"tc5": return tc5
 			"hatch5": return hatch5
 			"tour5": return tour5
+			"lmp12": return lmp12
+			"gt12": return gt12
+			"gt12evo": return gt12evo
+			"lmgt3": return lmgt3
+			"mini", "miniclub": return mini
 		return self
 
 
@@ -381,7 +434,7 @@ static func normalise(value) -> Dictionary:
 	if not (value is Dictionary):
 		return base
 	for key in value:
-		if key in ["front", "rear", "pan", "classic", "tc5", "hatch5", "tour5"]:
+		if key in ["front", "rear", "pan", "classic", "tc5", "hatch5", "tour5", "lmp12"]:
 			if value[key] is Dictionary:
 				for k in value[key]:
 					base[key][k] = value[key][k]
@@ -391,17 +444,98 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini Sport", "miniclub": "Mini Clubman"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
 ## cars and the 1:5 one).
-const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate"]
-const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5"}
+const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle"]
+const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12", "miniclub": "lmp12"}
 ## The 1:5 petrol cars (their classes' ids and their cars' are the same).
 const BIG := ["tc5", "hatch5", "tour5"]
 ## ... and the four-wheel drive ones, with a belt between the ends.
 const BELTED := ["hatch5", "tour5"]
+## The 1:12 pan cars' balance: the F1 car's kind, on foam tyres. With a solid axle they're
+## steadier off the power and drive harder on it, and turn less (as _derive_pan_car has it
+## for a change of diff, measured from what each starts with). They turn in hard, and harder
+## still off the power (Jon's, 29 Dec 2026, on an 18 x 8 m carpet track).
+## SOLID_GRIP is the LMGT3's, set so that it steers as the GT12 does with a solid axle, wider
+## tyres behind and more pull at speed: more in front and less behind, for an axle that pushes
+## it straight on, and more held in its turning ("yaw"), for what that does as it lifts.
+const DIFF_GRIP := {"front": 0.17, "front_on": 0.18, "front_off": 0.285, "rear": 0.02, "rear_on": 0.3, "rear_off": 0.48}
+## (The LMP12 has the most grip, so the back of it needs holding more as it lifts.)
+const LMP12_GRIP := {"front": 0.133, "front_on": 0.215, "front_off": 0.33, "rear": -0.028, "rear_on": 0.25, "rear_off": 0.335}
+const SOLID_GRIP := {"front": 0.205, "front_on": 0.14, "front_off": 0.295, "rear": -0.03, "rear_on": 0.3, "rear_off": 0.46}
+const MINI_GRIP := {"front": 0.155, "front_on": 0.25, "front_off": 0.08, "rear": 0.336, "rear_on": 0.27, "rear_off": 0.525}
+## The 1:12 pan cars, which are the same kind of car and share their settings (each class
+## has a setup of its own). setup: what each starts with, where that isn't the LMP12's;
+## fixed: the settings its rules leave no choice of (control tyres, a fixed-timing motor).
+## low: how high its weight is above its underside (m); high: its body, against a touring
+## car's; down: what the air presses on each end (N at 1 m/s); grip: its balance as it starts;
+## damp: its damping against the F1 car's (front, back, side to side); tuck: the push that
+## folds its front tyres (Derived.tuckAt) at 35 shore and 43 mm, with no glue;
+## glue: how much harder all the glue makes that (GLUE_HOLD if it isn't given: the Mini's taller sidewalls gain the most);
+## coast: the drag brake (%) it's like with none set; sized: the tyres (mm, front and back) its handling was settled on, if not what it starts on.
+const TWELFTHS := {
+	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
+	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
+	"gt12evo": {"setup": {"lmpKingpinCaster": 6.0, "lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 3.08},
+	"lmgt3": {"setup": {"lmpPinion": 40.0, "lmpSpur": 77.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2},
+	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
+	# bands and springs are all there is) and a fixed-timing motor.
+	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
+		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 44.0, "lmpRearSize": 44.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 0.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
+		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
+		"sized": [46.0, 48.0]}, # (the tyres its handling was settled on: what smaller ones change is told from these),
+}
+
+
+## The 1:12 cars' foam tyres, by how hard they are (shore), softest first: what Contact
+## sell across the classes. The GT12 Evo and LMGT3 have control tyres, 38 at both ends.
+const SHORES := [28.0, 30.0, 32.0, 35.0, 37.0, 38.0, 40.0, 42.0, 45.0, 47.0, 50.0]
+## The grip each millimetre less of foam gives, its sidewalls flexing less (an estimate).
+const THIN_GRIP := 0.002
+## What each point harder does (estimates): grip lost, and how much sharper that end is, its
+## foam giving less. Measured from the tyres its class starts on.
+const SHORE_GRIP := 0.012
+const SHORE_BITE := 0.01
+## How much of the front tyres' sidewalls is glued: they're stiffer, so they react sooner and
+## fold under later, for a little less grip.
+const GLUE := {"none": 0.0, "half": 0.5, "full": 1.0}
+const GLUE_GRIP := 0.025
+const GLUE_BITE := 0.06
+const GLUE_HOLD := 0.35
+## A tyre as small as this (mm) has too little foam left to fold; it all does 3 mm bigger. How
+## hard that trips the car up, against what holds it down (its weight on half its track).
+const FOLD_LEAST := 40.0
+## The biggest tyres any of them but the Mini runs (mm): as setup_fields.json has it.
+const TALLEST := 43.0
+const FOLD_TRIP := 0.8
+
+
+## A foam tyre's shore: the nearest there is. (They were soft, medium and hard at first.)
+static func shore_of(v) -> float:
+	var wanted: float = {"soft": 32.0, "hard": 38.0}.get(v, 35.0) if not (v is float or v is int) else float(v)
+	var best: float = SHORES[0]
+	for shore: float in SHORES:
+		if absf(shore - wanted) < absf(best - wanted):
+			best = shore
+	return best
+
+
+## The class whose car and settings this one has: the two Minis differ only in their motors and
+## the gears they start with.
+static func same_as(cls: String) -> String:
+	return "mini" if cls == "miniclub" else cls
+
+
+## The settings a 1:12 pan car starts with.
+static func twelfth_baseline(cls: String) -> Dictionary:
+	var out: Dictionary = DEFAULT_SETUP.lmp12.merged(TWELFTHS[same_as(cls)].setup, true)
+	if cls == "miniclub": # (a slower motor, so geared 2 teeth taller)
+		out.lmpPinion = 24.0
+	return out
 
 
 ## The settings such a class shares with the rest (an engine has no speed controller).
@@ -436,6 +570,16 @@ static func for_class(value, cls: String) -> Dictionary:
 	if cls in PAN:
 		var own := default_setup()
 		own[PAN[cls]] = s[PAN[cls]]
+		if same_as(cls) in TWELFTHS:
+			var its := twelfth_baseline(cls)
+			if value is Dictionary and value.get("lmp12") is Dictionary:
+				for key: String in value.lmp12:
+					if its.has(key) and not key in TWELFTHS[same_as(cls)].fixed:
+						its[key] = shore_of(value.lmp12[key]) if key in ["lmpFrontTyre", "lmpRearTyre"] else value.lmp12[key]
+			if same_as(cls) != "mini": # (a setup from before they were kept to this)
+				for key: String in ["lmpFrontSize", "lmpRearSize"]:
+					its[key] = minf(float(its[key]), TALLEST)
+			own.lmp12 = its
 		for key: String in shared(cls):
 			own[key] = s[key]
 		s = own
@@ -450,7 +594,16 @@ static func for_class(value, cls: String) -> Dictionary:
 		s.motor = DEFAULT_SETUP.motor
 	var own_timing: bool = cls == "mtc" and not MOTORS[s.motor].fixed and (s.motorTiming is float or s.motorTiming is int)
 	s.motorTiming = clampf(float(s.motorTiming), 0.0, 60.0) if own_timing else DEFAULT_SETUP.motorTiming
+	# (setups from before it could be set have the car's usual angle)
+	if not (s.steeringAngle is float or s.steeringAngle is int) or not is_finite(float(s.steeringAngle)) or float(s.steeringAngle) <= 0.0:
+		s.steeringAngle = steering_angle(cls)
 	return s
+
+
+## How far a class's front wheels usually turn (degrees).
+static func steering_angle(cls: String) -> float:
+	var car := same_as(cls) if same_as(cls) in CarFeel.CARS else ("fwd" if cls == "frontie" else "tc")
+	return snappedf(rad_to_deg(CarFeel.standard(car).max_steer), 0.1)
 
 
 ## A setup as a race meeting's rules let it be raced (race_event.gd's limits):
@@ -493,6 +646,11 @@ static func suits(saved: Dictionary, cls: String) -> bool:
 	return not cls in PAN and (not cls in FRONT_DRIVE or saved.get("frontAxle") != "spool")
 
 
+## A setting (data/setup_fields.json) as that class's car has it: some have other choices (its "own" part).
+static func field_for(field: Dictionary, cls: String) -> Dictionary:
+	return field.merged(field.own[same_as(cls)], true) if field.has("own") and field.own.has(same_as(cls)) else field
+
+
 ## Where a setting (data/setup_fields.json) is kept in a setup: "" is the top.
 static func parts(field: Dictionary) -> Array:
 	for part: String in PAN.values():
@@ -508,11 +666,24 @@ static func ratio_of(setup: Dictionary, cls: String) -> float:
 		return tc5_ratio(setup.tc5)
 	if cls in BELTED:
 		return belt_ratio(setup[cls])
+	if same_as(cls) in TWELFTHS:
+		return 2.0 * lmp12_ratio(setup.lmp12)
 	if cls == "classic":
 		return float(DEFAULT_SETUP.fdr) * float(DEFAULT_SETUP.classic.pinion) / float(setup.classic.pinion)
 	if cls in PAN:
 		return float(DEFAULT_SETUP.fdr) * float(setup.pan.ratio) / float(DEFAULT_SETUP.pan.ratio)
 	return float(setup.fdr)
+
+
+## A 1:12 pan car's gearing, spur over pinion, as it would be on its standard rear tyres
+## (smaller ones gear it down). How far it goes for a turn of its motor is lmp12_rollout.
+static func lmp12_ratio(s: Dictionary) -> float:
+	return float(s.lmpSpur) / float(s.lmpPinion) * float(DEFAULT_SETUP.lmp12.lmpRearSize) / float(s.lmpRearSize)
+
+
+## mm a turn of the motor: 66.9 as the LMP12 comes.
+static func lmp12_rollout(s: Dictionary) -> float:
+	return PI * float(s.lmpRearSize) * float(s.lmpPinion) / float(s.lmpSpur)
 
 
 ## The 1:5 car's two pairs of gears, engine to wheels.
@@ -575,6 +746,11 @@ const CARS := {
 	"tc5": {"length": 0.52, "nose": -3.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.15, "wide": 2.1, "ahead": 0.0, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
 	"hatch5": {"length": 0.51, "nose": -2.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 1.92, "wide": 2.1, "ahead": 0.0187, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
 	"tour5": {"length": 0.53, "nose": -2.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.17, "wide": 2.1, "ahead": 0.017, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
+	"lmp12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "tyre_back": 0.039, "long": 0.79, "wide": 0.9, "ahead": 0.0025, "grip": 2.253, "bite": 1.747, "yaw": 12.19, "punch": 3.0, "brake": 8.5, "pedal": 0.43, "indoors": 1.3},
+	"gt12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 8.64, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
+	"gt12evo": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 7.824, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
+	"lmgt3": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "tyre_back": 0.039, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.737, "bite": 1.648, "yaw": 9.96, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
+	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.022, "wheel_back": 0.022, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.948, "bite": 1.947, "yaw": 5.0, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "feather": true, "indoors": 1.03},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
@@ -582,8 +758,16 @@ const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
 ## lose most to leaning: they're the grippier for it. Its one brake is the
 ## motor, on the back wheels: full strength is more than they can hold.
 const F1_GRIP := {"front": 0.06, "front_on": -0.045, "front_off": -0.045, "rear": 0.06, "rear_on": 0.05, "rear_off": 0.08}
-const F1_REAR := 1.04 # and its back tyres hold this much more
 const F1_BRAKES := 18.0 # m/s², at 100%
+## The rest of its feel: its back tyres' hold, how sharp each end is, and its drag brake (m/s², at 100%).
+const F1_FEEL := {"rear": 1.04, "front_bite": 117.6, "rear_bite": 94.0, "drag": 9.6}
+## The 1:12 pan cars', which are worked out the same way (_derive_twelfth).
+const TWELFTH_FEEL := {"rear": 1.0, "front_bite": 112.0, "rear_bite": 100.0, "drag": 18.0}
+## What each 1% more drag brake takes from the back's hold off the power: it's on the back wheels
+## alone, so it's what turns the car in on a lift (Jon's, 29 Dec 2026).
+const DRAG_TURN := 0.0006
+const TWELFTH_BRAKES := 30.0
+const TWELFTH_BRAKE_HOLD := 0.3 # what their back tyres gain on the brakes, or they'd spin
 ## The Formula Classic: the same kind of car, a little looser and lazier.
 const CLASSIC_BRAKES := 16.0
 const CLASSIC_GRIP := {"front": 0.05, "front_on": -0.1, "front_off": -0.07, "rear": 0.06, "rear_on": 0.03, "rear_off": 0.07}
@@ -604,7 +788,7 @@ const BIG_BUILT := {
 }
 
 
-## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}, "hatch5": {...}, "tour5": {...}} (see CarFeel).
+## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}, "hatch5": {...}, "tour5": {...}, "lmp12": {...} and so on} (see CarFeel).
 static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	var out := _derive(setup, "tc")
 	out.pro = _derive(setup, "tc")
@@ -616,8 +800,17 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	out.tc5 = _derive_big(setup, "tc5")
 	out.hatch5 = _derive_big(setup, "hatch5")
 	out.tour5 = _derive_big(setup, "tour5")
+	out.lmp12 = _derive_twelfth(setup, "lmp12")
+	out.gt12 = _derive_twelfth(setup, "gt12")
+	out.gt12evo = _derive_twelfth(setup, "gt12evo")
+	out.lmgt3 = _derive_twelfth(setup, "lmgt3")
+	out.mini = _derive_twelfth(setup, "mini")
 	for car: String in CarFeel.CARS:
 		CarFeel.apply(out.of(car), tuned.get(car, {}), car)
+		if float(setup.steeringAngle) > 0.0:
+			out.of(car).steerLock = deg_to_rad(float(setup.steeringAngle)) / CarFeel.standard(car).max_steer
+			if absf(out.of(car).steerLock - 1.0) < 1e-6:
+				out.of(car).steerLock = 1.0
 	return out
 
 
@@ -844,11 +1037,78 @@ static func _thicker(oil, base) -> float:
 ## ground, with no camber or toe to set, and there are no anti-roll bars.
 ## Keep the same as derivePan in the website's carSetup.ts.
 static func _derive_pan(setup: Dictionary) -> Derived:
-	var out := Derived.new()
-	var size: Dictionary = CARS.f1
-	var d: Dictionary = DEFAULT_SETUP.pan
-	var s: Dictionary = d.duplicate()
+	var s: Dictionary = DEFAULT_SETUP.pan.duplicate()
 	s.merge(setup.get("pan", {}), true)
+	return _derive_pan_car(setup, s, DEFAULT_SETUP.pan, "f1", F1_GRIP, F1_FEEL, F1_BRAKES, 0.0165)
+
+
+## A 1:12 pan car (TWELFTHS): it's worked out as the F1 car is, from its own numbers.
+static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
+	var kind: Dictionary = TWELFTHS[car]
+	var cls := str(setup.get("car", car)) # (the Clubman Mini's numbers in car_physics.gd are for its own gears)
+	var base := twelfth_baseline(cls if same_as(cls) == car else car)
+	var own := base.duplicate()
+	own.merge(setup.get("lmp12", {}), true)
+	var s := _twelfth_as_pan(own, car)
+	var out := _derive_pan_car(setup, s, _twelfth_as_pan(base, car), car, kind.grip, TWELFTH_FEEL, TWELFTH_BRAKES, float(kind.low))
+	# Smaller and lighter: less for its springs' damping to hold.
+	out.cWheelF *= float(kind.damp[0])
+	out.cWheelR *= float(kind.damp[1])
+	out.cSide *= float(kind.damp[2])
+	out.sideArm = 0.045
+	out.wheel = float(own.lmpFrontSize) / 2000.0
+	out.wheel_back = float(own.lmpRearSize) / 2000.0
+	# Less foam flexes less: sharper, and it bites a little harder as it turns in.
+	var sized: Array = kind.get("sized", [base.lmpFrontSize, base.lmpRearSize])
+	var worn_f := float(sized[0]) - float(own.lmpFrontSize)
+	var worn_r := float(sized[1]) - float(own.lmpRearSize)
+	out.gripF.mid *= 1.0 + THIN_GRIP * worn_f
+	out.gripR.mid *= 1.0 + THIN_GRIP * worn_r
+	out.cornerF *= 1.0 + 0.025 * worn_f
+	out.cornerR *= 1.0 + 0.025 * worn_r
+	# Harder foam holds less and reacts sooner.
+	var harder_f := shore_of(own.lmpFrontTyre) - float(base.lmpFrontTyre)
+	var harder_r := shore_of(own.lmpRearTyre) - float(base.lmpRearTyre)
+	out.gripF.mid *= exp(-SHORE_GRIP * harder_f)
+	out.gripR.mid *= exp(-SHORE_GRIP * harder_r)
+	out.cornerF *= 1.0 + SHORE_BITE * harder_f
+	out.cornerR *= 1.0 + SHORE_BITE * harder_r
+	# Glue on the front sidewalls, and what it takes to fold them under.
+	var glue: float = GLUE.get(own.lmpFrontGlue, 0.0)
+	var glued := glue - float(GLUE[base.lmpFrontGlue])
+	out.gripF.mid *= 1.0 - GLUE_GRIP * glued
+	out.cornerF *= 1.0 + GLUE_BITE * glued
+	var tall := float(own.lmpFrontSize) - FOLD_LEAST
+	out.tuckBy = FOLD_TRIP * clampf(tall / 3.0, 0.0, 1.0)
+	out.tuckAt = float(kind.tuck) * exp(0.04 * (shore_of(own.lmpFrontTyre) - 35.0)) * (1.0 + float(kind.get("glue", GLUE_HOLD)) * glue) / (1.0 + 0.06 * (tall - 3.0)) / float(TRACK_GRIP[setup.trackGrip])
+	out.gripR.off -= DRAG_TURN * (float(own.lmpRearDrag) - float(base.lmpRearDrag))
+	# What its motor and gears slow it by with no drag brake set, which turns it in too.
+	out.dragDecel += float(TWELFTH_FEEL.drag) * float(kind.get("coast", 0.0)) / 100.0
+	out.rearBrakeGrip = TWELFTH_BRAKE_HOLD
+	out.heavy = 0.67
+	out.high = kind.high
+	out.downF = kind.down[0]
+	out.downR = kind.down[1]
+	return out
+
+
+## Its settings by the F1 car's names, with those it hasn't got as they don't matter.
+static func _twelfth_as_pan(own: Dictionary, car: String) -> Dictionary:
+	var s := {"wheelbase": 1000.0 * float(CARS[car].length), "rearWing": "middle", "ratio": lmp12_ratio(own)}
+	for key: String in DEFAULT_SETUP.pan:
+		var its := "lmp" + key[0].to_upper() + key.substr(1)
+		if own.has(its):
+			s[key] = own[its]
+	s.frontTyre = "medium" # (its foams go by their shore instead, in _derive_twelfth)
+	s.rearTyre = "medium"
+	return s
+
+
+## s: the car's settings, d: the same at its baseline; low: how high its weight is above
+## its underside (m).
+static func _derive_pan_car(setup: Dictionary, s: Dictionary, d: Dictionary, car: String, own_grip: Dictionary, feel: Dictionary, brakes: float, low: float) -> Derived:
+	var out := Derived.new()
+	var size: Dictionary = CARS[car]
 
 	# --- Physical core -------------------------------------------------------
 	var long := float(size.length)
@@ -858,11 +1118,12 @@ static func _derive_pan(setup: Dictionary) -> Derived:
 	out.a = long * (1.0 - float(s.balance) / 100.0) + longer
 	out.b = long * float(s.balance) / 100.0
 	out.L = out.a + out.b
-	out.h = 0.0165 + ride / 1000.0
+	out.h = low + ride / 1000.0
 	out.tf = float(s.frontWidth) / 1000.0 - float(size.tyre)
-	out.tr = float(s.rearWidth) / 1000.0 - float(size.tyre)
+	out.tyre_back = size.get("tyre_back", 0.0)
+	out.tr = float(s.rearWidth) / 1000.0 - float(size.get("tyre_back", size.tyre))
 	out.hrf = 0.002 # (wheels that slide straight up and down: near the ground)
-	out.hrr = 0.005 + float(s.podPivot) / 1000.0 + (float(s.rearRide) - 5.0) / 1000.0
+	out.hrr = 0.005 + float(s.podPivot) / 1000.0 + (float(s.rearRide) - float(d.rearRide)) / 1000.0
 	out.shift = long * (50.0 - float(s.balance)) / 100.0
 	out.wheel = size.wheel
 	out.wheel_back = size.get("wheel_back", size.wheel)
@@ -880,7 +1141,7 @@ static func _derive_pan(setup: Dictionary) -> Derived:
 	out.cSide = 0.05 * sqrt(float(s.sideOil) / 12000.0)
 	out.sideGap = float(s.sidePreload) / 1000.0
 	# The springs only push: past where they go slack there's no more droop.
-	var weight: float = CarFeel.STANDARD_F1.mass * 9.81 / out.L / 2.0
+	var weight: float = CarFeel.standard(car).mass * 9.81 / out.L / 2.0
 	out.droopF = minf(maxf(0.2, float(s.frontDroop)) / 1000.0, 0.98 * weight * out.b / out.kWheelF)
 	out.droopR = minf(maxf(0.2, float(s.rearDroop)) / 1000.0, 0.98 * weight * out.a / out.kWheelR)
 	out.rollCamberF = 1.0
@@ -944,25 +1205,25 @@ static func _derive_pan(setup: Dictionary) -> Derived:
 	yaw += 0.04 * (float(s.wheelbase) - float(d.wheelbase))
 	var locked := float(s.axleDiff) >= 1000000.0
 	out.rearLock = 1.0 if locked else diff_lock(float(s.axleDiff))
-	var d_lock: float = out.rearLock - diff_lock(float(d.axleDiff))
+	var d_lock: float = out.rearLock - (1.0 if float(d.axleDiff) >= 1000000.0 else diff_lock(float(d.axleDiff)))
 	r_off += 0.08 * d_lock
 	r_on += 0.04 * d_lock
 	f_mid -= 0.05 * d_lock
 	yaw += 0.3 * d_lock
 
 	out.mu = 2.5 * float(TRACK_GRIP[setup.trackGrip]) * float(size.grip)
-	out.gripF = PhaseGrip.new(_clamp_grip(F1_GRIP.front + f_mid) * float(TYRE_GRIP[s.frontTyre]), F1_GRIP.front_on + f_on, F1_GRIP.front_off + f_off)
-	out.gripR = PhaseGrip.new(_clamp_grip(F1_GRIP.rear + r_mid) * float(TYRE_GRIP[s.rearTyre]) * F1_REAR, F1_GRIP.rear_on + r_on, F1_GRIP.rear_off + r_off)
-	out.cornerF = 117.6 * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
-	out.cornerR = 94.0 * float(size.bite)
+	out.gripF = PhaseGrip.new(_clamp_grip(own_grip.front + f_mid) * float(TYRE_GRIP[s.frontTyre]), own_grip.front_on + f_on, own_grip.front_off + f_off)
+	out.gripR = PhaseGrip.new(_clamp_grip(own_grip.rear + r_mid) * float(TYRE_GRIP[s.rearTyre]) * float(feel.rear), own_grip.rear_on + r_on, own_grip.rear_off + r_off)
+	out.cornerF = float(feel.front_bite) * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
+	out.cornerR = float(feel.rear_bite) * float(size.bite)
 	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	var speed_factor := float(d.ratio) / float(s.ratio)
 	var motor := _motor(MOTORS["21.5T"], float(s.timing))
 	out.maxSpeedFactor = speed_factor * float(motor[0])
 	out.driveFactor = float(motor[1]) / speed_factor
 	out.punchRate = (2.0 + float(setup.punch) * 1.6) * float(size.get("punch", 1.0))
-	out.brakeDecel = F1_BRAKES * float(s.rearBrake) / 100.0
-	out.dragDecel = 9.6 * float(s.rearDrag) / 100.0
+	out.brakeDecel = brakes * float(s.rearBrake) / 100.0
+	out.dragDecel = float(feel.drag) * float(s.rearDrag) / 100.0
 	out.steerRate = float(setup.steeringRate) / 100.0
 	return out
 

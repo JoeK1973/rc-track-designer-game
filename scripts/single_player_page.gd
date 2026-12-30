@@ -34,6 +34,7 @@ const TYPES := [
 	["MTC", "", ["mtc"]],
 	["Formula", "Rear-wheel drive", ["f1", "classic"]],
 	["1:5 petrol", "Outdoor tracks", ["tc5", "hatch5", "tour5"]],
+	["1:12 Pan car", "Rear-wheel drive", ["lmp12", "gt12", "gt12evo", "lmgt3", "mini", "miniclub"]],
 ]
 
 var client # FirebaseClient
@@ -293,10 +294,10 @@ func _build_steps() -> void:
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
 	col = cls.get_meta("body")
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 3)
 	for i in TYPES.size():
 		var b := _choice("", "", func() -> void: _pick_type(i))
-		b.custom_minimum_size.y = 42
+		b.custom_minimum_size.y = 37 # (all of them have to fit the menu)
 		var classes: Array = TYPES[i][2]
 		_two_lines(b, TYPES[i][0], _about_class(classes[0]) if classes.size() == 1 else "%s · %d classes" % [TYPES[i][1], classes.size()])
 		b.set_meta("about", _two_lines_sub(b).text)
@@ -428,7 +429,8 @@ func _two_lines(b: Button, title: String, sub: String) -> void:
 	var l := Label.new()
 	l.text = sub
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # (never out of the button)
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_constant_override("line_spacing", -5)
 	l.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)

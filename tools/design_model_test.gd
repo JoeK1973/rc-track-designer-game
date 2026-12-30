@@ -426,10 +426,12 @@ func _ride_checks() -> void:
 				c.vy = sin(way) * speed
 				c.wheelSpin = speed
 				var least := 1.0
+				var over := 0.0 # how far across it got: a car that spins once it's over can come back
 				for i in 750:
 					CarPhysics.step_car(c, 0.35, 0.0, 0.0, cls, 0.002, strip, setup)
 					least = minf(least, c.upright)
-				check("%s rides over at %s m/s, %d degrees" % [cls, speed, roundi(rad_to_deg(way))], c.x > 5.2 and least > 0.6 and c.upright > 0.98, [c.x, least, c.upright])
+					over = maxf(over, c.x)
+				check("%s rides over at %s m/s, %d degrees" % [cls, speed, roundi(rad_to_deg(way))], over > 5.2 and least > 0.6 and c.upright > 0.98, [over, least, c.upright])
 
 
 ## Flexible barriers and masking tape: through as many points as wanted. With a file

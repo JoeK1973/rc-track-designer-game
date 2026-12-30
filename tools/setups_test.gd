@@ -5,6 +5,7 @@ extends SceneTree
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
+const CarFeel = preload("res://scripts/car_feel.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
 
 var failed := 0
@@ -131,6 +132,21 @@ func _run() -> void:
 	_check(sheet._info.text.contains("locks up") and not sheet._info.text.contains("anti-roll"), "with advice of its own")
 	sheet._show_help = false
 	sheet.show_class("club")
+	var angles := []
+	for c: String in CarPhysics.SPEED_CLASSES:
+		var b := CarSetup.baseline(c)
+		var car: String = CarPhysics.feel_of(c)
+		var usual := CarSetup.derive(b).of(car)
+		var angle: float = b.steeringAngle
+		var more := b.duplicate(true)
+		more.steeringAngle = minf(35.0, angle + 5.0)
+		more = CarSetup.for_class(JSON.parse_string(JSON.stringify(more)), c)
+		var s := CarSetup.derive(more).of(car)
+		var before := b.duplicate(true)
+		before.erase("steeringAngle")
+		if not (absf(angle - rad_to_deg(CarFeel.standard(car).max_steer)) < 0.06 and usual.steerLock == 1.0 and absf(s.steerLock - more.steeringAngle / angle) < 0.01 and CarSetup.for_class(before, c).steeringAngle == angle):
+			angles.append([c, angle, usual.steerLock, s.steerLock])
+	_check(angles.is_empty(), "every class has a steering angle to set, which starts at its car's own %s" % [angles])
 	for c: String in CarPhysics.SPEED_CLASSES:
 		sheet.show_class(c)
 		_check(sheet._all_rows.all(func(r: Array) -> bool: return r[1].visible == sheet._has(r[0])), "%s's sheet has its own settings and nobody else's" % c)

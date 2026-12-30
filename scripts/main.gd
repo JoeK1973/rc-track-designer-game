@@ -314,6 +314,11 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"tc5_livery": "apex", # and the 1:5 car's
 	"hatch5_livery": "tiger", # and the 1:5 four-wheel drive one's
 	"tour5_livery": "ss_wildfire", # and the 1:5 four-wheel drive touring car's, which says which body too
+	"lmp12_livery": "blaze", # and the LMP12's
+	"gt12_livery": "blaze", # and the GT12's
+	"gt12evo_livery": "venom", # and the GT12 Evo's
+	"lmgt3_livery": "scarlet", # and the LMGT3's
+	"mini_livery": "sunburst", # and the Mini's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -642,7 +647,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1520,7 +1525,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery", "lmp12": "lmp12_livery", "gt12": "gt12_livery", "gt12evo": "gt12evo_livery", "lmgt3": "lmgt3_livery", "mini": "mini_livery"}
 
 
 func _my_livery() -> String:
@@ -1648,7 +1653,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery", "lmp12_livery", "gt12_livery", "gt12evo_livery", "lmgt3_livery", "mini_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -2453,6 +2458,8 @@ func _marshal() -> void:
 	if back != null:
 		pose = back
 		gates.cut = false
+	elif lap_start != null:
+		gates.put_at(Vector2(pose.x, pose.y))
 	car = _new_car(pose.x, pose.y, pose.heading)
 	trail.clear()
 	# Being put back on the track doesn't count as crossing the line.
@@ -2918,6 +2925,8 @@ func _read_input(dt: float) -> Array:
 	var right := _action_down("right")
 	var target := (1.0 if right else 0.0) - (1.0 if left else 0.0)
 	var rate := 7.0 if target == 0.0 else 4.0
+	if CarSetup.TWELFTHS.has(CarPhysics.car_of(speed_class)): # (at 11 m/s they'd be 2.7 m on before it got there)
+		rate = 12.0
 	keyboard_steer += clampf(target - keyboard_steer, -rate * dt, rate * dt)
 	var throttle := 1.0 if _action_down("throttle") else 0.0
 	var brake := 1.0 if _action_down("brake") else 0.0
@@ -2996,7 +3005,7 @@ func _read_input(dt: float) -> Array:
 				# Right stick forward/back also works as throttle/brake.
 				throttle = maxf(throttle, maxf(0.0, -stick_y))
 				brake = maxf(brake, maxf(0.0, stick_y))
-	return [throttle, brake, steer]
+	return [throttle, brake, CarPhysics.slow_steer(speed_class, steer, car.forwardSpeed)]
 
 
 # --- Cameras -------------------------------------------------------------------------
@@ -3713,7 +3722,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	voice.quiet()
 	record_track = ""
 	record_best = INF
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in():
+	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not CarPhysics.SPEED_CLASSES[speed_class].get("trial", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line

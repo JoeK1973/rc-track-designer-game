@@ -941,18 +941,10 @@ func save_design() -> void:
 		_name.grab_focus()
 		return
 	if not _signed_in():
-		var first := model.local_id == ""
-		var id := DesignStore.write(model.local_id, model.to_dict())
-		if id == "":
-			_show_message("Unable to save the track design. Please try again.", true)
-			return
-		model.local_id = id
-		dirty = false
-		_show_message(("Track design saved on this computer." if first else "Track changes saved on this computer.") + " Sign in to save it to your account.")
-		_refresh_all()
+		_save_here("Sign in to save it to your account.")
 		return
 	if model.track_set_id == "" or model.track_set_id == DesignStore.BUILT_IN_SET.id:
-		_show_message("Please pick a track set before saving, under Available pieces: one of yours, or one that's been shared. (The website needs a real one.)")
+		_save_here("To save it to your account too, pick a track set under Available pieces: one of yours, or one that's been shared. (The website needs a real one.)")
 		return
 	var role := _role()
 	var club := ""
@@ -1014,8 +1006,23 @@ func save_design() -> void:
 		_show_message(("Track design saved successfully." if creating else "Track changes saved successfully.") +
 			("" if new_set.is_empty() else " The track set was added to your own as \"%s\"." % new_set.name))
 		request.emit("tracks_changed", null)
+	elif code == 403 and _username() == "":
+		_save_here("Your account can't save tracks until it has a username: set one at rc-track-sim.vercel.app/account, then press Save again.", true)
 	else:
+		_save_here("It couldn't be saved to your account. Please try again later.", true)
+	_refresh_all()
+
+
+## Saves it on this computer, so it's never lost, and says why it isn't in their account.
+func _save_here(why: String, failed := false) -> void:
+	var first := model.local_id == ""
+	var id := DesignStore.write(model.local_id, model.to_dict())
+	if id == "":
 		_show_message("Unable to save the track design. Please try again.", true)
+		return
+	model.local_id = id
+	dirty = failed and model.website_id != "" # (the website still has the old one)
+	_show_message(("Track design saved on this computer. " if first else "Track changes saved on this computer. ") + why, failed)
 	_refresh_all()
 
 
