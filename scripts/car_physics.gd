@@ -66,8 +66,8 @@ const SPEED_CLASSES := {
 	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 3200.0, "maxSpeed": 3200.0 * 3.85 / 60.0 * PI * 0.0415 * 38.0 / 76.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
 	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 83.3 mm a turn.
 	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 2300.0, "maxSpeed": 2300.0 * 3.85 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 12.1, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
-	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 70.2 mm a turn.
-	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
+	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 39/76 gears (Jon's, 30 Dec 2026), 69.3 mm a turn.
+	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": 14.78, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
 	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns on
 	# two cells, on 32 pitch gears, 76.0 mm a turn (44 mm tyres), as most ran at the Mini Masters.
 	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": 13.47, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
