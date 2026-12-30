@@ -1708,6 +1708,7 @@
         {
           "key": "barFront",
           "label": "Anti-Roll Bar",
+          "unit": "mm",
           "axle": false,
           "tc5": true,
           "options": [
@@ -1717,15 +1718,15 @@
             },
             {
               "value": 5.5,
-              "label": "5.5 mm"
+              "label": "5.5"
             },
             {
               "value": 6,
-              "label": "6.0 mm"
+              "label": "6.0"
             },
             {
               "value": 6.4,
-              "label": "6.4 mm"
+              "label": "6.4"
             }
           ],
           "help": {
@@ -1877,6 +1878,7 @@
         {
           "key": "barFront",
           "label": "Anti-Roll Bar",
+          "unit": "mm",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -1887,15 +1889,15 @@
             },
             {
               "value": 5.5,
-              "label": "5.5 mm"
+              "label": "5.5"
             },
             {
               "value": 6,
-              "label": "6.0 mm"
+              "label": "6.0"
             },
             {
               "value": 6.4,
-              "label": "6.4 mm"
+              "label": "6.4"
             }
           ],
           "help": {
@@ -2051,6 +2053,7 @@
         {
           "key": "barRear",
           "label": "Anti-Roll Bar",
+          "unit": "mm",
           "axle": false,
           "tc5": true,
           "options": [
@@ -2060,15 +2063,15 @@
             },
             {
               "value": 4,
-              "label": "4.0 mm"
+              "label": "4.0"
             },
             {
               "value": 4.5,
-              "label": "4.5 mm"
+              "label": "4.5"
             },
             {
               "value": 5,
-              "label": "5.0 mm"
+              "label": "5.0"
             }
           ],
           "help": {
@@ -2206,6 +2209,7 @@
         {
           "key": "barRear",
           "label": "Anti-Roll Bar",
+          "unit": "mm",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -2216,15 +2220,15 @@
             },
             {
               "value": 4,
-              "label": "4.0 mm"
+              "label": "4.0"
             },
             {
               "value": 4.5,
-              "label": "4.5 mm"
+              "label": "4.5"
             },
             {
               "value": 5,
-              "label": "5.0 mm"
+              "label": "5.0"
             }
           ],
           "help": {
@@ -2736,6 +2740,7 @@
         {
           "key": "antiRollBar",
           "label": "Anti-Roll Bar",
+          "unit": "mm",
           "axle": true,
           "options": [
             {
@@ -2744,27 +2749,27 @@
             },
             {
               "value": 1,
-              "label": "1.0 mm"
+              "label": "1.0"
             },
             {
               "value": 1.1,
-              "label": "1.1 mm"
+              "label": "1.1"
             },
             {
               "value": 1.2,
-              "label": "1.2 mm"
+              "label": "1.2"
             },
             {
               "value": 1.3,
-              "label": "1.3 mm"
+              "label": "1.3"
             },
             {
               "value": 1.4,
-              "label": "1.4 mm"
+              "label": "1.4"
             },
             {
               "value": 1.6,
-              "label": "1.6 mm"
+              "label": "1.6"
             }
           ],
           "help": {

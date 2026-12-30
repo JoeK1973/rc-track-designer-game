@@ -27,8 +27,8 @@ signal others # see the ones other players have shared
 
 const DATA_PATH := "res://data/setup_fields.json"
 const SAVED_PATH := "user://saved_setups.json"
-## Settings shown as whole numbers, as the gears are: the punch, and each car's brakes.
-const WHOLE := ["punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias"]
+## Settings shown as whole numbers, as the gears are: the punch, and each car's brakes and shocks.
+const WHOLE := ["punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "pistonHoles", "shockOil", "oilFront", "oilRear"]
 const CHANGED := Color(1.0, 0.68, 0.3)
 const NORMAL := Color(0.92, 0.92, 0.92)
 const DIM := Color(0.62, 0.64, 0.68)
@@ -310,7 +310,7 @@ func _format(f: Dictionary, v) -> String:
 	f = _own(f)
 	if f.get("worked", false):
 		return "%.2f" % float(v)
-	if f.get("unit", "") in ["T", "teeth"] or f.key in WHOLE: # (there's no half a tooth)
+	if not f.has("options") and (f.get("unit", "") in ["T", "teeth"] or f.key in WHOLE): # (there's no half a tooth)
 		return str(roundi(float(v)))
 	if f.has("options"):
 		for o in f.options:
