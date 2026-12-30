@@ -828,7 +828,7 @@ func _show_track() -> void:
 	_hero.size_flags_vertical = Control.SIZE_FILL if browse else Control.SIZE_EXPAND_FILL
 	_steps.visible = not browse
 	_done.visible = t != null
-	_change.text = "Back to the race" if browse and t != null else "Change track"
+	_change.text = "Use this track" if browse and t != null else "Change track"
 	_start.disabled = t == null
 	_board.visible = prefs.source in ["mine", "public"] and not host_mode
 	_board.disabled = t == null or str(t.get("id", "")) == ""
