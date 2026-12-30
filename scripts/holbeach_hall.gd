@@ -69,6 +69,10 @@ func stands_out(_side: Transform3D) -> float:
 
 
 func _plan_bays() -> void:
+	# (lamps shine down, not every way: matched to the photos)
+	_lamp_cut = Vector2(0.05, 1.0)
+	_light_rows = 40
+	_gloom = Vector3(0.8, 3.5, 6.0)
 	bays = []
 	var n := maxi(2, roundi(width / 5.2))
 	for i in n + 1:
@@ -103,8 +107,9 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("stripe", BAND)
 	wall.set_shader_parameter("stripe_paint", Vector3(0.065, 0.175, 0.105))
 	wall.set_shader_parameter("board_paint", Vector3(0.84, 0.82, 0.785))
-	wall.set_shader_parameter("bounced", 0.52)
-	wall.set_shader_parameter("lamps", 0.5)
+	wall.set_shader_parameter("bounced", 0.45)
+	wall.set_shader_parameter("lamps", 0.8)
+	_materials.roof.set_shader_parameter("level", 0.6)
 	_materials.roof.set_shader_parameter("bounce", Vector3(0.42, 0.42, 0.40))
 	_materials.view.set_shader_parameter("level", 5.0)
 	_materials.view.set_shader_parameter("leafy", 1.0)

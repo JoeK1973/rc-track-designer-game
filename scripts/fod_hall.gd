@@ -55,6 +55,10 @@ func stands_out(side: Transform3D) -> float:
 
 
 func _plan_bays() -> void:
+	# (lamps shine down, not every way: matched to the photos)
+	_lamp_cut = Vector2(0.0, 1.0)
+	_light_rows = 40
+	_gloom = Vector3(0.75, 2.2, 4.0)
 	bays = []
 	var n := maxi(2, roundi(length / 5.8))
 	for i in n + 1:
@@ -72,8 +76,9 @@ func _make_materials(noise: Texture2D) -> void:
 	super(noise)
 	var wall: ShaderMaterial = _materials.wall
 	wall.set_shader_parameter("painted", 1.0)
-	wall.set_shader_parameter("bounced", 0.46)
-	wall.set_shader_parameter("lamps", 0.62)
+	wall.set_shader_parameter("bounced", 0.3)
+	wall.set_shader_parameter("lamps", 1.15)
+	_materials.roof.set_shader_parameter("level", 0.48)
 	_materials.roof.set_shader_parameter("bounce", Vector3(0.24, 0.255, 0.255))
 	var view := ShaderMaterial.new()
 	view.shader = load("res://assets/shaders/hall_view.gdshader")

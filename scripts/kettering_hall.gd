@@ -72,6 +72,10 @@ func _at(x: float, up: float, y: float) -> Vector3:
 
 
 func _plan_bays() -> void:
+	# (lamps shine down, not every way: matched to the photos)
+	_lamp_cut = Vector2(-0.1, 1.0)
+	_light_rows = 40
+	_gloom = Vector3(0.9, 3.5, 6.0)
 	_whole = width + STORE
 	_store_to = length - PAST if length > 8.0 else length
 	bays = []
@@ -129,8 +133,9 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("painted", 1.0)
 	wall.set_shader_parameter("stripe", Vector2(1000.0, 1000.0))
 	wall.set_shader_parameter("paint", Vector3(0.93, 0.872, 0.745))
-	wall.set_shader_parameter("bounced", 0.78)
-	wall.set_shader_parameter("lamps", 0.46)
+	wall.set_shader_parameter("bounced", 0.6)
+	wall.set_shader_parameter("lamps", 0.72)
+	_materials.roof.set_shader_parameter("level", 0.72)
 	wall.set_shader_parameter("joints", 0.45)
 	_materials.roof.set_shader_parameter("bounce", Vector3(0.50, 0.49, 0.465))
 	_materials.roof.set_shader_parameter("tiles", 1.0)

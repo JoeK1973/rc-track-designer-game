@@ -87,9 +87,11 @@ var floor_light: Texture2D
 var _parent: Node3D
 var _roof_layer := 1
 ## How the lamps' shades cut their light off, and how finely it's worked out on the walls (see HallLight).
-var _lamp_cut := Vector2.ZERO
-var _light_rows := HallLight.WALL_ROWS
+var _lamp_cut := Vector2(-0.05, 0.9)
+var _light_rows := 40
 var _light_step := HallLight.STEP
+## What's high up on the walls gets this much of the light, from here to there up (1: all of it).
+var _gloom := Vector3(1.0, 0.0, 1.0)
 var _materials := {}
 var _batches := {}
 var _shapes := {}
@@ -857,6 +859,11 @@ func _batch(mat: String, roof: bool) -> Dictionary:
 func _commit() -> void:
 	for key: String in _batches:
 		var b: Dictionary = _batches[key]
+		if _gloom.x < 1.0 and not b.mat in ["wall", "roof", "glow", "sign"]:
+			for i in b.verts.size():
+				var c: Color = b.colours[i]
+				var k := sqrt(lerpf(1.0, _gloom.x, smoothstep(_gloom.y, _gloom.z, b.verts[i].y))) # (sRGB)
+				b.colours[i] = Color(c.r * k, c.g * k, c.b * k, c.a)
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(b.verts)

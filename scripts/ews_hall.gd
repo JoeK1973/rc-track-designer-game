@@ -103,7 +103,10 @@ static func picture_uv(cell: String, across: float, down: float) -> Vector2:
 
 
 func _plan_bays() -> void:
+	# (lamps shine down, not every way: matched to the photos)
+	_lamp_cut = Vector2(0.1, 1.05)
 	_light_rows = 40
+	_gloom = Vector3(0.62, 2.0, 5.0)
 	bays = []
 	var n := maxi(2, roundi(length / SPAN))
 	for i in n + 1:
@@ -125,8 +128,9 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("stripe", Vector2(1000.0, 1000.0))
 	wall.set_shader_parameter("cladding", 1.0)
 	wall.set_shader_parameter("paint", Vector3(0.86, 0.855, 0.82))
-	wall.set_shader_parameter("bounced", 0.50)
-	wall.set_shader_parameter("lamps", 0.62)
+	wall.set_shader_parameter("bounced", 0.45)
+	wall.set_shader_parameter("lamps", 1.15)
+	_materials.roof.set_shader_parameter("level", 0.5)
 	_materials.roof.set_shader_parameter("bounce", Vector3(0.30, 0.295, 0.28))
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(PICTURES)
