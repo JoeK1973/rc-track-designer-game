@@ -12,6 +12,7 @@
 extends RefCounted
 
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 
 const KEYS := ["info", "tv"]
 const LABELS := {"info": "Race information board", "tv": "TV"}
@@ -26,6 +27,8 @@ const TIMING := Vector2(0.95, 1.9)
 const TIMING_DEEP := 0.1
 ## Its tripod's feet are this far out, so it stands at least this far from the walls.
 const TRIPOD := 0.5
+## The post they spread from is this far behind the board's face.
+const TRIPOD_BACK := 0.1
 const CORNERS := ["top left", "top right", "bottom left", "bottom right"]
 const RIGHT_OF := {"top": "left", "bottom": "right", "left": "bottom", "right": "top"}
 
@@ -50,6 +53,22 @@ static func corner_of(boards, rostrum: String) -> String:
 		return said
 	var sides := [HallMargins.OPPOSITE[rostrum], RIGHT_OF[rostrum]]
 	return "%s %s" % ["top" if "top" in sides else "bottom", "left" if "left" in sides else "right"]
+
+
+## The corners it can stand in: the hall's, but at the Rug Racers', who stand it on
+## the track itself, the track's (inside the pipe round it).
+static func corner_bounds(hall: String, bounds: Dictionary, track_length: float, track_width: float) -> Dictionary:
+	const PIPE := 0.1
+	return {"minX": PIPE, "maxX": track_length - PIPE, "minZ": PIPE, "maxZ": track_width - PIPE} if hall == HallKind.RUG else bounds
+
+
+## Its tripod's feet, for the cars to hit: [x, y] each. spot: corner_spot's.
+static func feet(spot: Dictionary) -> Array:
+	var out: Array = []
+	for turn in [0.0, TAU / 3.0, -TAU / 3.0]:
+		out.append([spot.x - cos(spot.facing) * TRIPOD_BACK + cos(spot.facing + turn) * (TRIPOD - 0.035),
+			spot.y - sin(spot.facing) * TRIPOD_BACK + sin(spot.facing + turn) * (TRIPOD - 0.035)])
+	return out
 
 
 ## Where the timing board goes, {} if the track has none: {corner, x, y, facing}, as

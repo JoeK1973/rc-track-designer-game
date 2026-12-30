@@ -25,13 +25,25 @@ var _static_circles := PackedFloat64Array()
 var _dynamic := PackedInt32Array()
 ## Corner markers the cars drive over: x, y pairs (CarPhysics.ground_at).
 var bumps := PackedFloat64Array()
+## Flexible strips they drive over too: x1, y1, x2, y2 each. And which are near
+## each cell of the track, as places in that list.
+var strips := PackedFloat64Array()
+var _strip_cells := {} # Vector2i -> PackedInt32Array
 ## Outdoor tracks: the ground's height, slope and surface (an
 ## OutdoorTrack.Terrain), or null for a flat hall floor.
 var terrain = null
 
 
-func _init(segs: PackedFloat64Array, circs: PackedFloat64Array, marker_bumps := PackedFloat64Array()) -> void:
+func _init(segs: PackedFloat64Array, circs: PackedFloat64Array, marker_bumps := PackedFloat64Array(), low_strips := PackedFloat64Array()) -> void:
 	bumps = marker_bumps
+	strips = low_strips
+	for k in range(0, strips.size(), 4):
+		var s := strips
+		for i in range(floori((minf(s[k], s[k + 2]) - MARGIN) / CELL), floori((maxf(s[k], s[k + 2]) + MARGIN) / CELL) + 1):
+			for j in range(floori((minf(s[k + 1], s[k + 3]) - MARGIN) / CELL), floori((maxf(s[k + 1], s[k + 3]) + MARGIN) / CELL) + 1):
+				var list: PackedInt32Array = _strip_cells.get(Vector2i(i, j), PackedInt32Array())
+				list.append(k)
+				_strip_cells[Vector2i(i, j)] = list
 	set_colliders(segs, circs)
 
 
@@ -87,6 +99,13 @@ func set_colliders(segs: PackedFloat64Array, circs: PackedFloat64Array) -> void:
 				var list: PackedInt32Array = cells[j * nx + ii]
 				list.append(i)
 				cells[j * nx + ii] = list
+
+
+## The strips a car centred at (x, y) can be on.
+func near_strips(x: float, y: float) -> PackedInt32Array:
+	if _strip_cells.is_empty():
+		return PackedInt32Array()
+	return _strip_cells.get(Vector2i(floori(x / CELL), floori(y / CELL)), PackedInt32Array())
 
 
 ## Moving circles [x, y, r, ...] (other cars), replacing the last set.

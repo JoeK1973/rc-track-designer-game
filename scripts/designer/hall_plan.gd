@@ -136,7 +136,7 @@ func _draw() -> void:
 	draw_rect(hall, FLOOR)
 	draw_rect(track, CARPET)
 	for p in model.pieces: # to find your way round
-		if not DesignModel.is_marker(p.type):
+		if not DesignModel.is_marker(p.type) and not DesignModel.FlexPiece.is_tape(p.type):
 			draw_polyline(model.path(p), Color(0.68, 0.71, 0.74), 2.0 * px)
 	var spot := TrackGeometry.rostrum_placement(model.rostrum, track.size.x, track.size.y, model.real_margins(), model.pit_tables, model.hall)
 	var upright: bool = model.rostrum in ["left", "right"]
@@ -183,7 +183,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(board.x, board.y) - plate / 2.0, plate), BOARDS[key])
 	# The timing board in its corner, facing the rostrum.
 	var corner := HallBoards.corner_spot(model.hall_boards, model.rostrum,
-		{"minX": hall.position.x, "maxX": hall.end.x, "minZ": hall.position.y, "maxZ": hall.end.y}, Vector2(spot.x, spot.y))
+		HallBoards.corner_bounds(model.hall, {"minX": hall.position.x, "maxX": hall.end.x, "minZ": hall.position.y, "maxZ": hall.end.y}, model.safe_length(), model.safe_width()), Vector2(spot.x, spot.y))
 	if not corner.is_empty():
 		var along := Vector2.from_angle(corner.facing + PI / 2.0) * HallBoards.TIMING.x / 2.0
 		draw_line(Vector2(corner.x, corner.y) - along, Vector2(corner.x, corner.y) + along, BOARDS.timing, 5.0 * px)

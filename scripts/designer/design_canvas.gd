@@ -13,6 +13,7 @@ const DesignModel = preload("res://scripts/designer/design_model.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 
 const DARK := Color("17212b")
@@ -60,6 +61,18 @@ var arc_mode := false:
 			set_selection([], "")
 		queue_redraw()
 
+## Drawing a flexible barrier ("flex") or tape ("tape", "orange-tape"): click each of its
+## points, then the last one again to finish. "": not.
+var flex_mode := "":
+	set(v):
+		flex_mode = v
+		_flex = PackedVector2Array()
+		_flex_at = null
+		_snap = null
+		if v != "":
+			set_selection([], "")
+		queue_redraw()
+
 ## Placing grid positions: a click puts grid_count of them down, the first
 ## where you click and the rest behind it, grid_spacing metres apart.
 var grid_mode := false:
@@ -91,6 +104,10 @@ var _grid_at = null # metres: where the mouse is while placing
 var _grid_drag = null # {at: metres, hit: index, start: snapshot, moved}
 var _arc := {} # the curve being drawn: {a, b, at, bend, smooth} (metres), as far as it's got
 var _arc_drag := {} # a selected curve's handle: {id, handle: 0 start, 1 end, 2 apex, start, moved, smooth}
+var _flex := PackedVector2Array() # the points put down so far (metres)
+var _flex_at = null # where the next one would go
+var _flex_drag := {} # a selected one's point: {id, index, start, moved}
+var flex_point := -1 # which of its points was picked last (Delete takes it out)
 var _measure_start = null # metres
 var _measure_current = null
 var _measure_snap = null
@@ -161,15 +178,23 @@ func _piece_box(p: Dictionary) -> PackedVector2Array:
 
 
 func piece_at(px: Vector2):
+	var under = null
 	for i in range(model.pieces.size() - 1, -1, -1):
 		var p: Dictionary = model.pieces[i]
+		if FlexPiece.has(p.type):
+			if _path_distance(px, model.path(p)) <= (8.0 if FlexPiece.is_tape(p.type) else 11.0):
+				if p.type == "flex":
+					return p
+				if under == null: # (tape's under everything else)
+					under = p
+			continue
 		if p.type == "arc":
 			if _path_distance(px, model.path(p)) <= PIECE_HALF_HEIGHT:
 				return p
 			continue
 		if Geometry2D.is_point_in_polygon(px, _piece_box(p)):
 			return p
-	return null
+	return under
 
 
 ## How far (px) a point on the screen is from a line of points in metres.
@@ -246,6 +271,107 @@ func _drag_arc(px: Vector2) -> void:
 	model.touch()
 
 
+## The selected flexible barrier or tape, when it's the only piece selected and can be changed.
+func _handled_flex():
+	if read_only or selected.size() != 1:
+		return null
+	var p = model.find(selected[0])
+	return p if p != null and FlexPiece.has(p.type) and not p.get("locked", false) else null
+
+
+func _on_track(px: Vector2) -> Vector2:
+	return px_to_m(px).clamp(Vector2.ZERO, Vector2(model.safe_length(), model.safe_width()))
+
+
+func _press_flex(px: Vector2) -> void:
+	if px_to_pct(px) == null:
+		return
+	if _flex.size() > 0 and px.distance_to(m_to_px(_flex[-1])) <= 9.0:
+		finish_flex()
+		return
+	_move_flex(px)
+	_flex.append(_flex_at)
+	if _flex.size() >= FlexPiece.MOST_POINTS:
+		finish_flex()
+	queue_redraw()
+
+
+func _move_flex(px: Vector2) -> void:
+	var m := _on_track(px)
+	_snap = model.snap_flex(flex_mode, m, _flex[-1] if _flex.size() > 0 else null)
+	_flex_at = _snap if _snap != null else m
+	if flex_mode == "tape":
+		_snap = null
+	queue_redraw()
+
+
+## Ends what's being drawn at the last point put down.
+func finish_flex() -> void:
+	if _flex.size() < 2:
+		return
+	var id := model.add_flex(flex_mode, _flex)
+	flex_mode = ""
+	if id != "":
+		set_selection([id], id)
+		edited.emit()
+
+
+## Takes back the last point put down.
+func undo_flex_point() -> void:
+	if _flex.size() > 0:
+		_flex.remove_at(_flex.size() - 1)
+		queue_redraw()
+
+
+## The handle under the mouse: {index, new: pulled out from between two}, or {}.
+func _flex_handle(p: Dictionary, px: Vector2) -> Dictionary:
+	var pts := model.flex_points(p)
+	var hit := {}
+	var best := 9.0
+	for i in pts.size():
+		if px.distance_to(m_to_px(pts[i])) <= best:
+			best = px.distance_to(m_to_px(pts[i]))
+			hit = {"index": i, "new": false}
+	if not hit.is_empty():
+		return hit
+	var middles := model.flex_middles(p)
+	for i in middles.size():
+		if _roomy(pts, i) and px.distance_to(m_to_px(middles[i])) <= 8.0:
+			return {"index": i + 1, "new": true}
+	return {}
+
+
+## How big to draw its points: smaller when they're close together on the screen.
+func _dot_size(pts: PackedVector2Array) -> float:
+	var close := INF
+	for i in pts.size() - 1:
+		close = minf(close, pts[i].distance_to(pts[i + 1]) * _ppm)
+	return clampf(close * 0.42, 4.0, 7.5)
+
+
+func _roomy(pts: PackedVector2Array, i: int) -> bool:
+	return pts[i].distance_to(pts[i + 1]) * _ppm >= 34.0 and pts.size() < FlexPiece.MOST_POINTS
+
+
+func _drag_flex(px: Vector2) -> void:
+	var p = model.find(_flex_drag.id)
+	if p == null:
+		_flex_drag = {}
+		return
+	var pts := model.flex_points(p)
+	var i: int = _flex_drag.index
+	if not _flex_drag.moved and px.distance_to(_flex_drag.at) < 3.0:
+		return
+	var m := _on_track(px)
+	_snap = model.snap_flex(p.type, m, pts[i - 1] if i > 0 else pts[1], p.instanceId)
+	pts[i] = _snap if _snap != null else m
+	if p.type == "tape":
+		_snap = null
+	if model.place_flex(p, pts):
+		_flex_drag.moved = true
+		model.touch()
+
+
 func _arrow_rect() -> Dictionary:
 	var a = model.direction_arrow
 	# 18% of the area's width, 110–260 px (as the website's).
@@ -303,12 +429,13 @@ func begin_palette_drag(source: Dictionary) -> void:
 
 
 func is_busy() -> bool:
-	return _palette != null or _moving != "" or _marquee != null or _arrow_drag != null or _grid_drag != null or not _arc_drag.is_empty()
+	return _palette != null or _moving != "" or _marquee != null or _arrow_drag != null or _grid_drag != null or not _arc_drag.is_empty() or not _flex_drag.is_empty()
 
 
 func set_selection(ids: Array, primary_id: String) -> void:
 	selected = ids.duplicate()
 	primary = primary_id
+	flex_point = -1
 	selected_grid = []
 	if not ids.is_empty():
 		selected_measurement = -1
@@ -360,8 +487,33 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			_release(event.position)
 		accept_event()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		_right_press(event.position)
 	elif event is InputEventMouseMotion:
 		_motion(event.position)
+
+
+## A right click takes a point out of a flexible barrier or tape.
+func _right_press(px: Vector2) -> void:
+	if is_busy() or read_only:
+		return
+	if flex_mode != "":
+		undo_flex_point()
+		return
+	var p = _handled_flex()
+	var hit := _flex_handle(p, px) if p != null else {}
+	if hit.is_empty() or hit.new:
+		return
+	delete_flex_point(hit.index)
+
+
+func delete_flex_point(i := flex_point) -> void:
+	var p = _handled_flex()
+	if p == null or i < 0:
+		return
+	model.delete_flex_point(p.instanceId, i)
+	set_selection(selected if model.find(p.instanceId) != null else [], primary if model.find(p.instanceId) != null else "")
+	edited.emit()
 
 
 func _press(px: Vector2, multi: bool) -> void:
@@ -395,6 +547,9 @@ func _press(px: Vector2, multi: bool) -> void:
 	if arc_mode:
 		_press_arc(px)
 		return
+	if flex_mode != "":
+		_press_flex(px)
+		return
 	if grid_mode:
 		if px_to_pct(px) != null:
 			var placed := model.place_grid(px_to_m(px), grid_count, grid_spacing)
@@ -411,6 +566,22 @@ func _press(px: Vector2, multi: bool) -> void:
 				_arc_drag = {"id": curve.instanceId, "handle": i, "start": model.snapshot(), "moved": false, "smooth": false,
 					"shape": float(curve.bend) / maxf(float(curve.length), 0.001)}
 				return
+	var flexible = _handled_flex()
+	if flexible != null and not multi:
+		var hit := _flex_handle(flexible, px)
+		if not hit.is_empty():
+			_flex_drag = {"id": flexible.instanceId, "index": hit.index, "start": model.snapshot(), "moved": false, "at": px}
+			if hit.new: # (put in where it is: a click alone adds it)
+				var pts := model.flex_points(flexible)
+				pts.insert(hit.index, model.flex_middles(flexible)[hit.index - 1])
+				_flex_drag.moved = model.place_flex(flexible, pts)
+				if not _flex_drag.moved:
+					_flex_drag = {}
+					return
+				model.touch()
+			flex_point = hit.index
+			queue_redraw()
+			return
 	var gi := grid_at(px)
 	if gi >= 0:
 		if multi: # Ctrl/Shift-click only selects
@@ -483,8 +654,13 @@ func _motion(px: Vector2) -> void:
 			queue_redraw()
 	if arc_mode:
 		_move_arc(px)
+	if flex_mode != "":
+		_move_flex(px)
 	if not _arc_drag.is_empty():
 		_drag_arc(px)
+		queue_redraw()
+	if not _flex_drag.is_empty():
+		_drag_flex(px)
 		queue_redraw()
 	if grid_mode:
 		_grid_at = px_to_m(px) if px_to_pct(px) != null else null
@@ -511,8 +687,9 @@ func _motion(px: Vector2) -> void:
 		if at != null:
 			var anchor = model.find(_moving)
 			var before := Vector2(anchor.x, anchor.y)
-			# (The website puts the anchor's centre under the pointer.)
-			model.move_group(_moving, _moving_ids, at)
+			# (The website puts the anchor's centre under the pointer; a long flexible
+			# barrier or tape is held where it was picked up.)
+			model.move_group(_moving, _moving_ids, at - _move_offset if FlexPiece.has(anchor.type) else at)
 			if not before.is_equal_approx(Vector2(anchor.x, anchor.y)):
 				_move_changed = true
 			queue_redraw()
@@ -527,7 +704,7 @@ func _release(px: Vector2) -> void:
 			var ids: Array = selected.duplicate() if m.additive else []
 			for p in model.pieces:
 				var box := _piece_box(p)
-				if p.type == "arc":
+				if p.type == "arc" or FlexPiece.has(p.type):
 					box = PackedVector2Array(Array(model.path(p)).map(m_to_px))
 				var bounds := Rect2(box[0], Vector2.ZERO)
 				for c in box:
@@ -551,6 +728,13 @@ func _release(px: Vector2) -> void:
 			model.record_history(_arc_drag.start)
 			edited.emit()
 		_arc_drag = {}
+		_snap = null
+		queue_redraw()
+	if not _flex_drag.is_empty():
+		if _flex_drag.moved:
+			model.record_history(_flex_drag.start)
+			edited.emit()
+		_flex_drag = {}
 		_snap = null
 		queue_redraw()
 	if _moving != "":
@@ -615,7 +799,7 @@ func _draw() -> void:
 	if _palette != null:
 		draw_rect(area.grow(5), Color(RED, 0.45), false, 2.0)
 	_draw_frame_labels(area, font)
-	if model.pieces.is_empty() and _preview == null:
+	if model.pieces.is_empty() and _preview == null and flex_mode == "":
 		_centred(font, "+", area.get_center() + Vector2(0, -26), 32, Color("b6c0c6"))
 		_centred(font, "Your track design starts here", area.get_center() + Vector2(0, 4), 16, Color("53616b"))
 		_centred(font, "Drag a track piece from the left onto the grid.", area.get_center() + Vector2(0, 26), 12, Color("71808a"))
@@ -632,8 +816,11 @@ func _draw() -> void:
 		for b in model.boundary_violations():
 			boundary_ids[b.id] = true
 	var pulse := 0.65 + 0.35 * (0.5 + 0.5 * sin(_time * TAU / 1.4))
+	for p in model.pieces: # (tape first: it's on the floor)
+		if FlexPiece.is_tape(p.type) and not selected.has(p.instanceId):
+			_draw_piece(p, false, boundary_ids.has(p.instanceId), pulse, font)
 	for p in model.pieces:
-		if not selected.has(p.instanceId):
+		if not FlexPiece.is_tape(p.type) and not selected.has(p.instanceId):
 			_draw_piece(p, collisions.has(p.instanceId), boundary_ids.has(p.instanceId), pulse, font)
 	for p in model.pieces: # selected on top
 		if selected.has(p.instanceId):
@@ -654,6 +841,10 @@ func _draw() -> void:
 			_centred(font, DesignModel.format_length(_preview.length), pct_to_px(Vector2(_preview.x, _preview.y)) + Vector2(0, -16), 12, Color("b43d2d"), true)
 	if arc_mode:
 		_draw_new_arc(area, font)
+	if flex_mode != "":
+		_draw_new_flex(area, font)
+	elif _handled_flex() != null:
+		_say(DesignModel.format_length(float(_handled_flex().length)) + " long. Drag a dot to move that point, or a small one to add another. Right-click a dot to take it out", area, font)
 	if not _arc_drag.is_empty():
 		var p = model.find(_arc_drag.id)
 		if p != null:
@@ -830,6 +1021,9 @@ func _draw_piece_shape(p: Dictionary, color: Color, alpha: float, glow: bool) ->
 		draw_circle(c, rad, Color(fill, alpha))
 		draw_arc(c, rad - 1.0, 0, TAU, 32, Color(edge, alpha), 2.0, true)
 		return
+	if FlexPiece.has(p.type):
+		_draw_flex(p.type, PackedVector2Array(Array(model.path(p)).map(m_to_px)), color, alpha, glow)
+		return
 	if p.type == "arc":
 		var pts := PackedVector2Array(Array(model.path(p)).map(m_to_px))
 		if glow:
@@ -881,6 +1075,20 @@ func _draw_piece(p: Dictionary, collision: bool, boundary: bool, pulse: float, f
 			for i in 3 if _handled_arc() == p else 2:
 				draw_circle(m_to_px(handles[i]), 7.5, Color.WHITE)
 				draw_circle(m_to_px(handles[i]), 5.5, Color("2563eb") if i == 2 else ACCENT)
+	elif FlexPiece.has(p.type):
+		c = m_to_px(model.path(p)[model.path(p).size() / 2])
+		if sel:
+			var pts := model.flex_points(p)
+			var dot := _dot_size(pts)
+			if _handled_flex() == p:
+				var middles := model.flex_middles(p)
+				for i in middles.size():
+					if _roomy(pts, i):
+						draw_circle(m_to_px(middles[i]), 5.0, Color("2563eb"))
+						draw_circle(m_to_px(middles[i]), 3.5, Color.WHITE)
+			for i in pts.size():
+				draw_circle(m_to_px(pts[i]), dot, Color.WHITE)
+				draw_circle(m_to_px(pts[i]), dot - 1.8, Color("2563eb") if i == flex_point else DARK)
 	elif sel:
 		var box := _piece_box(p)
 		var a := deg_to_rad(float(p.rotation))
@@ -901,6 +1109,70 @@ func _draw_lock(c: Vector2) -> void:
 	draw_rect(Rect2(c + Vector2(-6, -2), Vector2(12, 9)), Color("8a6d1d"))
 	draw_arc(c + Vector2(0, -2), 4.0, PI, TAU, 10, Color("8a6d1d"), 2.0, true)
 	draw_circle(c + Vector2(0, 2.5), 1.4, Color.WHITE)
+
+
+## A flexible barrier, in its red and white bands, or a strip of tape. at: pixels.
+func _draw_flex(type: String, at: PackedVector2Array, color: Color, alpha: float, glow: bool) -> void:
+	if at.size() < 2:
+		return
+	if glow:
+		draw_polyline(at, Color(ACCENT, 0.25), 13.0, true)
+	if FlexPiece.is_tape(type):
+		var orange := type == "orange-tape"
+		var wide := clampf((FlexPiece.ORANGE_WIDE if orange else FlexPiece.TAPE_WIDE) * _ppm, 3.5, 8.0)
+		draw_polyline(at, Color(color if color == WARN else Color("9c3a12" if orange else "a8842a"), alpha), wide + 1.6, true)
+		draw_polyline(at, Color(Color("ff6a2b" if orange else "f1d98a"), alpha), wide, true)
+		return
+	draw_polyline(at, Color(color, alpha), 7.0, true)
+	draw_polyline(at, Color(Color.WHITE, alpha), 5.0, true)
+	# Every other 15 cm is red.
+	var band := maxf(0.15 * _ppm, 6.0)
+	var far := 0.0
+	var red := PackedVector2Array([at[0]])
+	for i in range(1, at.size()):
+		var a := at[i - 1]
+		var left := a.distance_to(at[i])
+		while left > 0.0:
+			var step := minf(left, band - fmod(far, band))
+			if step < 1e-3:
+				step = minf(left, 1e-3)
+			a = a.move_toward(at[i], step)
+			left -= step
+			var was := int(far / band) % 2 == 0
+			far += step
+			if was:
+				red.append(a)
+			if int(far / band) % 2 == 1 and red.size() > 1:
+				draw_polyline(red, Color(RED, alpha), 5.0, true)
+				red = PackedVector2Array()
+			elif int(far / band) % 2 == 0 and red.is_empty():
+				red = PackedVector2Array([a])
+	if red.size() > 1:
+		draw_polyline(red, Color(RED, alpha), 5.0, true)
+
+
+## What to do next, over the track.
+func _say(text: String, area: Rect2, font: Font) -> void:
+	_centred(font, text, Vector2(area.get_center().x, maxf(14.0, area.position.y - 32.0)), 14, Color("b43d2d"), true)
+
+
+## The flexible barrier or tape being drawn, and what to do next.
+func _draw_new_flex(area: Rect2, font: Font) -> void:
+	var what := "tape" if FlexPiece.is_tape(flex_mode) else "barrier"
+	var say := "Click where the %s starts" % what
+	if _flex.size() > 0:
+		say = "Click each point it goes through" if _flex.size() < 2 else "Click the next point, or the last one again to finish (or press Enter). Right-click takes one back"
+		var pts := _flex.duplicate()
+		if _flex_at != null and _flex_at.distance_to(_flex[-1]) >= 0.03:
+			pts.append(_flex_at)
+		var p := {"type": flex_mode}
+		if model.place_flex(p, pts):
+			_draw_piece_shape(p, DARK, 0.85, false)
+			_centred(font, DesignModel.format_length(float(p.length)), m_to_px(pts[-1]) + Vector2(0, -20), 12, DARK, true)
+		for v in _flex:
+			draw_circle(m_to_px(v), 6.0, ACCENT)
+			draw_circle(m_to_px(v), 2.5, Color.WHITE)
+	_say(say, area, font)
 
 
 ## The curve being drawn, and what to do next.
@@ -941,6 +1213,10 @@ func _draw_length_label(p: Dictionary, font: Font) -> void:
 	if p.type == "arc":
 		if _arc_drag.get("id", "") != p.instanceId:
 			_beside_apex(p, DesignModel.format_length(DesignModel.piece_length(p)), 12, DARK, font)
+		return
+	if FlexPiece.has(p.type):
+		if p.type == "flex" and not selected.has(p.instanceId): # (it would hide the points, or the tape)
+			_centred(font, DesignModel.format_length(float(p.length)), m_to_px(model.flex_label(p, 22.0 / _ppm)), 12, DARK, true)
 		return
 	var w := model.safe_length() * _ppm
 	var h := model.safe_width() * _ppm

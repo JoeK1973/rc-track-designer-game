@@ -9,9 +9,15 @@ const HallMargins = preload("res://scripts/hall_margins.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
+const SharedReplay = preload("res://scripts/shared_replay.gd")
+const HallBoards = preload("res://scripts/hall_boards.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
+const TrackColliders = preload("res://scripts/track_colliders.gd")
+const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
 
 var failures := 0
 
@@ -306,6 +312,7 @@ func _run() -> void:
 	check("format_length", DesignModel.format_length(0.3) == "30cm" and DesignModel.format_length(2.5) == "2.5m" and DesignModel.format_length(1.0) == "1m",
 		[DesignModel.format_length(0.3), DesignModel.format_length(2.5), DesignModel.format_length(1.0)])
 	_curve_checks()
+	_flex_checks()
 	print("%d failure%s" % [failures, "" if failures == 1 else "s"])
 	quit(1 if failures > 0 else 0)
 
@@ -378,3 +385,148 @@ func _curve_checks() -> void:
 	var got: Dictionary = TrackLoader.normalise({"pieces": sent, "trackLength": 20.0, "trackWidth": 10.0})
 	check("newer ones get the curve", got.pieces.size() == 3 and got.pieces[2].type == "arc" and got.pieces[2].bend == t.pieces[2].bend, got.pieces)
 	check("a bad bend is harmless", ArcPiece.clean_bend("x", 2.0) == 0.0 and ArcPiece.clean_bend(NAN, 2.0) == 0.0 and ArcPiece.clean_bend(9.0, 2.0) == 1.0)
+
+
+## Every class rides over a flexible barrier, slowly and quickly, and stays on its wheels.
+func _ride_checks() -> void:
+	var strip := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array([5.0, -9.0, 5.0, 0.0, 5.0, 0.0, 5.0, 9.0]))
+	for cls: String in CarPhysics.SPEED_CLASSES:
+		if CarPhysics.car_of(cls) in CarSetup.BIG:
+			continue
+		var setup = CarSetup.derive(CarSetup.baseline(cls))
+		for way in [0.0, PI / 4.0, PI * 0.39]:
+			for speed in [0.5, 5.0, 10.0]:
+				var c := CarPhysics.create_state(5.0 - 0.5 * cos(way), -0.5 * sin(way), way)
+				CarPhysics.step_car(c, 0.2, 0.0, 0.0, cls, 0.002, strip, setup)
+				c.vx = cos(way) * speed
+				c.vy = sin(way) * speed
+				c.wheelSpin = speed
+				var least := 1.0
+				for i in 750:
+					CarPhysics.step_car(c, 0.35, 0.0, 0.0, cls, 0.002, strip, setup)
+					least = minf(least, c.upright)
+				check("%s rides over at %s m/s, %d degrees" % [cls, speed, roundi(rad_to_deg(way))], c.x > 5.2 and least > 0.6 and c.upright > 0.98, [c.x, least, c.upright])
+
+
+## Flexible barriers and masking tape: through as many points as wanted. With a file
+## name after --, writes the cases the website's tools/flexCheck.mjs compares with.
+func _flex_checks() -> void:
+	var out := {"runs": [], "saved": [], "rooms": [], "boards": []}
+	# Points round a circle make the circle; a free end runs on naturally.
+	var ring := PackedFloat64Array()
+	for i in 9:
+		ring.append_array([5.0 + 2.0 * cos(i * PI / 8.0), 5.0 + 2.0 * sin(i * PI / 8.0)])
+	var line := FlexPiece.run("flex", ring)
+	var off := 0.0
+	var step := 0.0
+	for i in range(0, line.size(), 2):
+		off = maxf(off, absf(Vector2(line[i] - 5.0, line[i + 1] - 5.0).length() - 2.0))
+		if i > 0:
+			step = maxf(step, Vector2(line[i] - line[i - 2], line[i + 1] - line[i - 1]).length())
+	check("points round a circle make it", off < 0.02 and step < 0.51, [off, step])
+	check("and it goes through them all", range(0, ring.size(), 2).all(func(i: int) -> bool:
+		return range(0, line.size(), 2).any(func(k: int) -> bool: return line[k] == ring[i] and line[k + 1] == ring[i + 1])))
+	check("two points are a straight line, and tape is always straight between them", FlexPiece.run("flex", ring.slice(0, 4)).size() == 4 and FlexPiece.run("tape", ring) == ring)
+	check("odd points are left out", FlexPiece.clean([0, 0, "x", 1, 1, 0, 1.001, 0, NAN, 2, 2, 0, 9]).size() == 6 and FlexPiece.clean([0, 0, 0.001, 0]).is_empty() and FlexPiece.clean("no").is_empty())
+	var many: Array = []
+	for i in 200:
+		many.append_array([i * 0.1, 0])
+	check("and too many", FlexPiece.clean(many).size() == FlexPiece.MOST_POINTS * 2)
+	var shapes := [ring, PackedFloat64Array([1, 1, 4, 1]), PackedFloat64Array([1, 1, 4, 1, 1, 1.0, 1, 4]), PackedFloat64Array([1, 1, 6, 1.2, 6.6, 1.5, 6.8, 2.2, 6.4, 3, 2, 3.1]),
+		PackedFloat64Array([1, 1, 3, 1, 3, 1.3, 1, 1.3, 1, 1.6]), PackedFloat64Array([2.123, 7.7, 2.9, 7.1, 9.95, 0.2])]
+	for s: PackedFloat64Array in shapes:
+		for type in FlexPiece.TYPES:
+			out.runs.append({"type": type, "pts": Array(s), "line": Array(FlexPiece.run(type, s)), "middles": Array(FlexPiece.middles(type, s)).map(func(v: Vector2) -> Array: return [v.x, v.y])})
+			check("one place between each two points", FlexPiece.middles(type, s).size() == s.size() / 2 - 1, FlexPiece.middles(type, s))
+			out.saved.append({"type": type, "pts": Array(s), "length": 20.0, "width": 10.0, "saved": FlexPiece.saved(type, s, 20.0, 10.0)})
+	# In the designer.
+	var m := DesignModel.new()
+	m.track_length = 20.0
+	m.track_width = 10.0
+	var at := PackedVector2Array([Vector2(5, 5), Vector2(7, 4), Vector2(9, 5), Vector2(9, 7)])
+	var id := m.add_flex("flex", at)
+	var hose := m.find(id) as Dictionary
+	var near := func(a: PackedVector2Array, b: PackedVector2Array, by: float) -> bool:
+		return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return a[i].distance_to(b[i]) < by)
+	check("drawn through its points", near.call(m.flex_points(hose), at, 0.002), m.flex_points(hose))
+	m.rotate([id], 1, 90.0)
+	m.rotate([id], -1, 90.0)
+	check("turned and back", near.call(m.flex_points(hose), at, 0.002))
+	at.insert(2, Vector2(8, 4))
+	m.record_history()
+	check("a point added", m.place_flex(hose, at) and m.flex_points(hose).size() == 5)
+	m.delete_flex_point(id, 0)
+	hose = m.find(id)
+	check("and one taken out", m.flex_points(hose).size() == 4 and m.flex_points(hose)[0].distance_to(at[1]) < 0.002, m.flex_points(hose))
+	m.undo()
+	m.undo()
+	hose = m.find(id)
+	check("undone", m.flex_points(hose).size() == 4 and m.flex_points(hose)[0].distance_to(at[0]) < 0.002, m.flex_points(hose))
+	check("two points in one place are refused", not m.place_flex(hose, PackedVector2Array([Vector2(1, 1), Vector2(1, 1), Vector2(2, 2)])))
+	var tape := m.add_flex("tape", PackedVector2Array([Vector2(5, 5), Vector2(7, 5), Vector2(7, 6)]))
+	check("tape's as long as it's drawn", is_equal_approx(m.find(tape).length, 3.0), m.find(tape))
+	var bent := PackedVector2Array([Vector2(11, 5), Vector2(12, 6), Vector2(13, 5)])
+	var orange := m.add_flex("orange-tape", bent)
+	check("orange tape curves through its points", m.path(m.find(orange)).size() > 8 and Array(bent).all(func(v: Vector2) -> bool: return Array(m.path(m.find(orange))).any(func(w: Vector2) -> bool: return w.distance_to(v) < 0.002)), m.path(m.find(orange)))
+	check("and it's in the picking list", m.picking_list().any(func(r) -> bool: return r.label.ends_with("Orange tape")))
+	check("tape goes straight when it's nearly so", m.snap_flex("tape", Vector2(7, 5.05), Vector2(5, 5)).distance_to(Vector2(7.0006, 5)) < 0.001 and m.snap_flex("tape", Vector2(7, 5.4), Vector2(5, 5)) == null)
+	m.add_piece({"type": "straight", "length": 2.0}, Vector2(35, 80))
+	var straight: Dictionary = m.pieces[-1]
+	check("a barrier's end snaps to a straight's", m.snap_flex("flex", Vector2(6.05, 8.05)) == m.endpoints(straight)[0], m.endpoints(straight))
+	check("no overlaps, loose ends or missing pieces from them", m.collisions().is_empty() and m.disconnected_endpoints().size() == 2 and m.boundary_violations().is_empty()
+		and not m.inventory_issues({"pieces": []}).any(func(t: String) -> bool: return not t.contains("Straight")), [m.disconnected_endpoints(), m.inventory_issues({"pieces": []})])
+	straight.x = 9.95 / 20.0 * 100.0 + 0.5
+	straight.y = 70.0
+	m.touch()
+	check("a straight's end by a flexible barrier is joined", m.disconnected_endpoints().size() == 1, m.disconnected_endpoints())
+	check("in the picking list", m.picking_list().any(func(r) -> bool: return r.label.ends_with("Flexible")) and m.picking_list().any(func(r) -> bool: return r.label == "3m Masking tape"), m.picking_list())
+	# Saving, the physics, and the way through an online room.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(m.to_dict()))
+	var back := DesignModel.new()
+	back.load_dict(saved)
+	check("round trip", near.call(back.path(back.find(id)), m.path(hose), 1e-4) and back.find(tape).pts == m.find(tape).pts)
+	var t: Dictionary = TrackLoader.normalise(saved)
+	var built := TrackGeometry.build_track(t.pieces, 20.0, 10.0, null)
+	var middle: PackedVector2Array = m.path(hose)
+	check("neither the barrier nor the tape is solid", Array(middle).all(func(v: Vector2) -> bool: return TrackGeometry.clearance_at(v.x, v.y, built.segments, built.circles) > 0.1 or v.distance_to(m.endpoints(straight)[0]) < 0.3)
+		and TrackGeometry.clearance_at(7.0, 5.5, built.segments, built.circles) > 0.3 and built.tapes.size() == 1 and built.tapes[0].size() == 3 and built.orange_tapes.size() == 1 and TrackGeometry.clearance_at(12.0, 6.0, built.edges(), built.circles) > 0.3)
+	check("computer drivers keep off the barrier", Array(middle).all(func(v: Vector2) -> bool: return TrackGeometry.clearance_at(v.x, v.y, built.edges(), built.circles) < 0.0))
+	var floor_ := TrackColliders.new(built.segments, built.circles, built.bumps(), built.strips)
+	var on := CarPhysics.State.new()
+	var highest := Array(middle).map(func(v: Vector2) -> float:
+		on.x = v.x
+		on.y = v.y
+		return CarPhysics.ground_at(CarPhysics._near_bumps(on, floor_), v.x, v.y, 0.0, 0.0)[0])
+	check("it's a bump all along", highest.min() > CarPhysics.STRIP_HEIGHT * 0.999 and highest.max() <= CarPhysics.STRIP_HEIGHT, highest)
+	_ride_checks()
+	var sent: Array = JSON.parse_string(JSON.stringify(ArcPiece.for_room(t.pieces, 20.0, 10.0)))
+	var strips: Array = JSON.parse_string(JSON.stringify(FlexPiece.laid_for_room(t.pieces)))
+	var old := TrackGeometry.build_track(sent, 20.0, 10.0, null) # an older version: just straights
+	var worst := 0.0
+	for i in mini(built.segments.size(), old.segments.size()):
+		worst = maxf(worst, absf(built.segments[i] - old.segments[i]))
+	check("older versions have the same things to hit", old.segments.size() == built.segments.size() and worst < 1e-9 and old.strips.is_empty() and sent.all(func(p) -> bool: return p.type == "straight"), worst)
+	var room := {"pieces": sent, "laid": strips, "trackLength": 20.0, "trackWidth": 10.0}
+	var got: Dictionary = TrackLoader.normalise(room)
+	check("newer ones get the pieces themselves", got.pieces.map(func(p) -> String: return p.type) == ["straight", "flex", "tape", "orange-tape"] and Array(got.pieces[1].pts) == Array(t.pieces[0].pts), got.pieces)
+	check("read twice, there's still one of each", TrackLoader.normalise({"pieces": got.pieces, "laid": strips, "trackLength": 20.0, "trackWidth": 10.0}).pieces.size() == 4)
+	out.rooms.append({"pieces": t.pieces, "length": 20.0, "width": 10.0, "sent": sent, "laid": strips, "strips": Array(built.strips)})
+	var bare := t.duplicate(true)
+	bare.pieces = bare.pieces.filter(func(p) -> bool: return not FlexPiece.is_tape(p.type))
+	check("tape doesn't make it another course for shared laps", SharedReplay.course_of(bare) == SharedReplay.course_of(t))
+	bare.pieces = bare.pieces.filter(func(p) -> bool: return p.type != "flex")
+	check("a flexible barrier does", SharedReplay.course_of(bare) != SharedReplay.course_of(t))
+	# The Rug Racers' timing board: on the track, and its feet can be hit.
+	for hall in ["", "rugracers"]:
+		for corner in HallBoards.CORNERS:
+			for side in ["top", "bottom", "left", "right"]:
+				var boards = HallBoards.normalise({"timing": {"on": true, "corner": corner}})
+				var b := TrackGeometry.build_track([], 28.0, 18.0, null, HallKind.margins_for("rugracers", side, 28.0, 18.0), side, null, null, [], hall, boards)
+				var feet := b.circles.size() / 3
+				check("its feet stand on the track only there (%s, %s, %s)" % [hall, corner, side], feet == (3 if hall == "rugracers" else 0) and range(feet).all(func(i: int) -> bool:
+					return Rect2(0.1, 0.1, 27.8, 17.8).has_point(Vector2(b.circles[i * 3], b.circles[i * 3 + 1]))), b.circles)
+				out.boards.append({"hall": hall, "corner": corner, "rostrum": side, "circles": Array(b.circles)})
+	if not OS.get_cmdline_user_args().is_empty():
+		var file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
+		file.store_string(JSON.stringify(out, "", true, true))
+		print("flexible barrier cases written")

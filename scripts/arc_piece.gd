@@ -8,6 +8,8 @@
 ## The most it can bend is a half circle.
 extends RefCounted
 
+const FlexPiece = preload("res://scripts/flex_piece.gd")
+
 const MIN_LENGTH := 0.3
 ## A bend smaller than this is a straight line.
 const FLAT := 0.001
@@ -117,6 +119,8 @@ static func smooth_bend(a: Vector2, b: Vector2, into: Vector2, at_end: bool) -> 
 static func for_room(pieces: Array, track_length: float, track_width: float) -> Array:
 	var out: Array = []
 	for p in pieces:
+		if FlexPiece.has(p.type): # (sent by themselves: FlexPiece.laid_for_room)
+			continue
 		var plain := {"type": p.type, "length": float(p.length), "x": float(p.x), "y": float(p.y), "rotation": float(p.rotation)}
 		if p.type != "arc":
 			out.append(plain)
@@ -137,13 +141,16 @@ static func for_room(pieces: Array, track_length: float, track_width: float) -> 
 	return out
 
 
-## Undoes for_room.
-static func from_room(pieces: Array) -> Array:
+## Undoes for_room. laid: the room's own list of what's laid on the floor, if it has one.
+static func from_room(pieces: Array, laid = null) -> Array:
 	var out: Array = []
 	for p in pieces:
-		var arc = p.get("arc") if p is Dictionary else null
-		if arc is Dictionary:
-			out.append(arc)
-		elif not (arc is bool and arc):
+		var whole = p.get("arc") if p is Dictionary else null
+		if whole is Dictionary:
+			out.append(whole)
+		elif not (whole is bool and whole):
 			out.append(p)
+	var on_floor := func(p) -> bool: return p is Dictionary and FlexPiece.has(p.get("type"))
+	if laid is Array and not out.any(on_floor):
+		out.append_array(laid.filter(on_floor))
 	return out
