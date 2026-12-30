@@ -118,7 +118,7 @@ func _run() -> void:
 		var base: Dictionary = CarSetup.baseline(cls)
 		var rollout := CarSetup.lmp12_rollout(base.lmp12)
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[cls]
-		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 83.3, "lmgt3": 70.2, "mini": 72.1}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
+		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 83.3, "lmgt3": 70.2, "mini": 82.9}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
 		_check(absf(info.maxSpeed - info.kv * {"gt12": 3.85, "gt12evo": 3.85, "lmgt3": 7.7, "mini": 7.7}[cls] / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
 		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre) - {"mini": 0.161, "gt12": 0.165}.get(cls, 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.86, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre)) * 1000.0), roundi(l.feel.mass * 1000.0)])
 		var c := CarPhysics.create_state(0.0, 0.0, 0.0)

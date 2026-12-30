@@ -482,7 +482,7 @@ const TWELFTHS := {
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
 	# bands and springs are all there is) and a fixed-timing motor.
 	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
-		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpPinion": 22.0, "lmpSpur": 46.0},
+		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
 		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.6},
 }

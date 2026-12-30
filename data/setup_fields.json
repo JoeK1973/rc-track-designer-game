@@ -3560,7 +3560,7 @@
           "help": {
             "up": "Bigger pinion: more rollout, so more top speed and softer acceleration.",
             "down": "Smaller pinion: harder acceleration, lower top speed.",
-            "note": "Rollout is how far the car goes for each turn of the motor. LMP12: 39 on a 76 spur with 43 mm tyres is 69.3 mm. GT12: 38 on 76 is 67.5. GT12 Evo: 46 on 72 is 86.3. LMGT3: 40 on 77 is 70.2. Mini: 22 on 46 is 69.1; its rules allow up to 24 on 40."
+            "note": "Rollout is how far the car goes for each turn of the motor. LMP12: 39 on a 76 spur with 43 mm tyres is 69.3 mm. GT12: 38 on 76 is 67.5. GT12 Evo: 46 on 72 is 86.3. LMGT3: 40 on 77 is 70.2. Mini, with its 48 mm tyres: 22 on 40 is 82.9; its rules allow up to 24 on 40."
           },
           "own": {
             "mini": {
