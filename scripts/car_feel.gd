@@ -54,13 +54,13 @@ const FIELDS := [
 		"up": "More steering.", "down": "Pushes wide more (understeer)."},
 	{"key": "grip_rear", "group": 2, "label": "Rear grip", "unit": "%", "min": 60.0, "max": 140.0, "step": 0.5, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "The back is steadier.", "down": "The back slides out more (oversteer)."},
-	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -12.0, "pro": 0.0, "fwd": -20.0, "mtc": -20.0, "f1": -4.5, "classic": -10.0, "tc5": -8.0, "hatch5": -8.0, "tour5": -8.0, "lmp12": 21.5, "gt12": 18.0, "gt12evo": 18.0, "lmgt3": 14.0, "mini": 28.5,
+	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -12.0, "pro": 0.0, "fwd": -20.0, "mtc": -20.0, "f1": -4.5, "classic": -10.0, "tc5": -8.0, "hatch5": -8.0, "tour5": -8.0, "lmp12": 21.5, "gt12": 18.0, "gt12evo": 18.0, "lmgt3": 14.0, "mini": 25.0,
 		"up": "Holds its line better when you accelerate.", "down": "Pushes wide when you accelerate."},
-	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "pro": 0.0, "fwd": 8.0, "mtc": 8.0, "f1": -4.5, "classic": -7.0, "tc5": -3.0, "hatch5": -3.0, "tour5": -3.0, "lmp12": 33.0, "gt12": 28.5, "gt12evo": 28.5, "lmgt3": 29.5, "mini": 18.0,
+	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "pro": 0.0, "fwd": 8.0, "mtc": 8.0, "f1": -4.5, "classic": -7.0, "tc5": -3.0, "hatch5": -3.0, "tour5": -3.0, "lmp12": 33.0, "gt12": 28.5, "gt12evo": 28.5, "lmgt3": 29.5, "mini": 8.0,
 		"up": "Tucks in when you lift off or brake.", "down": "Stays calm when you lift off or brake."},
 	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "pro": 2.0, "fwd": 4.0, "mtc": 4.0, "f1": 5.0, "classic": 3.0, "tc5": 4.0, "hatch5": 3.0, "tour5": 3.0, "lmp12": 25.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 27.0,
 		"up": "The back stays planted when you accelerate.", "down": "The back steps out when you accelerate."},
-	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0, "hatch5": 8.0, "tour5": 8.0, "lmp12": 33.5, "gt12": 48.0, "gt12evo": 48.0, "lmgt3": 46.0, "mini": 44.5,
+	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0, "hatch5": 8.0, "tour5": 8.0, "lmp12": 33.5, "gt12": 48.0, "gt12evo": 48.0, "lmgt3": 46.0, "mini": 53.5,
 		"up": "The back stays planted when you lift off.", "down": "The back swings round when you lift off."},
 	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "pro": 80.0, "fwd": 120.0, "mtc": 120.0, "f1": 45.0, "classic": 60.0, "tc5": 50.0, "hatch5": 60.0, "tour5": 60.0, "lmp12": 60.0, "gt12": 60.0, "gt12evo": 60.0, "lmgt3": 60.0, "mini": 60.0,
 		"up": "Driving or braking takes more away from the steering.", "down": "It steers nearly as well on the power as off it."},
@@ -151,7 +151,7 @@ const TC5_RANGES := {
 const TWELFTH_RANGES := {
 	"mass": [0.6, 1.4, 0.01], "cg_height": [8.0, 30.0, 0.125], "inertia_yaw": [2.0, 15.0, 0.1],
 	"inertia_roll": [0.6, 6.0, 0.1], "inertia_pitch": [2.0, 20.0, 0.1],
-	"rear_off": [-40.0, 50.0, 0.5],
+	"rear_off": [-40.0, 60.0, 0.5],
 }
 
 

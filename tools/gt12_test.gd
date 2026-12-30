@@ -83,6 +83,14 @@ func _rolls(cls: String, grip: String, its: Dictionary) -> bool:
 	return false
 
 
+func sizes_from_39(data: Dictionary) -> bool:
+	for section: Dictionary in data.sections:
+		for f: Dictionary in section.fields:
+			if f.key in ["lmpFrontSize", "lmpRearSize"] and not (["lmp12"] + CARS).all(func(c: String) -> bool: return CarSetup.field_for(f, c).min == 39):
+				return false
+	return true
+
+
 func _init() -> void:
 	_run.call_deferred()
 
@@ -275,6 +283,9 @@ func _run() -> void:
 		var tall := 46.0 if cls == "mini" else 43.0
 		var foam: float = 40.0 if cls == "mini" else CarSetup.baseline(cls).lmp12.lmpFrontTyre # (its own 45s hold it)
 		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none", "lmpFrontTyre": foam}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "full" if cls == "mini" else "half", "lmpFrontTyre": foam}), "%s: on high grip, %d mm fronts and %d shore without glue, but not with it" % [cls, tall, foam])
+	# (a Mini driver's: at the Forest of Dean, where there's most grip, 43 mm is the biggest he goes to)
+	_check(not _rolls("mini", "high", {"lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontGlue": "none", "lmpFrontTyre": 40.0}) and not _rolls("mini", "high", {}), "the Mini doesn't on 43 mm tyres, nor as it comes")
+	_check(sizes_from_39(data), "and any of them can go down to 39 mm")
 	_check(OnlineRace.CAR_IDS.find("lmp12") == 8 and OnlineRace.CAR_IDS.find("gt12") == 9 and OnlineRace.CAR_IDS.find("gt12evo") == 10 and OnlineRace.CAR_IDS.find("mini") == 12, "the older cars keep their places online")
 	var board := Leaderboard.new()
 	_check(CARS.all(func(c: String) -> bool: return not board._classes.has(c)), "and their laps aren't on the leaderboards")
