@@ -297,7 +297,7 @@ func _outdoors_only() -> void:
 		once[t] = true
 	at = once.keys()
 	at.sort()
-	_check(at == ["brookland", "cotswold", "craigavon", "crystal_palace", "mendip", "snetterton", "stannes", "wombwell"] and CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or all.all(func(t) -> bool: return CarPhysics.suits_track(c, t))), "it's for Joe's eight tracks (%s), and every other class goes to them all" % [at])
+	_check(at == ["brookland", "cotswold", "craigavon", "crystal_palace", "homestead", "mendip", "snetterton", "stannes", "wombwell"] and CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or all.all(func(t) -> bool: return CarPhysics.suits_track(c, t))), "it's for Joe's eight tracks (%s), and every other class goes to them all" % [at])
 	_check(CarPhysics.class_on("tc5", {"outdoor": {"track": "tibshelf"}, "pieces": null}) == "club" and CarPhysics.class_on("tc5", {"outdoor": {"track": "cotswold"}, "pieces": null}) == "tc5", "online rooms and their meetings too")
 	var page = load("res://scripts/single_player_page.gd").new()
 	page.local_tracks = [circuit, hall]
