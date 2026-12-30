@@ -75,6 +75,7 @@ const GroundKind = preload("res://scripts/ground_kind.gd")
 const DrawnGround = preload("res://scripts/drawn_ground.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
+const ICON := "res://assets/ui/icon.ico"
 const PHYSICS_DT := 1.0 / 500.0
 ## Driver eye height above the rostrum deck: at least 40 cm over the rail.
 const EYE_MIN := 1.5 # max(1.5, rail height 1.0 + 0.4)
@@ -373,6 +374,10 @@ var _was_waiting := false
 
 func _ready() -> void:
 	get_window().title = Version.NAME
+	# A program from before the icon changed has the old one in it, and an update
+	# only brings new data: this gives its window the new one.
+	if OS.get_name() == "Windows" and FileAccess.file_exists(ICON):
+		DisplayServer.set_native_icon(ICON)
 	if ProgramUpdate.should_look(): # a new engine, or new tracks? (before VR starts)
 		set_process(false)
 		set_process_input(false)
