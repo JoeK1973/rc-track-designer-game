@@ -1,5 +1,6 @@
 """Records the race announcer's calls (assets/audio/calls): each car's number as
-it's let go at a heat's start, and "Car 3 finished". See race_voice.gd for why.
+it's let go at a heat's start, "Car 3 finished", and the fuel reminders
+(Fuel.WHENS in scripts/fuel.gd). See race_voice.gd for why.
 
 The voice is Kokoro's "Fable" (Joe's pick): https://huggingface.co/hexgrad/Kokoro-82M,
 Apache 2.0. In an empty folder, not in this repository:
@@ -81,8 +82,14 @@ def s_of(a):
     return on * n, end * n
 
 
+def last_voice(a):
+    """The end of a phrase that fades out on a voiced sound."""
+    v = voice_of(a)
+    return min(len(a), int((np.where(v > 0.1 * v.max())[0][-1] + 3) * STEP * RATE))
+
+
 def tidy(a, hissing, attack=0.004):
-    a = a[:end_of(a, hissing)]
+    a = a[:last_voice(a) if hissing is None else end_of(a, hissing)]
     first = np.where(np.abs(a) > 0.02 * np.abs(a).max())[0][0]
     a = a[max(0, first - int(0.003 * RATE)):].copy()
     n, m = int(attack * RATE), int(0.02 * RATE)
@@ -123,6 +130,15 @@ clips = {}
 for i, word in enumerate(WORDS):
     clips["%d" % (i + 1)] = tidy(six() if word == "six" else raw(word.capitalize() + "."), word in ("six", "eight"))
     clips["finished_%d" % (i + 1)] = tidy(raw("Car %s finished." % word), True)
+# The fuel reminders. (Whether each ends in an s or a t, for where to cut it.)
+NUMBERS = {5: "five", 10: "ten", 15: "fifteen", 20: "twenty", 25: "twenty five", 50: "fifty", 1: "one", 2: "two", 3: "three"}
+for n in (50, 25, 20, 15, 10, 5):
+    clips["fuel_percent_%d" % n] = tidy(raw("%s percent fuel left." % NUMBERS[n].capitalize()), True)
+for unit, counts in (("minute", (10, 5, 3, 2, 1)), ("lap", (5, 3, 2, 1))):
+    for n in counts:
+        clips["fuel_%ss_%d" % (unit, n)] = tidy(raw("%s %s%s of fuel left." % (NUMBERS[n].capitalize(), unit, "" if n == 1 else "s")), True)
+clips["fuel_out"] = tidy(raw("Out of fuel."), None)
+clips["fuel_full"] = tidy(raw("Full tank."), None)
 for name, a in level(clips).items():
     show(name, a)
     sf.write(os.path.join(out, name + ".ogg"), a, RATE, format="OGG", subtype="VORBIS")

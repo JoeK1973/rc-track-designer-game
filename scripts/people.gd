@@ -103,6 +103,7 @@ class Person:
 var marshals: Array[Person] = []
 var marshal_spots: Array = [] # {x, y} of each
 var drivers := {} # key -> Person
+var mechanic: Person = null
 var time := 0.0
 var outdoors := false
 var _placement := {}
@@ -126,6 +127,19 @@ func setup(placement: Dictionary, deck: float, outside: bool, spots: Array) -> v
 			_sit(p, s)
 		marshals.append(p)
 		marshal_spots.append(s)
+
+
+## The one who refuels the 1:5 cars, beside the box: at [x, y, facing], or [] for nobody.
+func set_mechanic(at: Array, terrain) -> void:
+	if mechanic != null:
+		mechanic.node.queue_free()
+		mechanic = null
+	if at.is_empty():
+		return
+	mechanic = _person(MARSHALS[2 % MARSHALS.size()], 23, Color.WHITE, outdoors, true)
+	if mechanic != null:
+		mechanic.node.position = Vector3(at[0], terrain.height_at(at[0], at[1]) - 0.01, at[1])
+		mechanic.node.rotation.y = -float(at[2])
 
 
 ## cars: whose drivers are on the rostrum, as {key, livery, at: Vector3}.
@@ -161,6 +175,8 @@ func update(dt: float, cars: Array, mine, limit: float, targets: Array, spot: Di
 		p.node.rotation.y = -f
 		p.watch(c.at, 10.0 if p.fresh else dt, time)
 		p.fresh = false
+	if mechanic != null and not targets.is_empty():
+		mechanic.watch(targets[-1], dt, time) # (yours)
 	for i in marshals.size():
 		var p := marshals[i]
 		p.node.visible = spot.is_empty() or Vector2(spot.x - marshal_spots[i].x, spot.y - marshal_spots[i].y).length() > 0.8

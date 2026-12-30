@@ -13,6 +13,8 @@ const TrackLoader = preload("res://scripts/track_loader.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
 const TrackOrder = preload("res://scripts/track_order.gd")
+const CarSetup = preload("res://scripts/car_setup.gd")
+const Pits = preload("res://scripts/pits.gd")
 
 ## "start" ({track, mode, minutes, speed_class, ghost, ai, skill, race_laps,
 ## leaderboard (a website track: laps count for its lap records)}), "leaderboard" (track), "host" (the same, to host an
@@ -25,6 +27,7 @@ const DIM := Color(0.62, 0.64, 0.68)
 const FAINT := Color(0.5, 0.53, 0.58)
 const MOST_MINUTES := 60 # of timed practice
 const RACE_LAPS := [3, 5, 8, 10, 15, 20]
+const TANKS := [0, 5, 10, 15, 20, 30] # minutes (0: no refuelling)
 const AI_COUNTS := [1, 2, 3, 4, 5]
 const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
 ## The types of car: name, what it is, its classes (with more than one, a drop-down picks).
@@ -39,7 +42,7 @@ const TYPES := [
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
 var designs: Array = [] # from the track designer, and the open file's tracks
-var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}
+var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "fuel": 0}
 ## Picking the track for an online room: Start becomes "Host room".
 var host_mode := false
 ## ... for a race meeting: hosting opens straight into the meeting setup.
@@ -99,6 +102,8 @@ var _ai_count: Label
 var _skill_row: HBoxContainer
 var _skill: PanelContainer
 var _minutes_row: HBoxContainer
+var _fuel_row: HBoxContainer
+var _tank: Label
 var _minutes: SpinBox
 var _ghost_row: HBoxContainer
 var _ghost: TextureButton
@@ -286,6 +291,10 @@ func _build_steps() -> void:
 	_minutes.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_minutes.value_changed.connect(func(v: float) -> void: _set_pref("minutes", int(v)))
 	_minutes_row = _option_row(col, "Length", _minutes)
+	var tank_box := _stepper(func(d: int) -> void: _step_list("fuel", TANKS, d))
+	_tank = tank_box.get_meta("value")
+	_fuel_row = _option_row(col, "Fuel tank", tank_box)
+	_fuel_row.tooltip_text = "How long a full tank lasts, about, at racing pace. Refuel by stopping in the box in the pit lane"
 	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
 	_ghost_row = _option_row(col, "Ghost car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"
@@ -788,6 +797,7 @@ static func _size_text(t) -> String:
 ## is nothing to pick yet.
 func _show_track() -> void:
 	_show_classes()
+	_show_tank()
 	var t = _selected_track()
 	_source_caption.text = ("SELECTED TRACK · " + SOURCES[prefs.source]).to_upper()
 	if t == null:
@@ -862,6 +872,12 @@ func _selected_track():
 	return _shown[sel[0]]
 
 
+## Refuelling is for the 1:5 cars, on tracks with a box to do it in.
+func _show_tank() -> void:
+	_fuel_row.visible = not host_mode and speed_class() in CarSetup.BIG and Pits.has(_selected_track())
+	_tank.text = "Off" if int(prefs.fuel) == 0 else "%d min" % int(prefs.fuel)
+
+
 func _start_pressed() -> void:
 	var t = _selected_track()
 	if t == null:
@@ -869,4 +885,5 @@ func _start_pressed() -> void:
 	_minutes.apply() # a number typed but not entered yet
 	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": speed_class(), "meeting": host_mode and meeting,
 		"leaderboard": prefs.source in ["mine", "public"] and str(t.get("id", "")) != "",
-		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps)})
+		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps),
+		"fuel": int(prefs.fuel) if _fuel_row.visible else 0})
