@@ -243,7 +243,7 @@ func _run() -> void:
 	for cls: String in ["lmp12"] + CARS:
 		_check(not _rolls(cls, "medium", {}) and not _rolls(cls, "high", {"lmpFrontSize": 39.9, "lmpFrontGlue": "none", "lmpFrontTyre": 28.0}), "%s: not as it comes, nor on tyres under 40 mm" % cls)
 	for cls: String in ["gt12evo", "lmgt3", "mini"]:
-		var tall := 43.0 if cls == "gt12evo" else 46.0 # (the LMGT3 comes on 43s)
+		var tall: float = {"gt12evo": 43.0, "lmgt3": 48.0}.get(cls, 46.0) # (the LMGT3 comes on 43s, and holds on a good deal more)
 		var foam: float = 40.0 if cls == "mini" else CarSetup.baseline(cls).lmp12.lmpFrontTyre # (its own 45s hold it)
 		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none", "lmpFrontTyre": foam}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "full" if cls == "mini" else "half", "lmpFrontTyre": foam}), "%s: on high grip, %d mm fronts and %d shore without glue, but not with it" % [cls, tall, foam])
 	_check(OnlineRace.CAR_IDS.find("lmp12") == 8 and OnlineRace.CAR_IDS.find("gt12") == 9 and OnlineRace.CAR_IDS.find("gt12evo") == 10 and OnlineRace.CAR_IDS.find("mini") == 12, "the older cars keep their places online")
