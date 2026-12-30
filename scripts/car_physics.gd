@@ -1495,6 +1495,12 @@ static func collide_cars(a: State, b: State, move_b := true) -> void:
 		var acx := a.x + Ra[0] * sx + Ra[1] * sy + Ra[2] * sz
 		var acy := a.y + Ra[3] * sx + Ra[4] * sy + Ra[5] * sz
 		var acz := -a.z + Ra[6] * sx + Ra[7] * sy + Ra[8] * sz
+		# (too far from the other car for any of its spheres: most aren't)
+		var ox := acx - b.x
+		var oy := acy - b.y
+		var oz := acz + b.z
+		if ox * ox + oy * oy + oz * oz > (ra + b.reach) * (ra + b.reach):
+			continue
 		for k in nb:
 			var tx := b.sph[k * 4]
 			var ty := b.sph[k * 4 + 1]

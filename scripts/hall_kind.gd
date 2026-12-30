@@ -1,5 +1,5 @@
 ## Which hall an indoor track stands in (lib/hallKind.ts on the website is the
-## same thing). Saved with a track as `hall: "fod"`, "holbeach" or "rugracers"; without one it's the
+## same thing). Saved with a track as `hall: "fod"`, "holbeach", "rugracers", "ews" or "kettering"; without one it's the
 ## standard club hall, as it always was. Only what's seen and the walls' doors
 ## differ: the hall's size is still the track's and its gaps (HallMargins).
 extends RefCounted
@@ -10,8 +10,10 @@ const CLUB := ""
 const FOD := "fod"
 const HOLBEACH := "holbeach"
 const RUG := "rugracers"
-const KINDS := [CLUB, FOD, HOLBEACH, RUG]
-const LABELS := {CLUB: "Frome RCCC", FOD: "Forest of Dean", HOLBEACH: "Holbeach", RUG: "Rug Racers"}
+const EWS := "ews"
+const KETTERING := "kettering"
+const KINDS := [CLUB, FOD, HOLBEACH, RUG, EWS, KETTERING]
+const LABELS := {CLUB: "Frome RCCC", FOD: "Forest of Dean", HOLBEACH: "Holbeach", RUG: "Rug Racers", EWS: "Essex Winter Series", KETTERING: "Kettering"}
 ## The Forest of Dean hall between the gaps' ends (m): stage to far wall, and
 ## across. Measured from photos, with the club's 22 m track for the scale.
 const FOD_ROOM := Vector2(29.2, 25.6)
@@ -34,7 +36,24 @@ const RUG_FAR := 0.4
 const RUG_RIGHT := 0.25
 const RUG_ROSTRUM := 1.5
 const RUG_SPAN := 8.0
-const ROSTRUM_HEIGHT := {FOD: FOD_ROSTRUM, HOLBEACH: HOLBEACH_ROSTRUM, RUG: RUG_ROSTRUM}
+## The Essex Winter Series' hall between the gaps' ends (m): gym wall to far wall, and
+## across, worked out from photos and the club's 34 x 24 m carpet (it may be a metre or two deeper).
+## The drivers stand on a balcony over the gym wall, so there's no rostrum on the floor.
+const EWS_ROOM := Vector2(47.14, 35.89)
+const EWS_BEHIND := 3.14
+const EWS_RIGHT := 0.375 # (off the middle, towards the drivers' right)
+const EWS_DECK := 3.08
+const EWS_SPAN := 10.0
+## Older versions, which draw the club hall instead, have a rostrum this high.
+const EWS_ROSTRUM := 2.0
+## The Kettering club's hall between the gaps' ends (m): the plain wall behind the drivers to
+## the windows, and across to the front of the store on their right, measured from photos.
+## The track (20 x 12 m) is hard up to the store. The rostrum is a row of low boxes.
+const KETTERING_ROOM := Vector2(14.45, 20.88)
+const KETTERING_BEHIND := 2.0
+const KETTERING_RIGHT := 0.0
+const KETTERING_ROSTRUM := 0.3
+const ROSTRUM_HEIGHT := {FOD: FOD_ROSTRUM, HOLBEACH: HOLBEACH_ROSTRUM, RUG: RUG_ROSTRUM, EWS: EWS_ROSTRUM, KETTERING: KETTERING_ROSTRUM}
 const LEFT_OF := {"top": "right", "bottom": "left", "left": "top", "right": "bottom"}
 
 
@@ -88,8 +107,52 @@ static func rug_margins(rostrum: String, track_length: float, track_width: float
 	return out
 
 
+## The same for the Essex Winter Series' hall, with its pits beyond the far side.
+static func ews_margins(rostrum: String, track_length: float, track_width: float) -> Dictionary:
+	var level := rostrum in ["top", "bottom"]
+	var free := EWS_ROOM - (Vector2(track_width, track_length) if level else Vector2(track_length, track_width))
+	var out := HallMargins.none()
+	var left: String = LEFT_OF[rostrum]
+	var off := clampf(minf(free.y / 2.0 + EWS_RIGHT, free.y), 0.0, HallMargins.MAX_GAP)
+	out[rostrum].gap = EWS_BEHIND
+	out[HallMargins.OPPOSITE[rostrum]].gap = snappedf(clampf(free.x - EWS_BEHIND, 0.0, HallMargins.MAX_GAP), 0.01)
+	out[left].gap = snappedf(off, 0.01)
+	out[HallMargins.OPPOSITE[left]].gap = snappedf(clampf(free.y - off, 0.0, HallMargins.MAX_GAP), 0.01)
+	return out
+
+
+## The same for the Kettering club's hall. There's no room for pits round a full size track.
+static func kettering_margins(rostrum: String, track_length: float, track_width: float) -> Dictionary:
+	var level := rostrum in ["top", "bottom"]
+	var free := KETTERING_ROOM - (Vector2(track_width, track_length) if level else Vector2(track_length, track_width))
+	var out := HallMargins.none()
+	var left: String = LEFT_OF[rostrum]
+	var off := clampf(free.y - KETTERING_RIGHT, 0.0, HallMargins.MAX_GAP)
+	out[rostrum].gap = KETTERING_BEHIND
+	out[HallMargins.OPPOSITE[rostrum]].gap = snappedf(clampf(free.x - KETTERING_BEHIND, 0.0, HallMargins.MAX_GAP), 0.01)
+	out[left].gap = snappedf(off, 0.01)
+	out[HallMargins.OPPOSITE[left]].gap = snappedf(clampf(free.y - off, 0.0, HallMargins.MAX_GAP), 0.01)
+	return out
+
+
+## How high the drivers stand: the track's own rostrum, but on the balcony at the
+## Essex Winter Series.
+static func deck(kind: String, rostrum_height: float) -> float:
+	return EWS_DECK if kind == EWS else rostrum_height
+
+
+## How far out from the track's edge the middle of the rostrum is, from what it would
+## be: on the balcony, behind the wall, at the Essex Winter Series. gap: behind the drivers.
+static func rostrum_out(kind: String, usual: float, gap: float) -> float:
+	return gap + HallMargins.WALL_DEPTH + 0.6 if kind == EWS else usual
+
+
 ## The gaps for whichever real hall this is (not the club's: that has its own).
 static func margins_for(kind: String, rostrum: String, track_length: float, track_width: float) -> Dictionary:
+	if kind == KETTERING:
+		return kettering_margins(rostrum, track_length, track_width)
+	if kind == EWS:
+		return ews_margins(rostrum, track_length, track_width)
 	if kind == RUG:
 		return rug_margins(rostrum, track_length, track_width)
 	return holbeach_margins(rostrum, track_length, track_width) if kind == HOLBEACH else fod_margins(rostrum, track_length, track_width)
@@ -110,6 +173,9 @@ static func rostrum_spot(kind: String, shift: float, span: float, right: float, 
 		var most := left + right - 2.0 * steps
 		span = maxf(0.9, minf(minf(RUG_SPAN, (left + right) * 0.5), most))
 		return [maxf(0.0, span / 2.0 + steps - right) - maxf(0.0, span / 2.0 + steps - left), span]
+	if kind == EWS:
+		span = maxf(0.9, minf(EWS_SPAN, (left + right) * 0.5))
+		return [0.0, span]
 	if kind != HOLBEACH:
 		return [shift, span]
 	var whole := left + right + 2.0 * HallMargins.WALL_DEPTH

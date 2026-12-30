@@ -38,6 +38,10 @@ uniform vec2 board = vec2(1.2, 1.75);
 // brown), and the height its darker gables start at.
 uniform float buff = 0.0;
 uniform float gable = 1000.0;
+// The Essex Winter Series': 1 makes the drilled blocks pale ribbed cladding instead.
+uniform float cladding = 0.0;
+// How much the joints between painted blocks show (Kettering's: faintly).
+uniform float joints = 1.0;
 
 varying flat float wall_id;
 varying flat float wall_row;
@@ -117,13 +121,17 @@ void fragment() {
 	base *= face * (0.84 + 0.22 * mid + 0.16 * (grain - 0.5));
 	// Holes for climbing holds, one in the middle of each block.
 	vec2 centre = (fract(g) - 0.5) * size;
-	float hole = (1.0 - smoothstep(0.004, 0.008 + fwidth(p.x), length(centre))) * tint.g * (1.0 - lintel) * (1.0 - in_band);
+	float hole = (1.0 - cladding) * (1.0 - smoothstep(0.004, 0.008 + fwidth(p.x), length(centre))) * tint.g * (1.0 - lintel) * (1.0 - in_band);
 	base *= 1.0 - 0.6 * hole * clamp(0.008 / fwidth(p.x), 0.0, 1.0);
 
 	vec3 mortar_colour = vec3(0.62, 0.55, 0.43) * (0.85 + 0.3 * grain);
 	vec3 albedo = mix(base, mortar_colour, mortar);
-	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar);
+	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar * joints);
 	albedo = mix(albedo, white, painted);
+	float clad = cladding * step(0.5, tint.g);
+	float rib_w = max(fwidth(p.x), 1e-4) / 0.2;
+	float rib = max(joint(p.x / 0.2, rib_w, 0.09), joint(p.x / 0.2 + 0.32, rib_w, 0.05) * 0.5);
+	albedo = mix(albedo, vec3(0.60, 0.60, 0.56) * (1.0 - 0.16 * rib) * (0.96 + 0.08 * (big - 0.5)), clad);
 	float concrete = 1.0 - tint.a;
 	albedo = mix(albedo, vec3(0.43, 0.395, 0.335) * (0.80 + 0.22 * mid + 0.22 * big + 0.10 * (grain - 0.5)), concrete);
 	albedo *= 1.0 - tint.b;
@@ -148,7 +156,7 @@ void fragment() {
 	ALBEDO = albedo * (bounced + lamps * lamp);
 
 	// Joints are raked back a little: tilt the normal at the block edges.
-	float near = (1.0 - smoothstep(0.05, 0.3, w.y)) * (1.0 - striped) * tint.a;
+	float near = (1.0 - smoothstep(0.05, 0.3, w.y)) * (1.0 - striped) * tint.a * (1.0 - clad) * joints;
 	vec2 tilt = vec2(0.0);
 	if (near > 0.0) {
 		vec2 c = fract(g) - 0.5;

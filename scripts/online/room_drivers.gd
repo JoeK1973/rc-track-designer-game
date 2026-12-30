@@ -191,13 +191,18 @@ func _one_step(at: float) -> void:
 			d.previous_side = _game._line_side(d.car.x, d.car.y)
 		if c.go:
 			_laps(c, at)
+	# (Two cars both waiting to go can't touch: at a heat's start that's most of
+	# them, closely packed, and working it out took longer than a frame.)
 	for i in cars.size():
 		var one = cars[i].d.car
+		var waits: bool = not cars[i].go
 		for k in range(i + 1, cars.size()):
-			CarPhysics.collide_cars(one, cars[k].d.car)
+			if not (waits and not cars[k].go):
+				CarPhysics.collide_cars(one, cars[k].d.car)
 		# (everyone else's car is moved by their own game)
 		for o in _seen:
-			CarPhysics.collide_cars(one, o.car, false)
+			if not (waits and absf(o.car.vx) + absf(o.car.vy) < 0.05):
+				CarPhysics.collide_cars(one, o.car, false)
 
 
 ## Copies where everyone else is.

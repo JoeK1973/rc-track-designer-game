@@ -1,4 +1,4 @@
-## An online race in a private room: a port of the website's
+## An online race in a room: a port of the website's
 ## components/drive/onlineRace.ts (same messages and packets).
 ## Who's in the room, everyone's car (smoothed from their state packets), the
 ## shared race clock, and the lobby -> countdown -> racing -> results flow.
@@ -26,6 +26,10 @@
 ## their race they're in the roster like everyone else ("ai": true), and their
 ## packets come from the host. A version from before that (no "meeting" in its
 ## hello) isn't entered and isn't sent the event: it watches.
+##
+## Anyone can come in at any time. During a race they're sent its {"t": "start"}
+## again ("late": true) and watch it; during a meeting the host can put them in
+## any heat or final still to come (race_event.gd, place).
 extends Node
 
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
@@ -35,6 +39,8 @@ const RaceEnd = preload("res://scripts/race_end.gd")
 const OutdoorRooms = preload("res://scripts/online/outdoor_rooms.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const CarStream = preload("res://scripts/online/car_stream.gd")
+const RoomList = preload("res://scripts/online/room_list.gd")
 
 ## A race is starting: grid slot (-1: you're watching), local start time
 ## (RoomConnection.now_ms()), laps (0 for a timed race), minutes (0 for laps).
@@ -48,6 +54,8 @@ signal changed
 signal event_save
 ## Guest: the host has moved the room to another track (as the room holds it).
 signal track_changed(room_track: Dictionary)
+## Host: someone's come in while a meeting's being run: they aren't in it yet.
+signal late_driver(called: String)
 
 ## The car byte: older versions know only the frontie, and draw the rest as touring cars.
 const CAR_IDS := ["tc", "fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
@@ -63,9 +71,11 @@ const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange"
 	"ss_wildfire", "ss_glacier", "ss_copper", "ss_jade", "ss_crimson", "ss_solar",
 	"vn_venom", "vn_riptide", "vn_magma", "vn_orchid", "vn_gunmetal", "vn_racer"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
-## Remote cars are drawn this far in the past, so there's a packet either side.
-const INTERPOLATION_DELAY_MS := 100.0
 const COUNTDOWN_MS := 4000.0
+## Host: the session browser hears of changes at most this often, and that
+## we're still here at least this often (a write to the database each time).
+const NEWS_MS := 5000.0
+const STILL_HERE_MS := 60000.0
 ## An event's races: this long before the start the cars are put in their
 ## places and held there.
 const LOCK_MS := 30000.0
@@ -86,6 +96,8 @@ const FINAL_PAUSE_MS := [3000.0, 5000.0]
 const RELEASE_MS := 1000.0
 const ROLL_IN_MS := 15000.0
 const PACKET_FLOATS := 14
+## After those, when it was sent: tenths of a ms by the sender's clock (older versions neither send nor read it).
+const PACKET_SENT := 4 + PACKET_FLOATS * 4
 ## What race meetings have in them, as of this version: 2, classes and computer drivers.
 const MEETING := 2
 ## The classes added since then: a meeting has them only while everyone in the room does.
@@ -149,8 +161,9 @@ var grid_size := 0 # cars in the current race
 ## Host: the computer drivers' cars as they are now: id -> pose (room_drivers.gd).
 var live := {}
 
-var _samples := {} # id -> Array of samples
+var _samples := {} # id -> CarStream
 var _last_sent := -1.0e9
+var _clock := -1.0 # see tick()
 var _clock_offset := 0.0 # host clock minus ours (ms)
 var _best_rtt := INF
 var _last_ping := -1.0e9
@@ -175,6 +188,10 @@ var room_track_no := 0
 var track_no := 0
 var changing_track := false # host: saving the change
 var _fetching := 0 # guest: the change being fetched
+var _start_msg := {} # host: the race being run, for anyone who comes in during it
+var _late_start := {} # guest: that, until we know the host's clock
+var _said := "" # host: what the session browser was last told
+var _said_at := -1.0e9
 
 
 func setup(conn: RoomConnection, my_id: String, my_name: String, room_track: Dictionary) -> void:
@@ -198,6 +215,41 @@ func setup(conn: RoomConnection, my_id: String, my_name: String, room_track: Dic
 
 func is_host() -> bool:
 	return connection != null and connection.role == "host"
+
+
+## "Joe's room"
+func room_name() -> String:
+	return RoomList.room_name(self_name if is_host() else str(connection.room_info.get("hostName", "Host")))
+
+
+## Host: what the session browser says about the room (room_list.gd).
+func listing() -> Dictionary:
+	var state := phase if event == null else str(event.stage)
+	if event == null and phase == "countdown":
+		state = "racing"
+	elif event == null and phase == "lobby" and practice_on():
+		state = "practice"
+	return {"hostName": self_name, "trackName": str(track.get("name", "")).left(60), "outdoor": OutdoorRooms.is_outdoor_room(track),
+		"players": sorted_players().size(), "state": state, "classes": event.config.classes if event != null else [speed_class]}
+
+
+## Host, every frame: tells it when that changes, and that we're still here.
+func _tell_browser(now: float) -> void:
+	if now - _said_at < NEWS_MS:
+		return
+	var what := listing()
+	var words := JSON.stringify([what, connection.password != ""])
+	if words != _said or now - _said_at > STILL_HERE_MS:
+		_said = words
+		_said_at = now
+		connection.announce(what)
+
+
+## Host: what new guests need to come in ("": nothing). Those here already stay.
+func set_password(to: String) -> void:
+	if is_host():
+		connection.password = RoomList.tidy_password(to)
+		changed.emit()
 
 
 ## The people in the room, in car order (not the computer's drivers).
@@ -238,7 +290,7 @@ func _on_open(_peer_id: String) -> void:
 	if not is_host():
 		connected = true
 		message = ""
-		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "meeting": MEETING, "classes": NEW_CLASSES, "outdoor": OutdoorRooms.versions()})
+		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "late": true, "meeting": MEETING, "classes": NEW_CLASSES, "outdoor": OutdoorRooms.versions()})
 		_ping()
 		changed.emit()
 
@@ -299,6 +351,12 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				_publish_event()
 				if not _knows_meetings(from_id):
 					say("%s can only watch: they need the latest version for race meetings." % str(players[from_id].name))
+				elif not event.stage in ["setup", "done"] and RaceEvent.entry(event, from_id) == null:
+					late_driver.emit(str(players[from_id].name))
+			if _busy() and msg.get("late") == true:
+				connection.send_control(_start_msg.merged({"late": true}), from_id)
+				if flag_at >= 0.0:
+					connection.send_control({"t": "flag", "time": flag_at}, from_id)
 			if practice != null:
 				_publish_practice(from_id)
 		"roster":
@@ -354,9 +412,17 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 			if rtt < _best_rtt * 1.2 or now - _last_ping > 10000.0:
 				_best_rtt = minf(_best_rtt, rtt)
 				_clock_offset = float(msg.get("host", 0.0)) - (t0 + rtt / 2.0)
+			if not _late_start.is_empty():
+				var late := _late_start
+				_late_start = {}
+				_on_control(from_id, late)
 		"start":
 			if host:
 				return
+			if msg.get("late") == true and _best_rtt == INF:
+				_late_start = msg # (its times are by the host's clock)
+				return
+			_late_start = {}
 			var grid: Array = msg.get("grid", []) if msg.get("grid") is Array else []
 			var who: Array = msg.get("drivers") if msg.get("drivers") is Array else []
 			_begin_race(float(msg.get("startAt", 0.0)), int(msg.get("laps", 5)), grid,
@@ -370,6 +436,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 		"results":
 			if host:
 				return
+			_late_start = {}
 			var times = msg.get("times", {})
 			if times is Dictionary:
 				for id in times:
@@ -388,6 +455,7 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				flag_at = float(msg.time)
 		"lobby":
 			if not host:
+				_late_start = {}
 				_to_lobby()
 		"event":
 			if host:
@@ -414,7 +482,7 @@ func _on_state(from_id: String, packet: PackedByteArray) -> void:
 	if packet.size() < 4 + PACKET_FLOATS * 4:
 		return
 	var f := packet.slice(4, 4 + PACKET_FLOATS * 4).to_float32_array()
-	var s := {"at": RoomConnection.now_ms(), "x": f[0], "y": f[1], "heading": f[2], "vx": f[3], "vy": f[4],
+	var s := {"x": f[0], "y": f[1], "heading": f[2], "vx": f[3], "vy": f[4],
 		"yawRate": f[5], "steer": f[6], "wheelSpin": f[7], "laps": f[8], "lastCross": f[9], "finishTime": f[10],
 		"z": f[11], "roll": f[12], "pitch": f[13]}
 	for v in f:
@@ -426,11 +494,27 @@ func _on_state(from_id: String, packet: PackedByteArray) -> void:
 		player.livery = LIVERY_IDS[li]
 	if player != null:
 		player.car = CAR_IDS[packet[2]] if packet[2] < CAR_IDS.size() else "tc"
-	var list: Array = _samples.get(from_id, [])
-	list.append(s)
-	while list.size() > 12:
-		list.pop_front()
-	_samples[from_id] = list
+	if not _samples.has(from_id):
+		_samples[from_id] = CarStream.new()
+	_samples[from_id].add(s, packet.decode_u32(PACKET_SENT) / 10.0 if packet.size() >= PACKET_SENT + 4 else -1.0, clock_ms())
+
+
+## The last thing a player's car said ({}: nothing yet).
+func _latest(id: String) -> Dictionary:
+	return _samples[id].latest() if _samples.has(id) else {}
+
+
+## Every frame, first: a clock that moves on by exactly what the frame does, so
+## that cars do too (the time read during a frame is a little early or late).
+func tick(delta: float) -> void:
+	var now := RoomConnection.now_ms()
+	_clock = now if _clock < 0.0 or absf(now - _clock) > 100.0 else _clock + delta * 1000.0
+	_clock += (now - _clock) * 0.05
+
+
+func clock_ms() -> float:
+	var now := RoomConnection.now_ms()
+	return _clock if absf(now - _clock) < 500.0 else now
 
 
 # --- host actions ---------------------------------------------------------------------
@@ -550,14 +634,16 @@ func start_race() -> void:
 func _run_race(grid: Array) -> void:
 	if grid.is_empty():
 		return
-	var who: Array = grid if grid.size() < players.size() else [] # (empty: everyone)
+	# (everyone in it by name: someone may come in while it's on)
+	var who := grid
 	var start_at := RoomConnection.now_ms() + COUNTDOWN_MS
 	var over_laps := 0 if race_minutes > 0 else laps
 	# (its title, or older versions would call a timed race "5 laps")
 	var title := "Race" if race_minutes > 0 else ""
 	event_race = false
 	_last_grid = grid
-	connection.send_control({"t": "start", "startAt": start_at, "laps": over_laps, "grid": grid, "drivers": who, "minutes": race_minutes, "title": title})
+	_start_msg = {"t": "start", "startAt": start_at, "laps": over_laps, "grid": grid, "drivers": who, "minutes": race_minutes, "title": title}
+	connection.send_control(_start_msg)
 	_begin_race(start_at, over_laps, grid, race_minutes, who, title)
 
 
@@ -870,8 +956,9 @@ func start_event_race() -> void:
 	event_race = true
 	# Seeding and qualifying are run as at a club meeting: one car at a time.
 	var roll: bool = next.kind in ["seed", "qual"]
-	connection.send_control({"t": "start", "startAt": start_at, "laps": 0, "grid": grid, "drivers": grid,
-		"minutes": int(next.minutes), "title": title, "rolling": roll, "countTo": zero})
+	_start_msg = {"t": "start", "startAt": start_at, "laps": 0, "grid": grid, "drivers": grid,
+		"minutes": int(next.minutes), "title": title, "rolling": roll, "countTo": zero}
+	connection.send_control(_start_msg)
 	_begin_race(start_at, 0, grid, int(next.minutes), grid, title, roll, zero)
 
 
@@ -1047,10 +1134,10 @@ func _laps_and_times() -> Array:
 			lap_count = int(_self_race.laps)
 			cross = float(_self_race.lastCross)
 		else:
-			var list: Array = _samples.get(id, [])
-			if not list.is_empty():
-				lap_count = int(list[list.size() - 1].laps)
-				cross = float(list[list.size() - 1].lastCross)
+			var last := _latest(id)
+			if not last.is_empty():
+				lap_count = int(last.laps)
+				cross = float(last.lastCross)
 		if lap_count <= 0 or cross < 0.0:
 			lap_count = 0
 			cross = 0.0
@@ -1099,10 +1186,9 @@ func still_racing() -> int:
 ## for it comes too, unless their version doesn't know about the flag.)
 func _watch_the_line() -> void:
 	for id in _racers():
-		var list: Array = _samples.get(id, [])
-		if phase != "racing" or _finish_times.has(id) or list.is_empty():
+		var now := _latest(id)
+		if phase != "racing" or _finish_times.has(id) or now.is_empty():
 			continue
-		var now: Dictionary = list[list.size() - 1]
 		# (packets have the time to about 0.0001 s)
 		if int(now.laps) > 0 and float(now.lastCross) > flag_at + 0.001:
 			_record_finish(id, snappedf(float(now.lastCross), 0.001), mini(int(now.laps), laps))
@@ -1120,12 +1206,15 @@ func update(pose: Dictionary, race: Dictionary) -> void:
 	if practice_on() and now >= practice.ends_at:
 		practice.over = true
 		changed.emit()
-	if not is_host() and connected and now - _last_ping > 2000.0:
+	if is_host():
+		_tell_browser(now)
+	elif connected and now - _last_ping > 2000.0:
 		_ping()
 	if _finish_laps.has(self_id): # (the slowing-down laps don't count)
 		race = {"laps": _finish_laps[self_id], "lastCross": _finish_times[self_id]}
 	if now - _last_sent >= SEND_INTERVAL_MS:
-		_last_sent = now
+		# (from when it was due, or they'd be 3 frames apart as often as 2)
+		_last_sent = maxf(_last_sent + SEND_INTERVAL_MS, now - SEND_INTERVAL_MS)
 		connection.send_state(_packet(self_id, pose, race, livery, CAR_IDS.find(car)))
 		_self_race = race
 		_log_laps()
@@ -1151,6 +1240,8 @@ func _packet(id: String, pose: Dictionary, race: Dictionary, its_livery: String,
 		pose.z, pose.roll, pose.pitch])
 	var packet := PackedByteArray([maxi(0, connection.index_for(id)), maxi(0, LIVERY_IDS.find(its_livery)), maxi(0, which_car), 0])
 	packet.append_array(floats.to_byte_array())
+	packet.resize(PACKET_SENT + 4)
+	packet.encode_u32(PACKET_SENT, int(clock_ms() * 10.0) & 0xFFFFFFFF)
 	return packet
 
 
@@ -1166,10 +1257,9 @@ func _log_laps() -> void:
 	for id in players:
 		if not is_racing(id):
 			continue
-		var list: Array = _samples.get(id, [])
-		if id != self_id and list.is_empty():
+		var now: Dictionary = _self_race if id == self_id else _latest(id)
+		if now.is_empty():
 			continue
-		var now: Dictionary = _self_race if id == self_id else list[list.size() - 1]
 		var done := int(now.laps)
 		var cross := float(now.lastCross)
 		var log_: Dictionary = _lap_log.get(id, {"laps": 0, "cross": 0.0, "best": -1.0})
@@ -1191,8 +1281,7 @@ func _compute_standings() -> Array:
 		if not is_racing(player.id):
 			continue
 		var me: bool = player.id == self_id
-		var list: Array = _samples.get(player.id, [])
-		var latest = null if me or list.is_empty() else list[list.size() - 1]
+		var latest = null if me or not _samples.has(player.id) else _latest(player.id)
 		var lap_count: int = int(_self_race.laps) if me else (int(latest.laps) if latest != null else 0)
 		var last_cross: float = float(_self_race.lastCross) if me else (float(latest.lastCross) if latest != null else -1.0)
 		var time = _finish_times.get(player.id)
@@ -1222,46 +1311,17 @@ func _compute_standings() -> Array:
 ## Every other player's car as it should be drawn now: [{id, name, livery, pose}].
 func remote_cars() -> Array:
 	var out: Array = []
-	var now := RoomConnection.now_ms()
-	var render_at := now - INTERPOLATION_DELAY_MS
+	var now := clock_ms()
 	for id in _samples:
 		var player = players.get(id)
 		if phase in ["countdown", "racing"] and not is_racing(id):
 			continue # watching this race
 		if not can_drive(id):
 			continue # not their practice
-		var list: Array = _samples[id]
-		if player == null or list.is_empty() or now - float(list[list.size() - 1].at) > 3000.0:
+		if player == null or now - _samples[id].heard > 3000.0:
 			continue
-		var after := -1
-		for i in list.size():
-			if float(list[i].at) >= render_at:
-				after = i
-				break
-		var pose: Dictionary
-		if live.has(id): # (one we're driving: just where it is)
-			pose = live[id]
-		elif after > 0:
-			var a: Dictionary = list[after - 1]
-			var b: Dictionary = list[after]
-			var t: float = (render_at - a.at) / maxf(1.0, b.at - a.at)
-			var dh: float = b.heading - a.heading
-			dh = atan2(sin(dh), cos(dh))
-			var dr: float = b.roll - a.roll
-			dr = atan2(sin(dr), cos(dr))
-			pose = {"x": lerpf(a.x, b.x, t), "y": lerpf(a.y, b.y, t), "heading": a.heading + dh * t,
-				"vx": lerpf(a.vx, b.vx, t), "vy": lerpf(a.vy, b.vy, t), "yawRate": b.yawRate,
-				"steer": lerpf(a.steer, b.steer, t), "wheelSpin": lerpf(a.wheelSpin, b.wheelSpin, t),
-				"z": lerpf(a.z, b.z, t), "roll": a.roll + dr * t, "pitch": lerpf(a.pitch, b.pitch, t)}
-		else:
-			# Newer than our newest packet: carry on a little along its velocity.
-			var last: Dictionary = list[list.size() - 1]
-			var ahead := clampf((render_at - float(last.at)) / 1000.0, 0.0, 0.25)
-			pose = last.duplicate()
-			pose["from"] = Vector2(last.x, last.y) # (its height is the one it had there)
-			pose.x = last.x + last.vx * ahead
-			pose.y = last.y + last.vy * ahead
-			pose.heading = last.heading + last.yawRate * ahead
+		# (one we're driving: just where it is)
+		var pose: Dictionary = live[id] if live.has(id) else _samples[id].pose(now)
 		out.append({"id": id, "name": player.name, "livery": player.livery, "car": player.get("car", "tc"), "pose": pose})
 	return out
 
@@ -1393,6 +1453,23 @@ func event_allocate_random() -> void:
 func event_move(id: String, heat: int, from := -1) -> void:
 	if is_host() and event != null and RaceEvent.move_driver(event, id, heat, from):
 		_publish_event()
+
+
+## Host: where a driver can be put in a meeting that's being run (race_event.gd).
+func event_places(id: String) -> Array:
+	if not is_host() or event == null or not _knows_meetings(id) or not players.has(id):
+		return []
+	return RaceEvent.places(event, id, _busy() and event_race)
+
+
+## Host: puts a driver there. "" or why not.
+func event_place(id: String, to: Dictionary) -> String:
+	if not is_host() or event == null or not players.has(id):
+		return "They've left the room."
+	if not RaceEvent.place(event, id, str(players[id].name), to, _busy() and event_race):
+		return "That's just started, or it's full."
+	_publish_event()
+	return ""
 
 
 func event_start() -> void:

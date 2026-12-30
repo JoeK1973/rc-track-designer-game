@@ -24,7 +24,7 @@ var saved = null # a stored event to show (results view), when not in a room
 
 var _top: HBoxContainer # the header
 var _sub: Label
-var _room: Label # the room code, while in a live room
+var _room: Label # whose room it is, while in one
 var _tabs: HBoxContainer # while setting up
 var _tab := 0
 var _content: VBoxContainer
@@ -378,7 +378,7 @@ func refresh() -> void:
 	var ev = _ev()
 	_room.visible = race != null
 	if race != null:
-		_room.text = "Room %s   ·   give your drivers this code" % race.connection.code if _host() else "Room %s" % race.connection.code
+		_room.text = race.room_name()
 	var key := JSON.stringify([ev, race.trying if race != null else "", race.phase if race != null else "", race.next_held >= 0.0 if race != null else false, _host(),
 		race.players.values().map(func(p) -> Array: return [p.id, p.ready]) if race != null else [], race.waiting if race != null else false, race.class_choices() if race != null else []])
 	if key == _key:
@@ -397,7 +397,7 @@ func refresh() -> void:
 	if ev == null:
 		UiStyle.set_title(_top, "Race event")
 		if _host():
-			_sub.text = "Run a race meeting in this room: heats, qualifying rounds and A to Z finals. Everyone in the room is entered; anyone who joins during setup is added."
+			_sub.text = "Run a race meeting in this room: heats, qualifying rounds and A to Z finals. Everyone in the room is entered; anyone who joins during setup is added, and you can put latecomers in any heat."
 			_button("Set up a race event", func() -> void: race.create_event(), _row(_content)).custom_minimum_size = Vector2(300, 56)
 		else:
 			_sub.text = "No race event in this room. The host can set one up."
@@ -555,6 +555,8 @@ func _heats(ev: Dictionary) -> void:
 
 func _running(ev: Dictionary) -> void:
 	var me: String = race.self_id if race != null else ""
+	if race != null and ev.stage != "done":
+		_late_drivers(ev, me, true)
 	# What's next.
 	var next = RaceEvent.next_race(ev)
 	if race != null and ev.stage != "done":
@@ -599,11 +601,48 @@ func _running(ev: Dictionary) -> void:
 		if ev.stage == "qualifying" and RaceEvent.can_edit_heats(ev):
 			_section("Qualifying heats" + (" (from the seeding run)" if ev.config.seeding else ""))
 			_heats(ev)
+	if race != null and ev.stage != "done":
+		_late_drivers(ev, me, false)
 	for cls in ev.config.classes:
 		_results(ev, cls, me)
 	if _host():
 		var r := _row(_content)
 		_button("End event" if ev.stage == "done" else "Abandon event", func() -> void: race.end_event(), r)
+
+
+## The people in the room, for the host to put in any heat or final still to
+## come. outside: those who aren't in the meeting (they came in late, or are back
+## again); otherwise the ones who are, who may want to move.
+func _late_drivers(ev: Dictionary, me: String, outside: bool) -> void:
+	if not _host():
+		if outside and RaceEvent.entry(ev, me) == null:
+			_content.add_child(_label("You've come in during the meeting, so you're watching for now. The host can put you in a heat.", 18, ACCENT))
+		return
+	var people: Array = race.sorted_players().filter(func(p) -> bool: return (RaceEvent.entry(ev, p.id) == null) == outside)
+	if people.is_empty():
+		return
+	var g := UiStyle.group(_content, "In the room, but not in the meeting" if outside else "Move a driver, or add a race", "users")
+	for p in people:
+		var places: Array = race.event_places(p.id)
+		var there: Array = places.filter(func(x) -> bool: return x.in).map(func(x) -> String: return x.title)
+		var free: Array = places.filter(func(x) -> bool: return not x.in and not x.full)
+		var note: String = "Next in: " + ", ".join(there) if not there.is_empty() else ("They can still race: pick a heat" if outside and not free.is_empty() else "No more races as it stands")
+		var pick: OptionButton = null
+		if not race._knows_meetings(p.id):
+			note = "Can only watch: they need the latest version"
+		elif not free.is_empty():
+			pick = UiStyle.select(func(i: int) -> void:
+				if i > 0:
+					var why: String = race.event_place(p.id, free[i - 1])
+					if why != "":
+						race.say(why)
+						_key = ""
+						refresh(), 260)
+			pick.name = "place_" + str(p.id)
+			pick.add_item("Put them in…" if there.is_empty() else "Move, or add…")
+			for x in free:
+				pick.add_item(x.title + (" · %d in it" % x.count if x.count > 0 else ""))
+		UiStyle.setting_row(g, str(p.name) + (" (you)" if p.id == me else ""), note, pick)
 
 
 ## A class's results so far.

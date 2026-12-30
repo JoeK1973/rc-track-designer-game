@@ -14,6 +14,7 @@ signal request(what: String, arg)
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const DesignCanvas = preload("res://scripts/designer/design_canvas.gd")
+const ViewZoom = preload("res://scripts/view_zoom.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
 const TrackSets = preload("res://scripts/designer/track_sets.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
@@ -334,7 +335,7 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 	_hall.add_theme_font_size_override("font_size", 15)
 	_hall.focus_mode = Control.FOCUS_NONE
 	_hall.allow_reselect = true
-	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach and Rug Racers ones come at their real size: change the track's size and pick it again to make it fit"
+	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach, Rug Racers, Essex Winter Series and Kettering ones come at their real size: change the track's size and pick it again to make it fit"
 	for kind: String in HallKind.KINDS:
 		_hall.add_item(HallKind.LABELS[kind])
 	_hall.item_selected.connect(func(i: int) -> void:
@@ -897,6 +898,7 @@ func new_design() -> void:
 
 
 func _after_load() -> void:
+	canvas.whole()
 	canvas.read_only = read_only
 	canvas.measure_mode = false
 	canvas.start_line_mode = false
@@ -1758,7 +1760,14 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed:
 		return
 	var focus := get_viewport().gui_get_focus_owner()
-	if focus is LineEdit or focus is TextEdit or _open_dialog.visible or _confirm.visible or read_only or canvas.is_busy():
+	if focus is LineEdit or focus is TextEdit or _open_dialog.visible or _confirm.visible:
+		return
+	var closer := ViewZoom.key(event)
+	if closer != 0:
+		canvas.zoom(1.15 if closer > 0 else 1.0 / 1.15)
+		get_viewport().set_input_as_handled()
+		return
+	if read_only or canvas.is_busy():
 		return
 	var mod: bool = event.ctrl_pressed or event.meta_pressed
 	var key: int = event.keycode
@@ -1819,7 +1828,7 @@ func _refresh_all() -> void:
 	_refresh_margins()
 	_length.editable = not read_only
 	_width.editable = not read_only
-	_rostrum_height.editable = not read_only
+	_rostrum_height.editable = not read_only and model.hall != HallKind.EWS # (they stand on its balcony)
 	_hall.select(HallKind.KINDS.find(model.hall))
 	_hall.disabled = read_only
 	_name.editable = not read_only
