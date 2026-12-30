@@ -97,8 +97,8 @@ var carpet_rect := Rect2()
 
 
 ## track_margins: the track's hallMargins, or null for the standard hall;
-## pit_tables: its pitTables.
-func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, track_margins = null, pit_tables: Array = [], rostrum_height := RostrumStand.STANDARD, hall_kind := HallKind.CLUB) -> Node3D:
+## pit_tables: its pitTables; turned: the rostrum is across the hall from where the club has it.
+func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, track_margins = null, pit_tables: Array = [], rostrum_height := RostrumStand.STANDARD, hall_kind := HallKind.CLUB, turned := false) -> Node3D:
 	deck_height = rostrum_height
 	fod = hall_kind == HallKind.FOD
 	holbeach = hall_kind == HallKind.HOLBEACH
@@ -183,13 +183,15 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	# Too close behind the drivers, the hoop is folded up out of their way.
 	var behind: float = margins[rostrum_side].gap + deep - 0.665 - minf(1.3, margins[rostrum_side].gap - 0.685)
 	club.hoop_folded = behind < 1.3
+	# (the side the hall itself faces from)
+	var from_side: String = HallMargins.OPPOSITE[rostrum_side] if turned else rostrum_side
 	if fod or holbeach or rug:
-		var right: String = TrackGeometry.RIGHT_OF[rostrum_side]
-		club.gaps = {"a": margins[HallMargins.OPPOSITE[rostrum_side]].gap, "b": margins[right].gap, "c": margins[rostrum_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
+		var right: String = TrackGeometry.RIGHT_OF[from_side]
+		club.gaps = {"a": margins[HallMargins.OPPOSITE[from_side]].gap, "b": margins[right].gap, "c": margins[from_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
 	if holbeach:
 		(club as HolbeachHall).stage = Vector2(placement.x, placement.y)
 		(club as HolbeachHall).stage_long = placement.span
-	club.build(hall, bounds, placement.facing, _macro_noise(), ROOF_LAYER, track, track_length, track_width)
+	club.build(hall, bounds, placement.facing + (PI if turned else 0.0), _macro_noise(), ROOF_LAYER, track, track_length, track_width)
 	var hall_rect := Vector4(bounds.minX, bounds.minZ, hall_w, hall_d)
 	floor_mat.set_shader_parameter("ao_rect", hall_rect)
 	floor_mat.set_shader_parameter("lamp_tex", club.floor_light)
@@ -199,9 +201,9 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 			floor_mat.set_shader_parameter(["bare_a", "bare_b"][i], Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
 
 	var sides := {} # each wall's side of the track
-	sides[club.wall_c] = rostrum_side
-	sides[club.wall_a] = HallMargins.OPPOSITE[rostrum_side]
-	sides[club.wall_b] = TrackGeometry.RIGHT_OF[rostrum_side]
+	sides[club.wall_c] = from_side
+	sides[club.wall_a] = HallMargins.OPPOSITE[from_side]
+	sides[club.wall_b] = TrackGeometry.RIGHT_OF[from_side]
 	sides[club.wall_d] = HallMargins.OPPOSITE[sides[club.wall_b]]
 	# The two crash mats, at the end of the straight.
 	if not track.mats.is_empty():
@@ -234,11 +236,11 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		# The ends stay clear, for the corner numbers, signs and the next wall's.
 		clear.append(Vector2(-1.0, 1.1 if with_tables == 1 else 1.6))
 		clear.append(Vector2(long - (0.8 if with_tables == 1 else 1.6), long + 1.0))
-		if wall == club.wall_c and margins[rostrum_side].gap < HallMargins.ROSTRUM_ROOM + HallMargins.TABLE_ROOM:
+		if sides[wall] == rostrum_side and margins[rostrum_side].gap < HallMargins.ROSTRUM_ROOM + HallMargins.TABLE_ROOM:
 			var stand: float = (wall.affine_inverse() * Vector3(placement.x, 0, placement.y)).x
 			var half := back + TrackGeometry.STEPS_ROOM + PitTables.LANDING # with its steps, and a way off them
 			clear.append(Vector2(stand - half, stand + half))
-		elif wall in [club.wall_b, club.wall_d]:
+		elif wall in [club.wall_b, club.wall_d] and not turned:
 			# Beside the rostrum's steps, unless there's room to get off them.
 			var off: float = (wall.affine_inverse() * Vector3(placement.x, 0, placement.y)).z - back - TrackGeometry.STEPS_ROOM
 			if club.width < 8.0 or off < 1.0 + PitTables.LANDING:
