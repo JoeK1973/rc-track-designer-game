@@ -248,6 +248,9 @@ func _run() -> void:
 	_check(CarSetup.baseline("mini").lmp12.lmpRearSize == 48.0 and CarSetup.for_class({"car": "mini", "lmp12": {"lmpFrontSize": 46.0}}, "mini").lmp12.lmpFrontSize == 46.0, "but the Mini's are 46 and 48")
 	for cls: String in ["lmp12"] + CARS:
 		_check(not _rolls(cls, "medium", {}) and not _rolls(cls, "high", {"lmpFrontSize": 39.9, "lmpFrontGlue": "none", "lmpFrontTyre": 28.0}), "%s: not as it comes, nor on tyres under 40 mm" % cls)
+	var cut := _with("mini", {"lmpFrontSize": 40.5, "lmpRearSize": 41.5}).of("mini")
+	var full := _with("mini", {}).of("mini")
+	_check(cut.gripF.mid > full.gripF.mid and cut.cornerF > full.cornerF and cut.gripR.mid > full.gripR.mid, "and cut down, its tyres bite harder")
 	for cls: String in ["gt12evo", "mini"]:
 		var tall := 46.0 if cls == "mini" else 43.0
 		var foam: float = 40.0 if cls == "mini" else CarSetup.baseline(cls).lmp12.lmpFrontTyre # (its own 45s hold it)
