@@ -63,7 +63,7 @@ var hi_detail := false
 ## (tc5_car.glb, made by tools/tc5/); "hatch5", the 1:5 four-wheel drive hatchback
 ## (hatch5_car.glb, made by tools/hatch5/); or "tour5", the 1:5 four-wheel drive touring
 ## car, whose livery says which body (tour5_<body>_car.glb, made by tools/tour5/); or the 1:12 pan cars, "lmp12", "gt12",
-## "gt12evo", "lmgt3" and "mini" (stand-ins made by tools/lmp12/, tools/gt12/ and tools/mini/, with no detailed body or chassis yet).
+## "gt12evo", "lmgt3" and "mini" (made by tools/lmp12/, tools/gt12/ and tools/mini/, with no detailed bodies yet, and no chassis for the Mini).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b"), or the 1:5 four-wheel drive touring car's that goes with
@@ -72,9 +72,11 @@ var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
 const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car",
 	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "gt12evo_car", "lmgt3": "lmgt3_car", "mini": "mini_car"}
-const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis"}
-## Those with only the one body so far: no detailed one, and no chassis of their own.
-const STAND_INS := ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis",
+	"lmp12": "lmp12_chassis", "gt12": "gt12_chassis", "gt12evo": "gt12evo_chassis", "lmgt3": "lmgt3_chassis"}
+## The 1:12 ones, and those with only the one body so far: no detailed one.
+const TWELFTHS := ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
+const STAND_INS := ["gt12", "gt12evo", "lmgt3", "mini"]
 const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5",
 	"tour5_sport": "tour5", "tour5_vee": "tour5", "lmp12": "lmp12", "gt12": "gt12", "gt12evo": "gt12evo", "lmgt3": "lmgt3", "mini": "mini"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
@@ -110,7 +112,7 @@ var spinners: Array[Node3D] = []
 
 ## Its size against a 1:10 car.
 static func size_of(id: String) -> float:
-	return BIG if id in CarSetup.BIG else (SMALL if id in STAND_INS else 1.0)
+	return BIG if id in CarSetup.BIG else (SMALL if id in TWELFTHS else 1.0)
 
 
 ## A 1:5 car's wheelbase, from its setup sheet.
@@ -166,6 +168,8 @@ func _model(hi: bool) -> Node3D:
 				var sm := Assets.surface_material(mi, s) as StandardMaterial3D
 				if sm != null and sm.resource_name == "Underside":
 					sm.metallic_specular = 0.12
+				elif sm != null and sm.resource_name == "Foam" and car in TWELFTHS: # (dry black foam)
+					sm.metallic_specular = 0.08
 	return model
 
 
@@ -512,6 +516,7 @@ func _show_body() -> void:
 ## How far behind the steering axis the track rods join the hubs (m).
 const STEER_ARM := 0.0287
 const STEER_ARM_BIG := 0.045 # (the 1:5 cars')
+const STEER_ARM_SMALL := 0.012 # (the 1:12 ones')
 
 
 ## Swaps between the game's body and the detailed one.
@@ -686,7 +691,7 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	front_pivots[0].rotation.y = -(inner if steer > 0.0 else outer)
 	front_pivots[1].rotation.y = -(outer if steer > 0.0 else inner)
 	if _steer_link != null:
-		_steer_link.position.z = (STEER_ARM_BIG if car in CarSetup.BIG else STEER_ARM) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
+		_steer_link.position.z = (STEER_ARM_BIG if car in CarSetup.BIG else (STEER_ARM_SMALL if car in TWELFTHS else STEER_ARM)) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
 	if _pod != null and pivots.size() == 4:
 		var right := pivots[2].position.y - pivot_places[2].y
 		var left := pivots[3].position.y - pivot_places[3].y

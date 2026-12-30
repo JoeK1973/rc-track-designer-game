@@ -4,11 +4,17 @@ A 1:12 pan car for the "LMP12 (13.5T 1S)" class: 200 mm wheelbase, 172 mm wide, 
 and 39/76 gears, a 66.9 mm rollout (figures from Jon's car). Those are measured; the rest (grip, springs,
 inertia, the air pressing it down, how hard it pulls) is estimated, and needs driving and tuning.
 
-**Body:** a stand-in. `python tools/lmp12/stand_in.py` (numpy and Pillow, no Blender) makes
-`assets/models/lmp12_car.glb` and the five plain colours, `assets/textures/livery/lmp12_*.jpg`. It's our own
-simple shape, to the BRCA's 2026 limits and the size real shells are (328 x 176 mm, 56 mm at the cockpit, 69 mm side dams),
-with no detailed model, chassis, paint jobs or template yet. When it has them, take it out of `STAND_INS` in
-`car_visual.gd`, add it to `CHASSIS` there and to `FOLDERS` and `FILES` in `liveries.gd`.
+**Body and chassis:** our own designs, their sizes and layout measured from Jon's photos of his cars (30 Dec 2026; the
+photos aren't in the repo, and there are no makers' shapes, names or labels). Both need only numpy and Pillow, not Blender.
+
+- `python tools/lmp12/stand_in.py` makes the body, `assets/models/lmp12_car.glb` (325 x 172 mm, 57 at the roof, 78 at the side
+  dams), its detailed one, `lmp12_car_hi.glb` (open at the back, with clips on its posts), and the five plain colours,
+  `assets/textures/livery/lmp12_*.jpg`. There are no paint jobs or template yet: when it has them, add it to `FOLDERS` and `FILES` in `liveries.gd`.
+- `python tools/lmp12/chassis.py` makes the LMP12's, LMGT3's, GT12's and GT12 Evo's chassis, `assets/models/<car>_chassis.glb`: the
+  same car with each class's gears, axle and wheels. The GT12's narrower back axle is worked out from the others', not from photos.
+  Its rear pod turns about its ball as the back wheels move, and its track rods as they steer (`car_visual.gd`).
+
+The Mini has no chassis of its own yet, as it's a different car.
 
 **Handling:** the 1:12 pan cars (this, the GT12 and the LMGT3: `tools/gt12/README.md`) are worked out as the F1 car is
 (`_derive_pan_car` in `car_setup.gd`, whose results for the F1 car are unchanged), from `LMP12_GRIP`, `SOLID_GRIP` or `DIFF_GRIP`, `TWELFTH_FEEL`, `TWELFTH_BRAKES`, `TWELFTHS`

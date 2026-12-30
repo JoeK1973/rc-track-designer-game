@@ -1,5 +1,5 @@
-"""The GT12's, GT12 Evo's and LMGT3's stand-in bodies: simple GT racers of our own, the right size, until
-proper shells and chassis are made. Their shapes are at the end and shell.py makes them; the
+"""The GT12's, GT12 Evo's and LMGT3's stand-in bodies: simple GT racers of our own, the right size (their
+chassis are tools/lmp12/chassis.py's). Their shapes are at the end and shell.py makes them; the
 older body() here is the Mini's (tools/mini). The GT12 Evo is a long-bonneted coupe; the GT12 and
 the LMGT3 have their engines behind the driver, the GT12's cabin the further forward.
 
@@ -173,7 +173,7 @@ if __name__ == "__main__":
         zf, zr = out - base.WIDE_F / 2, out - wide / 2
         base.WHEEL = back = 0.0215 if car == "lmgt3" else 0.02075 # (the LMGT3 is on 43 mm all round)
         front = 0.0215 if car == "lmgt3" else base.WHEEL_F
-        base.save(ROOT / f"assets/models/{car}_car.glb", {"Body": shell.body(shape, half, plates, back), "Floor": base.floor(), "Wheel": base.wheel(base.WIDE_F, front), "WheelRear": base.wheel(wide, back)},
+        base.save(ROOT / f"assets/models/{car}_car.glb", {"Body": shell.body(shape, half, plates, back), "Wheel": base.wheel(base.WIDE_F, front), "WheelRear": base.wheel(wide, back, 6 if wide < 0.03 else 0)},
                   {"WheelFR": (FRONT, front, zf), "WheelFL": (FRONT, front, -zf), "WheelRR": (REAR, back, zr), "WheelRL": (REAR, back, -zr)})
         for colour in COLOURS:
             base.paint(*colour, car=car)

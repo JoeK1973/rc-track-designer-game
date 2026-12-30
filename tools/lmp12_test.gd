@@ -235,6 +235,7 @@ func _run() -> void:
 		car.set_car("lmp12")
 		await process_frame
 		_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - l.a) < 0.0005 and absf(car.pivots[2].position.x + l.b) < 0.0005 and absf(car.pivot_heights[0] - l.wheel) < 0.0005, "its wheels are where the physics has them")
+		_check(car._chassis.size() == (8 if hi else 0) and (car._pod != null) == hi and (car._steer_link != null) == hi, "its own chassis is there, with a pod and track rods that move" if hi else "with no chassis under the game's body")
 		for id: String in Liveries.STOCK:
 			car.set_livery(id)
 			_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("lmp12_%s.jpg" % id), "it has %s paint" % id)

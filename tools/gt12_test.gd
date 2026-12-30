@@ -194,6 +194,8 @@ func _run() -> void:
 			car.set_car(cls)
 			await process_frame
 			_check(car.pivots.size() == 4 and absf(car.pivots[0].position.x - l.a) < 0.0005 and absf(car.pivots[2].position.x + l.b) < 0.0005 and absf(car.pivot_heights[0] - l.wheel) < 0.0005, "its wheels are where the physics has them")
+			if cls != "mini": # (which has none yet)
+				_check(car._chassis.size() == (8 if hi else 0) and (car._pod != null) == hi and (car._steer_link != null) == hi, "its own chassis is there, with a pod and track rods that move" if hi else "with no chassis under the game's body")
 			var painted := 0
 			var high := 0.0
 			for mi: MeshInstance3D in Assets.meshes(car._body):
