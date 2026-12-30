@@ -57,22 +57,23 @@ const SPEED_CLASSES := {
 	# The 1:5 four-wheel drive touring car: the same engine and gears, longer, lower and a little slipperier.
 	"tour5": {"label": "1:5 4WD Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "tour5", "outdoor": true},
 	# (The 1:12 cars pull hard from the first touch: a LiPo cell gives all it has at once. Jon's, 29 Dec 2026.)
+	# Their motors' kv are from Surpass's table of its V3 spec motors: 13.5T 3200, 17.5T 2300, 25.5T 1650 (Jon's, 30 Dec 2026).
 	# The LMP12, the first of the 1:12 pan cars: with a 13.5 turn motor on one LiPo cell (3.85 V under load),
 	# going 66.9 mm for each turn of it (41.5 mm tyres, 39/76 gears). trial: its handling isn't
 	# settled and the website doesn't have it, so its laps aren't put on the leaderboards.
-	"lmp12": {"label": "LMP12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.0415 * 39.0 / 76.0, "drive": 17.3, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmp12", "trial": true},
+	"lmp12": {"label": "LMP12 (13.5T 1S)", "kv": 3200.0, "maxSpeed": 3200.0 * 3.85 / 60.0 * PI * 0.0415 * 39.0 / 76.0, "drive": 17.3, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmp12", "trial": true},
 	# The GT12: the LMP12's motor and cell in a heavier car, on any tyres, 65.2 mm a turn.
-	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 3000.0, "maxSpeed": 3000.0 * 3.85 / 60.0 * PI * 0.0415 * 38.0 / 76.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
+	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 3200.0, "maxSpeed": 3200.0 * 3.85 / 60.0 * PI * 0.0415 * 38.0 / 76.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
 	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 83.3 mm a turn.
 	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 2300.0, "maxSpeed": 2300.0 * 3.85 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 12.1, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 70.2 mm a turn.
-	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
-	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns (1650 kv in Surpass's table of its V3 motors) on
+	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
+	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns on
 	# two cells, on 32 pitch gears, 72.1 mm a turn.
 	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.048 * 22.0 / 46.0, "drive": 14.2, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
-	# The Clubman class: the same car with 30.5 turns. That table stops at 25.5: its spec motors fit turns x kv of
+	# The Clubman class: the same car with 30.5 turns, and 2 teeth more on the pinion (78.7 mm a turn). That table stops at 25.5: its spec motors fit turns x kv of
 	# about 41,000, so 1350, and more turns pull about a tenth less (more torque for each amp, but more resistance).
-	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1350.0, "maxSpeed": 1350.0 * 7.7 / 60.0 * PI * 0.048 * 22.0 / 46.0, "drive": 12.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1350.0, "maxSpeed": 1350.0 * 7.7 / 60.0 * PI * 0.048 * 24.0 / 46.0, "drive": 11.7, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 }
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4

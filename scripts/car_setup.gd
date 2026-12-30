@@ -521,14 +521,18 @@ static func shore_of(v) -> float:
 	return best
 
 
-## The class whose car and settings this one has: the two Minis differ only in their motors.
+## The class whose car and settings this one has: the two Minis differ only in their motors and
+## the gears they start with.
 static func same_as(cls: String) -> String:
 	return "mini" if cls == "miniclub" else cls
 
 
 ## The settings a 1:12 pan car starts with.
 static func twelfth_baseline(cls: String) -> Dictionary:
-	return DEFAULT_SETUP.lmp12.merged(TWELFTHS[same_as(cls)].setup, true)
+	var out: Dictionary = DEFAULT_SETUP.lmp12.merged(TWELFTHS[same_as(cls)].setup, true)
+	if cls == "miniclub": # (a slower motor, so geared 2 teeth taller)
+		out.lmpPinion = 24.0
+	return out
 
 
 ## The settings such a class shares with the rest (an engine has no speed controller).
@@ -1038,7 +1042,8 @@ static func _derive_pan(setup: Dictionary) -> Derived:
 ## A 1:12 pan car (TWELFTHS): it's worked out as the F1 car is, from its own numbers.
 static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
 	var kind: Dictionary = TWELFTHS[car]
-	var base := twelfth_baseline(car)
+	var cls := str(setup.get("car", car)) # (the Clubman Mini's numbers in car_physics.gd are for its own gears)
+	var base := twelfth_baseline(cls if same_as(cls) == car else car)
 	var own := base.duplicate()
 	own.merge(setup.get("lmp12", {}), true)
 	var s := _twelfth_as_pan(own, car)

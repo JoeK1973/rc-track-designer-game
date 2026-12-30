@@ -88,7 +88,7 @@ func _run() -> void:
 	_check(l.feel.mass == 0.87 and absf(l.wheel - 0.02025) < 1e-9 and absf(l.wheel_back - 0.02075) < 1e-9 and l.pan, "870 g on 40.5 and 41.5 mm tyres, a pan car")
 	_check(absf(CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12) - 66.9) < 0.05, "39/76 is a 66.9 mm rollout (%.2f)" % CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12))
 	var top: float = CarPhysics.SPEED_CLASSES.lmp12.maxSpeed
-	_check(absf(top - 3000.0 * 3.85 / 60.0 * CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12) / 1000.0) < 1e-6 and l.maxSpeedFactor == 1.0, "which its top speed is worked out from (%.0f km/h)" % (top * 3.6))
+	_check(absf(top - 3200.0 * 3.85 / 60.0 * CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12) / 1000.0) < 1e-6 and l.maxSpeedFactor == 1.0, "which its top speed is worked out from (%.0f km/h)" % (top * 3.6))
 	_check(absf(_with({"lmpPinion": 42.0}).lmp12.maxSpeedFactor - 42.0 / 39.0) < 1e-6 and absf(_with({"lmpRearSize": 40.0}).lmp12.maxSpeedFactor - 40.0 / 41.5) < 1e-6 and absf(_with({"lmpSpur": 80.0}).lmp12.maxSpeedFactor - 76.0 / 80.0) < 1e-6, "pinion, spur and worn rear tyres change it as they should")
 	var worn := _with({"lmpFrontSize": 41.3}).lmp12
 	_check(worn.maxSpeedFactor == 1.0 and absf(worn.wheel - 0.02065) < 1e-9 and worn.wheel_back == l.wheel_back and absf(_with({"lmpRearSize": 41.4}).lmp12.maxSpeedFactor - 41.4 / 41.5) < 1e-9, "the front ones don't, and are a size of their own")
