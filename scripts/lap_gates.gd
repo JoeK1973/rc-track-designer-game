@@ -1,0 +1,249 @@
+## Mini-sectors, so that a lap has to go all the way round. Gates stand across the
+## lane every few metres along the racing line, and a lap only counts once the car has
+## driven through every one of them in order. Miss one and the lap's cut, until the car
+## goes back for it: the marshal puts it on the racing line at the last gate it did pass.
+##
+## A gate reaches out to the barriers either side. Where there's nothing to stop it (an
+## outdoor track's grass, or open carpet) it goes a little way past the racing surface: only
+## just on the inside of a bend, where that's a short cut, and well over on the outside, where
+## it's only a slow way round. It never reaches into another part of the lap.
+##
+## build() is slow enough to want a thread (with the racing line's). The rest is for the
+## physics steps.
+extends RefCounted
+
+## How far apart they are, about (m): indoors, and on the outdoor tracks' longer laps.
+const EVERY := 2.5
+const EVERY_OUTDOORS := 4.0
+const START_CLEAR := 1.2 # none closer than this to the start line, which is the last gate
+const STEP := 0.05
+const REACH := 4.0 # m, the furthest a gate goes either side of the line
+## Past the edge of the racing surface: on the inside of a bend, on a straight, and outside.
+const INSIDE := 0.7 # (a kerb and a bit)
+const STRAIGHT := 1.0
+const OUTSIDE := 2.5
+const BEND := 0.08 # 1/m: straighter than this is a straight
+const MOST_STEP := 0.5 # m: a car that's moved further than this in a step was put there
+
+var ok := false
+var points := PackedVector2Array() # the racing line
+var start := 0 # its first point past the start line
+var at := PackedInt32Array() # each gate's point on the line
+var ends := PackedVector2Array() # each gate's two ends, left then right
+var ways := PackedVector2Array() # the way the race goes through it
+var thirds := PackedInt32Array() # the gates that end sectors 1 and 2 (the start line ends 3)
+
+## The lap so far: how many gates the car's been through, and whether it's gone through a
+## later one without the next.
+var done := 0
+var cut := false
+
+var _along := PackedFloat32Array() # how far round the lap each point is from the start line (m)
+var _length := 0.0
+var _outdoors := false
+
+
+## line: the racing line (AiDriver.RacingLine); field: the distance to the barriers, or to the
+## edge of an outdoor track's surface (LaneLine); b: the built track, for its start line.
+func build(line, field, b, outdoors: bool) -> void:
+	ok = false
+	at.clear()
+	ends.clear()
+	ways.clear()
+	thirds.clear()
+	points = line.points
+	_outdoors = outdoors
+	var n := points.size()
+	if not line.ok or n < 20 or not b.has_start_line:
+		return
+	start = _start_point(b)
+	_along.resize(n)
+	var gone := 0.0
+	for k in n:
+		var i := (start + k) % n
+		_along[i] = gone
+		gone += points[i].distance_to(points[(i + 1) % n])
+	_length = gone
+	# (in threes, so that there's one exactly a third and two thirds of the way round)
+	var count := 3 * maxi(2, roundi(_length / (EVERY_OUTDOORS if outdoors else EVERY) / 3.0))
+	var apart := _length / count
+	var next := 1
+	for k in n:
+		var i := (start + k) % n
+		if next >= count:
+			break
+		if _along[i] < next * apart:
+			continue
+		if next == count / 3 or next == count * 2 / 3:
+			thirds.append(at.size())
+		next += 1
+		if _along[i] < START_CLEAR or _length - _along[i] < START_CLEAR:
+			continue
+		var way := _way(i)
+		var left := Vector2(way.y, -way.x)
+		var bend := _bend(i)
+		at.append(i)
+		ways.append(way)
+		ends.append(points[i] + left * _reach(field, i, left, bend < -BEND, bend > BEND))
+		ends.append(points[i] - left * _reach(field, i, -left, bend > BEND, bend < -BEND))
+	ok = at.size() >= 3
+
+
+## The line's first point past the start line, where it goes through it.
+func _start_point(b) -> int:
+	var n := points.size()
+	var c := Vector2(b.line_cx, b.line_cy)
+	var d := Vector2(b.line_dx, b.line_dy)
+	var best := 0
+	var nearest := INF
+	for i in n:
+		var was := points[(i - 1 + n) % n]
+		if (points[i] - c).dot(d) >= 0.0 and (was - c).dot(d) < 0.0:
+			var off := points[i].distance_squared_to(c)
+			if off < nearest:
+				nearest = off
+				best = i
+	return best
+
+
+func _way(i: int) -> Vector2:
+	var n := points.size()
+	return (points[(i + 2) % n] - points[(i - 2 + n) % n]).normalized()
+
+
+## How tightly the line bends about there (1/m): right (+) or left (-).
+func _bend(i: int) -> float:
+	var n := points.size()
+	var k := 1
+	var span := 0.0
+	while span < 0.6 and k < n / 8:
+		span += points[(i + k - 1) % n].distance_to(points[(i + k) % n])
+		k += 1
+	return angle_difference(_way((i - k + n) % n).angle(), _way((i + k) % n).angle()) / maxf(0.1, 2.0 * span)
+
+
+## How far a gate goes from the line that way.
+func _reach(field, i: int, dir: Vector2, inside: bool, outside: bool) -> float:
+	var spare := INSIDE if inside else (OUTSIDE if outside else STRAIGHT)
+	var from := points[i]
+	var r := STEP
+	var over := 0.0 # how far it's gone past the racing surface
+	while r < REACH:
+		var p := from + dir * r
+		if field.at(p.x, p.y) <= 0.0:
+			over += STEP
+			if not _outdoors or over > spare: # (indoors that's a barrier)
+				break
+		elif over > 0.0:
+			break # (track again: another lane)
+		if not _ours(i, p, r):
+			break
+		r += STEP
+	return maxf(r, 0.15)
+
+
+## Whether this part of the lap is still the nearest one to p, r from the line.
+func _ours(i: int, p: Vector2, r: float) -> bool:
+	var n := points.size()
+	var near := r * r * 0.98
+	var here := _along[i]
+	for k in range(0, n, 3):
+		if points[k].distance_squared_to(p) < near:
+			var gap := absf(_along[k] - here)
+			if minf(gap, _length - gap) > r * 1.7 + 0.5:
+				return false
+	return true
+
+
+# --- The lap --------------------------------------------------------------------
+
+## A lap begins at the start line.
+func begin() -> void:
+	done = 0
+	cut = false
+
+
+## Or somewhere past it (a grid's front rows, or a lap already under way): the gates behind
+## the car are taken as done.
+func begin_at(p: Vector2) -> void:
+	cut = false
+	done = _behind(_along[_nearest(p)]) if ok else 0
+
+
+## The car's moved from one place to another. True when that's just cut the lap.
+func moved(from: Vector2, to: Vector2) -> bool:
+	if not ok or from == to or from.distance_squared_to(to) > MOST_STEP * MOST_STEP:
+		return false
+	var count := at.size()
+	while done < count and _through(done, from, to):
+		done += 1
+		cut = false
+	if cut:
+		return false
+	# Through a later one? (Not one from the end of the lap: that's just behind the line.)
+	for k in range(done + 1, mini(count, done + 1 + maxi(2, count * 2 / 3))):
+		if _through(k, from, to):
+			cut = true
+			return true
+	return false
+
+
+## How many of the lap's three sectors the car's finished, but for the last.
+func sectors() -> int:
+	var n := 0
+	for k in thirds:
+		if done > k:
+			n += 1
+	return n
+
+
+## Whether the car's been all the way round.
+func round() -> bool:
+	return not ok or done >= at.size()
+
+
+## Where the marshal puts a car that would otherwise go back to p: null if that's in the
+## mini-sector it's in (or a bit behind), else the last gate it passed: {x, y, heading}.
+func back_to(p: Vector2):
+	if not ok:
+		return null
+	if not cut:
+		var from := 0.0 if done == 0 else _along[at[done - 1]]
+		var to := _length if done >= at.size() else _along[at[done]]
+		var gone := fposmod(_along[_nearest(p)] - from, _length)
+		if gone <= to - from + 0.2 or gone > _length - 2.0 * _length / (at.size() + 1):
+			return null
+	# (just past it, so it isn't there to do again)
+	var i := start if done == 0 else at[done - 1]
+	i = (i + 2) % points.size()
+	return {"x": points[i].x, "y": points[i].y, "heading": _way(i).angle()}
+
+
+func _through(k: int, from: Vector2, to: Vector2) -> bool:
+	var a := ends[k * 2]
+	var before := (from - a).dot(ways[k])
+	var after := (to - a).dot(ways[k])
+	if before > 0.0 or after <= 0.0: # (it has to start behind the gate and finish past it)
+		return false
+	var b := ends[k * 2 + 1]
+	var p := from.lerp(to, before / (before - after))
+	var across := (p - a).dot(b - a) / (b - a).length_squared()
+	return across >= 0.0 and across <= 1.0
+
+
+func _nearest(p: Vector2) -> int:
+	var best := 0
+	var off := INF
+	for i in points.size():
+		var d := points[i].distance_squared_to(p)
+		if d < off:
+			off = d
+			best = i
+	return best
+
+
+func _behind(gone: float) -> int:
+	var n := 0
+	while n < at.size() and _along[at[n]] <= gone:
+		n += 1
+	return n
