@@ -24,7 +24,7 @@ its own numbers and setup sheet (`_derive_classic` in `car_setup.gd`, `deriveCla
 - The pod is on a springy T-shaped plate, which twists as the car leans (`kSide`, always touching).
 - Two rubbing discs slow the roll. They push back much the same however fast it rolls (`rub`), unlike oil.
 - One shock takes the squat and dive. The front arms are moulded, so there's no camber or caster to set.
-- The brushed motor's can is sealed: gearing is by pinion (20 to 29 teeth on a 93 tooth spur), with no timing.
+- The brushed motor's can is sealed: gearing is by pinion (22 to 32 teeth on a 104 tooth spur), with no timing.
 
 Its settings are the setup's `classic` ones, plus `PAN_SHARED`; the sheet's text is in `carSetup.ts`
 (`classic: true`, and `CLASSIC_HELP`). Test: `tools/classic_test.gd`.

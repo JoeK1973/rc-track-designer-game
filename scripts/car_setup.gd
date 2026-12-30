@@ -81,9 +81,9 @@ const DEFAULT_SETUP := {
 		"frontTyre": "medium",
 		"rearTyre": "medium",
 		"rearWing": "middle",
-		"ratio": 2.7,
+		"ratio": 80.0 / 30.0,
 		"panPinion": 30.0, # its gears, which make the ratio (F1_PINIONS)
-		"panSpur": 81.0,
+		"panSpur": 80.0,
 		"timing": 40.0,
 		"rearBrake": 65.0,
 		"rearDrag": 10.0,
@@ -103,7 +103,8 @@ const DEFAULT_SETUP := {
 		"shockOil": 400.0,
 		"topDeck": "none",
 		"ballDiff": 5.0,
-		"pinion": 23.0,
+		"pinion": 23.25, # what it drives by, as it would be on the 93 tooth spur it had first
+		"classicPinion": 26.0, # the one that's fitted (CLASSIC_SPUR)
 		"tyreKind": "foam",
 		"frontFoam": "medium",
 		"rearFoam": "medium",
@@ -611,7 +612,16 @@ static func geared(pinion: float, spur: float, cls: String) -> float:
 ## The gears and the ratio have to agree. "fdr" is what the car drives by, and all that the website,
 ## older versions and older setups have: gears that don't make it are changed for the nearest that do.
 static func _fit_gears(s: Dictionary, cls: String) -> void:
+	if cls == "classic":
+		# (the website, older versions and older setups only have "pinion")
+		var teeth := clampf(roundf(float(s.classic.pinion) * CLASSIC_SPUR / CLASSIC_FIRST_SPUR), CLASSIC_PINIONS[0], CLASSIC_PINIONS[1])
+		s.classic.classicPinion = teeth
+		s.classic.pinion = classic_pinion(teeth)
 	if cls == "f1":
+		# (one from when it started at 2.7, with no gears: it starts on 80/30 now)
+		if absf(float(s.pan.ratio) - 2.7) <= FDR_CLOSE and absf(float(s.pan.panSpur) / maxf(1.0, float(s.pan.panPinion)) - 2.7) > FDR_CLOSE:
+			for key: String in ["ratio", "panPinion", "panSpur"]:
+				s.pan[key] = DEFAULT_SETUP.pan[key]
 		_fit(s.pan, "panPinion", "panSpur", "ratio", 1.0, F1_PINIONS, F1_SPURS, DEFAULT_SETUP.pan.panSpur)
 	if not GEARBOXES.has(cls):
 		s.gearPinion = DEFAULT_SETUP.gearPinion
@@ -769,7 +779,7 @@ static func plain_ratio(setup: Dictionary, cls: String) -> float:
 	if cls == "f1":
 		return float(setup.pan.ratio)
 	if cls == "classic":
-		return CLASSIC_SPUR / float(setup.classic.pinion)
+		return CLASSIC_FIRST_SPUR / float(setup.classic.pinion)
 	return float(setup.lmp12.lmpSpur) / float(setup.lmp12.lmpPinion)
 
 
@@ -784,12 +794,20 @@ static func rollout_of(setup: Dictionary, cls: String) -> float:
 		"f1":
 			return TAU * 1000.0 * float(CARS.f1.wheel_back) / float(setup.pan.ratio)
 		"classic":
-			return TAU * 1000.0 * float(CARS.classic.wheel) * float(setup.classic.pinion) / CLASSIC_SPUR
+			return TAU * 1000.0 * float(CARS.classic.wheel) * float(setup.classic.pinion) / CLASSIC_FIRST_SPUR
 	return lmp12_rollout(setup.lmp12) if same_as(cls) in TWELFTHS else 0.0
 
 
-## The Formula Classic's spur gear, which doesn't change.
-const CLASSIC_SPUR := 93.0
+## The Formula Classic's spur gear, which doesn't change (Jon's, 30 Dec 2026), and the pinions that
+## suit it. Its setups are kept for the spur it had first, which the website still has.
+const CLASSIC_SPUR := 104.0
+const CLASSIC_FIRST_SPUR := 93.0
+const CLASSIC_PINIONS := [22, 32]
+
+
+## A pinion on its spur, as the one on the first spur that gears it the same.
+static func classic_pinion(teeth: float) -> float:
+	return teeth * CLASSIC_FIRST_SPUR / CLASSIC_SPUR
 
 
 ## The 1:5 car's two pairs of gears, engine to wheels.
