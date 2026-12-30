@@ -6,7 +6,7 @@ Four more 1:12 cars, like the LMP12 (`tools/lmp12/README.md`), each with a body 
 - **GT12 Evo (17.5T 1S):** 17.5 turns on one cell, control tyres (38 shore), 800 g at least. Its gearing, 46/72 for 83.3 mm
   a turn, is an estimate.
 - **LMGT3 (25.5T 2S):** as run at Hednesford: a fixed-timing 25.5 turns on two cells, control tyres (38 shore), 730 g at least,
-  172 mm at most, and their suggested 40/77, 70.2 mm a turn.
+  172 mm at most. It starts on 39/76, 69.3 mm a turn (Jon's; the club suggests 40/77).
 - **Mini Sport (25.5T 2S) and Mini Clubman (30.5T 2S):** `tools/mini/README.md`.
 
 Ready to race they're taken to weigh 960, 860, 900 and 850 g. That, their grip and how hard they pull are estimates and need driving.
