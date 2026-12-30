@@ -360,7 +360,7 @@ func _has(f: Dictionary, which := cls) -> bool:
 	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
 		return false
 	if which in CarSetup.PAN:
-		return (f.get(CarSetup.PAN[which], false) and not f.key in CarSetup.TWELFTHS.get(which, {}).get("fixed", [])) or f.key in CarSetup.shared(which)
+		return (f.get(CarSetup.PAN[which], false) and not f.key in CarSetup.TWELFTHS.get(CarSetup.same_as(which), {}).get("fixed", [])) or f.key in CarSetup.shared(which)
 	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false) or f.get("lmp12", false):
 		return false
 	return f.get("onlyClass", which) == which and f.get("onlyMotor", setups[which].motor) == setups[which].motor
@@ -423,7 +423,7 @@ func _refresh_hint() -> void:
 	var n := changed_count(cls)
 	var text := "Changes apply straight away. "
 	text += "This is the baseline setup." if n == 0 else "%d setting%s changed from baseline (orange)." % [n, "" if n == 1 else "s"]
-	if CarSetup.TWELFTHS.get(cls, {}).get("fixed", []).has("lmpRearTyre"):
+	if CarSetup.TWELFTHS.get(CarSetup.same_as(cls), {}).get("fixed", []).has("lmpRearTyre"):
 		text += "  Control tyres: %d shore." % int(setup.lmp12.lmpRearTyre)
 	if _signed_in():
 		text += "  Saved setups are kept in your account."
@@ -451,13 +451,13 @@ func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
 		_help_button.text = "Back to setting help"
-		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(cls, "handlingHelp")]:
+		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(CarSetup.same_as(cls), "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
-				if fix.contains("foams") and CarSetup.TWELFTHS.get(cls, {}).get("fixed", []).has("lmpRearTyre"):
+				if fix.contains("foams") and CarSetup.TWELFTHS.get(CarSetup.same_as(cls), {}).get("fixed", []).has("lmpRearTyre"):
 					continue # (control tyres)
-				if cls == "mini" and ["oil", "diff", "Side springs screwed", "pod angle", "rear track"].any(func(w: String) -> bool: return fix.to_lower().contains(w.to_lower())) and not fix.contains("ingpin"):
+				if CarSetup.same_as(cls) == "mini" and ["oil", "diff", "Side springs screwed", "pod angle", "rear track"].any(func(w: String) -> bool: return fix.to_lower().contains(w.to_lower())) and not fix.contains("ingpin"):
 					continue # (its rules leave it none of these)
 				if cls in CarSetup.FRONT_DRIVE:
 					if fix.contains("rear diff"):

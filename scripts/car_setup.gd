@@ -405,7 +405,7 @@ class Derived:
 			"gt12": return gt12
 			"gt12evo": return gt12evo
 			"lmgt3": return lmgt3
-			"mini": return mini
+			"mini", "miniclub": return mini
 		return self
 
 
@@ -444,13 +444,13 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini Sport", "miniclub": "Mini Clubman"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
 ## cars and the 1:5 one).
 const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle"]
-const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12"}
+const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12", "miniclub": "lmp12"}
 ## The 1:5 petrol cars (their classes' ids and their cars' are the same).
 const BIG := ["tc5", "hatch5", "tour5"]
 ## ... and the four-wheel drive ones, with a belt between the ends.
@@ -521,9 +521,14 @@ static func shore_of(v) -> float:
 	return best
 
 
+## The class whose car and settings this one has: the two Minis differ only in their motors.
+static func same_as(cls: String) -> String:
+	return "mini" if cls == "miniclub" else cls
+
+
 ## The settings a 1:12 pan car starts with.
 static func twelfth_baseline(cls: String) -> Dictionary:
-	return DEFAULT_SETUP.lmp12.merged(TWELFTHS[cls].setup, true)
+	return DEFAULT_SETUP.lmp12.merged(TWELFTHS[same_as(cls)].setup, true)
 
 
 ## The settings such a class shares with the rest (an engine has no speed controller).
@@ -558,13 +563,13 @@ static func for_class(value, cls: String) -> Dictionary:
 	if cls in PAN:
 		var own := default_setup()
 		own[PAN[cls]] = s[PAN[cls]]
-		if cls in TWELFTHS:
+		if same_as(cls) in TWELFTHS:
 			var its := twelfth_baseline(cls)
 			if value is Dictionary and value.get("lmp12") is Dictionary:
 				for key: String in value.lmp12:
-					if its.has(key) and not key in TWELFTHS[cls].fixed:
+					if its.has(key) and not key in TWELFTHS[same_as(cls)].fixed:
 						its[key] = shore_of(value.lmp12[key]) if key in ["lmpFrontTyre", "lmpRearTyre"] else value.lmp12[key]
-			if cls != "mini": # (a setup from before they were kept to this)
+			if same_as(cls) != "mini": # (a setup from before they were kept to this)
 				for key: String in ["lmpFrontSize", "lmpRearSize"]:
 					its[key] = minf(float(its[key]), TALLEST)
 			own.lmp12 = its
@@ -590,7 +595,7 @@ static func for_class(value, cls: String) -> Dictionary:
 
 ## How far a class's front wheels usually turn (degrees).
 static func steering_angle(cls: String) -> float:
-	var car := cls if cls in CarFeel.CARS else ("fwd" if cls == "frontie" else "tc")
+	var car := same_as(cls) if same_as(cls) in CarFeel.CARS else ("fwd" if cls == "frontie" else "tc")
 	return snappedf(rad_to_deg(CarFeel.standard(car).max_steer), 0.1)
 
 
@@ -636,7 +641,7 @@ static func suits(saved: Dictionary, cls: String) -> bool:
 
 ## A setting (data/setup_fields.json) as that class's car has it: some have other choices (its "own" part).
 static func field_for(field: Dictionary, cls: String) -> Dictionary:
-	return field.merged(field.own[cls], true) if field.has("own") and field.own.has(cls) else field
+	return field.merged(field.own[same_as(cls)], true) if field.has("own") and field.own.has(same_as(cls)) else field
 
 
 ## Where a setting (data/setup_fields.json) is kept in a setup: "" is the top.
@@ -654,7 +659,7 @@ static func ratio_of(setup: Dictionary, cls: String) -> float:
 		return tc5_ratio(setup.tc5)
 	if cls in BELTED:
 		return belt_ratio(setup[cls])
-	if cls in TWELFTHS:
+	if same_as(cls) in TWELFTHS:
 		return 2.0 * lmp12_ratio(setup.lmp12)
 	if cls == "classic":
 		return float(DEFAULT_SETUP.fdr) * float(DEFAULT_SETUP.classic.pinion) / float(setup.classic.pinion)

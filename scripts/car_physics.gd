@@ -67,8 +67,12 @@ const SPEED_CLASSES := {
 	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 2300.0, "maxSpeed": 2300.0 * 3.85 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 12.1, "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 70.2 mm a turn.
 	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
-	# The 1:12 Mini (Mini Masters' Sport class): the same motor and cells, on 32 pitch gears, 72.1 mm a turn.
-	"mini": {"label": "Mini (25.5T 2S)", "kv": 1550.0, "maxSpeed": 1550.0 * 7.7 / 60.0 * PI * 0.048 * 22.0 / 46.0, "drive": 14.2, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns (1650 kv in Surpass's table of its V3 motors) on
+	# two cells, on 32 pitch gears, 72.1 mm a turn.
+	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.048 * 22.0 / 46.0, "drive": 14.2, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	# The Clubman class: the same car with 30.5 turns. That table stops at 25.5: its spec motors fit turns x kv of
+	# about 41,000, so 1350, and more turns pull about a tenth less (more torque for each amp, but more resistance).
+	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1350.0, "maxSpeed": 1350.0 * 7.7 / 60.0 * PI * 0.048 * 22.0 / 46.0, "drive": 12.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 }
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4

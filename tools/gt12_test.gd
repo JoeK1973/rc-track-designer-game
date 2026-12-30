@@ -248,6 +248,13 @@ func _run() -> void:
 	_check(CarSetup.baseline("mini").lmp12.lmpRearSize == 48.0 and CarSetup.for_class({"car": "mini", "lmp12": {"lmpFrontSize": 46.0}}, "mini").lmp12.lmpFrontSize == 46.0, "but the Mini's are 46 and 48")
 	for cls: String in ["lmp12"] + CARS:
 		_check(not _rolls(cls, "medium", {}) and not _rolls(cls, "high", {"lmpFrontSize": 39.9, "lmpFrontGlue": "none", "lmpFrontTyre": 28.0}), "%s: not as it comes, nor on tyres under 40 mm" % cls)
+	var sport := CarSetup.baseline("mini")
+	var club := CarSetup.baseline("miniclub")
+	sport.erase("car")
+	club.erase("car")
+	_check(sport == club and CarPhysics.car_of("miniclub") == "mini" and CarSetup.steering_angle("miniclub") == CarSetup.steering_angle("mini"), "the Clubman is the Sport's car, set up the same")
+	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.83 and CarPhysics.SPEED_CLASSES.miniclub.drive < CarPhysics.SPEED_CLASSES.mini.drive, "with less motor")
+	_check(CarSetup.for_class({"car": "miniclub", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0}}, "miniclub").lmp12 == CarSetup.for_class({"car": "mini", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0}}, "mini").lmp12, "and by the same rules")
 	_check((["lmp12"] + CARS).all(func(c: String) -> bool:
 		var full := _with(c, {}).of(c)
 		var size: Dictionary = CarSetup.baseline(c).lmp12
