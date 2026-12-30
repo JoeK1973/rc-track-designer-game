@@ -6,6 +6,7 @@ extends SceneTree
 
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const OnlineRace = preload("res://scripts/online/online_race.gd")
+const CarStream = preload("res://scripts/online/car_stream.gd")
 const RaceEnd = preload("res://scripts/race_end.gd")
 const Replay = preload("res://scripts/replay.gd")
 
@@ -80,8 +81,9 @@ func frame() -> void:
 		var sent: Dictionary = rooms[id]._self_race
 		for to in ["h", "g1", "g2"]:
 			if to != id:
-				rooms[to]._samples[id] = [{"at": RoomConnection.now_ms(), "laps": float(sent.laps), "lastCross": float(sent.lastCross),
-					"finishTime": rooms[id]._finish_times.get(id, -1.0)}]
+				rooms[to]._samples[id] = CarStream.new()
+				rooms[to]._samples[id].add({"laps": float(sent.laps), "lastCross": float(sent.lastCross),
+					"finishTime": rooms[id]._finish_times.get(id, -1.0)}, -1.0, RoomConnection.now_ms())
 
 
 ## A race of 10 laps, with the clock at so many seconds.
