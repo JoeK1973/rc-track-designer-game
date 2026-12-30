@@ -19,8 +19,9 @@ FORMAT = 4
 HEAD = 112
 ALIGN = 16
 UIDS = ".godot/uid_cache.bin"
-# In every pack Godot writes: the game's own pack has them too.
-SHARED = re.compile(r"^(project\.binary|\.godot/(uid_cache\.bin|global_script_class_cache\.cfg)|update\.tscn\.remap|\.godot/exported/.*-update\.scn)$")
+# In every pack Godot writes: the game's own pack has them too. The icon is
+# project.godot's config/icon, there whatever the preset leaves out.
+SHARED = re.compile(r"^(project\.binary|\.godot/(uid_cache\.bin|global_script_class_cache\.cfg)|update\.tscn\.remap|assets/ui/icon\.png|\.godot/exported/.*-update\.scn)$")
 
 
 def _read(path):
