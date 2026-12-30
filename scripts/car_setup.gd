@@ -81,9 +81,9 @@ const DEFAULT_SETUP := {
 		"frontTyre": "medium",
 		"rearTyre": "medium",
 		"rearWing": "middle",
-		"ratio": 80.0 / 30.0,
+		"ratio": 2.7,
 		"panPinion": 30.0, # its gears, which make the ratio (F1_PINIONS)
-		"panSpur": 80.0,
+		"panSpur": 81.0,
 		"timing": 40.0,
 		"rearBrake": 65.0,
 		"rearDrag": 10.0,
@@ -618,10 +618,6 @@ static func _fit_gears(s: Dictionary, cls: String) -> void:
 		s.classic.classicPinion = teeth
 		s.classic.pinion = classic_pinion(teeth)
 	if cls == "f1":
-		# (one from when it started at 2.7, with no gears: it starts on 80/30 now)
-		if absf(float(s.pan.ratio) - 2.7) <= FDR_CLOSE and absf(float(s.pan.panSpur) / maxf(1.0, float(s.pan.panPinion)) - 2.7) > FDR_CLOSE:
-			for key: String in ["ratio", "panPinion", "panSpur"]:
-				s.pan[key] = DEFAULT_SETUP.pan[key]
 		_fit(s.pan, "panPinion", "panSpur", "ratio", 1.0, F1_PINIONS, F1_SPURS, DEFAULT_SETUP.pan.panSpur)
 	if not GEARBOXES.has(cls):
 		s.gearPinion = DEFAULT_SETUP.gearPinion

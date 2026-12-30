@@ -146,15 +146,15 @@ func _run() -> void:
 	_check(CarSetup.for_class({"mtcBase": 300}, "mtc").mtcBase == 237.0 and CarSetup.for_class({"mtcBase": 210}, "frontie").mtcBase == 225.0, "nothing else, and nor can another car")
 	sheet.show_class("mtc")
 	_check(sheet._rows.mtcBase.visible and sheet._values["fdr|"].text == "5.50", "the MTC's, on its own internal ratio")
-	for each_car: Array in [["f1", "73.0"], ["classic", "43.2"]]:
+	for each_car: Array in [["f1", "72.1"], ["classic", "43.2"]]:
 		sheet.show_class(each_car[0])
 		_check(sheet._own_rollouts[each_car[0]].text == each_car[1] and sheet._own_rollouts[each_car[0]].get_parent().visible and not sheet._rows.fdr.visible, "the %s says its rollout (%s mm)" % [each_car[0], sheet._own_rollouts[each_car[0]].text])
 
 	# The F1 car's own sheet.
 	sheet.show_class("f1")
-	_check(CarSetup.baseline("f1").pan == CarSetup.DEFAULT_SETUP.pan and sheet._rows.panPinion.visible and sheet._rows.ratio.visible and sheet._values["ratio|pan"].text == "2.67", "the F1 car has gears too, and says its ratio")
+	_check(CarSetup.baseline("f1").pan == CarSetup.DEFAULT_SETUP.pan and sheet._rows.panPinion.visible and sheet._rows.ratio.visible and sheet._values["ratio|pan"].text == "2.70", "the F1 car has gears too, and says its ratio")
 	sheet._step(fields.panPinion, "pan", 1)
-	_check(is_equal_approx(last.s.pan.ratio, 80.0 / 31.0) and sheet._own_rollouts.f1.text == "75.5", "a tooth more: %s mm" % sheet._own_rollouts.f1.text)
+	_check(is_equal_approx(last.s.pan.ratio, 81.0 / 31.0) and sheet._own_rollouts.f1.text == "74.5", "a tooth more: %s mm" % sheet._own_rollouts.f1.text)
 	sheet._step(fields.panPinion, "pan", -1)
 	var f1_older := CarSetup.for_class({"pan": {"ratio": 3.1}}, "f1").pan
 	_check(absf(f1_older.ratio - 3.1) <= 0.005 and absf(f1_older.panSpur / f1_older.panPinion - 3.1) <= 0.005, "a setup with only a ratio gets gears that make it")

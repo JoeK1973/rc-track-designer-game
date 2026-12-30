@@ -4207,9 +4207,9 @@
       "frontTyre": "medium",
       "rearTyre": "medium",
       "rearWing": "middle",
-      "ratio": 2.6666666666666665,
+      "ratio": 2.7,
       "panPinion": 30,
-      "panSpur": 80,
+      "panSpur": 81,
       "timing": 40,
       "rearBrake": 65,
       "rearDrag": 10
