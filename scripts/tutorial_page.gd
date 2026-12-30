@@ -22,7 +22,7 @@ const SECTIONS := [
 		"try": ["Have a drive", "drive"], "steps": [
 		["The controls", "Keyboard: {throttle} for throttle, {brake} to brake and reverse, {left} and {right} to steer.\nGamepad: right trigger for throttle, left trigger to brake, left stick to steer.\nAn RC transmitter needs setting up once: Options, then Controls."],
 		["Choose your view", "{camera} changes the view. Rostrum is where a real driver stands, and {stand_left} and {stand_right} walk you along it. Chase follows the car, Onboard rides in it, and Top looks straight down (on a monitor only)."],
-		["Getting unstuck", "{marshal} calls a marshal, who puts the car back on the track near where it stopped. {reset} takes it back to the start. In a race, both call the marshal."],
+		["Getting unstuck", "{marshal} calls a marshal, who puts the car back on the track near where it stopped. Cut a corner and the lap won't count, unless you call the marshal: you go back to where you left the track. {reset} takes it back to the start. In a race, both call the marshal."],
 		["Help on the way", "{pause} pauses: the setup sheet, lap times, views and Restart are all there. {line} shows the racing line, coloured for where to brake, coast and use the power. {help} hides or shows the list of keys."]]},
 	{"id": "single", "title": "Practice and racing", "note": "Single player: the track, the session and the car", "icon": "flag",
 		"try": ["Open Single player", "single"], "steps": [
@@ -52,7 +52,7 @@ const SECTIONS := [
 	{"id": "replays", "title": "Replays and lap times", "note": "Watch yourself back, and keep your times", "icon": "player-play",
 		"try": ["Open Replays", "replays"], "steps": [
 		["Replays", "Your last 10 sessions are there by themselves. Save one and it stays until you delete it. You can watch from the rostrum or trackside, follow any car, and slow it right down."],
-		["Lap times", "Lap times, in Single player and on the pause menu, has every lap since you started the game, and can save them to a file. On tracks from the website, Leaderboard has everyone's best laps."],
+		["Lap times", "Lap times, in Single player and on the pause menu, has every lap since you started the game, with your sector times, and can save them to a file. On tracks from the website, Leaderboard has everyone's best laps."],
 		["Traces", "On a monitor, press Traces while you watch one. The charts show your speed, throttle, brake, steering and more all the way round, against your best lap, and a list says which corners you gained or lost time in. Click a chart to jump there, and turn the mouse wheel to zoom."]]},
 	{"id": "graphics", "title": "Graphics and VR", "note": "Smooth running, and driving in a headset", "icon": "cardboards",
 		"try": ["Open Options", "options"], "steps": [

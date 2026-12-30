@@ -4,6 +4,7 @@
 extends Control
 
 const UiStyle = preload("res://scripts/ui_style.gd")
+const Sectors = preload("res://scripts/sectors.gd")
 
 const PANEL := Color(0.055, 0.062, 0.08, 0.82)
 const BAD := Color(1.0, 0.5, 0.42)
@@ -22,6 +23,13 @@ var _total: Label
 var _times := {}
 var _speed: Label
 var _class: Label
+var _sectors_panel: PanelContainer
+var _sectors: Array = [] # each one's {bar, name, time, gap}
+var _split: Label
+var _ideal: Label
+var _flash_panel: PanelContainer # the split, as it happens
+var _flash_name: Label
+var _flash: Label
 var _clock_panel: PanelContainer
 var _what: Label
 var _time: Label
@@ -43,6 +51,7 @@ func _init() -> void:
 	_numbers.base_font = UiStyle.FONT_BOLD
 	_numbers.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 	_build_laps()
+	_build_sectors()
 	_build_clock()
 	_build_places()
 
@@ -103,6 +112,90 @@ func _build_laps() -> void:
 	_speed = _label(foot, "", 22)
 	_speed.size_flags_horizontal = SIZE_EXPAND_FILL
 	_class = _label(foot, "", 18, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+
+
+func _build_sectors() -> void:
+	var made := _panel()
+	_sectors_panel = made[0]
+	_sectors_panel.custom_minimum_size.x = 216
+	var col: VBoxContainer = made[1]
+	_label(col, "SECTORS", 17, UiStyle.ACCENT_TEXT, UiStyle.FONT_BOLD)
+	col.add_child(UiStyle.rule())
+	for k in Sectors.COUNT:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		col.add_child(row)
+		var bar := ColorRect.new()
+		bar.custom_minimum_size = Vector2(6, 22)
+		bar.size_flags_vertical = SIZE_SHRINK_CENTER
+		bar.mouse_filter = MOUSE_FILTER_IGNORE
+		row.add_child(bar)
+		var name := _label(row, "S%d" % (k + 1), 20, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+		var time := _label(row, "", 22)
+		time.size_flags_horizontal = SIZE_EXPAND_FILL
+		time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var gap := _label(row, "", 18, UiStyle.DIM)
+		gap.custom_minimum_size.x = 62
+		gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_sectors.append({"row": row, "bar": bar, "name": name, "time": time, "gap": gap})
+	col.add_child(UiStyle.rule())
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("v_separation", -2)
+	col.add_child(grid)
+	var made_values := []
+	for key in ["Split", "Ideal"]:
+		_label(grid, key, 20, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+		var v := _label(grid, "", 22)
+		v.size_flags_horizontal = SIZE_EXPAND_FILL
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		made_values.append(v)
+	_split = made_values[0]
+	_ideal = made_values[1]
+	made = _panel()
+	_flash_panel = made[0]
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 12)
+	made[1].add_child(line)
+	_flash_name = _label(line, "", 24, UiStyle.DIM, UiStyle.FONT_BOLD)
+	_flash_name.size_flags_vertical = SIZE_SHRINK_CENTER
+	_flash = _label(line, "", 38)
+
+
+## s: Sectors.state(), or null to hide them.
+func _show_sectors(s) -> void:
+	_sectors_panel.visible = s != null
+	_flash_panel.visible = s != null and s.flash
+	if s == null:
+		return
+	for k in _sectors.size():
+		var r: Dictionary = _sectors[k]
+		var t = s.rows[k]
+		var colour: Color = Sectors.COLOURS[t.kind] if t != null else Color(1, 1, 1, 0.12)
+		r.bar.color = colour
+		r.time.text = "%.3f" % t.time if t != null else "--.---"
+		r.time.add_theme_color_override("font_color", colour if t != null else UiStyle.DIM)
+		r.gap.text = Sectors.gap_text(t.gap) if t != null else ""
+		r.row.modulate.a = 0.45 if t != null and t.old else 1.0
+	_ideal.text = _lap_text(s.ideal)
+	_split.text = Sectors.gap_text(s.split.gap) if s.split != null else "--.---"
+	_split.add_theme_color_override("font_color", _gap_colour(s.split.gap) if s.split != null else UiStyle.DIM)
+	if s.flash:
+		_flash_name.text = "S%d" % s.split.sector if s.split.sector < Sectors.COUNT else "LAP"
+		_flash_name.add_theme_color_override("font_color", Sectors.COLOURS[s.split.kind])
+		_flash.text = Sectors.gap_text(s.split.gap)
+		_flash.add_theme_color_override("font_color", _gap_colour(s.split.gap))
+
+
+static func _gap_colour(gap: float) -> Color:
+	return Sectors.COLOURS.green if gap < 0.0 else Sectors.COLOURS.yellow
+
+
+static func _lap_text(seconds) -> String:
+	if seconds == null:
+		return "--.---"
+	var minutes := floori(seconds / 60.0)
+	return "%d:%06.3f" % [minutes, seconds - minutes * 60.0] if minutes > 0 else "%.3f" % seconds
 
 
 func _build_clock() -> void:
@@ -187,9 +280,10 @@ func _build_places() -> void:
 ##  their last column is, if not laps);
 ##  and if there are any: ready: [{name, ready (null: can't say), you}], the
 ##  next race's drivers, shown instead; prompt, under the clock; camera, the
-##  one in use while watching}
+##  one in use while watching; sectors, Sectors.state()}
 func show_state(s: Dictionary) -> void:
 	_laps_panel.visible = s.driving
+	_show_sectors(s.get("sectors") if s.driving else null)
 	_laps.text = str(s.laps) if s.timing else "–"
 	_total.text = "/ %d" % s.total if s.total != null else ""
 	_times.Lap.text = s.lap + ("" if s.valid else "  cut")
@@ -249,7 +343,7 @@ func show_state(s: Dictionary) -> void:
 ## Window px from the top to just below the clock.
 func below_clock() -> float:
 	var lowest := _clock_panel
-	for p: PanelContainer in [_prompt_panel, _camera_panel]:
+	for p: PanelContainer in [_prompt_panel, _camera_panel, _flash_panel]:
 		if p.visible:
 			lowest = p
 	return (lowest.position.y + lowest.size.y) * scale.y
@@ -262,12 +356,13 @@ func _place() -> void:
 	scale = Vector2(k, k)
 	position = Vector2(side, 0)
 	size = Vector2(each, window.y) / k
-	for p: PanelContainer in [_laps_panel, _clock_panel, _prompt_panel, _camera_panel, _places_panel]:
+	for p: PanelContainer in [_laps_panel, _sectors_panel, _clock_panel, _prompt_panel, _camera_panel, _flash_panel, _places_panel]:
 		p.size = p.get_combined_minimum_size()
 	_laps_panel.position = Vector2(14, 14)
+	_sectors_panel.position = Vector2(14, 14 + _laps_panel.size.y + 8.0)
 	_clock_panel.position = Vector2((size.x - _clock_panel.size.x) / 2.0, 14)
 	var y := _clock_panel.position.y + _clock_panel.size.y + 8.0
-	for p: PanelContainer in [_prompt_panel, _camera_panel]:
+	for p: PanelContainer in [_prompt_panel, _camera_panel, _flash_panel]:
 		if p.visible:
 			p.position = Vector2((size.x - p.size.x) / 2.0, y)
 			y += p.size.y + 8.0

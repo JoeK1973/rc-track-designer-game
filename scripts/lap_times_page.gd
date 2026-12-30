@@ -6,6 +6,7 @@ signal request(what: String, arg) # "back"
 
 const LapLog = preload("res://scripts/lap_log.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const Sectors = preload("res://scripts/sectors.gd")
 
 var log_: LapLog
 var _at := -1 # the session shown
@@ -113,6 +114,9 @@ func _show(i: int) -> void:
 	var t := "[b]%d lap%s[/b]" % [sum.laps, "" if sum.laps == 1 else "s"]
 	if sum.best != null:
 		t += "     [b]Best[/b]  %.3f     [b]Average[/b]  %.3f" % [sum.best, sum.average]
+	var parts = LapLog.sectors(s)
+	if parts != null and parts.ideal != null:
+		t += "     [b]Ideal[/b]  %.3f" % parts.ideal
 	t += "\n\n"
 	if not s.result.is_empty():
 		t += "[table=5]"
@@ -124,9 +128,18 @@ func _show(i: int) -> void:
 			for v in [str(k + 1), str(r.name).replace("[", "[lb]") + "   ", str(r.laps), "%.2f" % r.time if r.time > 0.0 else "--", "%.3f" % r.best if r.best > 0.0 else "--"]:
 				t += "[cell][color=#%s]%s[/color][/cell]" % [c, v]
 		t += "[/table]\n\n"
-	t += "[table=3]"
+	t += "[table=%d]" % (3 if parts == null else 6)
+	if parts != null:
+		for head in ["", "Time", "S1", "S2", "S3", ""]:
+			t += "[cell][b]%s[/b][/cell]" % head
 	for k in s.laps.size():
 		var lap: Dictionary = s.laps[k]
 		var mark := "[color=#ffb066]best[/color]" if lap.counted and lap.time == sum.best else ("" if lap.counted else "[color=#a0a4aa]cut, not counted[/color]")
-		t += "[cell]Lap %d      [/cell][cell]%.3f      [/cell][cell]%s[/cell]" % [k + 1, lap.time, mark]
+		t += "[cell]Lap %d      [/cell][cell]%.3f      [/cell]" % [k + 1, lap.time]
+		if parts != null: # (the quickest of each in purple)
+			for part in Sectors.COUNT:
+				var time = lap.sectors[part] if part < lap.sectors.size() else null
+				var fastest: bool = time != null and lap.counted and time == parts.best[part]
+				t += "[cell][color=#%s]%s      [/color][/cell]" % [Sectors.COLOURS.purple.to_html(false) if fastest else "c4c7cc", "%.3f" % time if time != null else "--"]
+		t += "[cell]%s[/cell]" % mark
 	_text.text = t + "[/table]"

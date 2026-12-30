@@ -13,6 +13,8 @@ const CarFeel = preload("res://scripts/car_feel.gd")
 const Tester = preload("res://scripts/tester.gd")
 const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
+const LapGates = preload("res://scripts/lap_gates.gd")
+const Sectors = preload("res://scripts/sectors.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 const HallKind = preload("res://scripts/hall_kind.gd")
@@ -360,6 +362,9 @@ var ghost_on := false
 var ai_cars: Array = [] # Ai.AiDriver, in a race against the computer
 var ai_line = null # Ai.RacingLine for the current track
 var ai_line_built = null # the built track it was traced on
+var gates := LapGates.new() # the mini-sectors a lap has to go through, once they're worked out (gates_for)
+var sectors := Sectors.new() # the lap in three: their times, and the best of them
+var _gates_made = null # [the built track, its gates], from the thread that traces the line
 var carpet_material: ShaderMaterial
 var _wear_image: Image # made on the field thread, applied when it's joined
 var ai_tick := 0
@@ -571,6 +576,8 @@ func _load_settings() -> void:
 			for k in settings.single:
 				if data.single.has(k) and typeof(data.single[k]) == typeof(settings.single[k]) or (settings.single[k] is int and data.single.get(k) is float):
 					settings.single[k] = data.single[k]
+			if not CarPhysics.SPEED_CLASSES.has(settings.single.speed_class):
+				settings.single.speed_class = "club" # (one this version of the game hasn't got)
 			for k in ["minutes", "ai", "race_laps"]:
 				settings.single[k] = int(settings.single[k])
 		if data.get("traces") is Array:
@@ -1977,6 +1984,7 @@ func _build_world(track: Dictionary) -> void:
 
 	# Distance to the nearest barrier everywhere, for the marshal (on a thread).
 	field = LaneLine.new()
+	gates = LapGates.new() # (until this track's are ready, laps aren't checked)
 	# Then the racing line, and the rubber it lays on the carpet.
 	field_thread = Thread.new()
 	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, Rect2(0, 0, track_length, track_width)))
@@ -2083,6 +2091,7 @@ func _build_world(track: Dictionary) -> void:
 	laps = 0
 	last_lap = null
 	best_lap = null
+	sectors.forget()
 	_reset_car()
 	_toast(track.name if track.name != "" else track_path.get_file())
 
@@ -2123,6 +2132,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	colliders = TrackColliders.new(built.segments, built.circles, PackedFloat64Array())
 	colliders.terrain = outdoor.terrain
 	field = outdoor.lane_field()
+	gates = LapGates.new()
 	carpet_material = null
 	_wear_image = null
 	# The racing line (for the computer drivers and the line on the track).
@@ -2242,6 +2252,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	laps = 0
 	last_lap = null
 	best_lap = null
+	sectors.forget()
 	_reset_car()
 	_toast(track.name)
 
@@ -2261,6 +2272,7 @@ func _build_outdoor_line(b) -> void:
 			line.save(kept, field, b)
 	if line.ok:
 		line.set_terrain(outdoor.terrain)
+	_make_gates(line, b, true)
 	print("Racing line: %s, %d points in %d ms" % ["ok" if line.ok else "none", line.points.size(), Time.get_ticks_msec() - t0])
 	ai_line = line
 	ai_line_built = b
@@ -2311,9 +2323,31 @@ func _build_field_and_line(b, length: float, width: float, carpet: Rect2) -> voi
 		return
 	var line := Ai.RacingLine.new()
 	line.build(field, b)
+	_make_gates(line, b, false)
 	ai_line = line
 	ai_line_built = b
 	_wear_image = CarpetWear.bake(line, carpet)
+
+
+## On that thread too, before the line's there to be seen.
+func _make_gates(line, b, outdoors: bool) -> void:
+	var g := LapGates.new()
+	g.build(line, field, b, outdoors)
+	_gates_made = [b, g]
+
+
+## This track's gates, taken up as soon as they're ready: they may come a moment into a lap.
+func _take_gates() -> void:
+	var made = _gates_made
+	if made == null:
+		return
+	_gates_made = null
+	if made[0] != built:
+		return
+	gates = made[1]
+	if lap_start != null:
+		gates.begin_at(Vector2(car.x, car.y))
+		sectors.join(gates.sectors())
 
 
 func _join_field_thread() -> void:
@@ -2356,6 +2390,8 @@ func _reset_car() -> void:
 	prev_heading = car.heading
 	lap_start = null
 	lap_valid = true
+	gates.begin()
+	sectors.begin(-INF)
 	trail.clear()
 	previous_side = _line_side(car.x, car.y) if built.has_start_line else 0.0
 	cam_initialised = false
@@ -2389,13 +2425,19 @@ func _marshal() -> void:
 	# Facing the way the track goes, towards the racing line.
 	var line = ai_line if ai_line != null and ai_line_built == built and ai_line.ok else null
 	var pose := field.marshal_pose(car.x, car.y, car.heading, travel) if line == null else field.marshal_to_line(car.x, car.y, car.heading, line.points, outdoor == null)
+	# Over a barrier, or round the back of one: back to the last mini-sector it finished.
+	_take_gates()
+	var back = gates.back_to(Vector2(pose.x, pose.y)) if lap_start != null else null
+	if back != null:
+		pose = back
+		gates.cut = false
 	car = _new_car(pose.x, pose.y, pose.heading)
 	trail.clear()
 	# Being put back on the track doesn't count as crossing the line.
 	if built.has_start_line:
 		previous_side = _line_side(car.x, car.y)
 	cam_initialised = false
-	_toast("Marshal")
+	_toast("Marshal" if back == null else "Marshal: back to where you left the track")
 
 
 ## In a room: ready for the next race, or not after all.
@@ -3171,6 +3213,11 @@ func _speak_lap(time: float, is_best: bool) -> void:
 func _update_laps() -> void:
 	if not built.has_start_line:
 		return
+	_take_gates()
+	if lap_start != null and gates.moved(Vector2(prev_x, prev_y), Vector2(car.x, car.y)) and not race_done:
+		_toast("Track cut: this lap won't count. %s puts you back" % _keys_text("marshal"))
+	if lap_start != null and not race_done and gates.sectors() > sectors.done:
+		sectors.reached(sim_time - lap_start, sim_time)
 	var side := _line_side(car.x, car.y)
 	if _within_line(car.x, car.y):
 		if previous_side < 0.0 and side >= 0.0:
@@ -3178,21 +3225,29 @@ func _update_laps() -> void:
 				lap_start = sim_time
 				lap_valid = true
 				lap_whole = true
+				gates.begin()
+				sectors.begin(sim_time)
 				if ghost_on:
 					ghost.begin_lap()
 				_line_crossed()
 			elif session_mode == "race" and race_done:
 				lap_start = sim_time # (slowing down: the race's laps stand)
 				lap_valid = true
+				gates.begin()
+				sectors.begin(-INF)
+			elif gates.ok and gates.done == 0 and not gates.cut and lap_valid:
+				pass # (the marshal put it back just behind the line: the same lap goes on)
 			elif sim_time - lap_start > 2.0:
 				var time: float = sim_time - lap_start
+				lap_valid = lap_valid and gates.round()
 				if ghost_on:
 					ghost.end_lap(time, lap_valid)
 					ghost.begin_lap()
 				lap_times.append(time)
 				lap_counted.append(lap_valid)
+				var parts := sectors.finish(time, sim_time, lap_valid, gates.round()) if gates.ok else []
 				if not (race.active and race.finished): # (the slowing-down laps)
-					lap_log.add(time, lap_valid)
+					lap_log.add(time, lap_valid, parts)
 				if lap_valid:
 					laps += 1
 					last_lap = time
@@ -3229,6 +3284,8 @@ func _update_laps() -> void:
 				lap_start = sim_time
 				lap_valid = true
 				lap_whole = true
+				gates.begin()
+				sectors.begin(sim_time)
 				_line_crossed()
 		elif previous_side >= 0.0 and side < 0.0 and lap_start != null:
 			lap_valid = false
@@ -3258,7 +3315,7 @@ func _update_hud() -> void:
 	toast_label.offset_top = maxf(60.0, race_hud.below_clock() + 8.0) if race_hud.visible else 60.0
 	var timing := "Lap %s   Last %s   Best %s   Laps %d%s" % [
 		_format_time(current), _format_time(last_lap), _format_time(best_lap), laps,
-		"" if lap_valid else "  (cut)"]
+		"" if lap_valid and not gates.cut else "  (cut)"]
 	if not built.has_start_line:
 		timing = "No start line (draw one, or add a direction arrow, in the designer for lap timing)"
 	var speed := absf(car.forwardSpeed) * 3.6
@@ -3266,14 +3323,30 @@ func _update_hud() -> void:
 	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, _class_label(),
 		CAMERA_LABELS[camera_mode], "   VR" if in_vr else ""]
 	vr_hud.text = "%s%.0f km/h\n%s\nBest %s" % [line + "\n" if line != "" else "", speed, _format_time(current), _format_time(best_lap)]
+	if gates.ok:
+		vr_hud.text += _sectors_text()
+
+
+## For the VR display: the sector just done, and the ideal lap.
+func _sectors_text() -> String:
+	var out := ""
+	var s := sectors.state(sim_time)
+	if s.ideal != null:
+		out = "\nIdeal %s" % _format_time(s.ideal)
+	var k := sectors.done - 1 if sectors.done > 0 else Sectors.COUNT - 1
+	if s.rows[k] != null:
+		out += "\nS%d %s  %s" % [k + 1, _format_time(s.rows[k].time), Sectors.gap_text(s.split.gap if s.split != null else null)]
+	return out
 
 
 ## What the monitor's display shows (see race_hud.gd).
 func _hud_state(current) -> Dictionary:
 	var out := {"what": "", "time": "", "note": "", "driving": true, "laps": laps, "total": null,
-		"lap": _format_time(current), "last": _format_time(last_lap), "best": _format_time(best_lap), "valid": lap_valid,
+		"lap": _format_time(current), "last": _format_time(last_lap), "best": _format_time(best_lap), "valid": lap_valid and not gates.cut,
 		"timing": built.has_start_line, "speed": absf(car.forwardSpeed) * 3.6,
 		"speed_class": _class_label(), "places": []}
+	if gates.ok:
+		out.sectors = sectors.state(sim_time)
 	if not built.has_start_line:
 		out.note = "No start line: no lap timing"
 	if session_mode == "online":
@@ -3510,6 +3583,7 @@ func _follow_meeting() -> void:
 		laps = 0
 		last_lap = null
 		best_lap = null
+		sectors.forget()
 		_begin_laps("Online practice")
 		_toast("You're in the %s car now" % CarSetup.CLASSES[cls])
 
@@ -3583,6 +3657,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	laps = 0
 	last_lap = null
 	best_lap = null
+	sectors.forget()
 	lap_times = []
 	lap_counted = []
 	_begin_laps({"open": "Open practice", "timed": "Timed practice · %d min" % int(cfg.get("minutes", 0)), "race": "Race · %d laps" % race_laps}[session_mode])
@@ -3630,6 +3705,8 @@ func _update_session(dt: float) -> void:
 				if ai_grid_ahead:
 					lap_start = sim_time
 					lap_whole = false
+					gates.begin_at(Vector2(car.x, car.y))
+					sectors.begin(sim_time, false)
 				for d in ai_cars:
 					if d.grid_ahead:
 						d.lap_start = sim_time
@@ -3956,6 +4033,7 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	laps = 0
 	last_lap = null
 	best_lap = null
+	sectors.forget()
 	_begin_laps("Online practice")
 
 
@@ -3994,6 +4072,7 @@ func _move_room(track: Dictionary) -> void:
 	laps = 0
 	last_lap = null
 	best_lap = null
+	sectors.forget()
 	_begin_laps("Online practice")
 	_toast("The room has moved to %s" % online.track.name)
 	menu.set_online(online)
@@ -4057,6 +4136,7 @@ func _put_on_grid(slot: int, start_at_local: float, race_laps: int, race_minutes
 	lap_start = null
 	lap_valid = true
 	last_lap = null
+	sectors.begin(-INF)
 	if built.has_start_line:
 		previous_side = _line_side(car.x, car.y)
 	var release: float = start_at_local + (slot * StartSpots.RELEASE_SECONDS * 1000.0 if online.rolling else 0.0)
@@ -4085,6 +4165,7 @@ func _on_practice_start(slot: int, count: int) -> void:
 	laps = 0
 	last_lap = null
 	best_lap = null
+	sectors.forget()
 	_begin_laps("Practice · %d min" % online.practice.minutes)
 	_beep(1320.0, 0.5)
 	voice.say("Practice has started. %d minutes" % online.practice.minutes)
@@ -4151,6 +4232,8 @@ func _update_race() -> bool:
 		if race.ahead and not race.watching:
 			lap_start = sim_time # from the grid past the line: the clock runs from now
 			lap_whole = false
+			gates.begin_at(Vector2(car.x, car.y))
+			sectors.begin(sim_time, false)
 	if race.rolling and not race.watching and not race.released:
 		if now < race.release_at:
 			return true
@@ -4329,6 +4412,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		ai_line = Ai.RacingLine.new()
 		ai_line_built = built
 		ai_line.build(field, built)
+		_make_gates(ai_line, built, outdoor != null)
 	if not ai_line.ok:
 		return false
 	race_laps = int(cfg.get("race_laps", 5))
