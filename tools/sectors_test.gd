@@ -120,6 +120,8 @@ func _go(main, from: int, to: int, speeds: Array) -> void:
 
 ## Where the display puts them, and its smaller size.
 func _places_it(main) -> void:
+	root.mode = Window.MODE_WINDOWED # (headless, it's 64 px wide: nothing would have room)
+	root.size = Vector2i(1600, 900)
 	var was: Dictionary = {"at": main.settings.sectors_at, "size": main.settings.hud_size}
 	var hud = main.race_hud
 	var seen := {}

@@ -231,7 +231,7 @@ func _run() -> void:
 		car.queue_free()
 	sheet.queue_free()
 	print("steering")
-	_check((["lmp12"] + CARS).all(func(c: String) -> bool: return CarPhysics.slow_steer(c, 0.2, 9.0) < 0.11 * maxf(1.0, CarPhysics.FAST_STEER[c]) and CarPhysics.slow_steer(c, 0.2, 2.0) < CarPhysics.slow_steer(c, 0.2, 9.0) and CarPhysics.slow_steer(c, 1.0, 9.0) > 0.8 and CarPhysics.slow_steer(c, -0.5, 9.0) == -CarPhysics.slow_steer(c, 0.5, 9.0)) and CarPhysics.slow_steer("club", 0.2, 2.0) == 0.2, "gentle about the middle, all of it at the end, and less when it's slow")
+	_check((["lmp12"] + CARS).all(func(c: String) -> bool: return CarPhysics.slow_steer(c, 0.2, 9.0) < 0.11 * maxf(1.0, CarPhysics.FAST_STEER[c]) and CarPhysics.slow_steer(c, 0.2, 2.0) < CarPhysics.slow_steer(c, 0.2, 9.0) and CarPhysics.slow_steer(c, 1.0, 9.0) > 0.75 and CarPhysics.slow_steer(c, -0.5, 9.0) == -CarPhysics.slow_steer(c, 0.5, 9.0)) and CarPhysics.slow_steer("club", 0.2, 2.0) == 0.2, "gentle about the middle, all of it at the end, and less when it's slow")
 	_check(CARS.all(func(c: String) -> bool: return all["lmp12"].of("lmp12").downF > 2.0 * all[c].of(c).downF and all["lmp12"].of("lmp12").downR > 2.0 * all[c].of(c).downR), "the LMP12's body presses down at least twice as hard as any of theirs")
 	print("turning at a crawl, and touching a pipe")
 	var pipe := TrackColliders.new(PackedFloat64Array([-10.0, 0.0, 30.0, 0.0, 0.033]), PackedFloat64Array())

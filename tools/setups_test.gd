@@ -124,7 +124,9 @@ func _run() -> void:
 		_check(b.fdr == (4.8 if each_class in CarSetup.TOURING else 5.5) and b.gearSpur < 90.0 and absf(CarSetup.geared(b.gearPinion, b.gearSpur, each_class) - b.fdr) <= 0.005, "a new %s car's gears (%d/%d) make its ratio, %.2f" % [each_class, b.gearPinion, b.gearSpur, b.fdr])
 	var older := CarSetup.for_class({"fdr": 4.2}, "club")
 	_check(absf(older.fdr - 4.2) <= 0.015 and absf(CarSetup.geared(older.gearPinion, older.gearSpur, "club") - older.fdr) <= 0.005, "a setup with only a ratio gets gears that make it (%d/%d)" % [older.gearPinion, older.gearSpur])
-	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(older)), "club") == older, "and they're saved with it")
+	var back := CarSetup.for_class(JSON.parse_string(JSON.stringify(older)), "club")
+	_check(back.gearPinion == older.gearPinion and back.gearSpur == older.gearSpur and is_equal_approx(back.fdr, older.fdr), "and they're saved with it")
+	var kept := sheet.setups.duplicate(true)
 	sheet.set_setups(CarSetup.baselines())
 	sheet.show_class("club")
 	_check(sheet._rows.gearPinion.visible and sheet._rows.fdr.visible and sheet._values["fdr|"].text == "4.80" and not sheet._rollout.get_parent().visible, "the sheet says a touring car's ratio, and no rollout")
@@ -150,13 +152,14 @@ func _run() -> void:
 		sheet.show_class(each_car[0])
 		_check(sheet._own_rollouts[each_car[0]].text == each_car[1] and sheet._own_rollouts[each_car[0]].get_parent().visible and not sheet._rows.fdr.visible, "the %s says its rollout (%s mm)" % [each_car[0], sheet._own_rollouts[each_car[0]].text])
 
+	sheet.set_setups(kept)
 	# The F1 car's own sheet.
 	sheet.show_class("f1")
 	_check(CarSetup.baseline("f1").pan == CarSetup.DEFAULT_SETUP.pan and sheet._rows.panPinion.visible and sheet._rows.ratio.visible and sheet._values["ratio|pan"].text == "2.70", "the F1 car has gears too, and says its ratio")
 	sheet._step(fields.panPinion, "pan", 1)
 	_check(is_equal_approx(last.s.pan.ratio, 81.0 / 31.0) and sheet._own_rollouts.f1.text == "74.5", "a tooth more: %s mm" % sheet._own_rollouts.f1.text)
 	sheet._step(fields.panPinion, "pan", -1)
-	var f1_older := CarSetup.for_class({"pan": {"ratio": 3.1}}, "f1").pan
+	var f1_older: Dictionary = CarSetup.for_class({"pan": {"ratio": 3.1}}, "f1").pan
 	_check(absf(f1_older.ratio - 3.1) <= 0.005 and absf(f1_older.panSpur / f1_older.panPinion - 3.1) <= 0.005, "a setup with only a ratio gets gears that make it")
 	_check(sheet._rows.centreSpring.visible and sheet._rows.sideSpring.visible and sheet._rows.trackGrip.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.rearDiffOil.visible and not sheet._rows.fdr.visible, "the F1 car has its own settings, not a touring car's")
 	_check(sheet._heads[0][0][0].visible and not _touring_head(sheet).visible and sheet.changed_count(sheet.cls) == 0, "without empty headings, at its baseline")
@@ -244,11 +247,11 @@ func _run() -> void:
 	# Its labels are in Title Case (AGENTS.md).
 	var small := RegEx.create_from_string("(^|[^A-Za-z'])(?!of\\b|to\\b|the\\b|and\\b|in\\b|on\\b|at\\b|mm\\b|c?St\\b)[a-z]")
 	var wrong: Array = []
-	var fields: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json"))
-	for section: Dictionary in fields.sections:
+	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json"))
+	for section: Dictionary in written.sections:
 		var labels: Array = [section.title]
-		for f: Dictionary in section.fields:
-			for one: Dictionary in [f] + f.get("own", {}).values():
+		for each_field: Dictionary in section.fields:
+			for one: Dictionary in [each_field] + each_field.get("own", {}).values():
 				labels.append(one.get("label", ""))
 				labels.append_array(one.get("options", []).map(func(o: Dictionary) -> String: return str(o.label)))
 		wrong.append_array(labels.filter(func(l: String) -> bool: return small.search(l.replace("N/mm", "")) != null))
