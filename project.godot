@@ -18,6 +18,8 @@ config/name="RC Track Sim (Godot prototype)"
 config/description="Standalone desktop + OpenXR drive simulator for tracks from the RC Track Designer."
 run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+config/icon="res://assets/ui/icon.png"
+config/windows_native_icon="res://assets/ui/icon.ico"
 
 [audio]
 
