@@ -131,6 +131,7 @@ func _run() -> void:
 	_computers()
 	_old_events()
 	_steps()
+	_late()
 
 	if not OS.get_cmdline_user_args().is_empty():
 		var file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
@@ -296,3 +297,97 @@ func _expect(ev: Dictionary) -> Dictionary:
 		"finals": ev.finals.map(func(f) -> Dictionary: return {"cls": f.cls, "letter": f.letter, "drivers": f.drivers}),
 		"order": ev.races.map(func(r) -> String: return RaceEvent.race_title(r)),
 		"overall": _ids(RaceEvent.overall(ev))}
+
+
+# --- coming in late ------------------------------------------------------------------
+
+var _late_steps: Array = []
+
+
+func _state(ev: Dictionary) -> Dictionary:
+	return {"stage": ev.stage, "current": ev.current, "entries": ev.entries, "heats": ev.heats, "races": ev.races, "finals": ev.finals}
+
+
+func _step(ev: Dictionary, op: String, with, running := false, ok = null) -> void:
+	_late_steps.append(JSON.parse_string(JSON.stringify({"op": op, "with": with, "running": running, "ok": ok, "after": _state(ev),
+		"places": RaceEvent.places(ev, "late", running)})))
+
+
+func _put(ev: Dictionary, id: String, kind: String, cls: String, n := 0, letter := "", running := false) -> bool:
+	var to := {"kind": kind, "cls": cls, "n": n, "letter": letter}
+	var ok := RaceEvent.place(ev, id, "Name " + id, to, running)
+	_step(ev, "place", [id, "Name " + id, to], running, ok)
+	return ok
+
+
+func _run_one(ev: Dictionary) -> void:
+	var race: Dictionary = RaceEvent.next_race(ev)
+	var results: Array = race.drivers.map(func(id: String) -> Dictionary: return {"id": id, "laps": 10 + id.length(), "time": 300.0 + id.unicode_at(id.length() - 1) / 10.0})
+	RaceEvent.record(ev, results)
+	_step(ev, "record", results)
+
+
+func _titles(ev: Dictionary, id: String, running := false) -> Array:
+	return RaceEvent.places(ev, id, running).map(func(p) -> String: return p.title)
+
+
+func _drivers_of(ev: Dictionary, round: int, heat: int) -> Array:
+	return ev.races.filter(func(r) -> bool: return r.kind == "qual" and int(r.round) == round and int(r.heat) == heat)[0].drivers
+
+
+func _late() -> void:
+	var rng := RandomNumberGenerator.new()
+	var cfg := {"rounds": 2, "classes": ["club", "frontie"], "heatSize": 3, "finalSize": 3, "aLegs": 2, "bumpUps": true, "bumpCount": 1}
+	var who := _entries(5)
+	for i in 5:
+		who[i]["classes"] = ["club"] if i < 4 else ["frontie"]
+	var ev := RaceEvent.new_event(who, cfg)
+	check("late: nothing to choose while it's being set up", RaceEvent.places(ev, "late").is_empty())
+	RaceEvent.start(ev, rng)
+	_step(ev, "start", null)
+	check("late: every heat, or a new one", _titles(ev, "late") == ["Heat 1 · Club", "Heat 2 · Club", "A new heat · Club", "Heat 3 · Frontie", "A new heat · Frontie"], _titles(ev, "late"))
+	check("late: not the one being run, until next round", _titles(ev, "late", true)[0] == "Heat 1 · Club (from round 2)", _titles(ev, "late", true))
+	check("late: into heat 1 while it's run", _put(ev, "late", "heat", "club", 1, "", true) and not _drivers_of(ev, 1, 1).has("late") and _drivers_of(ev, 2, 1).has("late"))
+	check("late: not twice", not _put(ev, "late", "heat", "club", 1, "", true))
+	_run_one(ev)
+	check("late: moved to the next heat, out of the other", _put(ev, "late", "heat", "club", 2) and _drivers_of(ev, 1, 2).has("late") and not _drivers_of(ev, 2, 1).has("late"))
+	check("late: another class as well", _put(ev, "late", "heat", "frontie", 3) and RaceEvent.entry(ev, "late").classes == ["club", "frontie"] and _drivers_of(ev, 1, 2).has("late"))
+	check("late: past the usual size when the host says", _put(ev, "more1", "heat", "club", 2) and _drivers_of(ev, 1, 2).size() == 4)
+	for i in range(2, 6):
+		_put(ev, "more%d" % i, "heat", "club", 2)
+	check("late: but never over 8", _drivers_of(ev, 1, 2).size() == 8 and not _put(ev, "more9", "heat", "club", 2))
+	check("late: a heat of their own", _put(ev, "own", "new", "club", 4) and _drivers_of(ev, 1, 4) == ["own"] and _drivers_of(ev, 2, 4) == ["own"] and ev.races[3].heat == 4, _titles(ev, "x"))
+	RaceEvent.remove_driver(ev, "own")
+	_step(ev, "remove", "own")
+	check("late: the other heats keep their numbers when one's left empty", ev.heats.size() == 4 and _put(ev, "own", "heat", "club", 4))
+	while ev.stage == "qualifying":
+		_run_one(ev)
+	check("late: they're in the table", RaceEvent.qualifying_table(ev, "club").any(func(r) -> bool: return r.id == "late" and r.best != null))
+	check("late: in the break, any final", _titles(ev, "zed").has("A Final · Club") and _put(ev, "zed", "final", "club", 0, "A") and ev.finals[0].drivers[-1] == "zed", _titles(ev, "zed"))
+	RaceEvent.start_finals(ev)
+	_step(ev, "finals", null)
+	var low: String = RaceEvent.next_race(ev).letter
+	check("late: into the final that's next", _put(ev, "yan", "final", "club", 0, low) and RaceEvent.next_race(ev).drivers.has("yan"))
+	check("late: not once it's running", not _titles(ev, "new", true).any(func(t) -> bool: return t.begins_with(low + " Final · Club")))
+	check("late: up a final, out of the one below", _put(ev, "yan", "final", "club", 0, "A") and not RaceEvent.next_race(ev).drivers.has("yan"))
+	while RaceEvent.next_race(ev).letter != "A":
+		_run_one(ev)
+	_run_one(ev)
+	check("late: from an A final's second leg", _titles(ev, "new").has("A Final · Club (from leg 2)") and _put(ev, "new", "final", "club", 0, "A"), _titles(ev, "new"))
+	while ev.stage == "finals":
+		_run_one(ev)
+	check("late: and nothing once it's over", ev.stage == "done" and RaceEvent.places(ev, "late").is_empty() and RaceEvent.overall(ev, "club").any(func(r) -> bool: return r.id == "new"))
+	cases.append({"name": "coming in late", "late": who, "config": cfg, "steps": _late_steps})
+
+	# Computer drivers make way.
+	_late_steps = []
+	cfg = {"rounds": 2, "heatSize": 3, "finalSize": 4, "fill": true}
+	who = _entries(1)
+	ev = RaceEvent.new_event(who, cfg)
+	RaceEvent.start(ev, rng)
+	_step(ev, "start", null)
+	check("late: in a computer driver's place", _put(ev, "late", "heat", "club", 1) and ev.heats[0].drivers.size() == 3 and ev.entries.size() == 3, ev.entries)
+	check("late: which stays until the race it's in is over", _put(ev, "two", "heat", "club", 1, "", true) and ev.entries.size() == 4 and _drivers_of(ev, 1, 1).size() == 3 and _drivers_of(ev, 2, 1) == ["d1", "late", "two"], ev.races)
+	while ev.stage == "qualifying":
+		_run_one(ev)
+	cases.append({"name": "coming in late, computer drivers", "late": who, "config": cfg, "steps": _late_steps})
