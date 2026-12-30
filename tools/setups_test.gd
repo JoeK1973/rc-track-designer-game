@@ -135,15 +135,24 @@ func _run() -> void:
 	_check(sheet._values["fdr|"].text == "4.69" and is_equal_approx(last.s.fdr, 120.0 / 42.0 * 1.64) and sheet.changed_count("club") == 1, "a tooth more and it's lower (%s): one change" % sheet._values["fdr|"].text)
 	sheet._step(fields.gearPinion, "", -1)
 	_check(sheet.changed_count("club") == 0 and sheet._values["fdr|"].get_theme_color("font_color") == SetupSheet.NORMAL, "and back again")
+	for each_ratio: Array in [["lmp12", "1.95"], ["lmgt3", "1.95"], ["classic", "4.04"]]:
+		sheet.show_class(each_ratio[0])
+		var said: Label = sheet._ratios["classic" if each_ratio[0] == "classic" else "lmp12"]
+		_check(said.text == each_ratio[1] and said.get_parent().visible, "the %s says its ratio (%s)" % [each_ratio[0], said.text])
+	# The MTC's wheelbase.
+	for mm: float in CarSetup.MTC_BASES:
+		var long := CarSetup.derive(CarSetup.for_class({"mtcBase": mm}, "mtc")).mtc
+		_check(absf(long.L - mm / 1000.0) < 1e-6 and absf(long.a + long.b - long.L) < 1e-6, "an MTC can be %d mm" % mm)
+	_check(CarSetup.for_class({"mtcBase": 300}, "mtc").mtcBase == 237.0 and CarSetup.for_class({"mtcBase": 210}, "frontie").mtcBase == 225.0, "nothing else, and nor can another car")
 	sheet.show_class("mtc")
-	_check(sheet._values["fdr|"].text == "5.50", "the MTC's, on its own internal ratio")
+	_check(sheet._rows.mtcBase.visible and sheet._values["fdr|"].text == "5.50", "the MTC's, on its own internal ratio")
 	for each_car: Array in [["f1", "72.1"], ["classic", "42.7"]]:
 		sheet.show_class(each_car[0])
 		_check(sheet._own_rollouts[each_car[0]].text == each_car[1] and sheet._own_rollouts[each_car[0]].get_parent().visible and not sheet._rows.fdr.visible, "the %s says its rollout (%s mm)" % [each_car[0], sheet._own_rollouts[each_car[0]].text])
 
 	# The F1 car's own sheet.
 	sheet.show_class("f1")
-	_check(CarSetup.baseline("f1").pan == CarSetup.DEFAULT_SETUP.pan and sheet._rows.panPinion.visible and not sheet._rows.ratio.visible, "the F1 car has gears too, and says only its rollout")
+	_check(CarSetup.baseline("f1").pan == CarSetup.DEFAULT_SETUP.pan and sheet._rows.panPinion.visible and sheet._rows.ratio.visible and sheet._values["ratio|pan"].text == "2.70", "the F1 car has gears too, and says its ratio")
 	sheet._step(fields.panPinion, "pan", 1)
 	_check(is_equal_approx(last.s.pan.ratio, 81.0 / 31.0) and sheet._own_rollouts.f1.text == "74.5", "a tooth more: %s mm" % sheet._own_rollouts.f1.text)
 	sheet._step(fields.panPinion, "pan", -1)

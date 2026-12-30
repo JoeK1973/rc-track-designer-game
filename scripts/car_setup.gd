@@ -47,6 +47,7 @@ const DEFAULT_SETUP := {
 	"fdr": 5.5,
 	"gearPinion": 34.0, # the belt cars' gears, which make the final drive ratio (GEARBOXES)
 	"gearSpur": 114.0,
+	"mtcBase": 225.0, # the MTC's wheelbase (MTC_BASES)
 	"motor": "21.5T", # the MTC's (MOTORS); other classes keep these two
 	"motorTiming": 40.0,
 	"punch": 6.0,
@@ -578,6 +579,20 @@ const GEARBOXES := {
 	"frontie": {"inside": 1.64, "spur": 114},
 	"mtc": {"inside": 1.636, "spur": 111},
 }
+## The MTC's wheelbases (mm; Jon's, 30 Dec 2026). What it handles like is measured at 225.
+const MTC_BASES := [210.0, 225.0, 237.0]
+
+
+## The one nearest to that.
+static func mtc_base(v) -> float:
+	var best: float = DEFAULT_SETUP.mtcBase
+	if (v is float or v is int) and is_finite(float(v)):
+		for base: float in MTC_BASES:
+			if absf(base - float(v)) < absf(best - float(v)):
+				best = base
+	return best
+
+
 ## The fewest and most teeth (as setup_fields.json has them), for ratios from 3.5 to 9.
 const PINIONS := [23, 45]
 const SPURS := [96, 126]
@@ -656,6 +671,7 @@ static func for_class(value, cls: String) -> Dictionary:
 	if cls in FRONT_DRIVE:
 		s.frontAxle = "gearDiff"
 		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
+	s.mtcBase = mtc_base(s.mtcBase) if cls == "mtc" else DEFAULT_SETUP.mtcBase
 	_fit_gears(s, cls)
 	if cls != "mtc" or not MOTORS.has(s.motor):
 		s.motor = DEFAULT_SETUP.motor
@@ -746,6 +762,15 @@ static func ratio_of(setup: Dictionary, cls: String) -> float:
 ## (smaller ones gear it down). How far it goes for a turn of its motor is lmp12_rollout.
 static func lmp12_ratio(s: Dictionary) -> float:
 	return float(s.lmpSpur) / float(s.lmpPinion) * float(DEFAULT_SETUP.lmp12.lmpRearSize) / float(s.lmpRearSize)
+
+
+## The ratio of a car with no pulleys, as its own drivers would say it: spur / pinion.
+static func plain_ratio(setup: Dictionary, cls: String) -> float:
+	if cls == "f1":
+		return float(setup.pan.ratio)
+	if cls == "classic":
+		return CLASSIC_SPUR / float(setup.classic.pinion)
+	return float(setup.lmp12.lmpSpur) / float(setup.lmp12.lmpPinion)
 
 
 ## mm a turn of the motor: 66.9 as the LMP12 comes.
@@ -913,10 +938,13 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	var rear: Dictionary = s.rear
 
 	# --- Physical core -------------------------------------------------------
-	var L := float(size.length) + (float(front.axleShim) + float(rear.axleShim)) / 1000.0
+	# (all of the MTC is longer or shorter: its weight and body stay as far along it)
+	var base := mtc_base(s.get("mtcBase")) / 1000.0 if car == "mtc" else float(size.length)
+	var longer := base / float(size.length)
+	var L := base + (float(front.axleShim) + float(rear.axleShim)) / 1000.0
 	# The CG stays put in the chassis; ballast sets where it is.
 	var front_weight := float(s.frontWeight) + float(size.nose)
-	var a := float(size.length) * (1.0 - front_weight / 100.0) + float(front.axleShim) / 1000.0
+	var a := base * (1.0 - front_weight / 100.0) + float(front.axleShim) / 1000.0
 	var b := L - a
 	var ride_avg := (float(front.rideHeight) + float(rear.rideHeight)) / 2.0
 	var h := 0.0165 + ride_avg / 1000.0
@@ -941,13 +969,13 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	# rear droop and front bottoming.
 	out.pitchUpMax = minf(droop_f / 1000.0 / a, maxf(0.5, float(rear.rideHeight) - 1.5) / 1000.0 / b)
 	out.pitchDownMax = minf(droop_r / 1000.0 / b, maxf(0.5, float(front.rideHeight) - 1.5) / 1000.0 / a)
-	out.shift = -float(size.length) * float(size.nose) / 100.0 if car != "tc" else 0.0
+	out.shift = -base * float(size.nose) / 100.0 if car != "tc" else 0.0
 	out.wheel = size.wheel
 	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
-	out.long = size.long
+	out.long = float(size.long) * longer
 	out.wide = size.wide
-	out.ahead = size.ahead
+	out.ahead = float(size.ahead) * longer
 	out.L = L
 	out.a = a
 	out.b = b
@@ -968,6 +996,11 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	var yaw := 0.0
 	var dfront: Dictionary = d.front
 	var drear: Dictionary = d.rear
+
+	# A longer car is lazier to turn in and settles sooner (an estimate, per 10 mm).
+	var d_long := (base - float(size.length)) * 100.0
+	response -= 0.06 * d_long
+	yaw += 0.1 * d_long
 
 	# Droop (downstops and ride height).
 	var d_droop_f := droop_of(front) - droop_of(dfront)

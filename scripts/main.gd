@@ -2651,8 +2651,8 @@ func _process(delta: float) -> void:
 		car_visual.set_car(CarPhysics.car_of(speed_class))
 		if car_visual.asked_livery() != _my_livery():
 			car_visual.set_livery(_my_livery())
-		if speed_class in CarSetup.BIG and not is_equal_approx(car_visual.wheelbase, _own_part().L):
-			car_visual.set_wheelbase(_own_part().L)
+		if (speed_class in CarSetup.BIG or speed_class == "mtc") and not is_equal_approx(car_visual.wheelbase, _own_wheelbase()):
+			car_visual.set_wheelbase(_own_wheelbase())
 		car_visual.visible = not watching
 		# The body as the physics has it: pitch, roll, airborne, upside down.
 		var origin := CarPhysics.view_origin(car)
@@ -3673,6 +3673,11 @@ func _engine(c: CarPhysics.State, top_speed: float) -> float:
 
 func _own_part() -> CarSetup.Derived:
 	return _own_car().of(CarPhysics.feel_of(speed_class))
+
+
+## Your car's wheelbase as it's set (m).
+func _own_wheelbase() -> float:
+	return CarSetup.mtc_base(setup.get("mtcBase")) / 1000.0 if speed_class == "mtc" else _own_part().L
 
 
 func _class_label() -> String:
@@ -5365,8 +5370,8 @@ func _start_replay(r: Dictionary, back: String) -> void:
 		visual.livery = str(c.livery)
 		visual.car = CarPhysics.car_of(str(r.speedClass))
 		world.add_child(visual)
-		if c.you and visual.car in CarSetup.BIG and str(r.speedClass) == speed_class:
-			visual.set_wheelbase(_own_part().L)
+		if c.you and (visual.car in CarSetup.BIG or visual.car == "mtc") and str(r.speedClass) == speed_class:
+			visual.set_wheelbase(_own_wheelbase())
 		if r.cars.size() > 1:
 			var tag := Label3D.new()
 			tag.text = str(c.name)

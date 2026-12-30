@@ -3013,6 +3013,31 @@
           }
         },
         {
+          "key": "mtcBase",
+          "label": "Wheelbase",
+          "unit": "mm",
+          "axle": false,
+          "onlyClass": "mtc",
+          "options": [
+            {
+              "value": 210,
+              "label": "210"
+            },
+            {
+              "value": 225,
+              "label": "225"
+            },
+            {
+              "value": 237,
+              "label": "237"
+            }
+          ],
+          "help": {
+            "up": "Longer: steadier at speed, less steering in hairpins.",
+            "down": "Shorter: more steering, less steady at speed."
+          }
+        },
+        {
           "key": "frontWeight",
           "label": "Front Weight",
           "unit": "%",
@@ -3312,7 +3337,7 @@
           "help": {
             "up": "Higher ratio: harder acceleration, lower top speed.",
             "down": "Lower ratio: higher top speed, softer acceleration.",
-            "note": "The motor drives the axle directly, so the numbers are about half a touring car's."
+            "note": "The pinion and spur gear set it. There are no pulleys, so the numbers are about half a touring car's."
           }
         },
         {
@@ -4133,6 +4158,7 @@
     "fdr": 5.5,
     "gearPinion": 34,
     "gearSpur": 114,
+    "mtcBase": 225,
     "motor": "21.5T",
     "motorTiming": 40,
     "punch": 6,

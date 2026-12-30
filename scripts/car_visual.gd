@@ -115,9 +115,21 @@ static func size_of(id: String) -> float:
 	return BIG if id in CarSetup.BIG else (SMALL if id in TWELFTHS else 1.0)
 
 
-## A 1:5 car's wheelbase, from its setup sheet.
+## A 1:5 car's wheelbase or the MTC's, from its setup sheet.
 func set_wheelbase(m: float) -> void:
 	wheelbase = m
+	if car == "mtc" and pivots.size() == 4:
+		# Its shell and chassis are drawn longer or shorter too, so the arches stay over the wheels.
+		var usual := float(CarSetup.CARS.mtc.length)
+		var k := m / usual if absf(m - usual) < 0.02 else 1.0 # (another car's, until it's told its own)
+		for i in 4:
+			pivots[i].position.x = pivot_places[i].x * k
+		for part: Node3D in [_body] + _chassis:
+			if is_instance_valid(part) and part != _steer_link and not part.get_parent() in pivots:
+				part.scale.x = k
+		if is_instance_valid(_steer_link):
+			_steer_link.position.x = pivot_places[0].x * (k - 1.0)
+		return
 	if not car in CarSetup.BIG or m <= 0.0 or pivots.size() < 4:
 		return
 	var front := pivots[0].position.x
@@ -541,6 +553,7 @@ func set_detail(hi: bool) -> void:
 		_body = body
 		_parts.append(body)
 		_fit_chassis(model if hi else null)
+		set_wheelbase(wheelbase)
 		set_livery(_asked) # a custom design is sharper on the detailed body
 	model.free()
 

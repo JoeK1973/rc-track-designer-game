@@ -62,6 +62,7 @@ var _info: RichTextLabel
 var _help_button: Button
 var _rollout: Label # the 1:12 cars', worked out from their gears and rear tyres
 var _own_rollouts := {} # and the formula cars': class -> Label
+var _ratios := {} # the same cars' final drive ratios, but the F1 Modern's, which is a setting's row
 var _last := {} # {field, axle, dir}
 var _selected := {} # {field, axle}
 var _show_help := false
@@ -210,7 +211,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(l)
 		if f.get("worked", false): # (only shown: other settings make it)
-			_values["%s|" % f.key] = _figure(row)
+			_values["%s|%s" % [f.key, CarSetup.parts(f)[0]]] = _figure(row)
 		elif f.get("axle", false):
 			_stepper(row, f, "front")
 			_stepper(row, f, "rear")
@@ -223,18 +224,29 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		_all_rows.append([f, row, l])
 		if f.key == "ratio" and f.get("pan", false):
 			_own_rollouts.f1 = _build_rollout(table, "The pinion and the spur gear set it, on 62 mm rear tyres.")
+		elif f.key == "lmpSpur":
+			_ratios.lmp12 = _build_ratio(table)
+			_rollout = _build_rollout(table, "The pinion, the spur gear and the rear tyres set it.")
 		elif f.key == "pinion" and f.get("classic", false):
+			_ratios.classic = _build_ratio(table)
 			_own_rollouts.classic = _build_rollout(table, "The pinion sets it, on 55 mm rear tyres.")
-	if section.fields.any(func(f: Dictionary) -> bool: return f.key == "lmpRearSize"):
-		_rollout = _build_rollout(table, "The pinion, the spur gear and the rear tyres set it.")
+
+
+func _build_ratio(table: VBoxContainer) -> Label:
+	return _build_shown(table, "Final Drive Ratio", "How many times the motor turns for each turn of the back wheels: the spur gear's teeth over the pinion's.")
 
 
 ## How far a car with no belts goes for each turn of its motor. It's only shown: its gears and rear tyres set it.
 func _build_rollout(table: VBoxContainer, why: String) -> Label:
+	return _build_shown(table, "Rollout  mm", "How far the car goes for each turn of the motor. " + why)
+
+
+## A row that's only shown.
+func _build_shown(table: VBoxContainer, title: String, tip: String) -> Label:
 	var row := _row(table)
-	row.tooltip_text = "How far the car goes for each turn of the motor. " + why
+	row.tooltip_text = tip
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	var l := _label("Rollout  mm", 17)
+	var l := _label(title, 17)
 	l.custom_minimum_size = Vector2(150, 0)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
@@ -403,8 +415,6 @@ func _has(f: Dictionary, which := cls) -> bool:
 	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
 		return false
 	if which in CarSetup.PAN:
-		if f.get("worked", false): # (their gears are told as rollout)
-			return false
 		return (f.get(CarSetup.PAN[which], false) and not f.key in CarSetup.TWELFTHS.get(CarSetup.same_as(which), {}).get("fixed", [])) or f.key in CarSetup.shared(which)
 	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false) or f.get("lmp12", false):
 		return false
@@ -433,9 +443,12 @@ func _show() -> void:
 				var box: Node = _values["%s|%s" % [each[0].key, part]].get_parent()
 				box.get_child(0).text = "◀" if own.has("options") else "−"
 				box.get_child(2).text = "▶" if own.has("options") else "+"
-	_show_rollout(_rollout, CarSetup.TWELFTHS.has(CarSetup.same_as(cls)), base)
+	var twelfth: bool = CarSetup.TWELFTHS.has(CarSetup.same_as(cls))
+	_show_figure(_rollout, twelfth, "%.1f", CarSetup.rollout_of, base)
+	_show_figure(_ratios.lmp12, twelfth, "%.2f", CarSetup.plain_ratio, base)
+	_show_figure(_ratios.classic, cls == "classic", "%.2f", CarSetup.plain_ratio, base)
 	for c: String in _own_rollouts:
-		_show_rollout(_own_rollouts[c], c == cls, base)
+		_show_figure(_own_rollouts[c], c == cls, "%.1f", CarSetup.rollout_of, base)
 	for part: Array in _heads:
 		for node: Control in part[0]:
 			node.visible = part[1].any(_has)
@@ -446,12 +459,13 @@ func _show() -> void:
 	_refresh_info()
 
 
-func _show_rollout(label: Label, yes: bool, base: Dictionary) -> void:
+## figure: what works it out, from a setup and its class.
+func _show_figure(label: Label, yes: bool, how: String, figure: Callable, base: Dictionary) -> void:
 	label.get_parent().visible = yes
 	if yes:
-		var far := CarSetup.rollout_of(setup, cls)
-		label.text = "%.1f" % far
-		label.add_theme_color_override("font_color", NORMAL if is_equal_approx(far, CarSetup.rollout_of(base, cls)) else CHANGED)
+		var now: float = figure.call(setup, cls)
+		label.text = how % now
+		label.add_theme_color_override("font_color", NORMAL if is_equal_approx(now, figure.call(base, cls)) else CHANGED)
 
 
 ## Is there anywhere to share setups?
