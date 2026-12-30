@@ -58,6 +58,7 @@ var _hint: Label
 var _sharing := [] # the buttons for it
 var _info: RichTextLabel
 var _help_button: Button
+var _rollout: Label # the 1:12 cars', worked out from their gears and rear tyres
 var _last := {} # {field, axle, dir}
 var _selected := {} # {field, axle}
 var _show_help := false
@@ -213,6 +214,22 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 			_refresh_info())
 		_rows[f.key] = row
 		_all_rows.append([f, row, l])
+	if section.fields.any(func(f: Dictionary) -> bool: return f.key == "lmpRearSize"):
+		_build_rollout(table)
+
+
+## How far a 1:12 car goes for each turn of its motor. It's only shown: the gears and the rear tyres set it.
+func _build_rollout(table: VBoxContainer) -> void:
+	var row := _row(table)
+	row.tooltip_text = "How far the car goes for each turn of the motor. The pinion, the spur gear and the rear tyres set it."
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	var l := _label("Rollout  mm", 17)
+	l.custom_minimum_size = Vector2(150, 0)
+	row.add_child(l)
+	_rollout = _label("", 17)
+	_rollout.custom_minimum_size = Vector2(308, 0)
+	_rollout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(_rollout)
 
 
 func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
@@ -382,6 +399,11 @@ func _show() -> void:
 		each[1].visible = _has(each[0])
 		var own := _own(each[0])
 		each[2].text = own.label + ("  " + own.unit if own.has("unit") else "")
+	_rollout.get_parent().visible = CarSetup.TWELFTHS.has(CarSetup.same_as(cls))
+	if _rollout.get_parent().visible:
+		var far := CarSetup.lmp12_rollout(setup.lmp12)
+		_rollout.text = "%.1f" % far
+		_rollout.add_theme_color_override("font_color", NORMAL if is_equal_approx(far, CarSetup.lmp12_rollout(base.lmp12)) else CHANGED)
 	for part: Array in _heads:
 		for node: Control in part[0]:
 			node.visible = part[1].any(_has)

@@ -94,6 +94,14 @@ func _run() -> void:
 	root.add_child(sheet)
 	await process_frame
 	sheet.set_setups(CarSetup.baselines())
+	sheet.show_class("miniclub")
+	for f: Dictionary in data.sections[-1].fields:
+		if f.key == "lmpPinion":
+			sheet._step(f, CarSetup.parts(f)[0], -1)
+	_check(sheet._rollout.text == "86.7" and sheet._rollout.get_theme_color("font_color") == SetupSheet.CHANGED, "a tooth less, and the rollout goes with it (%s mm)" % sheet._rollout.text)
+	sheet.show_class("club")
+	_check(not sheet._rollout.is_visible_in_tree(), "the touring cars have none to show")
+	sheet.set_setups(CarSetup.baselines())
 	var pull := {}
 	var tops := {}
 	var corner := {}
@@ -147,6 +155,7 @@ func _run() -> void:
 		# Its sheet: the LMP12's settings, less what its rules fix.
 		sheet.show_class(cls)
 		_check(sheet.changed_count(cls) == 0 and sheet._class.text == info.label, "its sheet starts at its own baseline")
+		_check(sheet._rollout.is_visible_in_tree() and sheet._rollout.text == "%.1f" % CarSetup.lmp12_rollout(base.lmp12), "and says its rollout (%s mm)" % sheet._rollout.text)
 		var fields: Array = []
 		for section: Dictionary in data.sections:
 			fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("lmp12", false) and sheet._has(x)))
