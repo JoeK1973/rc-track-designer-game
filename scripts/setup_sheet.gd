@@ -308,6 +308,8 @@ func _format(f: Dictionary, v) -> String:
 	f = _own(f)
 	if f.get("worked", false):
 		return "%.2f" % float(v)
+	if f.get("unit", "") in ["T", "teeth"]: # (there's no half a tooth)
+		return str(roundi(float(v)))
 	if f.has("options"):
 		for o in f.options:
 			if _same(o.value, v):
