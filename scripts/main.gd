@@ -3822,7 +3822,6 @@ func _announce() -> void:
 	var now = null
 	if online != null:
 		now = online.announcement()
-		voice.own = online._car_number(online.self_id) if race.active and not race.watching else 0
 	elif session_mode == "timed" and not menu_open:
 		var going := session_state != "countdown"
 		now = {"id": "solo%d" % heat_no, "name": "timed practice", "kind": "solo", "gap": 30.0,
