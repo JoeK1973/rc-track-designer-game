@@ -17,6 +17,7 @@ const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
 ## Outdoor tracks that come with the sim (their track.json files).
 const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json", "res://tracks/snetterton/track.json", "res://tracks/cotswold/track.json", "res://tracks/aldershot/track.json", "res://tracks/mendip/track.json", "res://tracks/wlrc/track.json", "res://tracks/adur/track.json", "res://tracks/stafford/track.json", "res://tracks/eastbourne/track.json", "res://tracks/ulster/track.json", "res://tracks/bedworth/track.json", "res://tracks/carlisle/track.json", "res://tracks/craigavon/track.json", "res://tracks/brookland/track.json", "res://tracks/wombwell/track.json", "res://tracks/stannes/track.json", "res://tracks/coastal/track.json", "res://tracks/stonehaven/track.json", "res://tracks/stalbans/track.json", "res://tracks/southend/track.json"]
 
@@ -90,11 +91,11 @@ static func normalise(data: Dictionary):
 	if not (pieces is Array):
 		return null
 	var clean: Array = []
-	for p in ArcPiece.from_room(pieces):
+	for p in ArcPiece.from_room(pieces, data.get("laid")):
 		if not (p is Dictionary):
 			continue
 		var type := str(p.get("type", ""))
-		if type not in ["straight", "oval", "arc", "yellow-marker", "red-marker"]:
+		if type not in ["straight", "oval", "arc", "flex", "tape", "orange-tape", "yellow-marker", "red-marker"] or (FlexPiece.has(type) and FlexPiece.clean(p.get("pts")).is_empty()):
 			continue
 		clean.append({
 			"type": type,
@@ -105,6 +106,8 @@ static func normalise(data: Dictionary):
 		})
 		if type == "arc":
 			clean.back()["bend"] = ArcPiece.clean_bend(p.get("bend"), clean.back().length)
+		elif FlexPiece.has(type):
+			clean.back()["pts"] = Array(FlexPiece.clean(p.get("pts")))
 	var arrow = data.get("directionArrow", null)
 	if arrow is Dictionary:
 		arrow = {"x": float(arrow.get("x", 50.0)), "y": float(arrow.get("y", 50.0)), "rotation": float(arrow.get("rotation", 0.0))}

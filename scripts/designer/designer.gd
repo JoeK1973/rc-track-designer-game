@@ -693,10 +693,15 @@ func _build_area(work: HBoxContainer) -> void:
 	_tools.arc = _button("Draw curve", func() -> void:
 		canvas.arc_mode = not canvas.arc_mode
 		if canvas.arc_mode:
+			canvas.flex_mode = ""
 			canvas.measure_mode = false
 			canvas.start_line_mode = false
 			canvas.grid_mode = false
 		_refresh_tools(), g, "A curved barrier: click its two ends (they snap to the ends of other pieces), then move the mouse to bend it and click again. Select it later to drag its ends, or the blue dot for its apex")
+	g = _group(tools, "Flexible barrier & tape")
+	_tools.flex = _button("Draw flexible barrier", func() -> void: _draw_flex("flex"), g, "The red and white one that bends: click each point it goes through, then the last one again to finish. Select it later to move its points, pull out new ones from the small dots, or right-click one to take it out")
+	_tools.orange = _button("Lay orange tape", func() -> void: _draw_flex("orange-tape"), g, "Orange tape on the floor, to help drivers see the inside and outside edges of the track. It's only a guide: cars drive over it. Click each point it curves through, then the last one again to finish")
+	_tools.tape = _button("Lay masking tape", func() -> void: _draw_flex("tape"), g, "Masking tape stuck to the floor, to show where cars are put down or pulled off: click each point, then the last one again to finish. Cars drive over it")
 	g = _group(tools, "Measure")
 	_tools.measure = _button("Measure", func() -> void:
 		canvas.measure_mode = not canvas.measure_mode
@@ -704,6 +709,7 @@ func _build_area(work: HBoxContainer) -> void:
 			canvas.start_line_mode = false
 			canvas.grid_mode = false
 			canvas.arc_mode = false
+			canvas.flex_mode = ""
 		_refresh_tools(), g, "Click two points to measure (on a piece, it measures to its centre line)")
 	_tools.measure_delete = _button("Delete measurement", func() -> void:
 		model.delete_measurement(canvas.selected_measurement)
@@ -728,6 +734,7 @@ func _build_area(work: HBoxContainer) -> void:
 			canvas.measure_mode = false
 			canvas.grid_mode = false
 			canvas.arc_mode = false
+			canvas.flex_mode = ""
 		_refresh_tools(), g, "Click the two ends of the start line, across the track (on a pipe, it snaps to its centre line). Cars line up behind it for heats, practice and timed sessions, and laps are timed across it")
 	_tools.start_flip = _button("⇅ Flip", func() -> void:
 		model.flip_start_line()
@@ -743,6 +750,7 @@ func _build_area(work: HBoxContainer) -> void:
 			canvas.measure_mode = false
 			canvas.start_line_mode = false
 			canvas.arc_mode = false
+			canvas.flex_mode = ""
 		_refresh_tools(), g, "Click where the front position goes: the rest line up behind it. Finals start from these, place 1 at the front (12 at most). Drag them to move; Ctrl/Shift-click or drag a box to select several")
 	_grid_count = _grid_spin(g, 1, TrackGeometry.MAX_GRID, 1, "How many to place at a time", func(v: float) -> void: if canvas != null: canvas.grid_count = int(v))
 	_grid_count.value = 1
@@ -894,6 +902,7 @@ func _after_load() -> void:
 	canvas.start_line_mode = false
 	canvas.grid_mode = false
 	canvas.arc_mode = false
+	canvas.flex_mode = ""
 	canvas.set_selection([], "")
 	_name.text = model.name
 	_length.set_value_no_signal(model.track_length)
@@ -1708,6 +1717,17 @@ func _rotate_grid(direction: int) -> void:
 	_mark_dirty()
 
 
+## Starts drawing a flexible barrier or tape, or stops.
+func _draw_flex(type: String) -> void:
+	canvas.flex_mode = "" if canvas.flex_mode == type else type
+	if canvas.flex_mode != "":
+		canvas.arc_mode = false
+		canvas.measure_mode = false
+		canvas.start_line_mode = false
+		canvas.grid_mode = false
+	_refresh_tools()
+
+
 func _delete_grid() -> void:
 	if read_only or canvas.selected_grid.is_empty():
 		return
@@ -1750,6 +1770,16 @@ func _input(event: InputEvent) -> void:
 	elif key == KEY_ESCAPE and canvas.arc_mode:
 		canvas.arc_mode = false
 		_refresh_tools()
+	elif key == KEY_ESCAPE and canvas.flex_mode != "":
+		canvas.flex_mode = ""
+		_refresh_tools()
+	elif key in [KEY_ENTER, KEY_KP_ENTER] and canvas.flex_mode != "":
+		canvas.finish_flex()
+		_refresh_tools()
+	elif key in [KEY_DELETE, KEY_BACKSPACE] and canvas.flex_mode != "":
+		canvas.undo_flex_point()
+	elif key in [KEY_DELETE, KEY_BACKSPACE] and canvas.flex_point >= 0:
+		canvas.delete_flex_point()
 	elif not mod and key == KEY_L and not canvas.selected.is_empty():
 		_toggle_lock()
 	elif key == KEY_DELETE or key == KEY_BACKSPACE:
@@ -1876,6 +1906,12 @@ func _refresh_tools() -> void:
 	_tools.angle_down.disabled = read_only or not one_unlocked
 	_tools.arc.text = "Cancel" if canvas.arc_mode else "Draw curve"
 	_tools.arc.disabled = read_only
+	_tools.flex.text = "Cancel" if canvas.flex_mode == "flex" else "Draw flexible barrier"
+	_tools.tape.text = "Cancel" if canvas.flex_mode == "tape" else "Lay masking tape"
+	_tools.orange.text = "Cancel" if canvas.flex_mode == "orange-tape" else "Lay orange tape"
+	_tools.orange.disabled = read_only
+	_tools.flex.disabled = read_only
+	_tools.tape.disabled = read_only
 	_tools.measure.text = "Exit measure" if canvas.measure_mode else "Measure"
 	_tools.measure_delete.disabled = read_only or canvas.selected_measurement < 0
 	var has_arrow: bool = model.direction_arrow != null

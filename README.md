@@ -60,6 +60,14 @@ Change the keys in **Options → Controls**.
 controller needs a quick one-off setup. Plug it in, open
 **Options → Controls**, choose **Set up** next to it and follow the steps.
 
+**Cutting the track:** a lap only counts if you drive all of it. Miss part out and the game says so at once:
+call the marshal and you're put back on the racing line where you left the track, with the clock still running.
+
+**Sector times:** every lap is timed in three equal sectors, shown under your lap times. Purple is your quickest
+through that sector this session, green is quicker than your best lap was there, and yellow is no quicker. As you finish
+each one your split comes up: −0.025 is 0.025 s up on your best lap so far. **Ideal** is your three best sectors
+added together, from every lap that counted. The Lap times page and its files have them all.
+
 ## What you can do
 
 - **Single player**: open practice, timed practice, or a race against up to

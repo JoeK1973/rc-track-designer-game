@@ -171,6 +171,12 @@ static func _piece_colour(p: Dictionary) -> String:
 		return "dc2626"
 	if p.type == "arc":
 		return "646464"
+	if p.type == "flex":
+		return "dc2626"
+	if p.type == "tape":
+		return "d8a900"
+	if p.type == "orange-tape":
+		return "ea580c"
 	return TRACK_COLOURS.get(DesignModel._trim(float(p.length), 3), "646464")
 
 
@@ -196,7 +202,14 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 	# Picking list.
 	pdf.stroke_colour("b9b9b9")
 	pdf.line_width(0.3)
-	pdf.rect(margin, layout_y, picking_w, box_h)
+	# (down the page past the track when it's long, and closer together if that's not enough)
+	var needed := 24.0
+	for section in ["Track Pieces", "Markers", "Connectors"]:
+		var n := picking.filter(func(r) -> bool: return r.section == section).size()
+		needed += n * 5.5 + 8.0 if n > 0 else 0.0
+	var list_h := clampf(needed, box_h, avail_h)
+	var close := minf(1.0, (list_h - 24.0) / maxf(needed - 24.0, 1.0))
+	pdf.rect(margin, layout_y, picking_w, list_h)
 	pdf.font(true, 11)
 	pdf.text("Picking list", margin + 4, layout_y + 7)
 	pdf.font(true, 9.5)
@@ -209,20 +222,16 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 		var rows := picking.filter(func(r) -> bool: return r.section == section)
 		if rows.is_empty():
 			continue
-		if row_y > layout_y + box_h - 5:
-			break
-		pdf.font(true, 9.5)
+		pdf.font(true, 9.5 * close)
 		pdf.text(section, margin + 4, row_y)
-		row_y += 5.5
+		row_y += 5.5 * close
 		for r in rows:
-			if row_y > layout_y + box_h - 5:
-				break
-			pdf.font(false, 9.5)
+			pdf.font(false, 9.5 * close)
 			pdf.text(r.label, margin + 4, row_y)
-			pdf.font(true, 9.5)
+			pdf.font(true, 9.5 * close)
 			pdf.text(str(r.quantity), margin + picking_w - 4, row_y, "right")
-			row_y += 5.5
-		row_y += 2.5
+			row_y += 5.5 * close
+		row_y += 2.5 * close
 	# The layout, one scale for both axes.
 	pdf.stroke_colour("4b4b4b")
 	pdf.line_width(0.4)
@@ -262,6 +271,17 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 				var to: Vector2 = to_pdf.call(pts[i + 1])
 				pdf.line(from.x, from.y, to.x, to.y, 1) # (round ends: no gaps round the bend)
 			_label(pdf, DesignModel.format_length(DesignModel.piece_length(p)), to_pdf.call(model.arc_label(p, 0.7)))
+			continue
+		if DesignModel.FlexPiece.has(p.type):
+			if p.type != "flex":
+				pdf.line_width(maxf(0.6, 0.05 * scale))
+			var pts := model.path(p)
+			for i in pts.size() - 1:
+				var from: Vector2 = to_pdf.call(pts[i])
+				var to: Vector2 = to_pdf.call(pts[i + 1])
+				pdf.line(from.x, from.y, to.x, to.y, 1)
+			if p.type == "flex": # (tape's are too short to have room for one: it's in the list)
+				_label(pdf, DesignModel.format_length(float(p.length)), to_pdf.call(model.flex_label(p, 0.5)))
 			continue
 		pdf.line(s.x, s.y, t.x, t.y)
 		var mid: Vector2 = (e[0] + e[1]) / 2.0

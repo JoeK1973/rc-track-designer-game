@@ -256,6 +256,10 @@ const WALL_FRICTION := 0.25
 ## carpet at the rim, a shallow parabola to the middle. Cars drive over them.
 const BUMP_RADIUS := 0.15
 const BUMP_HEIGHT := 0.010
+## The flexible red and white strips: a low hump all along them. It's wider than
+## the strip, as a wheel starts to climb before its middle is over the edge.
+const STRIP_RADIUS := 0.06
+const STRIP_HEIGHT := 0.012
 static var FLAT := PackedFloat64Array([0.0, 0.0]) # ground_at off the markers (doubles, unlike Vector2)
 ## How far any collision sphere reaches from the car's centre (plus margin).
 const CAR_REACH := 0.3
@@ -647,22 +651,37 @@ static func _push(acc: Acc, ax: float, ay: float, az: float, fx: float, fy: floa
 	acc.tz += ax * fy - ay * fx
 
 
-## A body point (body frame) against the carpet: returns the load it takes.
-## Height of the carpet surface (m, up) at x, y with the corner markers,
-## and how fast it rises under something moving at vx, vy: [h, dh/dt].
+## Height of the carpet surface (m, up) at x, y with the corner markers and
+## flexible strips (from _near_bumps), and how fast it rises under something
+## moving at vx, vy: [h, dh/dt]. Where two overlap, the higher one counts.
 static func ground_at(bumps: PackedFloat64Array, x: float, y: float, vx: float, vy: float) -> PackedFloat64Array:
-	var r2 := BUMP_RADIUS * BUMP_RADIUS
-	for k in range(0, bumps.size(), 2):
+	var top := 0.0
+	var rise := 0.0
+	for k in range(0, bumps.size(), 6):
 		var dx := x - bumps[k]
 		var dy := y - bumps[k + 1]
+		var ex := bumps[k + 2]
+		var ey := bumps[k + 3]
+		if ex != 0.0 or ey != 0.0: # a strip: from the nearest place along it
+			var t := clampf((dx * ex + dy * ey) / (ex * ex + ey * ey), 0.0, 1.0)
+			dx -= ex * t
+			dy -= ey * t
+		var r2 := bumps[k + 4]
 		var d2 := dx * dx + dy * dy
 		if d2 < r2:
-			var g := -2.0 * BUMP_HEIGHT / r2 # dh/dr / r
-			return PackedFloat64Array([BUMP_HEIGHT * (1.0 - d2 / r2), g * (dx * vx + dy * vy)])
-	return FLAT
+			var high := bumps[k + 5]
+			var h := high * (1.0 - d2 / r2)
+			if h > top:
+				top = h
+				rise = -2.0 * high / r2 * (dx * vx + dy * vy) # dh/dr / r
+	if top == 0.0:
+		return FLAT
+	return PackedFloat64Array([top, rise])
 
 
-## The corner markers near the car this step (empty when none are close).
+## The corner markers and flexible strips near the car this step (empty when
+## none are close): six numbers each, x, y, how far it runs from there (x, y),
+## its half width squared and its height.
 static func _near_bumps(car: State, colliders) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	if colliders == null:
@@ -671,10 +690,14 @@ static func _near_bumps(car: State, colliders) -> PackedFloat64Array:
 	var reach := BUMP_RADIUS + car.reach + 0.05
 	for k in range(0, bumps.size(), 2):
 		if absf(bumps[k] - car.x) < reach and absf(bumps[k + 1] - car.y) < reach:
-			out.append_array([bumps[k], bumps[k + 1]])
+			out.append_array([bumps[k], bumps[k + 1], 0.0, 0.0, BUMP_RADIUS * BUMP_RADIUS, BUMP_HEIGHT])
+	for k: int in colliders.near_strips(car.x, car.y):
+		var s: PackedFloat64Array = colliders.strips
+		out.append_array([s[k], s[k + 1], s[k + 2] - s[k], s[k + 3] - s[k + 1], STRIP_RADIUS * STRIP_RADIUS, STRIP_HEIGHT])
 	return out
 
 
+## A body point (body frame) against the carpet: returns the load it takes.
 static func _ground_point(car: State, R: PackedFloat64Array, acc: Acc, bx: float, by: float, bz: float, scale: float, mu: float,
 		bumps := PackedFloat64Array(), terrain = null) -> float:
 	var ax := R[0] * bx + R[1] * by + R[2] * bz
