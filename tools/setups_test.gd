@@ -143,10 +143,16 @@ func _run() -> void:
 
 	# The F1 car's own sheet.
 	sheet.show_class("f1")
+	_check(CarSetup.baseline("f1").pan == CarSetup.DEFAULT_SETUP.pan and sheet._rows.panPinion.visible and not sheet._rows.ratio.visible, "the F1 car has gears too, and says only its rollout")
+	sheet._step(fields.panPinion, "pan", 1)
+	_check(is_equal_approx(last.s.pan.ratio, 81.0 / 31.0) and sheet._own_rollouts.f1.text == "74.5", "a tooth more: %s mm" % sheet._own_rollouts.f1.text)
+	sheet._step(fields.panPinion, "pan", -1)
+	var f1_older := CarSetup.for_class({"pan": {"ratio": 3.1}}, "f1").pan
+	_check(absf(f1_older.ratio - 3.1) <= 0.005 and absf(f1_older.panSpur / f1_older.panPinion - 3.1) <= 0.005, "a setup with only a ratio gets gears that make it")
 	_check(sheet._rows.centreSpring.visible and sheet._rows.sideSpring.visible and sheet._rows.trackGrip.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.rearDiffOil.visible and not sheet._rows.fdr.visible, "the F1 car has its own settings, not a touring car's")
 	_check(sheet._heads[0][0][0].visible and not _touring_head(sheet).visible and sheet.changed_count(sheet.cls) == 0, "without empty headings, at its baseline")
 	sheet._step(fields.sideSpring, "pan", 1)
-	_check(last.s.car == "f1" and last.s.pan.sideSpring == 1.0 and sheet.setups.club.pan.sideSpring == 0.8 and sheet.changed_count(sheet.cls) == 1, "which change")
+	_check(last.s.car == "f1" and is_equal_approx(last.s.pan.sideSpring, 0.85) and sheet.setups.club.pan.sideSpring == 0.8 and sheet.changed_count(sheet.cls) == 1, "which change")
 	sheet._show_help = false
 	sheet._refresh_info()
 	_check(sheet._info.text.contains("Effect of your last change") and not sheet._info.text.contains("(pan)"), "saying what that does")

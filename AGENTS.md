@@ -173,8 +173,8 @@ The game shares accounts, tracks, rooms and much of its physics with https://rc-
 
 - Where a comment says "keep the same as the website", change both or tell Joe. An assistant without the website's code
   says so and doesn't guess.
-- The 1:10 belt cars' pinion and spur are only in the game so far. The website has the final drive ratio alone, which the game
-  turns into the nearest gears (`GEARBOXES` in `car_setup.gd`).
+- The 1:10 belt cars' and the F1 Modern's pinion and spur are only in the game so far. The website has the ratio alone, which
+  the game turns into the nearest gears (`GEARBOXES` and `F1_PINIONS` in `car_setup.gd`).
 - `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
 - Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.
 - Saved setups, designs and replays from before a change must still load.
@@ -190,6 +190,9 @@ tracks, layouts, halls and car classes. "Front Tyre Diameter", "Brake Bias to th
 Straight". Small words (of, to, the, and, in, on, at) stay small unless they come first or last, units stay as they are (mm,
 N/mm, cSt), and both halves of a hyphenated word get a capital ("Anti-Roll Bar"). Help, notes and messages are ordinary
 sentences. The setup sheet's labels come from the website (above), so change them there too, or the next export undoes it.
+
+**On the setup sheet the unit goes in the label, never the value:** "Centre Spring  N/mm" and "1.3", not "1.3 N/mm" (`unit` in
+`data/setup_fields.json`). Whole things (teeth, piston holes, shock oil, percentages) have no ".0".
 
 ## Still open
 

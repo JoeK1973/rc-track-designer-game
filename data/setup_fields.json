@@ -379,34 +379,12 @@
         {
           "key": "centreSpring",
           "label": "Centre Spring",
+          "unit": "N/mm",
           "axle": false,
           "pan": true,
-          "options": [
-            {
-              "value": 0.6,
-              "label": "0.6 N/mm"
-            },
-            {
-              "value": 0.8,
-              "label": "0.8 N/mm"
-            },
-            {
-              "value": 1,
-              "label": "1.0 N/mm"
-            },
-            {
-              "value": 1.3,
-              "label": "1.3 N/mm"
-            },
-            {
-              "value": 1.7,
-              "label": "1.7 N/mm"
-            },
-            {
-              "value": 2.3,
-              "label": "2.3 N/mm"
-            }
-          ],
+          "min": 0.6,
+          "max": 2.3,
+          "step": 0.1,
           "help": {
             "up": "Harder centre spring: less steering as you turn in.",
             "down": "Softer centre spring: more aggressive turn-in, more rear grip and better over bumps.",
@@ -453,38 +431,12 @@
         {
           "key": "sideSpring",
           "label": "Side Springs",
+          "unit": "N/mm",
           "axle": false,
           "pan": true,
-          "options": [
-            {
-              "value": 0.5,
-              "label": "0.50 N/mm"
-            },
-            {
-              "value": 0.65,
-              "label": "0.65 N/mm"
-            },
-            {
-              "value": 0.8,
-              "label": "0.80 N/mm"
-            },
-            {
-              "value": 1,
-              "label": "1.00 N/mm"
-            },
-            {
-              "value": 1.3,
-              "label": "1.30 N/mm"
-            },
-            {
-              "value": 1.7,
-              "label": "1.70 N/mm"
-            },
-            {
-              "value": 2.3,
-              "label": "2.30 N/mm"
-            }
-          ],
+          "min": 0.5,
+          "max": 2.3,
+          "step": 0.05,
           "help": {
             "up": "Harder side springs: more steering, more aggressive.",
             "down": "Softer side springs: more rear hold, easier to drive.",
@@ -1238,16 +1190,17 @@
         {
           "key": "secondGear",
           "label": "Second Pinion",
+          "unit": "teeth",
           "axle": false,
           "tc5": true,
           "options": [
             {
               "value": 24,
-              "label": "24 Teeth"
+              "label": "24"
             },
             {
               "value": 25,
-              "label": "25 Teeth"
+              "label": "25"
             }
           ],
           "help": {
@@ -2251,24 +2204,25 @@
         {
           "key": "longBase",
           "label": "Wheelbase",
+          "unit": "mm",
           "axle": false,
           "tc5": true,
           "options": [
             {
               "value": 500,
-              "label": "500 mm"
+              "label": "500"
             },
             {
               "value": 505,
-              "label": "505 mm"
+              "label": "505"
             },
             {
               "value": 510,
-              "label": "510 mm"
+              "label": "510"
             },
             {
               "value": 520,
-              "label": "520 mm"
+              "label": "520"
             }
           ],
           "help": {
@@ -2379,17 +2333,18 @@
         {
           "key": "longBase",
           "label": "Wheelbase",
+          "unit": "mm",
           "axle": false,
           "hatch5": true,
           "tour5": true,
           "options": [
             {
               "value": 510,
-              "label": "510 mm"
+              "label": "510"
             },
             {
               "value": 530,
-              "label": "530 mm"
+              "label": "530"
             }
           ],
           "help": {
@@ -3134,52 +3089,53 @@
         {
           "key": "lmpFrontTyre",
           "label": "Front Tyre Hardness",
+          "unit": "shore",
           "axle": false,
           "lmp12": true,
           "options": [
             {
               "value": 28,
-              "label": "28 Shore"
+              "label": "28"
             },
             {
               "value": 30,
-              "label": "30 Shore"
+              "label": "30"
             },
             {
               "value": 32,
-              "label": "32 Shore"
+              "label": "32"
             },
             {
               "value": 35,
-              "label": "35 Shore"
+              "label": "35"
             },
             {
               "value": 37,
-              "label": "37 Shore"
+              "label": "37"
             },
             {
               "value": 38,
-              "label": "38 Shore"
+              "label": "38"
             },
             {
               "value": 40,
-              "label": "40 Shore"
+              "label": "40"
             },
             {
               "value": 42,
-              "label": "42 Shore"
+              "label": "42"
             },
             {
               "value": 45,
-              "label": "45 Shore"
+              "label": "45"
             },
             {
               "value": 47,
-              "label": "47 Shore"
+              "label": "47"
             },
             {
               "value": 50,
-              "label": "50 Shore"
+              "label": "50"
             }
           ],
           "help": {
@@ -3191,52 +3147,53 @@
         {
           "key": "lmpRearTyre",
           "label": "Rear Tyre Hardness",
+          "unit": "shore",
           "axle": false,
           "lmp12": true,
           "options": [
             {
               "value": 28,
-              "label": "28 Shore"
+              "label": "28"
             },
             {
               "value": 30,
-              "label": "30 Shore"
+              "label": "30"
             },
             {
               "value": 32,
-              "label": "32 Shore"
+              "label": "32"
             },
             {
               "value": 35,
-              "label": "35 Shore"
+              "label": "35"
             },
             {
               "value": 37,
-              "label": "37 Shore"
+              "label": "37"
             },
             {
               "value": 38,
-              "label": "38 Shore"
+              "label": "38"
             },
             {
               "value": 40,
-              "label": "40 Shore"
+              "label": "40"
             },
             {
               "value": 42,
-              "label": "42 Shore"
+              "label": "42"
             },
             {
               "value": 45,
-              "label": "45 Shore"
+              "label": "45"
             },
             {
               "value": 47,
-              "label": "47 Shore"
+              "label": "47"
             },
             {
               "value": 50,
-              "label": "50 Shore"
+              "label": "50"
             }
           ],
           "help": {
@@ -3314,10 +3271,41 @@
       "title": "Electronics",
       "fields": [
         {
+          "key": "panPinion",
+          "label": "Pinion",
+          "unit": "T",
+          "axle": false,
+          "pan": true,
+          "min": 23,
+          "max": 38,
+          "step": 1,
+          "help": {
+            "up": "Bigger pinion: more rollout, so more top speed and softer acceleration.",
+            "down": "Smaller pinion: harder acceleration, lower top speed.",
+            "note": "Rollout is how far the car goes for each turn of the motor."
+          }
+        },
+        {
+          "key": "panSpur",
+          "label": "Spur Gear",
+          "unit": "T",
+          "axle": false,
+          "pan": true,
+          "min": 76,
+          "max": 92,
+          "step": 1,
+          "help": {
+            "up": "Bigger spur: harder acceleration, lower top speed. A finer change than the pinion.",
+            "down": "Smaller spur: more rollout and top speed.",
+            "note": "Rollout is how far the car goes for each turn of the motor."
+          }
+        },
+        {
           "key": "ratio",
           "label": "Final Drive Ratio",
           "axle": false,
           "pan": true,
+          "worked": true,
           "min": 2,
           "max": 4,
           "step": 0.05,
@@ -4178,6 +4166,8 @@
       "rearTyre": "medium",
       "rearWing": "middle",
       "ratio": 2.7,
+      "panPinion": 30,
+      "panSpur": 81,
       "timing": 40,
       "rearBrake": 65,
       "rearDrag": 10

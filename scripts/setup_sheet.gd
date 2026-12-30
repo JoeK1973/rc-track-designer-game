@@ -222,7 +222,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		_rows[f.key] = row
 		_all_rows.append([f, row, l])
 		if f.key == "ratio" and f.get("pan", false):
-			_own_rollouts.f1 = _build_rollout(table, "The final drive ratio sets it, on 62 mm rear tyres.")
+			_own_rollouts.f1 = _build_rollout(table, "The pinion and the spur gear set it, on 62 mm rear tyres.")
 		elif f.key == "pinion" and f.get("classic", false):
 			_own_rollouts.classic = _build_rollout(table, "The pinion sets it, on 55 mm rear tyres.")
 	if section.fields.any(func(f: Dictionary) -> bool: return f.key == "lmpRearSize"):
@@ -369,6 +369,8 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 		s[f.key] = next
 	if f.key in ["gearPinion", "gearSpur"]:
 		s.fdr = CarSetup.geared(s.gearPinion, s.gearSpur, cls)
+	elif f.key in ["panPinion", "panSpur"]:
+		s.pan.ratio = float(s.pan.panSpur) / float(s.pan.panPinion)
 	_apply(s)
 
 
@@ -401,6 +403,8 @@ func _has(f: Dictionary, which := cls) -> bool:
 	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
 		return false
 	if which in CarSetup.PAN:
+		if f.get("worked", false): # (their gears are told as rollout)
+			return false
 		return (f.get(CarSetup.PAN[which], false) and not f.key in CarSetup.TWELFTHS.get(CarSetup.same_as(which), {}).get("fixed", [])) or f.key in CarSetup.shared(which)
 	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false) or f.get("lmp12", false):
 		return false

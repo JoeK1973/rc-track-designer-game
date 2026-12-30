@@ -81,6 +81,8 @@ const DEFAULT_SETUP := {
 		"rearTyre": "medium",
 		"rearWing": "middle",
 		"ratio": 2.7,
+		"panPinion": 30.0, # its gears, which make the ratio (F1_PINIONS)
+		"panSpur": 81.0,
 		"timing": 40.0,
 		"rearBrake": 65.0,
 		"rearDrag": 10.0,
@@ -579,6 +581,9 @@ const GEARBOXES := {
 ## The fewest and most teeth (as setup_fields.json has them), for ratios from 3.5 to 9.
 const PINIONS := [23, 45]
 const SPURS := [96, 126]
+## The F1 Modern's, which has no pulleys: its ratio (2 to 4) is spur / pinion.
+const F1_PINIONS := [23, 38]
+const F1_SPURS := [76, 92]
 ## Two final drive ratios this close are the same one, to the two places the sheet shows.
 const FDR_CLOSE := 0.005
 
@@ -591,26 +596,33 @@ static func geared(pinion: float, spur: float, cls: String) -> float:
 ## The gears and the ratio have to agree. "fdr" is what the car drives by, and all that the website,
 ## older versions and older setups have: gears that don't make it are changed for the nearest that do.
 static func _fit_gears(s: Dictionary, cls: String) -> void:
+	if cls == "f1":
+		_fit(s.pan, "panPinion", "panSpur", "ratio", 1.0, F1_PINIONS, F1_SPURS, DEFAULT_SETUP.pan.panSpur)
 	if not GEARBOXES.has(cls):
 		s.gearPinion = DEFAULT_SETUP.gearPinion
 		s.gearSpur = DEFAULT_SETUP.gearSpur
 		return
-	var wanted := float(s.fdr)
-	if _teeth(s.gearPinion, PINIONS) and _teeth(s.gearSpur, SPURS) and absf(geared(s.gearPinion, s.gearSpur, cls) - wanted) <= FDR_CLOSE:
+	_fit(s, "gearPinion", "gearSpur", "fdr", GEARBOXES[cls].inside, PINIONS, SPURS, GEARBOXES[cls].spur)
+
+
+## pinion, spur, ratio: what they're called in s. usual: the spur it starts with.
+static func _fit(s: Dictionary, pinion: String, spur: String, ratio: String, inside: float, pinions: Array, spurs: Array, usual: float) -> void:
+	var wanted := float(s[ratio])
+	if _teeth(s[pinion], pinions) and _teeth(s[spur], spurs) and absf(float(s[spur]) / float(s[pinion]) * inside - wanted) <= FDR_CLOSE:
 		return
 	var best := INF
-	for spur: int in range(SPURS[0], SPURS[1] + 1):
-		for pinion: int in range(PINIONS[0], PINIONS[1] + 1):
+	for big: int in range(spurs[0], spurs[1] + 1):
+		for small: int in range(pinions[0], pinions[1] + 1):
 			# (of those that make it, the spur nearest its usual one)
-			var off := absf(geared(pinion, spur, cls) - wanted)
-			var score := (0.0 if off <= FDR_CLOSE else off * 1000.0) + absf(spur - float(GEARBOXES[cls].spur)) * 0.001 + off * 0.01
+			var off := absf(float(big) / float(small) * inside - wanted)
+			var score := (0.0 if off <= FDR_CLOSE else off * 1000.0) + absf(big - usual) * 0.001 + off * 0.01
 			if score < best:
 				best = score
-				s.gearPinion = float(pinion)
-				s.gearSpur = float(spur)
-	var made := geared(s.gearPinion, s.gearSpur, cls)
+				s[pinion] = float(small)
+				s[spur] = float(big)
+	var made := float(s[spur]) / float(s[pinion]) * inside
 	if absf(made - wanted) > FDR_CLOSE:
-		s.fdr = made
+		s[ratio] = made
 
 
 static func _teeth(v, between: Array) -> bool:
