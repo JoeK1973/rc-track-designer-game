@@ -565,8 +565,8 @@ static func _motor(motor: Dictionary, timing: float) -> Array:
 	return [motor.revs * (1.0 + 0.08 * more), motor.pull * (1.0 - 0.02 * more - 0.015 * pow(maxf(0.0, more), 2.0))]
 
 
-## The belt cars' gears: how much the belts gear the car down again after the spur gear, and
-## the spur it starts with (Jon's figures for the insides, 30 Dec 2026; the teeth are our own).
+## The belt cars' gears. inside: the internal ratio, from the pulleys between the spur gear and
+## the diffs; spur: the one it starts with (Jon's internal ratios, 30 Dec 2026; the teeth are our own).
 ## Final drive ratio = spur / pinion x inside.
 const GEARBOXES := {
 	"beginner": {"inside": 1.64, "spur": 120},

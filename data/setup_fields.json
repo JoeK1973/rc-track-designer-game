@@ -3535,14 +3535,21 @@
           "help": {
             "up": "Higher FDR: harder acceleration, lower top speed.",
             "down": "Lower FDR: higher top speed, softer acceleration.",
-            "note": "How many times the motor turns for each turn of the wheels. The pinion and spur gear set it, with this car's internal ratio of 1.64:1."
+            "note": "How many times the motor turns for each turn of the wheels. The pinion and spur gear set it, along with the pulleys that drive the diffs (an internal ratio of 1.64:1)."
           },
           "own": {
+            "frontie": {
+              "help": {
+                "up": "Higher FDR: harder acceleration, lower top speed.",
+                "down": "Lower FDR: higher top speed, softer acceleration.",
+                "note": "How many times the motor turns for each turn of the wheels. The pinion and spur gear set it, along with the pulleys that drive the diff (an internal ratio of 1.64:1)."
+              }
+            },
             "mtc": {
               "help": {
                 "up": "Higher FDR: harder acceleration, lower top speed.",
                 "down": "Lower FDR: higher top speed, softer acceleration.",
-                "note": "How many times the motor turns for each turn of the wheels. The pinion and spur gear set it, with this car's internal ratio of 1.636:1."
+                "note": "How many times the motor turns for each turn of the wheels. The pinion and spur gear set it, along with the pulleys that drive the diff (an internal ratio of 1.636:1)."
               }
             }
           }
