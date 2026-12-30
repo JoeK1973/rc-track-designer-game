@@ -478,7 +478,7 @@ const TWELFTHS := {
 	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
 	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
 	"gt12evo": {"setup": {"lmpKingpinCaster": 6.0, "lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 3.08},
-	"lmgt3": {"setup": {"lmpPinion": 40.0, "lmpSpur": 77.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 3.8},
+	"lmgt3": {"setup": {"lmpPinion": 40.0, "lmpSpur": 77.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2},
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
 	# bands and springs are all there is) and a fixed-timing motor.
 	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
@@ -504,6 +504,8 @@ const GLUE_HOLD := 0.35
 ## A tyre as small as this (mm) has too little foam left to fold; it all does 3 mm bigger. How
 ## hard that trips the car up, against what holds it down (its weight on half its track).
 const FOLD_LEAST := 40.0
+## The biggest tyres any of them but the Mini runs (mm): as setup_fields.json has it.
+const TALLEST := 43.0
 const FOLD_TRIP := 0.8
 
 
@@ -560,6 +562,9 @@ static func for_class(value, cls: String) -> Dictionary:
 				for key: String in value.lmp12:
 					if its.has(key) and not key in TWELFTHS[cls].fixed:
 						its[key] = shore_of(value.lmp12[key]) if key in ["lmpFrontTyre", "lmpRearTyre"] else value.lmp12[key]
+			if cls != "mini": # (a setup from before they were kept to this)
+				for key: String in ["lmpFrontSize", "lmpRearSize"]:
+					its[key] = minf(float(its[key]), TALLEST)
 			own.lmp12 = its
 		for key: String in shared(cls):
 			own[key] = s[key]

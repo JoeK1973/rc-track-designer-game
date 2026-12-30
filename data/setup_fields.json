@@ -3308,7 +3308,7 @@
           "axle": false,
           "lmp12": true,
           "min": 39,
-          "max": 46,
+          "max": 43,
           "step": 0.1,
           "help": {
             "up": "Bigger front tyres: more front grip and a softer, lazier feel.",
@@ -3328,7 +3328,7 @@
           "axle": false,
           "lmp12": true,
           "min": 39,
-          "max": 46,
+          "max": 43,
           "step": 0.1,
           "help": {
             "up": "Bigger rear tyres: more rollout, so more top speed and softer acceleration, and a little more rear grip.",

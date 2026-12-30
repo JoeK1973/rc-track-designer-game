@@ -237,13 +237,17 @@ func _run() -> void:
 			tips = maxf(tips, absf(c.roll))
 		_check(tips < 0.5 and Vector2(c.vx, c.vy).length() > 5.5, "a glancing touch at 9 m/s neither tips it nor stops it")
 	print("traction roll")
-	var lmp := {"lmpFrontSize": 46.0}
-	_check(not _rolls("lmp12", "high", lmp), "never the LMP12 on 35s, however big or grippy")
-	_check(_rolls("lmp12", "high", {"lmpFrontSize": 46.0, "lmpFrontTyre": 28.0}) and not _rolls("lmp12", "high", {"lmpFrontSize": 46.0, "lmpFrontTyre": 28.0, "lmpFrontGlue": "full"}), "it does on tall 28s, unless they're glued")
+	_check(not _rolls("lmp12", "high", {"lmpFrontSize": 43.0}), "never the LMP12 on 35s, however big or grippy")
+	_check(_rolls("lmp12", "high", {"lmpFrontSize": 43.0, "lmpFrontTyre": 28.0}) and not _rolls("lmp12", "high", {"lmpFrontSize": 43.0, "lmpFrontTyre": 28.0, "lmpFrontGlue": "full"}), "it does on tall 28s, unless they're glued")
+	_check(not _rolls("lmgt3", "high", {}), "nor the LMGT3 on its control tyres")
+	for cls: String in ["lmp12", "gt12", "gt12evo", "lmgt3"]:
+		var big := CarSetup.for_class({"car": cls, "lmp12": {"lmpFrontSize": 46.0, "lmpRearSize": 46.0}}, cls)
+		_check(big.lmp12.lmpFrontSize == 43.0 and big.lmp12.lmpRearSize == 43.0, "%s: nothing over 43 mm" % cls)
+	_check(CarSetup.baseline("mini").lmp12.lmpRearSize == 48.0 and CarSetup.for_class({"car": "mini", "lmp12": {"lmpFrontSize": 46.0}}, "mini").lmp12.lmpFrontSize == 46.0, "but the Mini's are 46 and 48")
 	for cls: String in ["lmp12"] + CARS:
 		_check(not _rolls(cls, "medium", {}) and not _rolls(cls, "high", {"lmpFrontSize": 39.9, "lmpFrontGlue": "none", "lmpFrontTyre": 28.0}), "%s: not as it comes, nor on tyres under 40 mm" % cls)
-	for cls: String in ["gt12evo", "lmgt3", "mini"]:
-		var tall: float = {"gt12evo": 43.0, "lmgt3": 48.0}.get(cls, 46.0) # (the LMGT3 comes on 43s, and holds on a good deal more)
+	for cls: String in ["gt12evo", "mini"]:
+		var tall := 46.0 if cls == "mini" else 43.0
 		var foam: float = 40.0 if cls == "mini" else CarSetup.baseline(cls).lmp12.lmpFrontTyre # (its own 45s hold it)
 		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none", "lmpFrontTyre": foam}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "full" if cls == "mini" else "half", "lmpFrontTyre": foam}), "%s: on high grip, %d mm fronts and %d shore without glue, but not with it" % [cls, tall, foam])
 	_check(OnlineRace.CAR_IDS.find("lmp12") == 8 and OnlineRace.CAR_IDS.find("gt12") == 9 and OnlineRace.CAR_IDS.find("gt12evo") == 10 and OnlineRace.CAR_IDS.find("mini") == 12, "the older cars keep their places online")

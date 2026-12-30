@@ -240,7 +240,7 @@ func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 
 ## A − or + button: a step a press, and where there are a lot of them, more while it's held.
 func _steps(b: Button, f: Dictionary, axle: String, dir: int) -> void:
-	if f.has("options") or not f.has("max") or (float(f.max) - float(f.min)) / float(f.get("step", 1.0)) < 50.0:
+	if f.has("options") or not f.has("max") or (float(f.max) - float(f.min)) / float(f.get("step", 1.0)) < 39.0:
 		b.pressed.connect(func() -> void: _step(f, axle, dir))
 		return
 	var held := {"press": 0}
