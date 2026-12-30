@@ -1081,7 +1081,10 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 
 	# Heading-frame forces at each axle: lateral at the roll centre,
 	# longitudinal at the anti-geometry height.
-	var body_fx_f := long_front * cd - fy_front * sd
+	var scrubbed := fy_front * sd # what the turned front tyres' push takes off its speed
+	if scrubbed * _sign(u) > 0.0:
+		scrubbed *= feel.scrub
+	var body_fx_f := long_front * cd - scrubbed
 	var body_fy_f := long_front * sd + fy_front * cd
 	if s.tuckBy > 0.0:
 		# Pushed sideways hard enough, a foam tyre's sidewall folds under and trips the car up.

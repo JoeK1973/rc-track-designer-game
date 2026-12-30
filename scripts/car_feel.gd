@@ -245,6 +245,7 @@ class Feel:
 	var hard_bounce := 0.45
 	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
 	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
+	var scrub := 1.0 ## how much of its turned front tyres' push slows the car (1: all that points back along it)
 	var clip_give := 0.0 ## how much the shell and tyres give where only its side catches the end of a barrier (CarPhysics.CLIP)
 	var scrape := 1.0
 	var roll_hit := 1.0
@@ -363,6 +364,7 @@ static func _standard(car: String) -> Feel:
 		f.roll_hit = 0.2
 		f.shell_give = 0.5
 		f.clip_give = 1.0
+		f.scrub = 0.8 # (Jon's, 30 Dec 2026: steering took too much speed off)
 		f.scrape = 0.4
 		f.steer_fast = 1.2
 		f.shape = 1.15 # (foam doesn't let go: full lock turns it as hard as it goes)
