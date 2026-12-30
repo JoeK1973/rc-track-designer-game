@@ -35,8 +35,9 @@ uniform float roll_origin = 0.0;
 uniform float roll_width = 2.0;
 // 1: the rolls lie along z instead of x.
 uniform float roll_turned = 0.0;
-// 1: the seams are covered with silver tape (the Forest of Dean's are).
+// 1: the seams are covered with tape (the Forest of Dean's is silver).
 uniform float seam_tape = 0.0;
+uniform vec3 tape_colour = vec3(0.25, 0.255, 0.26);
 // How much lighter or darker one roll is than the next.
 uniform float roll_shades = 0.07;
 uniform float patches = 1.0; // how much the big soft patches show
@@ -81,7 +82,7 @@ void fragment() {
 	// Tape 5 cm wide, thinning out to its share of a pixel far away.
 	float px = max(fwidth(s * roll_width), 1e-4);
 	float tape = seam_tape * clamp((0.02 - seam_d) / px + 0.5, 0.0, 1.0) * min(1.0, 0.04 / px);
-	albedo = mix(albedo, vec3(0.25, 0.255, 0.26) * macro * (1.0 - 0.3 * groove), tape * 0.85);
+	albedo = mix(albedo, tape_colour * macro * (1.0 - 0.3 * groove), tape * 0.85);
 	vec2 hall = (w - ao_rect.xy) / ao_rect.zw;
 	ALBEDO = albedo * mix(1.0, texture(lamp_tex, hall).r, direct);
 

@@ -105,7 +105,7 @@ const DEFAULT_SETUP := {
 		"classicBrake": 65.0,
 		"classicDrag": 10.0,
 	},
-	# The 1:5 touring car's (see _derive_tc5): big, heavy and petrol engined.
+	# The 1:5 touring car's (see _derive_big): big, heavy and petrol engined.
 	"tc5": {
 		"longBase": 520.0,
 		"ballastFront": 0.0,
@@ -137,6 +137,74 @@ const DEFAULT_SETUP := {
 		"diffRamp": 2.0,
 		"discBrake": 60.0,
 		"brakeBias": 60.0,
+		"tyreFront": "medium",
+		"tyreRear": "medium",
+		"wingAngle": "middle",
+	},
+	# The 1:5 four-wheel drive car's: the same kind of car on a belt, so most are the same.
+	"hatch5": {
+		"longBase": 510.0,
+		"ballastFront": 0.0,
+		"ballastRear": 0.0,
+		"rideFront": 8.0,
+		"rideRear": 8.0,
+		"droopFront": 7.0,
+		"droopRear": 8.0,
+		"springFront": 8.0,
+		"springRear": 7.5,
+		"oilFront": 500.0,
+		"oilRear": 450.0,
+		"shockFront": "middle",
+		"shockRear": "middle",
+		"barFront": 5.5,
+		"barRear": 4.5,
+		"camberFront": -2.0,
+		"camberRear": -2.0,
+		"toeFront": 0.0,
+		"toeRear": 2.0,
+		"casterFront": 6.0,
+		"rollFront": 1.0,
+		"rollRear": 1.0,
+		"firstGear": 24.0,
+		"clutchSpring": "medium",
+		"clutchShoes": "mixed",
+		"diffFront": 10000.0,
+		"diffRear": 5000.0,
+		"discBrake": 60.0,
+		"tyreFront": "medium",
+		"tyreRear": "medium",
+		"wingAngle": "middle",
+	},
+	# The 1:5 four-wheel drive touring car's: the same chassis, longer.
+	"tour5": {
+		"longBase": 530.0,
+		"ballastFront": 0.0,
+		"ballastRear": 0.0,
+		"rideFront": 8.0,
+		"rideRear": 8.0,
+		"droopFront": 7.0,
+		"droopRear": 8.0,
+		"springFront": 8.0,
+		"springRear": 7.5,
+		"oilFront": 500.0,
+		"oilRear": 450.0,
+		"shockFront": "middle",
+		"shockRear": "middle",
+		"barFront": 5.5,
+		"barRear": 4.5,
+		"camberFront": -2.0,
+		"camberRear": -2.0,
+		"toeFront": 0.0,
+		"toeRear": 2.0,
+		"casterFront": 6.0,
+		"rollFront": 1.0,
+		"rollRear": 1.0,
+		"firstGear": 24.0,
+		"clutchSpring": "medium",
+		"clutchShoes": "mixed",
+		"diffFront": 10000.0,
+		"diffRear": 5000.0,
+		"discBrake": 60.0,
 		"tyreFront": "medium",
 		"tyreRear": "medium",
 		"wingAngle": "middle",
@@ -212,6 +280,8 @@ class Derived:
 	var f1: Derived ## ... and on the F1 car, which drives its back wheels
 	var classic: Derived ## ... and on the Formula Classic, which does too
 	var tc5: Derived ## ... and on the 1:5 touring car
+	var hatch5: Derived ## ... and on the 1:5 four-wheel drive one
+	var tour5: Derived ## ... and on the 1:5 four-wheel drive touring car
 	var lmp12: Derived ## ... and on the 1:12 pan cars: the LMP12,
 	var gt12: Derived ## the GT12
 	var gt12evo: Derived ## the GT12 Evo
@@ -307,6 +377,8 @@ class Derived:
 	## Its engine and clutch: the revs (rpm) the clutch takes up at, and how hard it grabs.
 	var engage := 12000.0
 	var grab := 1.0
+	## The four-wheel drive one: a belt ties its front and back wheels together, driving and braking.
+	var belt := false
 	## Its limited slip diff: 0 open … 1 locked, pulling and slowing.
 	var lsdOn := 0.0
 	var lsdOff := 0.0
@@ -327,6 +399,8 @@ class Derived:
 			"f1": return f1
 			"classic": return classic
 			"tc5": return tc5
+			"hatch5": return hatch5
+			"tour5": return tour5
 			"lmp12": return lmp12
 			"gt12": return gt12
 			"gt12evo": return gt12evo
@@ -349,7 +423,7 @@ static func default_setup() -> Dictionary:
 ## The setup a class starts with, and goes back to with the sheet's Baseline button.
 static func baseline(cls: String) -> Dictionary:
 	var out := for_class(TOURING_BASELINE if cls in TOURING else null, cls)
-	if cls == "tc5":
+	if cls in BIG:
 		out.name = "Baseline outdoor" # (it never sees carpet)
 	return out
 
@@ -360,7 +434,7 @@ static func normalise(value) -> Dictionary:
 	if not (value is Dictionary):
 		return base
 	for key in value:
-		if key in ["front", "rear", "pan", "classic", "tc5", "lmp12"]:
+		if key in ["front", "rear", "pan", "classic", "tc5", "hatch5", "tour5", "lmp12"]:
 			if value[key] is Dictionary:
 				for k in value[key]:
 					base[key][k] = value[key][k]
@@ -370,13 +444,17 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
+const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
 ## cars and the 1:5 one).
 const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle"]
-const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12"}
+const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12"}
+## The 1:5 petrol cars (their classes' ids and their cars' are the same).
+const BIG := ["tc5", "hatch5", "tour5"]
+## ... and the four-wheel drive ones, with a belt between the ends.
+const BELTED := ["hatch5", "tour5"]
 ## The 1:12 pan cars' balance: the F1 car's kind, on foam tyres. With a solid axle they're
 ## steadier off the power and drive harder on it, and turn less (as _derive_pan_car has it
 ## for a change of diff, measured from what each starts with). They turn in hard, and harder
@@ -443,7 +521,7 @@ static func twelfth_baseline(cls: String) -> Dictionary:
 
 ## The settings such a class shares with the rest (an engine has no speed controller).
 static func shared(cls: String) -> Array:
-	return PAN_SHARED.filter(func(key: String) -> bool: return cls != "tc5" or key != "punch")
+	return PAN_SHARED.filter(func(key: String) -> bool: return not cls in BIG or key != "punch")
 
 
 ## The MTC's motors: revs and pull against the 21.5T at 40° (which the class's
@@ -539,7 +617,7 @@ static func baselines() -> Dictionary:
 
 ## Whether a saved setup can be for that class. Those from before each class had
 ## its own don't say, so they can be for any (with a spool, only the 4WD ones;
-## never the formula cars or the 1:5 one, whose settings are their own).
+## never the formula cars or the 1:5 ones, whose settings are their own).
 static func suits(saved: Dictionary, cls: String) -> bool:
 	if CLASSES.has(saved.get("car")):
 		return saved.car == cls
@@ -564,6 +642,8 @@ static func parts(field: Dictionary) -> Array:
 static func ratio_of(setup: Dictionary, cls: String) -> float:
 	if cls == "tc5":
 		return tc5_ratio(setup.tc5)
+	if cls in BELTED:
+		return belt_ratio(setup[cls])
 	if cls in TWELFTHS:
 		return 2.0 * lmp12_ratio(setup.lmp12)
 	if cls == "classic":
@@ -587,6 +667,11 @@ static func lmp12_rollout(s: Dictionary) -> float:
 ## The 1:5 car's two pairs of gears, engine to wheels.
 static func tc5_ratio(s: Dictionary) -> float:
 	return 63.0 / float(s.firstGear) * 72.0 / float(s.secondGear)
+
+
+## The four-wheel drive ones' (only the first pinion changes).
+static func belt_ratio(s: Dictionary) -> float:
+	return 40.0 / float(s.firstGear) * 48.0 / 15.0
 
 
 static func log10(v: float) -> float:
@@ -637,6 +722,8 @@ const CARS := {
 	"f1": {"length": 0.26, "nose": -7.0, "narrower": -2.0, "wheel": 0.0295, "wheel_back": 0.031, "tyre": 0.036, "long": 1.08, "wide": 1.0, "ahead": 0.018, "grip": 1.104, "bite": 0.95, "yaw": 1.1, "punch": 3.0, "brake": 5.5, "pedal": 0.5, "indoors": 0.96},
 	"classic": {"length": NOMINAL_LENGTH, "nose": -7.0, "narrower": -4.0, "wheel": 0.0275, "tyre": 0.035, "long": 1.06, "wide": 1.0, "ahead": 0.012, "grip": 1.023, "bite": 0.9, "yaw": 1.05, "punch": 2.4, "brake": 5.0, "pedal": 0.48, "indoors": 0.93},
 	"tc5": {"length": 0.52, "nose": -3.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.15, "wide": 2.1, "ahead": 0.0, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
+	"hatch5": {"length": 0.51, "nose": -2.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 1.92, "wide": 2.1, "ahead": 0.0187, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
+	"tour5": {"length": 0.53, "nose": -2.0, "narrower": 0.0, "wheel": 0.0635, "tyre": 0.064, "long": 2.17, "wide": 2.1, "ahead": 0.017, "grip": 0.78, "bite": 0.9, "yaw": 0.8, "brake": 7.0, "pedal": 0.7},
 	"lmp12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "tyre_back": 0.039, "long": 0.79, "wide": 0.9, "ahead": 0.0025, "grip": 2.42, "bite": 1.648, "yaw": 8.835, "punch": 3.0, "brake": 8.5, "pedal": 0.43, "indoors": 1.3},
 	"gt12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 8.64, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
 	"gt12evo": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 7.824, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
@@ -667,9 +754,19 @@ const CLASSIC_GRIP := {"front": 0.05, "front_on": -0.1, "front_off": -0.07, "rea
 # power and locked its front wheels.
 const TC5_GRIP := {"front_by": 1.21, "rear_by": 1.25, "front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.05, "rear_on": 0.04, "rear_off": 0.06}
 const TC5_BRAKES := 22.0 # m/s², both ends together, at 100%
+## The 1:5 four-wheel drive cars, on the same tyres. All four pull, so the front pushes wide a
+## little more on the power and the back steps out less.
+const BELT_GRIP := {"front_by": 1.21, "rear_by": 1.25, "front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.04, "rear_on": 0.03, "rear_off": 0.08}
+## How the three are built. high and reach: see Derived; low: how high its weight is with no
+## ride height (m); track: front and rear (m); down: what the air presses on each end.
+const BIG_BUILT := {
+	"tc5": {"high": 2.2, "reach": 0.55, "low": 0.037, "track": [0.33, 0.322], "down": [0.011, 0.022]},
+	"hatch5": {"high": 2.45, "reach": 0.52, "low": 0.039, "track": [0.33, 0.33], "down": [0.007, 0.017]},
+	"tour5": {"high": 2.3, "reach": 0.56, "low": 0.037, "track": [0.33, 0.33], "down": [0.01, 0.02]},
+}
 
 
-## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}, "lmp12": {...} and so on} (see CarFeel).
+## tuned: Test mode's sliders, {"tc": {key: value}, "fwd": {...}, "mtc": {...}, "f1": {...}, "classic": {...}, "tc5": {...}, "hatch5": {...}, "tour5": {...}, "lmp12": {...} and so on} (see CarFeel).
 static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	var out := _derive(setup, "tc")
 	out.pro = _derive(setup, "tc")
@@ -678,7 +775,9 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 	out.mtc = _derive(setup, "mtc")
 	out.f1 = _derive_pan(setup)
 	out.classic = _derive_classic(setup)
-	out.tc5 = _derive_tc5(setup)
+	out.tc5 = _derive_big(setup, "tc5")
+	out.hatch5 = _derive_big(setup, "hatch5")
+	out.tour5 = _derive_big(setup, "tour5")
 	out.lmp12 = _derive_twelfth(setup, "lmp12")
 	out.gt12 = _derive_twelfth(setup, "gt12")
 	out.gt12evo = _derive_twelfth(setup, "gt12evo")
@@ -1208,30 +1307,35 @@ static func _derive_classic(setup: Dictionary) -> Derived:
 ## The 1:5 touring car: wishbones all round like the 1:10 one, but about 10.5 kg, with
 ## a petrol engine and centrifugal clutch, two pairs of gears and a limited slip diff
 ## driving the back wheels, and a hydraulic disc brake on every wheel.
-## Keep the same as deriveTc5 in the website's carSetup.ts.
-static func _derive_tc5(setup: Dictionary) -> Derived:
+## And the 1:5 four-wheel drive ones ("hatch5", "tour5"): the same but for a gear diff at each
+## end, a belt between them, and brakes that work through it.
+static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	var out := Derived.new()
-	var size: Dictionary = CARS.tc5
-	var d: Dictionary = DEFAULT_SETUP.tc5
+	var belt := car in BELTED
+	var size: Dictionary = CARS[car]
+	var built: Dictionary = BIG_BUILT[car]
+	var tyres: Dictionary = BELT_GRIP if belt else TC5_GRIP
+	var d: Dictionary = DEFAULT_SETUP[car]
 	var s: Dictionary = d.duplicate()
-	s.merge(setup.get("tc5", {}), true)
+	s.merge(setup.get(car, {}), true)
 
 	# --- Physical core -------------------------------------------------------
-	var mass: float = CarFeel.STANDARD_TC5.mass
+	var mass: float = CarFeel.standard(car).mass
 	var ride := (float(s.rideFront) + float(s.rideRear)) / 2.0
 	out.petrol = true
+	out.belt = belt
 	out.heavy = mass / CarFeel.STANDARD.mass
-	out.high = 2.2
-	out.reach = 0.55
+	out.high = built.high
+	out.reach = built.reach
 	out.L = float(s.longBase) / 1000.0 # (each end moves half of it)
 	# Brass weights (g) go on the plate just behind the front wheels and just ahead of the back ones.
 	var front := 50.0 + float(size.nose) + (float(s.ballastFront) - float(s.ballastRear)) / 1000.0 / mass * 35.0
 	out.a = out.L * (1.0 - front / 100.0)
 	out.b = out.L * front / 100.0
 	out.shift = out.L * (50.0 - front) / 100.0
-	out.h = 0.037 + ride / 1000.0 - (float(s.ballastFront) + float(s.ballastRear)) / 1000.0 / mass * 0.03
-	out.tf = 0.33
-	out.tr = 0.322
+	out.h = float(built.low) + ride / 1000.0 - (float(s.ballastFront) + float(s.ballastRear)) / 1000.0 / mass * 0.03
+	out.tf = built.track[0]
+	out.tr = built.track[1]
 	out.hrf = 0.010 + 0.004 * float(s.rollFront) + (float(s.rideFront) - 8.0) / 1000.0
 	out.hrr = 0.017 + 0.004 * float(s.rollRear) + (float(s.rideRear) - 8.0) / 1000.0
 	out.wheel = size.wheel
@@ -1259,8 +1363,8 @@ static func _derive_tc5(setup: Dictionary) -> Derived:
 	out.caster = float(s.casterFront)
 	# The air: the body's lip at the front, the wing at the back.
 	var wing: float = {"low": 0.55, "high": 1.5}.get(s.wingAngle, 1.0)
-	out.downF = 0.011
-	out.downR = 0.022 * wing
+	out.downF = built.down[0]
+	out.downR = float(built.down[1]) * wing
 	out.wingDrag = 0.006 * (wing - 1.0)
 
 	# --- Handling modifiers (fractions, relative to the default setup) ------
@@ -1284,31 +1388,46 @@ static func _derive_tc5(setup: Dictionary) -> Derived:
 	var r_off := -0.008 * d_droop_r
 	var response := -0.02 * d_ride + 0.04 * d_spring_f + 0.01 * d_spring_r - 0.01 * d_droop_f + 0.04 * d_oil_f - 0.05 * d_toe_f - 0.03 * d_long
 	var yaw := 0.08 * (d_oil_f + d_oil_r) + 0.06 * d_toe_f + 0.05 * d_toe_r + 0.03 * d_caster + 0.06 * d_long
+	if belt:
+		# (the diffs' oil, as on the touring car)
+		out.frontLock = diff_lock(float(s.diffFront))
+		out.rearLock = diff_lock(float(s.diffRear))
+		var d_lock_f: float = out.frontLock - diff_lock(float(d.diffFront))
+		var d_lock_r: float = out.rearLock - diff_lock(float(d.diffRear))
+		f_on += 0.1 * d_lock_f
+		f_off -= 0.1 * d_lock_f
+		r_on += 0.04 * d_lock_r
+		r_off += 0.08 * d_lock_r
+		yaw += 0.3 * d_lock_r
 	out.mu = 2.5 * float(TRACK_GRIP[setup.trackGrip]) * float(size.grip)
-	out.gripF = PhaseGrip.new(_clamp_grip(TC5_GRIP.front + f_mid) * TC5_GRIP.front_by * float(TYRE_GRIP[s.tyreFront]), TC5_GRIP.front_on + f_on, TC5_GRIP.front_off + f_off)
-	out.gripR = PhaseGrip.new(_clamp_grip(TC5_GRIP.rear + r_mid) * TC5_GRIP.rear_by * float(TYRE_GRIP[s.tyreRear]), TC5_GRIP.rear_on + r_on, TC5_GRIP.rear_off + r_off)
+	out.gripF = PhaseGrip.new(_clamp_grip(tyres.front + f_mid) * tyres.front_by * float(TYRE_GRIP[s.tyreFront]), tyres.front_on + f_on, tyres.front_off + f_off)
+	out.gripR = PhaseGrip.new(_clamp_grip(tyres.rear + r_mid) * tyres.rear_by * float(TYRE_GRIP[s.tyreRear]), tyres.rear_on + r_on, tyres.rear_off + r_off)
 	out.cornerF = 112.0 * out.heavy * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
 	out.cornerR = 112.0 * out.heavy * float(size.bite)
 	out.yawDamping = 0.4 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	out.toeDrag = 0.15 * maxf(0.0, float(s.toeRear))
 
 	# --- Engine, clutch, diff and brakes ------------------------------------
-	var speed_factor := tc5_ratio(d) / tc5_ratio(s)
+	var speed_factor := belt_ratio(d) / belt_ratio(s) if belt else tc5_ratio(d) / tc5_ratio(s)
 	out.maxSpeedFactor = speed_factor
 	out.driveFactor = 1.0 / speed_factor
 	out.engage = {"low": 10000.0, "high": 13500.0}.get(s.clutchSpring, 12000.0)
 	var aluminium: bool = s.clutchShoes == "aluminium"
 	out.grab = 1.0 if aluminium else 0.86
 	out.punchRate = 16.8 if aluminium else 8.4
+	var stop := TC5_BRAKES * float(s.discBrake) / 100.0
+	out.brakeDecel = stop
+	out.dragDecel = 0.0
+	out.steerRate = float(setup.steeringRate) / 100.0
+	if belt: # (which wheels do the stopping is up to the belt: see step_car)
+		out.brakeF = stop / 2.0
+		out.brakeR = stop / 2.0
+		return out
 	var pads: float = {"wet": 0.12, "low": 0.35, "high": 0.8}.get(s.diffPads, 0.55)
 	# (the ramp decides how hard the pads are squeezed; the wet ones are for the gentlest)
 	out.lsdOn = minf(0.95, pads * (0.7 + 0.15 * float(s.diffRamp)))
 	out.lsdOff = 0.6 * out.lsdOn
 	out.rearLock = out.lsdOn
-	var stop := TC5_BRAKES * float(s.discBrake) / 100.0
 	out.brakeF = stop * float(s.brakeBias) / 100.0
 	out.brakeR = stop - out.brakeF
-	out.brakeDecel = stop
-	out.dragDecel = 0.0
-	out.steerRate = float(setup.steeringRate) / 100.0
 	return out

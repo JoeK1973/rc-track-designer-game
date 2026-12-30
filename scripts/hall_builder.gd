@@ -12,6 +12,8 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const ClubHall = preload("res://scripts/club_hall.gd")
 const FodHall = preload("res://scripts/fod_hall.gd")
+const HolbeachHall = preload("res://scripts/holbeach_hall.gd")
+const RugHall = preload("res://scripts/rug_hall.gd")
 const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
@@ -63,6 +65,10 @@ var deck_height := RostrumStand.STANDARD
 var margins := {}
 ## It's the Forest of Dean club's hall (see HallKind).
 var fod := false
+## It's the Holbeach club's.
+var holbeach := false
+## It's the Rug Racers'.
+var rug := false
 ## The tables placed one at a time, as they stand (PitTables.placed).
 var placed_tables: Array = []
 ## The club's own tables along the walls: x along each, z out from the wall.
@@ -87,12 +93,14 @@ var carpet_rect := Rect2()
 func build(parent: Node3D, track, track_length: float, track_width: float, rostrum_side: String, track_margins = null, pit_tables: Array = [], rostrum_height := RostrumStand.STANDARD, hall_kind := HallKind.CLUB) -> Node3D:
 	deck_height = rostrum_height
 	fod = hall_kind == HallKind.FOD
-	var club: ClubHall = FodHall.new() if fod else ClubHall.new()
+	holbeach = hall_kind == HallKind.HOLBEACH
+	rug = hall_kind == HallKind.RUG
+	var club: ClubHall = FodHall.new() if fod else (HolbeachHall.new() if holbeach else (RugHall.new() if rug else ClubHall.new()))
 	hall = Node3D.new()
 	hall.name = "Hall"
 	parent.add_child(hall)
 	track_margins = HallMargins.with_mats(track_margins, track.mats_side)
-	var placement := TrackGeometry.rostrum_placement(rostrum_side, track_length, track_width, track_margins, pit_tables)
+	var placement := TrackGeometry.rostrum_placement(rostrum_side, track_length, track_width, track_margins, pit_tables, hall_kind)
 	rostrum = placement
 	placed_tables = PitTables.placed(pit_tables, track_margins, rostrum_side, track_length, track_width).filter(func(t) -> bool:
 		return not PitTables.under_rostrum(t, placement, TrackGeometry.STEPS_RUN))
@@ -115,7 +123,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		"maxX": area.end.x,
 		"minZ": area.position.y,
 		"maxZ": area.end.y,
-		"height": club.ridge_for(across.dot(area.size)),
+		"height": club.ridge_for(across.dot(area.size), absf(ahead.dot(area.size))),
 	}
 	var hall_w: float = bounds.maxX - bounds.minX
 	var hall_d: float = bounds.maxZ - bounds.minZ
@@ -134,6 +142,12 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		floor_mat.set_shader_parameter("normal_tex", Assets.texture(TEX + "wood_floor/wood_floor_nor_gl_2k.jpg"))
 		floor_mat.set_shader_parameter("arm_tex", Assets.texture(TEX + "wood_floor/wood_floor_arm_2k.jpg"))
 		floor_mat.set_shader_parameter("tile", FLOOR_TILE)
+		if rug: # paler and greyer, in short strips
+			floor_mat.set_shader_parameter("tile", 1.15)
+			floor_mat.set_shader_parameter("saturation", 0.7)
+			floor_mat.set_shader_parameter("tint", Vector3(1.17, 1.36, 1.22))
+		if holbeach: # golden, not pale
+			floor_mat.set_shader_parameter("tint", Vector3(1.22, 1.08, 0.54))
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(hall_w, hall_d)
 	ground.append(_mesh(hall, floor_mesh, floor_mat, Vector3(cx, -0.003, cz)))
@@ -141,7 +155,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	# Court markings on the wood (only the parts outside the carpet show).
 	var line_cols := [Color8(0xf5, 0xf5, 0xf0), Color8(0x25, 0x63, 0xeb), Color8(0xdc, 0x26, 0x26)]
 	var insets := [0.9, 1.6, 2.2]
-	for n in (0 if fod else 3):
+	for n in (0 if fod or rug else (1 if holbeach else 3)):
 		var mat := _plain(line_cols[n], 0.4)
 		var x0: float = bounds.minX + insets[n]
 		var x1: float = bounds.maxX - insets[n]
@@ -154,13 +168,19 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		_flat(hall, Vector2(w, z1 - z0), mat, Vector3(x0, y, (z0 + z1) / 2))
 		_flat(hall, Vector2(w, z1 - z0), mat, Vector3(x1, y, (z0 + z1) / 2))
 
+	if rug:
+		_build_court(ahead)
+
 	# The club's hall round it: walls, roof and everything on them.
 	# Too close behind the drivers, the hoop is folded up out of their way.
 	var behind: float = margins[rostrum_side].gap + deep - 0.665 - minf(1.3, margins[rostrum_side].gap - 0.685)
 	club.hoop_folded = behind < 1.3
-	if fod:
+	if fod or holbeach or rug:
 		var right: String = TrackGeometry.RIGHT_OF[rostrum_side]
-		(club as FodHall).gaps = {"a": margins[HallMargins.OPPOSITE[rostrum_side]].gap, "b": margins[right].gap, "c": margins[rostrum_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
+		club.gaps = {"a": margins[HallMargins.OPPOSITE[rostrum_side]].gap, "b": margins[right].gap, "c": margins[rostrum_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
+	if holbeach:
+		(club as HolbeachHall).stage = Vector2(placement.x, placement.y)
+		(club as HolbeachHall).stage_long = placement.span
 	club.build(hall, bounds, placement.facing, _macro_noise(), ROOF_LAYER, track, track_length, track_width)
 	var hall_rect := Vector4(bounds.minX, bounds.minZ, hall_w, hall_d)
 	floor_mat.set_shader_parameter("ao_rect", hall_rect)
@@ -289,11 +309,34 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		carpet_mat.set_shader_parameter("patches", 0.7)
 		carpet_mat.set_shader_parameter("brightness", 0.95)
 		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.97))
+	elif holbeach:
+		# Black (Joe), in 2 m rolls along the hall from the drivers' edge, with
+		# yellow tape over the joins.
+		carpet_mat.set_shader_parameter("roll_turned", 0.0 if rostrum_side in ["top", "bottom"] else 1.0)
+		carpet_mat.set_shader_parameter("roll_origin", {"bottom": track_width, "right": track_length}.get(rostrum_side, 0.0))
+		carpet_mat.set_shader_parameter("seam_tape", 1.0)
+		carpet_mat.set_shader_parameter("tape_colour", Vector3(0.62, 0.50, 0.07))
+		carpet_mat.set_shader_parameter("roll_shades", 0.05)
+		carpet_mat.set_shader_parameter("patches", 0.7)
+		carpet_mat.set_shader_parameter("brightness", 0.95)
+		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.97))
+	elif rug:
+		# Black, in 4 m rolls along the hall from the drivers' edge, with grey tape.
+		carpet_mat.set_shader_parameter("roll_turned", 0.0 if rostrum_side in ["top", "bottom"] else 1.0)
+		carpet_mat.set_shader_parameter("roll_width", 4.0)
+		carpet_mat.set_shader_parameter("roll_origin", {"bottom": track_width, "right": track_length}.get(rostrum_side, 0.0))
+		carpet_mat.set_shader_parameter("seam_tape", 1.0)
+		carpet_mat.set_shader_parameter("tape_colour", Vector3(0.15, 0.16, 0.17))
+		carpet_mat.set_shader_parameter("roll_shades", 0.05)
+		carpet_mat.set_shader_parameter("patches", 0.8)
+		carpet_mat.set_shader_parameter("brightness", 0.95)
 	carpet_material = carpet_mat
 	var carpet := PlaneMesh.new()
 	carpet.size = Vector2(carpet_w, carpet_d)
 	ground.append(_mesh(hall, carpet, carpet_mat, Vector3(carpet_rect.get_center().x, 0, carpet_rect.get_center().y)))
 
+	if holbeach:
+		_carpet_to_walls(carpet_mat, rostrum_side)
 	_build_perimeter(track_length, track_width)
 	_build_barriers(_fitted(track.pipes, track_length, track_width))
 	_build_markers(track)
@@ -301,6 +344,12 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	_build_grid(track)
 	if fod:
 		_build_stage(placement, rostrum_side)
+	elif holbeach:
+		_build_truss_stage(placement, margins[rostrum_side].gap + HallMargins.WALL_DEPTH)
+	elif rug:
+		_build_tube_stage(placement)
+		_build_fence(placement, rostrum_side, track_length, track_width)
+		_build_edge_tape(track_length, track_width)
 	else:
 		_build_rostrum(placement, bay, steps)
 	if props != null:
@@ -412,7 +461,7 @@ func _tune_prop_materials(root: Node) -> void:
 # length on a side is cut to fit (a 19 m side has four and a 2.8 m one).
 func _build_perimeter(track_length: float, track_width: float) -> void:
 	var plastic := StandardMaterial3D.new()
-	plastic.albedo_texture = Assets.texture(TEX + "downpipe/pipe_diff.jpg")
+	plastic.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_rug.jpg" if rug else ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg")))
 	plastic.roughness = 0.38
 	plastic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var wood := StandardMaterial3D.new()
@@ -512,8 +561,8 @@ func _build_barriers(pipes: Array) -> void:
 	barrier_mat.normal_scale = 0.35
 	barrier_mat.roughness = 0.75
 	barrier_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	if fod: # white plastic pipe, like the perimeter's
-		barrier_mat.albedo_texture = Assets.texture(TEX + "downpipe/pipe_diff.jpg")
+	if fod or holbeach or rug: # white plastic pipe, like the perimeter's
+		barrier_mat.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_rug.jpg" if rug else ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg")))
 		barrier_mat.albedo_color = Color.WHITE
 		barrier_mat.normal_enabled = false
 		barrier_mat.roughness = 0.38
@@ -567,7 +616,7 @@ func _build_barriers(pipes: Array) -> void:
 		var length := start.distance_to(finish)
 
 		var beam := MeshInstance3D.new()
-		beam.mesh = _beam_mesh(length, BEAM_W, BEAM_H, BEAM_CORNER, PIPE_LENGTH, beam_index * 0.37) if fod else _beam_mesh(length)
+		beam.mesh = _beam_mesh(length, BEAM_W, BEAM_H, BEAM_CORNER, PIPE_LENGTH, beam_index * 0.37) if fod or holbeach or rug else _beam_mesh(length)
 		beam.material_override = barrier_mat
 		var mid := (start + finish) / 2.0
 		beam.position = Vector3(mid.x, 0, mid.y)
@@ -1053,6 +1102,332 @@ func _build_stage(placement: Dictionary, side: String) -> void:
 	_tube(group, black, 0.02, at.call(-0.42, 0.95, foot), at.call(-0.42, deck_height + 1.0, 0.0))
 	_tube(group, black, 0.016, at.call(-0.42, 0.5, foot), at.call(-0.42, deck_height + 0.5, 0.0))
 	_tube(group, black, 0.02, at.call(-0.42, deck_height, 0.0), at.call(-0.42, deck_height + 1.0, 0.0))
+
+
+## Holbeach's carpet carries on past the track to the walls, but for the
+## drivers' side and anywhere the wall's far off.
+func _carpet_to_walls(material: ShaderMaterial, rostrum_side: String) -> void:
+	var size := carpet_rect.size
+	var most := 0.7
+	var deep := HallMargins.WALL_DEPTH
+	var out := {}
+	for side in HallMargins.SIDES:
+		out[side] = margins[side].gap + deep if side != rostrum_side and margins[side].gap <= most else 0.0
+	for r: Rect2 in [Rect2(-out.left, -out.top, out.left, size.y + out.top + out.bottom), Rect2(size.x, -out.top, out.right, size.y + out.top + out.bottom),
+			Rect2(0, -out.top, size.x, out.top), Rect2(0, size.y, size.x, out.bottom)]:
+		if r.size.x > 0.0 and r.size.y > 0.0:
+			var strip := PlaneMesh.new()
+			strip.size = r.size
+			ground.append(_mesh(hall, strip, material, Vector3(r.get_center().x, 0, r.get_center().y)))
+
+
+## The Holbeach club's staging: black boards edged in aluminium on folding
+## trusses, back against the wall (this far from the track) between two heaters.
+## At each end a black block of steps, in front of the heater, leads up to the
+## front of it.
+func _build_truss_stage(placement: Dictionary, wall: float) -> void:
+	var group := Node3D.new()
+	group.name = "Rostrum"
+	group.position = Vector3(placement.x, 0, placement.y)
+	group.rotation.y = -placement.facing
+	hall.add_child(group)
+	# Local frame: +x faces the track, z runs along it to the drivers' right.
+	const FRONT := 0.6
+	var behind := wall - minf(1.3, wall - HallMargins.WALL_DEPTH - TrackGeometry.ROSTRUM_FRONT)
+	var back := 0.01 - behind if behind < 1.3 else -0.6
+	var span: float = placement.span
+	var top := _plain(Color8(0x20, 0x21, 0x23), 0.75)
+	var alu := _plain(Color8(0xc4, 0xc8, 0xcc), 0.38, 0.55)
+	var units := maxi(1, roundi(span))
+	var wide := span / units
+	for i in units:
+		var z := -span / 2.0 + (i + 0.5) * wide
+		_box(group, top, Vector3(FRONT - back, 0.03, wide - 0.008), Vector3((FRONT + back) / 2.0, deck_height - 0.015, z), true)
+	for x: float in [FRONT, back]:
+		_box(group, alu, Vector3(0.012, 0.045, span), Vector3(x, deck_height - 0.024, 0), true)
+	for s: float in [-1.0, 1.0]:
+		_box(group, alu, Vector3(FRONT - back, 0.045, 0.012), Vector3((FRONT + back) / 2.0, deck_height - 0.024, s * span / 2.0))
+	# The trusses: a leg every half metre, crossed between, front and back.
+	var under := deck_height - 0.04
+	var tubes: Array = []
+	var tube := func(a: Vector3, b: Vector3, radius: float) -> void:
+		var along := b - a
+		var side := along.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+		tubes.append(Transform3D(Basis(side * radius, along, side.cross(along.normalized()) * radius), (a + b) / 2.0))
+	var cells := units * 2
+	for x: float in [FRONT - 0.04, back + 0.04]:
+		for i in cells + 1:
+			var z := -span / 2.0 + 0.03 + (span - 0.06) * i / cells
+			tube.call(Vector3(x, 0, z), Vector3(x, under, z), 0.009)
+			if i < cells:
+				var next := z + (span - 0.06) / cells
+				tube.call(Vector3(x, 0.01, z), Vector3(x, under, next), 0.008)
+				tube.call(Vector3(x, under, z), Vector3(x, 0.01, next), 0.008)
+	for i in units + 1:
+		var z := -span / 2.0 + 0.03 + (span - 0.06) * i / units
+		tube.call(Vector3(FRONT - 0.04, 0.01, z), Vector3(back + 0.04, under, z), 0.008)
+		tube.call(Vector3(FRONT - 0.04, under, z), Vector3(back + 0.04, 0.01, z), 0.008)
+	var rod := CylinderMesh.new()
+	rod.top_radius = 1.0
+	rod.bottom_radius = 1.0
+	rod.height = 1.0
+	rod.radial_segments = 6
+	rod.rings = 0
+	_multimesh(group, rod, alu, tubes, true)
+	# The steps: solid blocks, the last step up being the deck itself.
+	var black := _plain(Color8(0x19, 0x1a, 0x1c), 0.7)
+	var hole := _plain(Color8(0x05, 0x05, 0x06), 0.9)
+	var count := maxi(1, roundi(deck_height / RostrumStand.RISE) - 1)
+	var rise := deck_height / (count + 1)
+	var deep := minf(0.31, (TrackGeometry.STEPS_RUN - 0.04) / count)
+	for s: float in [-1.0, 1.0]:
+		for i in count: # the highest first, against the stage
+			var h := rise * (count - i)
+			var z := s * (span / 2.0 + 0.02 + deep * (i + 0.5))
+			_box(group, black, Vector3(0.62, h, deep), Vector3(FRONT - 0.33, h / 2.0, z), true)
+			_box(group, black, Vector3(0.64, 0.02, deep + 0.015), Vector3(FRONT - 0.33, h - 0.01, z + s * 0.008))
+		if count > 1:
+			_box(group, hole, Vector3(0.004, 0.035, 0.11), Vector3(FRONT - 0.019, rise * count - 0.1, s * (span / 2.0 + 0.02 + deep / 2.0)))
+
+
+## Rods along these lines, [from, to, radius], as one mesh.
+func _rods(parent: Node3D, material: Material, lines: Array) -> void:
+	var at: Array = []
+	for line in lines:
+		var along: Vector3 = line[1] - line[0]
+		var side := along.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+		at.append(Transform3D(Basis(side * float(line[2]), along, side.cross(along.normalized()) * float(line[2])), ((line[0] as Vector3) + line[1]) / 2.0))
+	var rod := CylinderMesh.new()
+	rod.top_radius = 1.0
+	rod.bottom_radius = 1.0
+	rod.height = 1.0
+	rod.radial_segments = 8
+	rod.rings = 0
+	_multimesh(parent, rod, material, at, true)
+
+
+## Hanging banners as one mesh, and their backs as another: each [cell, middle, size,
+## the way it runs to its reader's right].
+func _banners(parent: Node3D, specs: Array) -> void:
+	if specs.is_empty():
+		return
+	var front := SurfaceTool.new()
+	var back := SurfaceTool.new()
+	for st in [front, back]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in specs.size():
+		var right: Vector3 = specs[i][3]
+		var out := right.cross(Vector3.UP)
+		var size: Vector2 = specs[i][2]
+		for st: SurfaceTool in [front, back]:
+			st.set_normal(out if st == front else -out)
+			for c in [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]:
+				st.set_uv(RugHall.cell_uv(specs[i][0], c[0], c[1]))
+				st.add_vertex((specs[i][1] as Vector3) + right * (c[0] - 0.5) * size.x + Vector3.UP * (0.5 - c[1]) * size.y - (out * 0.004 if st == back else Vector3.ZERO))
+			for v in ([0, 1, 2, 0, 2, 3] if st == front else [0, 2, 1, 0, 3, 2]):
+				st.add_index(i * 4 + v)
+	_mesh(parent, front.commit(), RugHall.sheet_material(), Vector3.ZERO)
+	# (the print shows through the cloth, back to front)
+	var behind := RugHall.sheet_material()
+	behind.albedo_color = Color8(0x9c, 0x94, 0x92)
+	behind.emission_enabled = false
+	_mesh(parent, back.commit(), behind, Vector3.ZERO, false)
+
+
+## The Rug Racers' staging: black ribbed boards edged in red on frames of clamped
+## steel tube, rails all round, steps at both ends, and the banners tied to its front.
+func _build_tube_stage(placement: Dictionary) -> void:
+	var group := Node3D.new()
+	group.name = "Rostrum"
+	group.position = Vector3(placement.x, 0, placement.y)
+	group.rotation.y = -placement.facing
+	hall.add_child(group)
+	# Local frame: +x faces the track, z runs along it to the drivers' right.
+	const FRONT := 0.6
+	const BACK := -0.65
+	const TUBE := 0.019
+	var span: float = placement.span
+	var half := span / 2.0
+	var steel := _plain(Color8(0xa6, 0xa9, 0xac), 0.4, 0.55)
+	var board := _plain(Color8(0x1d, 0x1e, 0x21), 0.7)
+	var red := _plain(Color8(0xd6, 0x36, 0x1c), 0.6)
+	var units := maxi(1, roundi(span / 1.0))
+	var wide := span / units
+	_box(group, board, Vector3(FRONT - BACK, 0.035, span), Vector3((FRONT + BACK) / 2.0, deck_height - 0.018, 0), true)
+	_box(group, red, Vector3(0.05, 0.037, span + 0.004), Vector3(FRONT - 0.022, deck_height - 0.0175, 0))
+	var lines: Array = []
+	var top := deck_height + 1.0
+	var under := deck_height - 0.05
+	var levels := range(maxi(1, int(under / 0.45))).map(func(k: int) -> float: return 0.12 + 0.45 * k)
+	for i in units + 1:
+		var z := -half + 0.02 + (span - 0.04) * i / units
+		for x: float in [FRONT - 0.03, BACK + 0.03]:
+			lines.append([Vector3(x, 0, z), Vector3(x, top, z), TUBE])
+		for y: float in levels + [under]:
+			lines.append([Vector3(FRONT - 0.03, y, z), Vector3(BACK + 0.03, y, z), TUBE * 0.9])
+	for x: float in [FRONT - 0.03, BACK + 0.03]:
+		for y: float in levels + [under, deck_height + 0.5, top]:
+			lines.append([Vector3(x, y, -half), Vector3(x, y, half), TUBE])
+	# The steps: a board edged in red on its own frame each, with a rail both sides.
+	var treads := RostrumStand.treads(deck_height, TrackGeometry.STEPS_RUN)
+	for s: float in [-1.0, 1.0]:
+		for t: Dictionary in treads:
+			var z: float = s * (half + t.out)
+			_box(group, board, Vector3(0.9, 0.03, t.deep + 0.02), Vector3(0.02, t.top - 0.015, z), true)
+			_box(group, red, Vector3(0.9, 0.032, 0.04), Vector3(0.02, t.top - 0.015, z + s * (t.deep / 2.0 - 0.012)))
+			for x: float in [-0.43, 0.47]:
+				lines.append([Vector3(x, 0, z), Vector3(x, t.top - 0.02, z), TUBE])
+		var foot: float = s * (half + treads[0].out)
+		for x: float in [-0.43, 0.47]:
+			lines.append([Vector3(x, 0, foot), Vector3(x, 0.98, foot), TUBE])
+			lines.append([Vector3(x, 0.98, foot), Vector3(x, top, s * half), TUBE])
+			lines.append([Vector3(x, 0.52, foot), Vector3(x, deck_height + 0.5, s * half), TUBE * 0.9])
+	_rods(group, steel, lines)
+	# The banners: the club's big one in the middle, a sponsor's each side.
+	var k := minf(1.0, span * 0.95 / 5.8)
+	k = minf(k, (top - 0.1) / 2.1)
+	var x := FRONT + 0.005
+	var specs: Array = [["rug_big", Vector3(x + 0.01, top - 1.05 * k, 0), Vector2(2.0, 2.1) * k, Vector3.FORWARD]]
+	for s: float in [-1.0, 1.0]:
+		specs.append(["schu", Vector3(x, top - 0.6 * k, s * 1.96 * k), Vector2(1.9, 1.193) * k, Vector3.FORWARD])
+		if deck_height > 0.95 and span > 6.5:
+			specs.append(["sc", Vector3(x, deck_height - 0.42, s * (half - 0.62)), Vector2(1.08, 0.72), Vector3.FORWARD])
+	_banners(group, specs)
+
+
+## The banners round the pits' side of the track, on red and white posts: either
+## side of the rostrum, and along the end on the drivers' left. They stand back
+## from the track, so the drivers see all of it over them and marshals fit in front.
+func _build_fence(placement: Dictionary, side: String, track_length: float, track_width: float) -> void:
+	const OUT := 0.75
+	const HIGH := 0.8
+	var ahead := Vector3(roundf(cos(placement.facing)), 0, roundf(sin(placement.facing)))
+	var right := Vector3(-ahead.z, 0, ahead.x)
+	var half := (track_length if side in ["top", "bottom"] else track_width) / 2.0
+	var deep := track_width if side in ["top", "bottom"] else track_length
+	# The middle of the track's edge in front of the drivers.
+	var edge := Vector3(track_length / 2.0, 0, track_width / 2.0) - ahead * deep / 2.0
+	var stand := (Vector3(placement.x, 0, placement.y) - edge).dot(right)
+	var clear: float = placement.span / 2.0 + TrackGeometry.STEPS_ROOM + 0.7
+	var runs: Array = [] # [from, to, which way that is], from its reader's left
+	if margins[side].gap > 2.4:
+		var line := edge - ahead * OUT
+		runs.append([line + right * half, line + right * (stand + clear), -right])
+		runs.append([line + right * (stand - clear), line - right * half, -right])
+	var left: String = HallMargins.OPPOSITE[TrackGeometry.RIGHT_OF[side]]
+	if margins[left].gap > 2.4:
+		var line := edge - right * (half + OUT)
+		runs.append([line, line + ahead * deep, ahead])
+	var specs: Array = []
+	var posts: Array = []
+	var order := ["rug", "schu", "hrcc", "rug", "sc", "rug", "schu", "mb", "rug", "hrcc", "ti"]
+	var n := 0
+	for run in runs:
+		var along: Vector3 = run[1] - run[0]
+		if along.dot(run[2]) < 1.6: # (no room for it)
+			continue
+		var way := along.normalized()
+		var at := 0.0
+		while true:
+			var cell: String = order[n % order.size()]
+			var r: Rect2 = RugHall.CELLS[cell]
+			var wide := HIGH * r.size.x / r.size.y
+			if at + wide > along.length():
+				break
+			var mid: Vector3 = run[0] + way * (at + wide / 2.0)
+			# (not through anyone's table)
+			if not placed_tables.any(func(t) -> bool: return Vector2(t.x - mid.x, t.y - mid.z).length() < 1.7):
+				specs.append([cell, mid + Vector3(0, 0.1 + HIGH / 2.0, 0), Vector2(wide, HIGH), way])
+				for e: float in [-0.5, 0.5]:
+					var post := mid + way * e * (wide + 0.1)
+					if posts.is_empty() or (posts.back() as Transform3D).origin.distance_to(post + Vector3(0, 0.5, 0)) > 0.05:
+						posts.append(Transform3D(Basis(), post + Vector3(0, 0.5, 0)))
+			at += wide + 0.1
+			n += 1
+	if specs.is_empty():
+		return
+	_banners(hall, specs)
+	# One post is a stack of red and white, as one mesh.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.024
+	tube.bottom_radius = 0.024
+	tube.height = 0.125
+	tube.radial_segments = 8
+	tube.rings = 0
+	var arrays := tube.get_mesh_arrays()
+	var count := 0
+	for i in 8:
+		st.set_color(Color8(0xc8, 0x1c, 0x26) if i % 2 == 1 else Color8(0xee, 0xee, 0xea))
+		for v in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			st.set_normal(arrays[Mesh.ARRAY_NORMAL][v])
+			st.add_vertex((arrays[Mesh.ARRAY_VERTEX][v] as Vector3) + Vector3(0, -0.4375 + 0.125 * i, 0))
+		for v: int in arrays[Mesh.ARRAY_INDEX]:
+			st.add_index(count + v)
+		count += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var paint := _plain(Color.WHITE, 0.5)
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	_multimesh(hall, st.commit(), paint, posts, true)
+
+
+## The orange tape the Rug Racers lay round the inside of the track's edge.
+func _build_edge_tape(track_length: float, track_width: float) -> void:
+	const IN := 0.2
+	const WIDE := 0.045
+	_lines_on_floor([[Vector2(IN, IN), Vector2(track_length - IN, IN)], [Vector2(track_length - IN, IN), Vector2(track_length - IN, track_width - IN)],
+		[Vector2(track_length - IN, track_width - IN), Vector2(IN, track_width - IN)], [Vector2(IN, track_width - IN), Vector2(IN, IN)]].map(func(l: Array) -> Array:
+			return [l[0], l[1], WIDE, Color8(0xdc, 0x38, 0x10)]), 0.0015, 0.8)
+
+
+## Straight lines on the floor, [from, to, how wide, colour], as one mesh.
+func _lines_on_floor(lines: Array, height: float, roughness: float) -> void:
+	if lines.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in lines.size():
+		var a: Vector2 = lines[i][0]
+		var b: Vector2 = lines[i][1]
+		var u := (b - a).normalized() * float(lines[i][2]) / 2.0
+		var v := Vector2(-u.y, u.x)
+		st.set_color(lines[i][3])
+		for p: Vector2 in [a - u - v, b + u - v, b + u + v, a - u + v]:
+			st.add_vertex(Vector3(p.x, height, p.y))
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.add_index(i * 4 + k)
+	var paint := _plain(Color.WHITE, roughness)
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	_mesh(hall, st.commit(), paint, Vector3.ZERO, false)
+
+
+## The Rug Racers' hall's court markings, from its photos: green, white, blue and
+## black, the same at both ends. Only what's outside the carpet shows. Places are [along
+## from the drivers' left, out from their wall] in the real hall.
+func _build_court(ahead: Vector2) -> void:
+	var right := Vector2(-ahead.y, ahead.x)
+	var size := Vector2(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+	var corner := Vector2(bounds.minX + bounds.maxX, bounds.minZ + bounds.maxZ) / 2.0 - ahead * absf(ahead.dot(size)) / 2.0 - right * absf(right.dot(size)) / 2.0
+	var whole := Vector2(absf(right.dot(size)), absf(ahead.dot(size)))
+	var colours := {"g": Color8(0x24, 0x52, 0x34), "w": Color8(0xe6, 0xea, 0xee), "b": Color8(0x1e, 0x4c, 0x9c), "k": Color8(0x26, 0x27, 0x2c)}
+	var plan: Array = [["g", 16.16, 5.1, 28.35, 5.1], ["g", 28.35, 5.1, 28.35, 20.64], ["w", 27.75, 3.3, 27.75, 22.4], ["w", 16.16, 3.3, 27.75, 3.3],
+		["w", 16.16, 4.3, 27.75, 4.3], ["w", 25.1, 3.3, 25.1, 4.3], ["w", 30.0, 1.6, 30.0, 24.1], ["w", 16.16, 1.6, 30.0, 1.6], ["w", 21.4, 1.6, 21.4, 7.6],
+		["k", 26.6, 2.2, 26.6, 7.4], ["k", 23.5, 7.4, 26.6, 7.4], ["k", 16.16, 2.2, 30.6, 2.2], ["k", 30.6, 2.2, 30.6, 23.5], ["b", 16.16, 9.5, 30.3, 9.5], ["b", 16.16, 0.9, 31.4, 0.9], ["b", 31.4, 0.9, 31.4, 24.8]]
+	for i in 12: # a blue half circle, and a black one
+		var a := PI * i / 12.0
+		var b := PI * (i + 1) / 12.0
+		plan.append(["b", 25.2 + 3.0 * cos(a), 3.5 + 3.0 * sin(a), 25.2 + 3.0 * cos(b), 3.5 + 3.0 * sin(b)])
+		plan.append(["k", 23.5 + 6.2 * cos(a), 2.2 + 6.2 * sin(a), 23.5 + 6.2 * cos(b), 2.2 + 6.2 * sin(b)])
+	var lines: Array = []
+	for p in plan:
+		for flip in [false, true]:
+			var ends: Array = [Vector2(p[1], p[2]), Vector2(p[3], p[4])].map(func(q: Vector2) -> Vector2:
+				return Vector2(RugHall.RUG_ROOM.y - q.x if flip else q.x, q.y) / Vector2(RugHall.RUG_ROOM.y, RugHall.RUG_ROOM.x) * whole)
+			lines.append([corner + right * ends[0].x + ahead * ends[0].y, corner + right * ends[1].x + ahead * ends[1].y, 0.05, colours[p[0]]])
+	_lines_on_floor(lines, -0.002, 0.4)
 
 
 # Driver rostrum: aluminium staging (Blender model) with a club banner.

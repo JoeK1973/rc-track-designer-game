@@ -50,7 +50,7 @@ signal event_save
 signal track_changed(room_track: Dictionary)
 
 ## The car byte: older versions know only the frontie, and draw the rest as touring cars.
-const CAR_IDS := ["tc", "fwd", "mtc", "f1", "classic", "tc5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
+const CAR_IDS := ["tc", "fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
 ## (After the first five, the MTC's: older versions show those blue. Only ever add to
 ## the end, the same as LIVERIES in the website's carModel.ts.)
 const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange", "lime", "teal", "sky", "purple", "pink", "white",
@@ -58,7 +58,10 @@ const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange"
 	"b_splash", "b_blaze", "b_venom", "b_scarlet", "b_sunburst", "b_silver", "penlines",
 	"speckle", "dart", "pinstripe", "aurora", "retro",
 	"ember", "greenwood", "chequer", "nineties", "cobalt",
-	"apex", "regatta", "hornet", "graphite", "heritage"]
+	"apex", "regatta", "hornet", "graphite", "heritage",
+	"rally", "wasp", "tiger", "candy", "ivy",
+	"ss_wildfire", "ss_glacier", "ss_copper", "ss_jade", "ss_crimson", "ss_solar",
+	"vn_venom", "vn_riptide", "vn_magma", "vn_orchid", "vn_gunmetal", "vn_racer"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 ## Remote cars are drawn this far in the past, so there's a packet either side.
 const INTERPOLATION_DELAY_MS := 100.0
@@ -86,7 +89,7 @@ const PACKET_FLOATS := 14
 ## What race meetings have in them, as of this version: 2, classes and computer drivers.
 const MEETING := 2
 ## The classes added since then: a meeting has them only while everyone in the room does.
-const NEW_CLASSES := ["pro"]
+const NEW_CLASSES := ["pro", "hatch5", "tour5"]
 const LAP_OPTIONS := [3, 5, 10, 15, 20]
 const MINUTE_OPTIONS := [2, 3, 5, 8, 10, 15, 20]
 const PRACTICE_OPTIONS := [3, 5, 10, 15, 20, 30]
@@ -884,7 +887,7 @@ func _seat_computers(ids: Array, which := "tc") -> void:
 	var paints: Array = [] # (the plain blue ones last: that's what most people have)
 	for part in Liveries.stock_for(which):
 		paints.append_array(part[1].keys())
-	paints = paints.filter(func(p) -> bool: return p != "blaze") + ["blaze"]
+	paints = Liveries.rivals(which) if which == "tour5" else paints.filter(func(p) -> bool: return p != "blaze") + ["blaze"]
 	for id: String in ids:
 		players[id] = {"id": id, "name": RaceEvent.entry_name(event, id), "livery": paints[(int(id.substr(2)) - 1) % paints.size()], "car": which, "index": connection.assign_index(id),
 			"ready": null, "out": false, "at": room_track_no, "ai": true}

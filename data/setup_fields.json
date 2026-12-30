@@ -1339,6 +1339,70 @@
             "down": "Smoother: the drive builds up more gently.",
             "note": "All three shoes of mixed material, or one mixed and two aluminium."
           }
+        },
+        {
+          "key": "firstGear",
+          "label": "Pinion",
+          "unit": "teeth",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 22,
+          "max": 26,
+          "step": 1,
+          "help": {
+            "up": "More teeth: taller gearing, so a higher top speed but slower away from corners.",
+            "down": "Fewer teeth: pulls harder out of corners, with a lower top speed. For tight tracks.",
+            "note": "Drives a 40 tooth gear; the pair after it (15 and 48 teeth) stay as they are."
+          }
+        },
+        {
+          "key": "clutchSpring",
+          "label": "Clutch setting",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "help": {
+            "up": "Takes up later, at about 13,500 rpm, where the engine pulls hardest: a hard launch, for high grip.",
+            "down": "Takes up sooner, at about 10,000 rpm: gentler and easier to control, for low grip.",
+            "note": "The springs hold the clutch's shoes in until the engine turns fast enough to throw them out."
+          }
+        },
+        {
+          "key": "clutchShoes",
+          "label": "Clutch shoes",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": "mixed",
+              "label": "3 mixed"
+            },
+            {
+              "value": "aluminium",
+              "label": "1 mixed, 2 aluminium"
+            }
+          ],
+          "help": {
+            "up": "More bite: the drive arrives at once.",
+            "down": "Smoother: the drive builds up more gently.",
+            "note": "All three shoes of mixed material, or one mixed and two aluminium."
+          }
         }
       ]
     },
@@ -1416,6 +1480,144 @@
             "up": "More on the front: stable, but the front wheels lock first and it runs straight on.",
             "down": "More on the back: it turns in under braking, but too much locks the back wheels and spins it.",
             "note": "One master cylinder feeds the front and one the back; the bar between them shares out the push."
+          }
+        }
+      ]
+    },
+    {
+      "title": "Diffs, belt & disc brakes",
+      "fields": [
+        {
+          "key": "diffFront",
+          "label": "Front diff oil",
+          "unit": "cSt",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": 1000,
+              "label": "1,000"
+            },
+            {
+              "value": 2000,
+              "label": "2,000"
+            },
+            {
+              "value": 3000,
+              "label": "3,000"
+            },
+            {
+              "value": 5000,
+              "label": "5,000"
+            },
+            {
+              "value": 7000,
+              "label": "7,000"
+            },
+            {
+              "value": 10000,
+              "label": "10,000"
+            },
+            {
+              "value": 15000,
+              "label": "15,000"
+            },
+            {
+              "value": 20000,
+              "label": "20,000"
+            },
+            {
+              "value": 30000,
+              "label": "30,000"
+            },
+            {
+              "value": 50000,
+              "label": "50,000"
+            },
+            {
+              "value": 100000,
+              "label": "100,000"
+            }
+          ],
+          "help": {
+            "up": "Thicker: pulls harder out of corners and holds its line on the power, with less steering as you turn in.",
+            "down": "Thinner: turns in more, but the inside front wheel spins sooner on the power.",
+            "note": "A gear diff filled with silicone oil. The belt ties it to the back one, so the front and back wheels always share the drive."
+          }
+        },
+        {
+          "key": "diffRear",
+          "label": "Rear diff oil",
+          "unit": "cSt",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": 1000,
+              "label": "1,000"
+            },
+            {
+              "value": 2000,
+              "label": "2,000"
+            },
+            {
+              "value": 3000,
+              "label": "3,000"
+            },
+            {
+              "value": 5000,
+              "label": "5,000"
+            },
+            {
+              "value": 7000,
+              "label": "7,000"
+            },
+            {
+              "value": 10000,
+              "label": "10,000"
+            },
+            {
+              "value": 15000,
+              "label": "15,000"
+            },
+            {
+              "value": 20000,
+              "label": "20,000"
+            },
+            {
+              "value": 30000,
+              "label": "30,000"
+            },
+            {
+              "value": 50000,
+              "label": "50,000"
+            },
+            {
+              "value": 100000,
+              "label": "100,000"
+            }
+          ],
+          "help": {
+            "up": "Thicker: steadier off the throttle and on the brakes, and it pushes wide more.",
+            "down": "Thinner: turns more easily, and is looser as you lift off."
+          }
+        },
+        {
+          "key": "discBrake",
+          "label": "Brake strength",
+          "unit": "%",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 10,
+          "max": 100,
+          "step": 5,
+          "help": {
+            "up": "Stops harder. Too much locks all four wheels, and locked wheels slide and don't steer.",
+            "down": "Gentler, and harder to lock up.",
+            "note": "A disc on each front wheel and one on the gears. The belt shares the work between all four wheels, so there's no brake bias to set."
           }
         }
       ]
@@ -1586,6 +1788,180 @@
             "up": "More: higher, so the front leans less and reacts faster.",
             "down": "Fewer: lower, so the front leans more and grips for longer."
           }
+        },
+        {
+          "key": "rideFront",
+          "label": "Ride height",
+          "unit": "mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 5,
+          "max": 14,
+          "step": 0.5,
+          "help": {
+            "up": "Higher: rides bumps and kerbs, with a little less steering.",
+            "down": "Lower: more steering, but it can touch down over bumps."
+          }
+        },
+        {
+          "key": "droopFront",
+          "label": "Droop",
+          "unit": "mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 2,
+          "max": 16,
+          "step": 0.5,
+          "help": {
+            "up": "The nose rises more on power: more steering on the way out, and gentler to drive.",
+            "down": "The nose stays down on power: sharper, with less steering on the way out."
+          }
+        },
+        {
+          "key": "springFront",
+          "label": "Springs",
+          "unit": "N/mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 5,
+          "max": 12,
+          "step": 0.5,
+          "help": {
+            "up": "Harder: quicker to answer, with less grip in long corners. For smooth, high grip tracks.",
+            "down": "Softer: more front grip over bumps, but it leans and dives more."
+          }
+        },
+        {
+          "key": "oilFront",
+          "label": "Shock oil",
+          "unit": "cSt",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 200,
+          "max": 1000,
+          "step": 50,
+          "help": {
+            "up": "Thicker: slower to lean and settle. For high grip.",
+            "down": "Thinner: follows bumps better. For low grip."
+          }
+        },
+        {
+          "key": "shockFront",
+          "label": "Shock position",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": "upright",
+              "label": "Upright"
+            },
+            {
+              "value": "middle",
+              "label": "Middle"
+            },
+            {
+              "value": "inclined",
+              "label": "Inclined"
+            }
+          ],
+          "help": {
+            "up": "More upright: works like a harder spring.",
+            "down": "More inclined: works like a softer spring, with a gentler start to the turn."
+          }
+        },
+        {
+          "key": "barFront",
+          "label": "Anti-roll bar",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 5.5,
+              "label": "5.5 mm"
+            },
+            {
+              "value": 6,
+              "label": "6.0 mm"
+            },
+            {
+              "value": 6.4,
+              "label": "6.4 mm"
+            }
+          ],
+          "help": {
+            "up": "Thicker: leans less, with less steering in the middle of the corner.",
+            "down": "Thinner, or none: more front grip, slower to change direction."
+          }
+        },
+        {
+          "key": "camberFront",
+          "label": "Camber",
+          "unit": "°",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": -4,
+          "max": 0,
+          "step": 0.5,
+          "help": {
+            "up": "Towards 0: the tyre sits flatter for braking, with less grip in corners.",
+            "down": "More negative: more front grip in corners, up to a point."
+          }
+        },
+        {
+          "key": "toeFront",
+          "label": "Toe",
+          "unit": "°",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": -2,
+          "max": 2,
+          "step": 0.5,
+          "help": {
+            "up": "Toe-in: calmer on the straight, slower to turn in.",
+            "down": "Toe-out: turns in sooner, but it can wander."
+          }
+        },
+        {
+          "key": "casterFront",
+          "label": "Caster",
+          "unit": "°",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 2,
+          "max": 10,
+          "step": 1,
+          "help": {
+            "up": "More: steadier, with more steering on the power.",
+            "down": "Less: more steering as you turn in off the power."
+          }
+        },
+        {
+          "key": "rollFront",
+          "label": "Roll centre spacers",
+          "unit": "mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 0,
+          "max": 3,
+          "step": 0.5,
+          "help": {
+            "up": "More: higher, so the front leans less and reacts faster.",
+            "down": "Fewer: lower, so the front leans more and grips for longer."
+          }
         }
       ]
     },
@@ -1741,6 +2117,165 @@
             "up": "More: higher, so the back leans less and turns more.",
             "down": "Fewer: lower, so the back leans more and grips better."
           }
+        },
+        {
+          "key": "rideRear",
+          "label": "Ride height",
+          "unit": "mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 5,
+          "max": 14,
+          "step": 0.5,
+          "help": {
+            "up": "Higher: more weight goes forward, so it turns in more, but the back is looser.",
+            "down": "Lower: steadier, but it can touch down over bumps."
+          }
+        },
+        {
+          "key": "droopRear",
+          "label": "Droop",
+          "unit": "mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 2,
+          "max": 16,
+          "step": 0.5,
+          "help": {
+            "up": "The back rises more off the throttle: it turns in more, and is looser under braking.",
+            "down": "The back stays down: steadier under braking."
+          }
+        },
+        {
+          "key": "springRear",
+          "label": "Springs",
+          "unit": "N/mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 5,
+          "max": 12,
+          "step": 0.5,
+          "help": {
+            "up": "Harder: turns more, with less grip on power.",
+            "down": "Softer: more grip on power, and it squats more."
+          }
+        },
+        {
+          "key": "oilRear",
+          "label": "Shock oil",
+          "unit": "cSt",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 200,
+          "max": 1000,
+          "step": 50,
+          "help": {
+            "up": "Thicker: slower to lean and settle. For high grip.",
+            "down": "Thinner: more rear grip over bumps."
+          }
+        },
+        {
+          "key": "shockRear",
+          "label": "Shock position",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": "upright",
+              "label": "Upright"
+            },
+            {
+              "value": "middle",
+              "label": "Middle"
+            },
+            {
+              "value": "inclined",
+              "label": "Inclined"
+            }
+          ],
+          "help": {
+            "up": "More upright: works like a harder spring.",
+            "down": "More inclined: works like a softer spring, with more rear grip."
+          }
+        },
+        {
+          "key": "barRear",
+          "label": "Anti-roll bar",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 4,
+              "label": "4.0 mm"
+            },
+            {
+              "value": 4.5,
+              "label": "4.5 mm"
+            },
+            {
+              "value": 5,
+              "label": "5.0 mm"
+            }
+          ],
+          "help": {
+            "up": "Thicker: leans less at the back, and turns more.",
+            "down": "Thinner, or none: more rear grip."
+          }
+        },
+        {
+          "key": "camberRear",
+          "label": "Camber",
+          "unit": "°",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": -4,
+          "max": 0,
+          "step": 0.5,
+          "help": {
+            "up": "Towards 0: more drive in a straight line, less grip in corners.",
+            "down": "More negative: more rear grip in corners, up to a point."
+          }
+        },
+        {
+          "key": "toeRear",
+          "label": "Toe-in",
+          "unit": "°",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 0,
+          "max": 4,
+          "step": 0.5,
+          "help": {
+            "up": "More: steadier, with a little less top speed.",
+            "down": "Less: freer and faster on the straight, but looser."
+          }
+        },
+        {
+          "key": "rollRear",
+          "label": "Roll centre spacers",
+          "unit": "mm",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 0,
+          "max": 3,
+          "step": 0.5,
+          "help": {
+            "up": "More: higher, so the back leans less and turns more.",
+            "down": "Fewer: lower, so the back leans more and grips better."
+          }
         }
       ]
     },
@@ -1856,6 +2391,132 @@
           "label": "Rear tyres",
           "axle": false,
           "tc5": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "hard",
+              "label": "Hard"
+            }
+          ],
+          "help": {
+            "up": "Harder compound: the back slides sooner.",
+            "down": "Softer compound: more rear grip."
+          }
+        },
+        {
+          "key": "longBase",
+          "label": "Wheelbase",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": 510,
+              "label": "510 mm"
+            },
+            {
+              "value": 530,
+              "label": "530 mm"
+            }
+          ],
+          "help": {
+            "up": "Longer: steadier in fast corners.",
+            "down": "Shorter: turns tighter in slow ones."
+          }
+        },
+        {
+          "key": "ballastFront",
+          "label": "Weights at the front",
+          "unit": "g",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 0,
+          "max": 300,
+          "step": 50,
+          "help": {
+            "up": "More weight on the front tyres: more steering, and the car is heavier.",
+            "down": "Lighter."
+          }
+        },
+        {
+          "key": "ballastRear",
+          "label": "Weights at the back",
+          "unit": "g",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 0,
+          "max": 300,
+          "step": 50,
+          "help": {
+            "up": "More weight on the back tyres: steadier, and the car is heavier.",
+            "down": "Lighter."
+          }
+        },
+        {
+          "key": "wingAngle",
+          "label": "Rear wing",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": "low",
+              "label": "Flat"
+            },
+            {
+              "value": "middle",
+              "label": "Middle"
+            },
+            {
+              "value": "high",
+              "label": "Steep"
+            }
+          ],
+          "help": {
+            "up": "Steeper: more rear grip in fast corners, with a little less top speed.",
+            "down": "Flatter: a little faster on the straight, and looser in fast corners."
+          }
+        },
+        {
+          "key": "tyreFront",
+          "label": "Front tyres",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": "soft",
+              "label": "Soft"
+            },
+            {
+              "value": "medium",
+              "label": "Medium"
+            },
+            {
+              "value": "hard",
+              "label": "Hard"
+            }
+          ],
+          "help": {
+            "up": "Harder compound: less steering, and calmer.",
+            "down": "Softer compound: more steering."
+          }
+        },
+        {
+          "key": "tyreRear",
+          "label": "Rear tyres",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
           "options": [
             {
               "value": "soft",
@@ -3282,6 +3943,77 @@
       ]
     }
   ],
+  "hatch5Help": [
+    {
+      "problem": "Won't turn in",
+      "fixes": [
+        "Thinner front diff oil",
+        "Front toe-out",
+        "Lower front ride height",
+        "Harder front springs"
+      ]
+    },
+    {
+      "problem": "Pushes wide in the middle of the corner",
+      "fixes": [
+        "Thinner front anti-roll bar",
+        "Softer front springs",
+        "More negative front camber",
+        "Thicker rear anti-roll bar"
+      ]
+    },
+    {
+      "problem": "Pushes wide on the power",
+      "fixes": [
+        "Thicker front diff oil",
+        "More front droop",
+        "Clutch setting to medium or low",
+        "Thicker rear anti-roll bar"
+      ]
+    },
+    {
+      "problem": "The back slides as you lift off or brake",
+      "fixes": [
+        "Thicker rear diff oil",
+        "Less rear droop",
+        "More rear toe-in",
+        "Softer rear tyres"
+      ]
+    },
+    {
+      "problem": "It runs straight on under braking",
+      "fixes": [
+        "Ease off: the wheels have locked",
+        "Less brake strength",
+        "Brake earlier, before you turn in"
+      ]
+    },
+    {
+      "problem": "An inside wheel spins out of corners",
+      "fixes": [
+        "Thicker oil in that diff",
+        "Thinner anti-roll bar at that end",
+        "Softer springs at that end"
+      ]
+    },
+    {
+      "problem": "Loose in fast corners",
+      "fixes": [
+        "Steeper rear wing",
+        "Longer wheelbase",
+        "Softer rear tyres",
+        "Weights at the back"
+      ]
+    },
+    {
+      "problem": "Slow out of corners",
+      "fixes": [
+        "Fewer teeth on the pinion",
+        "Clutch setting to high",
+        "Aluminium clutch shoes"
+      ]
+    }
+  ],
   "lmp12Help": [
     {
       "problem": "It traction rolls",
@@ -3488,6 +4220,72 @@
       "diffRamp": 2,
       "discBrake": 60,
       "brakeBias": 60,
+      "tyreFront": "medium",
+      "tyreRear": "medium",
+      "wingAngle": "middle"
+    },
+    "hatch5": {
+      "longBase": 510,
+      "ballastFront": 0,
+      "ballastRear": 0,
+      "rideFront": 8,
+      "rideRear": 8,
+      "droopFront": 7,
+      "droopRear": 8,
+      "springFront": 8,
+      "springRear": 7.5,
+      "oilFront": 500,
+      "oilRear": 450,
+      "shockFront": "middle",
+      "shockRear": "middle",
+      "barFront": 5.5,
+      "barRear": 4.5,
+      "camberFront": -2,
+      "camberRear": -2,
+      "toeFront": 0,
+      "toeRear": 2,
+      "casterFront": 6,
+      "rollFront": 1,
+      "rollRear": 1,
+      "firstGear": 24,
+      "clutchSpring": "medium",
+      "clutchShoes": "mixed",
+      "diffFront": 10000,
+      "diffRear": 5000,
+      "discBrake": 60,
+      "tyreFront": "medium",
+      "tyreRear": "medium",
+      "wingAngle": "middle"
+    },
+    "tour5": {
+      "longBase": 530,
+      "ballastFront": 0,
+      "ballastRear": 0,
+      "rideFront": 8,
+      "rideRear": 8,
+      "droopFront": 7,
+      "droopRear": 8,
+      "springFront": 8,
+      "springRear": 7.5,
+      "oilFront": 500,
+      "oilRear": 450,
+      "shockFront": "middle",
+      "shockRear": "middle",
+      "barFront": 5.5,
+      "barRear": 4.5,
+      "camberFront": -2,
+      "camberRear": -2,
+      "toeFront": 0,
+      "toeRear": 2,
+      "casterFront": 6,
+      "rollFront": 1,
+      "rollRear": 1,
+      "firstGear": 24,
+      "clutchSpring": "medium",
+      "clutchShoes": "mixed",
+      "diffFront": 10000,
+      "diffRear": 5000,
+      "discBrake": 60,
       "tyreFront": "medium",
       "tyreRear": "medium",
       "wingAngle": "middle"

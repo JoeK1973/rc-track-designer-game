@@ -245,7 +245,7 @@ func _run() -> void:
 	for cls: String in ["gt12evo", "lmgt3", "mini"]:
 		var tall := 43.0 if cls == "gt12evo" else 46.0 # (the LMGT3 comes on 43s)
 		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none"}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "half"}), "%s: on high grip and %d mm fronts without glue, but not with some" % [cls, tall])
-	_check(OnlineRace.CAR_IDS.find("lmp12") == 6 and OnlineRace.CAR_IDS.find("gt12") == 7 and OnlineRace.CAR_IDS.find("gt12evo") == 8 and OnlineRace.CAR_IDS.find("mini") == 10, "the older cars keep their places online")
+	_check(OnlineRace.CAR_IDS.find("lmp12") == 8 and OnlineRace.CAR_IDS.find("gt12") == 9 and OnlineRace.CAR_IDS.find("gt12evo") == 10 and OnlineRace.CAR_IDS.find("mini") == 12, "the older cars keep their places online")
 	var board := Leaderboard.new()
 	_check(CARS.all(func(c: String) -> bool: return not board._classes.has(c)), "and their laps aren't on the leaderboards")
 	board.free()

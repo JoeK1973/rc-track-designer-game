@@ -244,7 +244,7 @@ func _run() -> void:
 		await process_frame
 		_check(car.get_child_count() == count, "back to the touring car, with nothing left over")
 	car.queue_free()
-	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("lmp12") == 6, "the older cars keep their places online")
+	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("tour5") == 7 and OnlineRace.CAR_IDS.find("lmp12") == 8, "the older cars keep their places online")
 	_check(not Liveries.fits("dart", "lmp12") and not Liveries.fits("custom:Mine.png", "lmp12") and Liveries.fits("blaze", "lmp12"), "it wears only the plain colours for now")
 	var board := Leaderboard.new()
 	_check(not board._classes.has("lmp12") and board._classes.has("f1"), "and its laps aren't on the leaderboards")

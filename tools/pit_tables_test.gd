@@ -7,6 +7,7 @@ extends SceneTree
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const CrashMats = preload("res://scripts/crash_mats.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
@@ -42,13 +43,14 @@ func _init() -> void:
 				m.hall_margins[side] = {"gap": [0.0, 0.5, 1.0, 1.7, 2.5, 4.0][rng.randi() % 6], "pitTables": rng.randf() < 0.2}
 		var arrow = {"x": rng.randi_range(5, 95), "y": rng.randi_range(5, 95), "rotation": rng.randi_range(0, 3) * 90 + rng.randi_range(-30, 30)} if rng.randf() < 0.8 else null
 		m.direction_arrow = arrow
+		m.hall = HallKind.KINDS[n % 5] if n % 5 < HallKind.KINDS.size() else ""
 		var given = m.hall_margins
 		m.hall_margins = m.real_margins() # with room for the crash mats
 		var tables: Array = []
 		for i in rng.randi_range(1, 4):
 			tables.append({"x": snappedf(rng.randf_range(-5, m.track_length + 5), 0.05), "y": snappedf(rng.randf_range(-5, m.track_width + 5), 0.05), "turn": 90 if rng.randf() < 0.5 else 0})
-		var before := TrackGeometry.rostrum_placement(m.rostrum, m.track_length, m.track_width, m.hall_margins)
-		var stand := TrackGeometry.rostrum_placement(m.rostrum, m.track_length, m.track_width, m.hall_margins, tables)
+		var before := TrackGeometry.rostrum_placement(m.rostrum, m.track_length, m.track_width, m.hall_margins, [], m.hall)
+		var stand := TrackGeometry.rostrum_placement(m.rostrum, m.track_length, m.track_width, m.hall_margins, tables, m.hall)
 		var placed := PitTables.placed(tables, m.hall_margins, m.rostrum, m.track_length, m.track_width)
 		for t in placed:
 			var h := PitTables.half(t)
@@ -63,7 +65,7 @@ func _init() -> void:
 			moved += 1
 		m.pit_tables = tables.duplicate(true)
 		var added := m.add_pit_table()
-		var built := TrackGeometry.build_track([], m.track_length, m.track_width, arrow, given, m.rostrum, null, null, tables)
+		var built := TrackGeometry.build_track([], m.track_length, m.track_width, arrow, given, m.rostrum, null, null, tables, m.hall)
 		var mats := built.mats
 		check("the mats' wall", built.mats_side == m.mats_side() and built.mats_side != m.rostrum, built.mats_side)
 		if mats.is_empty():
@@ -82,7 +84,7 @@ func _init() -> void:
 			check("it stays there", ViewPoints.fit(p, hall, stand, TrackGeometry.STEPS_RUN) == p, [n, p])
 		cases.append({"points": points, "stood": stood, "arrow": arrow, "given": given, "mats": null if mats.is_empty() else mats, "walls": built.segments.slice(-15),
 			"length": m.track_length, "width": m.track_width, "rostrum": m.rostrum, "margins": m.hall_margins, "tables": tables,
-			"placed": placed, "stand": stand, "added": m.pit_tables[added] if added >= 0 else null})
+			"placed": placed, "stand": stand, "hall": m.hall, "added": m.pit_tables[added] if added >= 0 else null})
 	print("no room for crash mats: %d" % matless)
 	print("rostrum moved %d, shortened %d, no room %d of %d" % [moved, shorter, ignored, cases.size()])
 	var places: Array = []

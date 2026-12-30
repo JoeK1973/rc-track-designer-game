@@ -107,6 +107,22 @@ func _run() -> void:
 	check("off a door", out.boards[3].spots.info.along >= -1.0 + 0.55, out.boards[3].spots)
 	check("one can be left out", out.boards[4].spots.keys() == ["tv"], out.boards[4].spots)
 
+	# The timing board in a corner: against both walls, inside the hall and facing the rostrum.
+	out["corners"] = []
+	var room := Rect2(hall.minX, hall.minZ, hall.maxX - hall.minX, hall.maxZ - hall.minZ)
+	for rostrum in ["top", "right", "bottom", "left"]:
+		var aim: Vector2 = {"top": Vector2(6, -1), "bottom": Vector2(6, 9.7), "left": Vector2(-1, 4.35), "right": Vector2(13, 4.35)}[rostrum]
+		for corner in [null, "top left", "top right", "bottom left", "bottom right", "middle"]:
+			var given = HallBoards.normalise({"timing": {"on": true, "corner": corner}})
+			var spot := HallBoards.corner_spot(given, rostrum, hall, aim)
+			out.corners.append({"corner": corner, "rostrum": rostrum, "hall": hall, "aim": [aim.x, aim.y], "spot": spot})
+			var along := Vector2.from_angle(spot.facing + PI / 2.0) * HallBoards.TIMING.x / 2.0
+			var at := Vector2(spot.x, spot.y)
+			check("the timing board is inside the hall (%s, %s)" % [rostrum, corner], room.has_point(at + along) and room.has_point(at - along), spot)
+			check("and faces the rostrum (%s, %s)" % [rostrum, corner], absf(angle_difference(spot.facing, (aim - at).angle())) < 0.12, spot)
+	check("usually the drivers' far right", out.corners[12].spot.corner == "top right", out.corners[12])
+	check("none unless the track has one", HallBoards.corner_spot(null, "top", hall, Vector2.ZERO).is_empty() and HallBoards.corner_spot(HallBoards.normalise({}), "top", hall, Vector2.ZERO).is_empty())
+
 	if not OS.get_cmdline_user_args().is_empty():
 		var file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 		file.store_string(JSON.stringify(out, "", true, true))
