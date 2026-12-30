@@ -216,7 +216,9 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 				continue # (it's just run over the line by itself: put back behind it, the lap wouldn't count)
 			var c = m._new_car(p.x, p.y, (b - a).angle())
 			if m.lap_start != null: # (put there, not driven: or the lap would be a cut one)
+				var done: int = m.gates.done
 				m.gates.begin_at(Vector2(c.x, c.y))
+				m.gates.done = maxi(done, m.gates.done) # (beside the line it takes it for a new lap)
 			for key in ["x", "y", "heading", "z", "roll", "pitch"]:
 				m.car.set(key, c.get(key))
 			m.car.set("vx", speed[m] * cos(c.heading))
