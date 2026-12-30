@@ -1305,7 +1305,7 @@ func _draw_length_label(p: Dictionary, font: Font) -> void:
 		return
 	if FlexPiece.has(p.type):
 		if not FlexPiece.is_tape(p.type) and not selected.has(p.instanceId): # (it would hide the points, or the tape)
-			_centred(font, model.flex_note(p), m_to_px(model.flex_label(p, 22.0 / _ppm)), 12, DARK, true)
+			_centred(font, model.flex_note(p), m_to_px(model.flex_label(p, 0.2 + 30.0 / _ppm if FloorPiece.is_dots(p.type) else 22.0 / _ppm)), 12, DARK, true)
 		return
 	var w := model.safe_length() * _ppm
 	var h := model.safe_width() * _ppm
