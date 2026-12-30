@@ -412,7 +412,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		carpet_mat.set_shader_parameter("tape_colour", Vector3(0.19, 0.185, 0.175))
 		carpet_mat.set_shader_parameter("roll_shades", 0.08)
 		carpet_mat.set_shader_parameter("patches", 0.5)
-		carpet_mat.set_shader_parameter("brightness", 1.3)
+		carpet_mat.set_shader_parameter("brightness", 1.12)
 		carpet_mat.set_shader_parameter("tint", Vector3(1.15, 1.0, 0.92))
 	carpet_material = carpet_mat
 	var carpet := PlaneMesh.new()

@@ -18,6 +18,14 @@ const FLAT := 6.49
 const KICK := 0.12
 const LOW_HEAD := 2.05
 
+## The lamps are boxes on the ceiling that shine down: their light fades out up the walls,
+## so the tops of the walls and the ceiling are in a soft gloom (measured from the photos).
+const LAMP_CUT := Vector2(0.1, 1.05)
+## What's up there gets this much of the light, from here to there up.
+const DIM := 0.5
+const DIM_FROM := 3.4
+const DIM_TO := 6.2
+
 const CEILING := Color8(0xdc, 0xdb, 0xd6)
 const CLOTH_DARK := Color8(0x20, 0x40, 0x48)
 const CLOTH_PALE := Color8(0x9a, 0x9e, 0xa2)
@@ -70,6 +78,7 @@ func _c(x: float) -> float:
 
 
 func _plan_bays() -> void:
+	_lamp_cut = LAMP_CUT
 	_k = width / UMCC.y
 	_j = length / UMCC.x
 	bays = [0.0, width]
@@ -90,16 +99,29 @@ func _plan_bays() -> void:
 		_holes[wall_c].append(_open)
 
 
+## Everything on the walls up there is in the same gloom.
+func _commit() -> void:
+	for key: String in _batches:
+		var b: Dictionary = _batches[key]
+		if b.mat in ["wall", "roof", "glow", "sign"]:
+			continue
+		for i in b.verts.size():
+			var c: Color = b.colours[i]
+			var k := sqrt(lerpf(1.0, DIM, smoothstep(DIM_FROM, DIM_TO, b.verts[i].y))) # (sRGB)
+			b.colours[i] = Color(c.r * k, c.g * k, c.b * k, c.a)
+	super()
+
+
 func _make_materials(noise: Texture2D) -> void:
 	super(noise)
 	var wall: ShaderMaterial = _materials.wall
 	wall.set_shader_parameter("painted", 1.0)
 	wall.set_shader_parameter("stripe", Vector2(1000.0, 1000.0))
-	wall.set_shader_parameter("paint", Vector3(0.80, 0.845, 0.875))
-	wall.set_shader_parameter("bounced", 0.70)
-	wall.set_shader_parameter("lamps", 0.60)
+	wall.set_shader_parameter("paint", Vector3(0.785, 0.85, 0.89))
+	wall.set_shader_parameter("bounced", 0.22)
+	wall.set_shader_parameter("lamps", 1.95)
 	wall.set_shader_parameter("joints", 0.45)
-	_materials.roof.set_shader_parameter("bounce", Vector3(0.44, 0.455, 0.46))
+	_materials.roof.set_shader_parameter("bounce", Vector3(0.08, 0.115, 0.14))
 	_materials.roof.set_shader_parameter("tiles", 1.0)
 
 
