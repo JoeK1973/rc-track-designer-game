@@ -9,6 +9,7 @@ see in a small icon, so the smaller the icon, the fewer it has.
   assets/ui/icon.png   1024 px: config/icon (and the Mac's)
   assets/ui/icon.ico   16 to 256 px: Windows
   <website>/app/icon.svg, apple-icon.png and favicon.ico
+  <website>/public/logo-mark.svg   at the top of its pages
 """
 
 import io
@@ -133,3 +134,4 @@ if __name__ == "__main__":
         svg(os.path.join(app, "icon.svg"), 32)  # (it's mostly seen in a browser's tab)
         picture(180, corners=False).convert("RGB").save(os.path.join(app, "apple-icon.png"), optimize=True)
         ico(os.path.join(app, "favicon.ico"), [16, 32, 48])
+        svg(os.path.join(sys.argv[1], "public", "logo-mark.svg"), 64)
