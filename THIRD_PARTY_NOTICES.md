@@ -17,6 +17,7 @@ the game (source or exported build).
 | usrsctp | inside the add-on's DLL | BSD 3-Clause, © 2015 Randall Stewart and Michael Tuexen | `addons/webrtc_native/LICENSE.usrsctp` |
 | Rajdhani font | `assets/fonts` | SIL Open Font License 1.1, © 2014 Indian Type Foundry | `assets/fonts/OFL-Rajdhani.txt` |
 | Tabler Icons | `assets/ui/icons` | MIT, © Paweł Kuna | https://github.com/tabler/tabler-icons/blob/main/LICENSE |
+| Race announcer's recorded calls | `assets/audio/calls` | made with Kokoro-82M (voice "Fable"), Apache-2.0, © hexgrad | https://huggingface.co/hexgrad/Kokoro-82M |
 | Wood Floor texture | `assets/textures/wood_floor` | CC0 (public domain), Dimitrios Savva, Poly Haven | `assets/textures/wood_floor/LICENSE.txt` |
 
 The MPL-2.0 libraries are used unmodified, as compiled into the add-on. Their

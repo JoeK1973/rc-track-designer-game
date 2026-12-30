@@ -44,6 +44,9 @@ class FakeClient extends FirebaseClient:
 		docs[path] = d
 		return 200
 
+	func firestore_commit(path: String, fields: Dictionary, mask = null, _server_time: Array = [], _must_exist = null) -> int:
+		return await firestore_write(path, fields, mask if mask is Array else [])
+
 	func firestore_delete(path: String) -> int:
 		await Engine.get_main_loop().process_frame
 		docs.erase(path)
@@ -212,6 +215,10 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 			if m.previous_side >= 0.0 and m._line_side(p.x, p.y) < 0.0 and m._within_line(p.x, p.y):
 				continue # (it's just run over the line by itself: put back behind it, the lap wouldn't count)
 			var c = m._new_car(p.x, p.y, (b - a).angle())
+			if m.lap_start != null: # (put there, not driven: or the lap would be a cut one)
+				var done: int = m.gates.done
+				m.gates.begin_at(Vector2(c.x, c.y))
+				m.gates.done = maxi(done, m.gates.done) # (beside the line it takes it for a new lap)
 			for key in ["x", "y", "heading", "z", "roll", "pitch"]:
 				m.car.set(key, c.get(key))
 			m.car.set("vx", speed[m] * cos(c.heading))
@@ -254,8 +261,10 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 	var there = g._new_car(from.x, from.y, way.angle())
 	h.online.back_to_lobby()
 	await until(func() -> bool: return g.online.phase == "lobby", 5.0)
-	g.online._samples["h"] = [{"at": RoomConnection.now_ms() - 400.0, "x": from.x, "y": from.y, "heading": way.angle(), "vx": way.x, "vy": way.y, "yawRate": 0.0,
-		"steer": 0.0, "wheelSpin": 0.0, "laps": 0.0, "lastCross": -1.0, "finishTime": -1.0, "z": there.z, "roll": there.roll, "pitch": there.pitch}]
+	var stream = load("res://scripts/online/car_stream.gd").new()
+	g.online._samples["h"] = stream
+	stream.add({"x": from.x, "y": from.y, "heading": way.angle(), "vx": way.x, "vy": way.y, "yawRate": 0.0,
+		"steer": 0.0, "wheelSpin": 0.0, "laps": 0.0, "lastCross": -1.0, "finishTime": -1.0, "z": there.z, "roll": there.roll, "pitch": there.pitch}, g.online.clock_ms() - 400.0, g.online.clock_ms() - 400.0)
 	g._update_remotes()
 	var ghost: Vector3 = g.remotes.h.visual.position
 	var left: float = absf(ghost.y - g._ground_height(ghost.x, ghost.z))

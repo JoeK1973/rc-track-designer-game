@@ -29,6 +29,7 @@ const InfoBoard = preload("res://scripts/info_board.gd")
 const RaceTv = preload("res://scripts/race_tv.gd")
 const TimingBoard = preload("res://scripts/timing_board.gd")
 const RaceVoice = preload("res://scripts/race_voice.gd")
+const ViewZoom = preload("res://scripts/view_zoom.gd")
 const Announcer = preload("res://scripts/online/announcer.gd")
 const RaceBoard = preload("res://scripts/online/race_board.gd")
 const TibshelfBoard = preload("res://scripts/tibshelf_board.gd")
@@ -227,6 +228,11 @@ var rostrum_middle := Vector3.ZERO # the eye's place in the middle of the rostru
 ## how far there you've got.
 var stand := 0.0
 var stand_now := 0.0
+## How far the view's zoomed in just now (it glides to each step), and for which camera.
+var zoom_now := 1.0
+var _zoom_view := ""
+var _panned := 0.0
+var _zoom_unsaved := false
 var _stand_place := "" # the place last given out
 
 var hud_timer := 0.0
@@ -290,7 +296,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true,
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true, "sectors": true, "zoom": {},
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -590,6 +596,8 @@ func _load_settings() -> void:
 			settings.fullscreen = data.fullscreen
 		if data.get("show_fps") is bool:
 			settings.show_fps = data.show_fps
+		if data.get("sectors") is bool:
+			settings.sectors = data.sectors
 		if data.get("people") is bool:
 			settings.people = data.people
 		if data.get("vr_scale") is float:
@@ -624,6 +632,10 @@ func _load_settings() -> void:
 			settings.welcome = clampi(int(data.welcome), 0, 2)
 		if data.get("tutorial_seen") is Array:
 			settings.tutorial_seen = data.tutorial_seen.filter(func(v) -> bool: return v is String)
+		if data.get("zoom") is Dictionary:
+			for view: String in DESKTOP_CAMERAS:
+				if data.zoom.get(view) is float:
+					settings.zoom[view] = ViewZoom.limit(data.zoom[view])
 		if data.get("auto_update") is bool:
 			settings.auto_update = data.auto_update
 		if data.get("livery") is String and (data.livery in Liveries.STOCK or Liveries.is_custom(data.livery)):
@@ -757,13 +769,13 @@ func _update_triple() -> void:
 		var fit := _fit_whole_track()
 		desk_cam.position = rostrum_eye
 		desk_cam.rotation = Vector3(fit.pitch, fit.yaw, 0.0)
-		desk_cam.fov = fit.fov
-		triple.update_cameras(desk_cam, fit.fov)
+		desk_cam.fov = _zoom_fov(fit.fov)
+		triple.update_cameras(desk_cam, desk_cam.fov)
 		return
 	# A set field of view is for the chase and onboard cameras; the rostrum
 	# keeps its zoom (following the car like a driver's eyes).
 	var fov := float(settings.triple_fov)
-	triple.update_cameras(desk_cam, fov if fov > 0.0 and _camera() in ["chase", "onboard"] else desk_cam.fov)
+	triple.update_cameras(desk_cam, _zoom_fov(fov) if fov > 0.0 and _camera() in ["chase", "onboard"] else desk_cam.fov)
 
 
 ## The triple screens' whole-track rostrum view: {yaw, pitch, fov}, worked
@@ -1123,7 +1135,7 @@ func _build_scene_graph() -> void:
 
 
 func _update_help_text() -> void:
-	help_label.text = "%s pause · %s throttle · %s brake · %s %s steer · %s %s move on the rostrum · %s marshal · %s reset · %s camera · %s racing line · %s sound · %s hide help\n" % [
+	help_label.text = "%s pause · %s throttle · %s brake · %s %s steer · %s %s move on the rostrum · %s marshal · %s reset · %s camera · %s racing line · + - or the mouse wheel zoom · %s sound · %s hide help\n" % [
 			_keys_text("pause", "Esc"), _keys_text("throttle"), _keys_text("brake"), _keys_text("left"), _keys_text("right"), _keys_text("stand_left"), _keys_text("stand_right"),
 			_keys_text("marshal"), _keys_text("reset"), _keys_text("camera"), _keys_text("line"), _keys_text("sound"), _keys_text("help")] \
 		+ "Gamepad: RT throttle, LT brake, left stick steer, B reset, Y camera, Start pause\n" \
@@ -1411,6 +1423,7 @@ func _menu_state() -> Dictionary:
 		"fullscreen": settings.fullscreen,
 		"show_fps": settings.show_fps,
 		"people": settings.people,
+		"sectors": settings.sectors,
 		"triple": settings.triple, "triple_bezel": float(settings.triple_bezel),
 		"triple_angle": float(settings.triple_angle), "triple_fov": float(settings.triple_fov),
 		"triple_rostrum": settings.triple_rostrum,
@@ -1453,6 +1466,9 @@ func _here() -> Dictionary:
 
 ## page: open the menu at that page; "" keeps the page it's on.
 func _set_menu(open: bool, page := "") -> void:
+	if _zoom_unsaved:
+		_zoom_unsaved = false
+		_save_settings()
 	menu_open = open
 	_apply_volume() # quiet while the car waits
 	if open:
@@ -1613,6 +1629,10 @@ func _on_menu_action(what: String, arg) -> void:
 				_toggle_fullscreen()
 		"show_fps":
 			settings.show_fps = bool(arg) if arg != null else not settings.show_fps
+		"sectors":
+			settings.sectors = bool(arg) if arg != null else not settings.sectors
+			_save_settings()
+			menu.refresh(_menu_state())
 		"people":
 			settings.people = bool(arg) if arg != null else not settings.people
 			_save_settings()
@@ -1662,12 +1682,14 @@ func _on_menu_action(what: String, arg) -> void:
 			settings.voice = str(arg)
 			_apply_volume()
 			_save_settings()
+			voice.quiet()
 			voice.say("2 minutes to the start of Heat 1", true)
 			menu.refresh(_menu_state())
 		"say_laps", "say_best":
 			settings[what] = bool(arg)
 			_save_settings()
 			if arg:
+				voice.quiet()
 				voice.lap("Fastest lap, 10.28" if what == "say_best" else "10.28")
 			menu.refresh(_menu_state())
 		"volume":
@@ -1735,7 +1757,7 @@ func _on_menu_action(what: String, arg) -> void:
 		"online_change_track":
 			_change_room_track(arg)
 		"online_join":
-			_join_room(str(arg))
+			_join_room(arg)
 		"online_leave":
 			_leave_room()
 		"online_lobby":
@@ -1973,7 +1995,7 @@ func _build_world(track: Dictionary) -> void:
 	race_lights = null
 	gantry_lights = null
 	_set_outdoor_look(false)
-	rostrum_deck = RostrumStand.normalise(track.get("rostrumHeight"))
+	rostrum_deck = HallKind.deck(HallKind.normalise(track.get("hall")), RostrumStand.normalise(track.get("rostrumHeight")))
 	rostrum_eye_raise = 0.0
 
 	track_length = track.trackLength
@@ -2477,6 +2499,8 @@ func _process(delta: float) -> void:
 		return
 
 	car.impact = 0.0
+	if online != null:
+		online.tick(delta)
 	_update_session(dt)
 	if _update_race():
 		input = [0.0, 1.0, input[2]] # held on the grid until the lights go out
@@ -2670,6 +2694,9 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if designer_open:
+		return
+	if _zoom_event(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not menu_open and _watch_key(event):
 		get_viewport().set_input_as_handled()
@@ -3031,6 +3058,42 @@ static func stand_place(at: int, count: int, limit: float) -> float:
 	return (at - (count - 1) / 2.0) * minf(STAND_STEP * 1.3, 2.0 * limit / (count - 1))
 
 
+## The view zoomed in (1) or out (-1) a step, on a monitor.
+func _zoom(dir: int) -> void:
+	if in_vr:
+		return
+	var view := _camera()
+	var step := ViewZoom.limit(settings.zoom.get(view, 0) + dir)
+	settings.zoom[view] = step
+	_zoom_unsaved = true # (saved with the menu's next opening: not while driving)
+	_toast(ViewZoom.says(step))
+
+
+func _zoom_fov(degrees: float) -> float:
+	return ViewZoom.fov(degrees, zoom_now)
+
+
+## Zooming with the keyboard or the mouse (or two fingers on a Mac's trackpad); true if it was that.
+func _zoom_event(event: InputEvent) -> bool:
+	if in_vr or menu_open or designer_open or session_mode == "none" and not _replaying():
+		return false
+	if event is InputEventKey and event.pressed:
+		var dir := ViewZoom.key(event)
+		if dir != 0 and _key_action(event.physical_keycode) == "": # (not a key they've chosen for something else)
+			_zoom(dir)
+			return true
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		return true
+	elif event is InputEventPanGesture:
+		_panned += event.delta.y
+		if absf(_panned) >= 1.0:
+			_zoom(-1 if _panned > 0.0 else 1)
+			_panned = 0.0
+		return true
+	return false
+
+
 func _update_camera(dt: float) -> void:
 	_take_place()
 	if stand_now != stand:
@@ -3083,6 +3146,9 @@ func _update_camera(dt: float) -> void:
 			origin.rotation = Vector3(0, -f - PI / 2, 0)
 		return
 
+	var zoom := ViewZoom.times(settings.zoom.get(mode, 0))
+	zoom_now = zoom if mode != _zoom_view else lerpf(zoom_now, zoom, _smooth(12.0, dt))
+	_zoom_view = mode
 	var k := lerpf(1.0, CarVisual.size_of(_seen_car()), 0.8) # (further back from a bigger car)
 	desk_cam.cull_mask = 0xFFFFF & ~HallBuilder.ROOF_LAYER if mode == "top" else 0xFFFFF
 	match mode:
@@ -3097,8 +3163,9 @@ func _update_camera(dt: float) -> void:
 			# (about 15 m out) so the far side of an outdoor track isn't tiny.
 			var distance := desk_cam.position.distance_to(cam_look)
 			desk_cam.fov = clampf(rad_to_deg(2.0 * atan(2.6 / distance)), 20.0, 62.0 if point.is_empty() else 72.0)
+			desk_cam.fov = _zoom_fov(desk_cam.fov)
 			if _tracing(): # (the car in the middle of what's left above the charts)
-				desk_cam.fov = minf(75.0, desk_cam.fov * 1.2)
+				desk_cam.fov = minf(maxf(75.0, desk_cam.fov), desk_cam.fov * 1.2)
 				desk_cam.rotate_object_local(Vector3.RIGHT, -atan(tan(deg_to_rad(desk_cam.fov) / 2.0) * traces.covered()))
 		"chase":
 			var pos := Vector3(view_x - fx * 0.85 * k, gy + 0.42 * k, view_y - fz * 0.85 * k)
@@ -3111,19 +3178,22 @@ func _update_camera(dt: float) -> void:
 			cam_look = cam_look.lerp(look, _smooth(12.0, dt))
 			desk_cam.position = cam_position
 			_look(desk_cam, cam_look, Vector3.UP)
-			desk_cam.fov = 65.0
+			desk_cam.fov = _zoom_fov(65.0)
 		"onboard":
 			desk_cam.position = Vector3(view_x + fx * 0.22 * k, gy + 0.075 * k, view_y + fz * 0.22 * k)
 			_look(desk_cam, Vector3(view_x + fx * 2, _ground_height(view_x + fx * 2, view_y + fz * 2) + 0.04 * k, view_y + fz * 2), Vector3.UP)
-			desk_cam.fov = 80.0
+			desk_cam.fov = _zoom_fov(80.0)
 		_:
 			var size := get_viewport().get_visible_rect().size
 			var aspect := size.x / maxf(1.0, size.y)
 			var fov := 50.0
 			var half_v := deg_to_rad(fov / 2)
 			var needed := maxf((track_width + 1.5) / 2, (track_length + 1.5) / 2 / aspect)
-			desk_cam.position = Vector3(track_length / 2, needed / tan(half_v), track_width / 2 + 0.001)
-			_look(desk_cam, Vector3(track_length / 2, 0, track_width / 2), Vector3(0, 0, -1))
+			needed /= zoom_now
+			var x := ViewZoom.middle(view_x, track_length, needed * aspect)
+			var y := ViewZoom.middle(view_y, track_width, needed)
+			desk_cam.position = Vector3(x, needed / tan(half_v), y + 0.001)
+			_look(desk_cam, Vector3(x, 0, y), Vector3(0, 0, -1))
 			desk_cam.fov = fov
 
 
@@ -3323,7 +3393,7 @@ func _update_hud() -> void:
 	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, _class_label(),
 		CAMERA_LABELS[camera_mode], "   VR" if in_vr else ""]
 	vr_hud.text = "%s%.0f km/h\n%s\nBest %s" % [line + "\n" if line != "" else "", speed, _format_time(current), _format_time(best_lap)]
-	if gates.ok:
+	if gates.ok and settings.sectors:
 		vr_hud.text += _sectors_text()
 
 
@@ -3345,7 +3415,7 @@ func _hud_state(current) -> Dictionary:
 		"lap": _format_time(current), "last": _format_time(last_lap), "best": _format_time(best_lap), "valid": lap_valid and not gates.cut,
 		"timing": built.has_start_line, "speed": absf(car.forwardSpeed) * 3.6,
 		"speed_class": _class_label(), "places": []}
-	if gates.ok:
+	if gates.ok and settings.sectors:
 		out.sectors = sectors.state(sim_time)
 	if not built.has_start_line:
 		out.note = "No start line: no lap timing"
@@ -3407,7 +3477,7 @@ func _online_hud(out: Dictionary) -> void:
 		out.driving = not sidelined
 		var until = online.next_left()
 		var due = online._next_due()
-		out.what = "Room %s" % online.connection.code
+		out.what = online.room_name()
 		out.note = "Watching" if sidelined else "Practice"
 		if due != null and until != null:
 			out.what = "Next: " + RaceEvent.race_title(due)
@@ -3770,10 +3840,10 @@ func _session_text() -> String:
 					"watching" if sidelined else "practice"]
 			match online.phase:
 				"results":
-					return "Room %s · results" % online.connection.code
+					return "%s · results" % online.room_name()
 			if online.practice_on():
 				return "Practice · %s left" % _clock_text(online.practice_left())
-			return "Room %s · lobby (free practice)" % online.connection.code
+			return "%s · lobby (free practice)" % online.room_name()
 		"open":
 			return "Open practice" if session_state != "countdown" else "Get ready…"
 		"race":
@@ -3948,7 +4018,7 @@ func _host_room(cfg: Dictionary) -> void:
 	var conn := RoomConnection.new()
 	add_child(conn)
 	var my_name := _driver_name()
-	var err: String = await conn.host(client, my_name, _room_track(cfg.track))
+	var err: String = await conn.host(client, my_name, _room_track(cfg.track), menu.host_password())
 	online_busy = false
 	if err != "":
 		conn.queue_free()
@@ -3961,12 +4031,15 @@ func _host_room(cfg: Dictionary) -> void:
 		menu.open_event()
 
 
-func _join_room(raw: String) -> void:
+## arg: {code, password}, or just the code.
+func _join_room(arg) -> void:
+	var raw: String = str(arg.code) if arg is Dictionary else str(arg)
+	var password: String = str(arg.get("password", "")) if arg is Dictionary else ""
 	if online_busy or online != null:
 		return
 	var room_code := RoomConnection.normalise_code(raw)
 	if room_code == "":
-		menu.set_online_busy(false, "Room codes are 6 letters and numbers.")
+		menu.set_online_busy(false, "That room can't be found.")
 		return
 	online_busy = true
 	menu.set_online_busy(true)
@@ -3976,7 +4049,7 @@ func _join_room(raw: String) -> void:
 	var conn := RoomConnection.new()
 	add_child(conn)
 	var my_name := _driver_name()
-	var err: String = await conn.join(client, room_code, my_name, func(raw) -> String: return _read_room_track(raw).error)
+	var err: String = await conn.join(client, room_code, my_name, func(raw) -> String: return _read_room_track(raw).error, password)
 	online_busy = false
 	if err != "":
 		await conn.leave()
@@ -4012,6 +4085,8 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	online.practice_start.connect(_on_practice_start)
 	online.changed.connect(_on_online_changed)
 	online.event_save.connect(_save_event)
+	online.late_driver.connect(func(called: String) -> void:
+		_toast("%s has joined: put them in a heat on the race event page" % called))
 	online.track_changed.connect(func(raw: Dictionary) -> void:
 		var moved := _read_room_track(raw)
 		if moved.track == null:
@@ -4343,9 +4418,13 @@ func _update_remotes() -> void:
 	remote_people.clear()
 	var now := RoomConnection.now_ms()
 	if online != null and world != null:
+		var made := false
 		for other in online.remote_cars():
 			var r = remotes.get(other.id)
 			if r == null:
+				if made: # (one a frame: a whole grid at once held the game up for most of a second)
+					continue
+				made = true
 				var visual := CarVisual.new()
 				visual.livery = other.livery
 				visual.car = other.car
