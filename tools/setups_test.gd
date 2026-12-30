@@ -129,6 +129,7 @@ func _run() -> void:
 	sheet.show_class("club")
 	_check(sheet._rows.gearPinion.visible and sheet._rows.fdr.visible and sheet._values["fdr|"].text == "4.80" and not sheet._rollout.get_parent().visible, "the sheet says a touring car's ratio, and no rollout")
 	_check(sheet._values["gearPinion|"].text == "41" and sheet._values["gearSpur|"].text == "120", "its gears are whole teeth")
+	_check(sheet._values["punch|"].text == "10" and sheet._values["brakeStrength|"].text == "60" and sheet._values["dragBrake|"].text == "0", "and its punch and brakes whole numbers")
 	sheet._step(fields.gearPinion, "", 1)
 	_check(sheet._values["fdr|"].text == "4.69" and is_equal_approx(last.s.fdr, 120.0 / 42.0 * 1.64) and sheet.changed_count("club") == 1, "a tooth more and it's lower (%s): one change" % sheet._values["fdr|"].text)
 	sheet._step(fields.gearPinion, "", -1)
