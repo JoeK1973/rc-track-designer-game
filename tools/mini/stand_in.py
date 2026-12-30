@@ -24,7 +24,7 @@ sys.modules["stand_in"] = base
 spec.loader.exec_module(gt)
 
 FRONT, REAR = 0.0945, -0.0805          # axles: 175 mm
-WHEEL_F, WHEEL_R = 0.023, 0.024        # 46 and 48 mm
+WHEEL_F, WHEEL_R = 0.023, 0.024        # 46 and 48 mm (the game draws them smaller: MODELLED in car_visual.gd)
 WIDE = 0.024
 # 162 mm wide, a short nose and tail, and a tall cabin that runs right to the back.
 SHAPE = {"nose": 0.153, "tail": -0.133, "screen": (0.062, 0.026), "back": (-0.098, -0.131), "roof": 0.101, "bonnet": 0.062, "deck": 0.066, "wing": 0.108, "cab": 0.060, "arch": 0.0085, "engine": "front", "across": 0.172}

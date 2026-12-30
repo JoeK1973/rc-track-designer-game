@@ -106,7 +106,7 @@ func _run() -> void:
 	for f: Dictionary in data.sections[-1].fields:
 		if f.key == "lmpPinion":
 			sheet._step(f, CarSetup.parts(f)[0], -1)
-	_check(sheet._rollout.text == "86.7" and sheet._rollout.get_theme_color("font_color") == SetupSheet.CHANGED, "a tooth less, and the rollout goes with it (%s mm)" % sheet._rollout.text)
+	_check(sheet._rollout.text == "79.5" and sheet._rollout.get_theme_color("font_color") == SetupSheet.CHANGED, "a tooth less, and the rollout goes with it (%s mm)" % sheet._rollout.text)
 	sheet.show_class("club")
 	_check(not sheet._rollout.is_visible_in_tree(), "the touring cars have none to show")
 	sheet.set_setups(CarSetup.baselines())
@@ -134,7 +134,7 @@ func _run() -> void:
 		var base: Dictionary = CarSetup.baseline(cls)
 		var rollout := CarSetup.lmp12_rollout(base.lmp12)
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[cls]
-		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 83.3, "lmgt3": 70.2, "mini": 82.9}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
+		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 83.3, "lmgt3": 70.2, "mini": 76.0}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
 		_check(absf(info.maxSpeed - info.kv * {"gt12": 3.85, "gt12evo": 3.85, "lmgt3": 7.7, "mini": 7.7}[cls] / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
 		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre) - {"mini": 0.161, "gt12": 0.165}.get(cls, 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.86, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre)) * 1000.0), roundi(l.feel.mass * 1000.0)])
 		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
@@ -262,7 +262,7 @@ func _run() -> void:
 	for cls: String in ["lmp12", "gt12", "gt12evo", "lmgt3"]:
 		var big := CarSetup.for_class({"car": cls, "lmp12": {"lmpFrontSize": 46.0, "lmpRearSize": 46.0}}, cls)
 		_check(big.lmp12.lmpFrontSize == 43.0 and big.lmp12.lmpRearSize == 43.0, "%s: nothing over 43 mm" % cls)
-	_check(CarSetup.baseline("mini").lmp12.lmpRearSize == 48.0 and CarSetup.for_class({"car": "mini", "lmp12": {"lmpFrontSize": 46.0}}, "mini").lmp12.lmpFrontSize == 46.0, "but the Mini's are 46 and 48")
+	_check(CarSetup.baseline("mini").lmp12.lmpFrontSize == 44.0 and CarSetup.baseline("mini").lmp12.lmpRearSize == 44.0 and CarSetup.for_class({"car": "mini", "lmp12": {"lmpFrontSize": 46.0}}, "mini").lmp12.lmpFrontSize == 46.0, "but the Mini's start at 44, and can be bigger")
 	for cls: String in ["lmp12"] + CARS:
 		_check(not _rolls(cls, "medium", {}) and not _rolls(cls, "high", {"lmpFrontSize": 39.9, "lmpFrontGlue": "none", "lmpFrontTyre": 28.0}), "%s: not as it comes, nor on tyres under 40 mm" % cls)
 	var sport := CarSetup.baseline("mini")

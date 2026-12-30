@@ -69,12 +69,12 @@ const SPEED_CLASSES := {
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 70.2 mm a turn.
 	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.043 * 40.0 / 77.0, "drive": 14.6, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
 	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns on
-	# two cells, on 32 pitch gears, 82.9 mm a turn, as most ran at the Mini Masters.
-	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.048 * 22.0 / 40.0, "drive": 12.35, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
-	# The Clubman class: the same car with 30.5 turns, and 2 teeth more on the pinion (90.5 mm a turn). 1200 kv
+	# two cells, on 32 pitch gears, 76.0 mm a turn (44 mm tyres), as most ran at the Mini Masters.
+	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1650.0, "maxSpeed": 1650.0 * 7.7 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": 13.47, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	# The Clubman class: the same car with 30.5 turns, and 2 teeth more on the pinion (82.9 mm a turn). 1200 kv
 	# (Jon's, 30 Dec 2026): scaling Surpass's table gives about 1350, but at the Mini Masters they were further
 	# behind the Sports than that makes them. More turns pull about a tenth less.
-	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1200.0, "maxSpeed": 1200.0 * 7.7 / 60.0 * PI * 0.048 * 24.0 / 40.0, "drive": 10.2, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1200.0, "maxSpeed": 1200.0 * 7.7 / 60.0 * PI * 0.044 * 24.0 / 40.0, "drive": 11.13, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 }
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4

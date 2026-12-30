@@ -475,7 +475,7 @@ const MINI_GRIP := {"front": 0.155, "front_on": 0.25, "front_off": 0.08, "rear":
 ## damp: its damping against the F1 car's (front, back, side to side); tuck: the push that
 ## folds its front tyres (Derived.tuckAt) at 35 shore and 43 mm, with no glue;
 ## glue: how much harder all the glue makes that (GLUE_HOLD if it isn't given: the Mini's taller sidewalls gain the most);
-## coast: the drag brake (%) it's like with none set.
+## coast: the drag brake (%) it's like with none set; sized: the tyres (mm, front and back) its handling was settled on, if not what it starts on.
 const TWELFTHS := {
 	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
 	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
@@ -484,9 +484,10 @@ const TWELFTHS := {
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
 	# bands and springs are all there is) and a fixed-timing motor.
 	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
-		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 0.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
+		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 44.0, "lmpRearSize": 44.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 0.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0},
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
+		"sized": [46.0, 48.0]}, # (the tyres its handling was settled on: what smaller ones change is told from these),
 }
 
 
@@ -749,7 +750,7 @@ const CARS := {
 	"gt12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 8.64, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
 	"gt12evo": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 7.824, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
 	"lmgt3": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "tyre_back": 0.039, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.737, "bite": 1.648, "yaw": 9.96, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
-	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.023, "wheel_back": 0.024, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.948, "bite": 1.947, "yaw": 5.0, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "feather": true, "indoors": 1.03},
+	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.022, "wheel_back": 0.022, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.948, "bite": 1.947, "yaw": 5.0, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "feather": true, "indoors": 1.03},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
@@ -1058,8 +1059,9 @@ static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
 	out.wheel = float(own.lmpFrontSize) / 2000.0
 	out.wheel_back = float(own.lmpRearSize) / 2000.0
 	# Less foam flexes less: sharper, and it bites a little harder as it turns in.
-	var worn_f := float(base.lmpFrontSize) - float(own.lmpFrontSize)
-	var worn_r := float(base.lmpRearSize) - float(own.lmpRearSize)
+	var sized: Array = kind.get("sized", [base.lmpFrontSize, base.lmpRearSize])
+	var worn_f := float(sized[0]) - float(own.lmpFrontSize)
+	var worn_r := float(sized[1]) - float(own.lmpRearSize)
 	out.gripF.mid *= 1.0 + THIN_GRIP * worn_f
 	out.gripR.mid *= 1.0 + THIN_GRIP * worn_r
 	out.cornerF *= 1.0 + 0.025 * worn_f

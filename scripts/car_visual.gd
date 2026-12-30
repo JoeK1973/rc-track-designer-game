@@ -15,8 +15,8 @@ const Liveries = preload("res://scripts/liveries.gd")
 const WHEEL_TRACK := 0.082
 ## The formula cars' tyres as modelled (radius, m, front and rear). They're drawn at
 ## the real cars' sizes (CarSetup.CARS), as Joe gave them: 59 and 62 mm on the F1
-## car, 55 mm all round on the Formula Classic.
-const MODELLED := {"f1": [0.0305, 0.0323], "classic": [0.0295, 0.031]}
+## car, 55 mm all round on the Formula Classic. The Mini starts on 44 mm.
+const MODELLED := {"f1": [0.0305, 0.0323], "classic": [0.0295, 0.031], "mini": [0.023, 0.024]}
 ## The cars draw on a layer of their own (as well as being seen by every
 ## camera), so the tyre marks on the ground aren't drawn on them too.
 const LAYER := 1 << 19
