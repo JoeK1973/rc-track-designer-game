@@ -27,6 +27,7 @@ const YELLOW_EDGE := Color("d8a900")
 const RED := Color("e4503b")
 const RED_EDGE := Color("c93427")
 const WARN := Color("d97706")
+const MOST_ZOOM := 8.0
 const PIECE_HALF_HEIGHT := 17.0 # px: the website's 34 px piece box
 const MARGIN := {"left": 64.0, "top": 50.0, "right": 64.0, "bottom": 56.0}
 
@@ -90,6 +91,9 @@ var selected_measurement := -1
 
 var _origin := Vector2.ZERO # px of the track's top-left corner
 var _ppm := 50.0 # px per metre
+var _zoom := 1.0 # times the size that fits
+var _middle := Vector2.ZERO # what's in the middle of the view (metres), zoomed in
+var _pan = null # moving the view: {from: px, middle: metres}
 var _palette = null # piece being dragged from the palette
 var _preview = null # {type, length, x, y, rotation} (percent)
 var _snap = null # metres
@@ -133,9 +137,40 @@ func _fit() -> void:
 	var L := model.safe_length()
 	var W := model.safe_width()
 	var avail := size - Vector2(MARGIN.left + MARGIN.right, MARGIN.top + MARGIN.bottom)
-	_ppm = maxf(1.0, minf(avail.x / L, avail.y / W))
+	_ppm = maxf(1.0, minf(avail.x / L, avail.y / W)) * _zoom
 	var used := Vector2(L, W) * _ppm
-	_origin = Vector2(MARGIN.left, MARGIN.top) + (avail - used) / 2.0
+	var corner := Vector2(MARGIN.left, MARGIN.top)
+	_origin = corner + (avail - used) / 2.0
+	if _zoom > 1.0:
+		for a in 2:
+			if used[a] > avail[a]: # (no further than the track's edges)
+				_origin[a] = clampf(corner[a] + avail[a] / 2.0 - _middle[a] * _ppm, corner[a] + avail[a] - used[a], corner[a])
+		_middle = px_to_m(corner + avail / 2.0)
+
+
+## In or out, keeping what's at `at` (px; the middle, if it isn't given) where it is.
+func zoom(by: float, at := Vector2.INF) -> void:
+	if model == null or _marquee != null:
+		return
+	_fit()
+	var centre := Vector2(MARGIN.left, MARGIN.top) + (size - Vector2(MARGIN.left + MARGIN.right, MARGIN.top + MARGIN.bottom)) / 2.0
+	if at == Vector2.INF:
+		at = centre
+	var under := px_to_m(at)
+	var was := _ppm / _zoom
+	_zoom = clampf(_zoom * by, 1.0, MOST_ZOOM)
+	if _zoom < 1.01:
+		_zoom = 1.0
+	_middle = under + (centre - at) / (was * _zoom)
+	_fit()
+	queue_redraw()
+
+
+## All of it in view.
+func whole() -> void:
+	_zoom = 1.0
+	_pan = null
+	queue_redraw()
 
 
 func m_to_px(m: Vector2) -> Vector2:
@@ -153,7 +188,7 @@ func pct_to_px(p: Vector2) -> Vector2:
 ## Pointer → percent of the area, clamped; null when outside it.
 func px_to_pct(px: Vector2, clamp_inside := false):
 	var area := Rect2(_origin, Vector2(model.safe_length(), model.safe_width()) * _ppm)
-	if not clamp_inside and not area.has_point(px):
+	if not clamp_inside and not (area.has_point(px) and Rect2(Vector2.ZERO, size).has_point(px)): # (zoomed in, it goes on behind the panels)
 		return null
 	var m := px_to_m(px)
 	return Vector2(clampf(m.x / model.safe_length() * 100.0, 0.0, 100.0), clampf(m.y / model.safe_width() * 100.0, 0.0, 100.0))
@@ -487,24 +522,38 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			_release(event.position)
 		accept_event()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		_right_press(event.position)
+	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.pressed:
+			zoom(1.15 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15, event.position)
+			_motion(event.position) # (what's being drawn or dragged stays under the mouse)
+		accept_event()
+	elif event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		if not event.pressed:
+			_pan = null
+		elif event.button_index == MOUSE_BUTTON_MIDDLE or not _right_press(event.position):
+			_pan = {"from": event.position, "middle": _middle}
+	elif event is InputEventPanGesture: # (two fingers on a Mac's trackpad)
+		zoom(pow(1.15, -event.delta.y), event.position)
 	elif event is InputEventMouseMotion:
+		if _pan != null:
+			_middle = _pan.middle - (event.position - _pan.from) / _ppm
+			queue_redraw()
 		_motion(event.position)
 
 
-## A right click takes a point out of a flexible barrier or tape.
-func _right_press(px: Vector2) -> void:
+## A right click takes a point out of a flexible barrier or tape. False if there was nothing for it to do.
+func _right_press(px: Vector2) -> bool:
 	if is_busy() or read_only:
-		return
+		return false
 	if flex_mode != "":
 		undo_flex_point()
-		return
+		return true
 	var p = _handled_flex()
 	var hit := _flex_handle(p, px) if p != null else {}
 	if hit.is_empty() or hit.new:
-		return
+		return false
 	delete_flex_point(hit.index)
+	return true
 
 
 func delete_flex_point(i := flex_point) -> void:
@@ -891,6 +940,9 @@ func _draw() -> void:
 		var r := Rect2(_marquee.start, Vector2.ZERO).expand(_marquee.current)
 		draw_rect(r, Color(0.15, 0.39, 0.92, 0.1))
 		draw_rect(r, Color(0.15, 0.39, 0.92, 0.8), false, 1.5)
+	var hint := "+ - or the mouse wheel: zoom" if _zoom == 1.0 else "Zoom %d%% · drag with the right or middle button to move" % roundi(_zoom * 100.0)
+	draw_rect(Rect2(4, size.y - 25, font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12, 21), Color("eef1f3", 0.9))
+	draw_string(font, Vector2(10, size.y - 9), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
 
 
 func _centred(font: Font, text: String, at: Vector2, font_size: int, color: Color, boxed := false) -> void:

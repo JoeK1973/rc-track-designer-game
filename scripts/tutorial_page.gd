@@ -21,7 +21,7 @@ const SECTIONS := [
 	{"id": "driving", "title": "Driving", "note": "The controls, the views, and getting unstuck", "icon": "steering-wheel",
 		"try": ["Have a drive", "drive"], "steps": [
 		["The controls", "Keyboard: {throttle} for throttle, {brake} to brake and reverse, {left} and {right} to steer.\nGamepad: right trigger for throttle, left trigger to brake, left stick to steer.\nAn RC transmitter needs setting up once: Options, then Controls."],
-		["Choose your view", "{camera} changes the view. Rostrum is where a real driver stands, and {stand_left} and {stand_right} walk you along it. Chase follows the car, Onboard rides in it, and Top looks straight down (on a monitor only)."],
+		["Choose your view", "{camera} changes the view. Rostrum is where a real driver stands, and {stand_left} and {stand_right} walk you along it. Chase follows the car, Onboard rides in it, and Top looks straight down (on a monitor only). There, + and - or the mouse wheel zoom any view in and out."],
 		["Getting unstuck", "{marshal} calls a marshal, who puts the car back on the track near where it stopped. Cut a corner and the lap won't count, unless you call the marshal: you go back to where you left the track. {reset} takes it back to the start. In a race, both call the marshal."],
 		["Help on the way", "{pause} pauses: the setup sheet, lap times, views and Restart are all there. {line} shows the racing line, coloured for where to brake, coast and use the power. {help} hides or shows the list of keys."]]},
 	{"id": "single", "title": "Practice and racing", "note": "Single player: the track, the session and the car", "icon": "flag",
@@ -39,7 +39,7 @@ const SECTIONS := [
 		["Race meetings", "Host a race meeting for a proper club day: qualifying heats, then finals from Z to A. The game sorts out who races when. You can run several car classes, set rules for the cars, and fill empty places with computer drivers. The results are kept under Results on the main menu."]]},
 	{"id": "designer", "title": "Track designer", "note": "Build your club's indoor track", "icon": "route", "desktop": true,
 		"try": ["Open the designer", "designer"], "steps": [
-		["Lay out the track", "Drag barriers on to the floor: they snap to each other and to the walls. Click one to pick it, then drag, turn or lengthen it. Draw curve makes a bent barrier, Draw flexible barrier a red and white one through as many points as you like, and the two tapes mark the floor. The wheel zooms."],
+		["Lay out the track", "Drag barriers on to the floor: they snap to each other and to the walls. Click one to pick it, then drag, turn or lengthen it. Draw curve makes a bent barrier, Draw flexible barrier a red and white one through as many points as you like, and the two tapes mark the floor. The mouse wheel, or + and -, zooms."],
 		["Finish it and drive it", "Draw the start line across the track. Settings has the size of the track, the rostrum, and the hall's pit tables and boards. Then press Drive track. Save keeps it on this computer, or in your account when you're signed in."]]},
 	{"id": "layouts", "title": "Outdoor layouts", "note": "Move the barriers at the real circuits, and share them", "icon": "road", "desktop": true,
 		"try": ["Open the Layout editor", "layouts"], "steps": [
