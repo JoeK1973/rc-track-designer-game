@@ -31,6 +31,7 @@ var start := 0 # its first point past the start line
 var at := PackedInt32Array() # each gate's point on the line
 var ends := PackedVector2Array() # each gate's two ends, left then right
 var ways := PackedVector2Array() # the way the race goes through it
+var thirds := PackedInt32Array() # the gates that end sectors 1 and 2 (the start line ends 3)
 
 ## The lap so far: how many gates the car's been through, and whether it's gone through a
 ## later one without the next.
@@ -49,6 +50,7 @@ func build(line, field, b, outdoors: bool) -> void:
 	at.clear()
 	ends.clear()
 	ways.clear()
+	thirds.clear()
 	points = line.points
 	_outdoors = outdoors
 	var n := points.size()
@@ -62,7 +64,8 @@ func build(line, field, b, outdoors: bool) -> void:
 		_along[i] = gone
 		gone += points[i].distance_to(points[(i + 1) % n])
 	_length = gone
-	var count := maxi(3, roundi(_length / (EVERY_OUTDOORS if outdoors else EVERY)))
+	# (in threes, so that there's one exactly a third and two thirds of the way round)
+	var count := 3 * maxi(2, roundi(_length / (EVERY_OUTDOORS if outdoors else EVERY) / 3.0))
 	var apart := _length / count
 	var next := 1
 	for k in n:
@@ -71,6 +74,8 @@ func build(line, field, b, outdoors: bool) -> void:
 			break
 		if _along[i] < next * apart:
 			continue
+		if next == count / 3 or next == count * 2 / 3:
+			thirds.append(at.size())
 		next += 1
 		if _along[i] < START_CLEAR or _length - _along[i] < START_CLEAR:
 			continue
@@ -181,6 +186,15 @@ func moved(from: Vector2, to: Vector2) -> bool:
 			cut = true
 			return true
 	return false
+
+
+## How many of the lap's three sectors the car's finished, but for the last.
+func sectors() -> int:
+	var n := 0
+	for k in thirds:
+		if done > k:
+			n += 1
+	return n
 
 
 ## Whether the car's been all the way round.
