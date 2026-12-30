@@ -1,4 +1,4 @@
-## Where the 1:5 cars are refuelled: each outdoor track's pit lane and the boxes to stop in,
+## Where the 1:5 cars are refuelled: the pit lane of each track they race at (BIG_TRACKS in car_physics.gd) and the boxes to stop in,
 ## one for every car in a race. The mechanic lifts the car out over the pit wall and fills it
 ## there, so the lane's clear for the others.
 ## Kept here, not in tracks/, so nobody has to download the tracks again.
@@ -7,55 +7,16 @@
 ##   first: how far down the lane the middle of the first box you come to is (the highest number)
 ##   gap: from one box to the next (m)
 ##   out: from the lane's middle to where the car's filled (m; + is on the driver's right, - on the left)
+##   rows: 2 to have them side by side
 extends RefCounted
 
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 const TRACKS := {
-	# The club's pit lane, between the timbers in front of the rostrum.
-	"adur": {
-		"lane": [[63.4, 21.9], [64.3, 23.2], [63.9, 24.4], [62.2, 25.0], [50.5, 25.3], [48.0, 25.0], [46.0, 24.5], [43.5, 23.3]],
-		"wide": 0.6, "first": 4.6, "gap": 1.35, "out": -1.1,
-	},
-	# In front of the pit wall, over the flat paint.
-	"aldershot": {
-		"lane": [[34.0, 30.8], [31.0, 31.7], [28.5, 32.8], [26.0, 33.2], [20.0, 33.7], [14.5, 33.9], [12.2, 33.3], [10.4, 31.7]],
-		"wide": 0.7, "first": 7.5, "gap": 1.5, "out": -1.4,
-	},
-	# No pit lane there: along the infield side of the start straight.
-	"ashby": {
-		"lane": [[28.0, 12.2], [26.8, 14.2], [25.9, 16.2], [25.8, 18.0], [25.9, 30.0], [26.2, 32.0], [27.4, 34.8]],
-		"wide": 0.6, "first": 6.0, "gap": 1.6, "out": 1.3,
-	},
-	# No pit lane there: the tarmac outside the top straight.
-	"bedworth": {
-		"lane": [[12.0, 10.3], [14.5, 8.7], [16.5, 7.9], [31.0, 8.2], [33.2, 9.2], [35.0, 11.0]],
-		"wide": 0.6, "first": 5.5, "gap": 1.6, "out": -1.2,
-	},
 	# The club's pit lane, behind the pit wall.
 	"brookland": {
 		"lane": [[47.0, 26.3], [48.5, 28.4], [48.4, 30.1], [47.0, 31.2], [44.5, 31.7], [22.5, 31.7], [19.0, 31.0], [15.5, 28.6]],
 		"wide": 0.75, "first": 8.5, "gap": 1.6, "out": -1.5,
-	},
-	# Its pit road's closed by pipes: the infield side of the back straight.
-	"carlisle": {
-		"lane": [[24.0, 4.8], [26.5, 6.6], [28.5, 7.55], [30.5, 7.7], [41.0, 7.6], [42.8, 6.9], [44.5, 6.2]],
-		"wide": 0.6, "first": 6.3, "gap": 1.55, "out": 1.3,
-	},
-	# No pit lane there: along the wall on the infield side of the start straight.
-	"cmcc": {
-		"lane": [[28.6, 8.7], [28.4, 11.5], [28.15, 13.5], [28.1, 27.0], [28.4, 29.0], [29.4, 32.0]],
-		"wide": 0.55, "first": 5.8, "gap": 1.6, "out": 1.35,
-	},
-	# No pit lane there: along the infield barrier on the straight.
-	"coastal": {
-		"lane": [[35.6, 24.7], [34.2, 25.9], [32.5, 26.0], [21.0, 25.95], [18.3, 25.95], [16.4, 25.6]],
-		"wide": 0.5, "first": 6.0, "gap": 1.3, "out": 1.15,
-	},
-	# The Club layout's racing line comes past the bay: the infield side of the straight.
-	"eastbourne/Club": {
-		"lane": [[53.6, 24.6], [52.2, 25.0], [50.0, 25.05], [47.0, 25.1], [37.5, 24.95], [35.5, 25.2], [33.0, 26.0], [30.5, 26.9]],
-		"wide": 0.55, "first": 5.0, "gap": 1.5, "out": 1.3,
 	},
 	# Behind the wall on the straight, in past the last corner; the boxes are under the rostrum.
 	"cotswold": {
@@ -63,21 +24,19 @@ const TRACKS := {
 			[29.0, 43.7], [18.4, 42.86], [15.8, 42.55], [13.4, 41.6]],
 		"wide": 0.75, "first": 17.0, "gap": 1.6, "out": -0.95,
 	},
-	# No pit lane there: the spare tarmac inside the long straight.
+	# In at IN, along behind the tyre wall and out at OUT (Joe): two rows, as it isn't long. It's
+	# filled over the wall, in the space painted PITS.
 	"craigavon": {
-		"lane": [[58.0, 49.6], [55.5, 51.4], [53.0, 50.9], [50.5, 49.7], [31.0, 49.7], [28.5, 50.6], [25.0, 53.6]],
-		"wide": 0.75, "first": 10.0, "gap": 1.6, "out": 1.5,
+		"lane": [[6.4, 32.5], [7.0, 30.6], [7.3, 29.3], [6.95, 28.0], [6.5, 27.0], [6.15, 26.0], [6.2, 25.2], [6.8, 24.45],
+			[7.73, 23.85], [9.57, 22.8], [11.35, 22.32], [12.4, 22.2], [13.25, 22.35], [13.95, 22.95], [14.2, 23.8], [14.1, 24.8],
+			[14.0, 25.8], [14.2, 26.8], [14.8, 28.0], [15.6, 29.4], [16.3, 31.2]],
+		"wide": 0.95, "first": 9.4, "gap": 1.3, "out": 2.5, "rows": 2,
 	},
-	# The club's pit lane, along the wall behind the big crescent.
+	# The club's pit lane, along the wall behind the big crescent, from just inside its start (Joe).
 	"crystal_palace": {
-		"lane": [[21.6, 55.8], [22.2, 60.0], [21.6, 64.5], [20.1, 67.2], [17.5, 68.7], [14.8, 69.05], [11.2, 68.6], [8.4, 67.2],
-			[5.8, 65.3], [4.4, 62.8], [3.9, 60.0], [4.2, 56.0]],
-		"wide": 0.7, "first": 17.0, "gap": 1.5, "out": -1.7,
-	},
-	# The bay beside the rostrum, just past the timing line.
-	"eastbourne": {
-		"lane": [[38.5, 26.2], [35.0, 26.8], [33.2, 27.3], [31.5, 27.6], [26.0, 27.6], [24.5, 27.0], [22.5, 25.6], [20.5, 22.9]],
-		"wide": 0.6, "first": 5.6, "gap": 1.3, "out": -0.8,
+		"lane": [[21.5, 55.5], [22.1, 57.6], [22.6, 59.8], [22.45, 61.5], [22.2, 63.0], [21.85, 64.5], [21.3, 65.8], [20.5, 66.95],
+			[19.3, 67.95], [17.7, 68.7], [16.0, 69.05], [14.4, 69.1], [12.5, 68.85], [10.0, 68.1], [7.6, 66.7], [5.5, 64.6], [4.5, 62.0], [4.2, 58.5], [4.4, 56.0]],
+		"wide": 0.7, "first": 4.4, "gap": 1.5, "out": -1.7,
 	},
 	# The club's pit lane, beside the start straight.
 	"mendip": {
@@ -85,55 +44,26 @@ const TRACKS := {
 			[11.8, 26.0], [12.5, 23.3], [13.2, 21.7], [14.3, 21.1], [16.0, 21.8], [18.0, 23.8], [20.0, 25.5]],
 		"wide": 0.75, "first": 11.8, "gap": 1.55, "out": -1.0,
 	},
-	# No pit lane there: along the outside of the last corner, where nobody races.
+	# Behind the rail on the straight, in and out through the gaps in it (fence_gaps.gd: Joe).
 	"snetterton": {
-		"lane": [[45.9, 24.5], [46.5, 27.5], [45.4, 30.0], [43.7, 31.6], [41.6, 32.7], [38.8, 33.45], [36.0, 33.65], [31.0, 33.7],
-			[28.0, 33.4], [26.0, 33.3]],
-		"wide": 0.6, "first": 7.5, "gap": 1.5, "out": -1.45,
-	},
-	# No pit lane there: the infield side of the start straight.
-	"stafford": {
-		"lane": [[54.5, 27.0], [52.0, 26.3], [49.5, 26.2], [25.0, 26.3], [22.0, 27.0], [18.5, 28.9]],
-		"wide": 0.6, "first": 7.0, "gap": 1.6, "out": 1.9,
-	},
-	# No pit lane there: the infield side of the straight, past the timing line.
-	"stalbans": {
-		"lane": [[9.6, 9.4], [12.0, 9.4], [14.0, 9.45], [26.0, 9.0], [28.0, 8.2], [30.0, 6.5]],
-		"wide": 0.55, "first": 6.0, "gap": 1.45, "out": 0.9,
+		"lane": [[45.0, 27.5], [44.3, 30.0], [43.0, 31.9], [41.2, 33.2], [39.4, 34.1], [37.8, 34.7], [36.2, 34.95], [31.0, 34.98],
+			[20.0, 34.94], [14.6, 34.86], [13.2, 34.5], [11.8, 33.9], [10.6, 33.0], [9.8, 31.8], [9.6, 30.5]],
+		"wide": 0.5, "first": 12.8, "gap": 1.55, "out": -1.15,
 	},
 	# The club's pit lane.
 	"stannes": {
 		"lane": [[86.0, 58.6], [82.5, 62.1], [78.0, 63.4], [74.0, 63.6], [36.0, 63.6], [31.0, 62.9], [26.0, 60.6]],
 		"wide": 0.9, "first": 21.0, "gap": 1.6, "out": -2.3,
 	},
-	# No pit lane there: the outside of the straight, past the timing line.
-	"stonehaven": {
-		"lane": [[34.5, 36.1], [31.5, 36.8], [29.0, 37.15], [17.5, 37.1], [14.5, 36.2], [11.5, 33.9], [9.7, 30.0]],
-		"wide": 0.55, "first": 7.5, "gap": 1.5, "out": -1.35,
-	},
-	# The tarmac in front of the rostrum.
-	"tibshelf": {
-		"lane": [[22.2, 50.7], [19.8, 52.1], [17.8, 52.0], [16.0, 50.6], [10.2, 43.4], [9.2, 41.6], [8.4, 38.8]],
-		"wide": 0.7, "first": 6.0, "gap": 1.45, "out": -1.9,
-	},
-	# Its old pit lane's painted out: the infield side of the start straight.
-	"ulster": {
-		"lane": [[49.5, 26.4], [47.0, 26.1], [34.0, 26.1], [31.5, 26.6], [28.0, 27.8]],
-		"wide": 0.55, "first": 4.5, "gap": 1.5, "out": 1.35,
-	},
-	# No pit lane there: the outside of the start straight, in round the small island.
-	"wlrc": {
-		"lane": [[57.4, 33.0], [58.9, 36.0], [59.7, 39.0], [59.6, 42.5], [58.4, 44.3], [56.0, 45.05], [44.0, 45.05], [40.0, 44.4],
-			[36.5, 43.3]],
-		"wide": 0.6, "first": 16.0, "gap": 1.45, "out": -1.5,
-	},
-	# No pit lane there: the infield side of the start straight.
+	# No pit lane there: round the outside of the last corner, well off the racing line (Joe).
 	"wombwell": {
-		"lane": [[65.0, 49.7], [60.0, 49.0], [54.0, 49.05], [39.0, 49.6], [36.0, 50.6], [32.0, 54.0]],
-		"wide": 0.6, "first": 12.0, "gap": 1.6, "out": 1.4,
+		"lane": [[76.9, 34.5], [78.6, 37.0], [79.7, 39.5], [79.95, 42.0], [79.75, 44.5], [79.2, 47.0], [78.3, 49.2], [77.1, 51.0],
+			[75.6, 52.3], [73.9, 53.1], [71.5, 53.2], [68.5, 52.3], [65.5, 51.0]],
+		"wide": 0.7, "first": 6.0, "gap": 1.5, "out": -1.5,
 	},
 }
-const BOXES := 8 # (as many as a race meeting's heat: RaceEvent.MAX_HEAT)
+const BOXES := 10 # (a place on the grid each; a race meeting's heat has 8 at most)
+const APART := 0.92 # m between two rows of them
 const SPACE := 0.15 # m between one box and the next
 const WIDE := 0.8
 const LINE := 0.05
@@ -146,7 +76,7 @@ var lane := PackedVector2Array()
 var wide := 0.75
 var gap := 1.6
 var out := 1.0
-var boxes: Array = [] # each: [middle, heading], number 1 first
+var boxes: Array = [] # each: [middle, heading, the lane's middle beside it], number 1 first
 var number := 1
 var box := Vector2.ZERO # yours
 var heading := 0.0
@@ -159,7 +89,7 @@ var mechanic: Array = [] # where yours stands: [x, y, facing]
 static func open(outdoor):
 	if outdoor == null:
 		return null
-	var called := _entry(outdoor.dir.get_file(), outdoor._layout)
+	var called := str(outdoor.dir.get_file())
 	if not TRACKS.has(called) or (outdoor._layout != null and _shut(called, outdoor._layout)):
 		return null
 	return (load("res://scripts/pits.gd") as GDScript).new(TRACKS[called])
@@ -169,14 +99,8 @@ static func open(outdoor):
 static func has(track) -> bool:
 	if not track is Dictionary or str(track.get("outdoor", "")) == "":
 		return false
-	var called := _entry(str(track.outdoor).get_base_dir().get_file(), track.get("layout"))
+	var called := str(track.outdoor).get_base_dir().get_file()
 	return TRACKS.has(called) and not (track.get("layout") is Dictionary and _shut(called, track.layout))
-
-
-## A layout can have a pit lane of its own.
-static func _entry(called: String, layout) -> String:
-	var own := "%s/%s" % [called, layout.get("name", "")] if layout is Dictionary else ""
-	return own if TRACKS.has(own) else called
 
 
 static func _shut(called: String, layout: Dictionary) -> bool:
@@ -201,8 +125,12 @@ func _init(t: Dictionary) -> void:
 	gap = t.gap
 	out = t.out
 	for i in BOXES:
-		var far: float = t.first + (BOXES - 1 - i) * gap
-		boxes.append([_down(far), (_down(far + 0.5) - _down(far - 0.5)).angle()])
+		var rows: int = t.get("rows", 1)
+		var nth := BOXES - 1 - i # (from the way in)
+		var far: float = t.first + nth / rows * gap
+		var way := (_down(far + 0.5) - _down(far - 0.5)).angle()
+		var across := ((rows - 1) / 2.0 - nth % rows) * APART * -signf(out)
+		boxes.append([_down(far) + Vector2.from_angle(way).orthogonal() * across, way, _down(far)]) # (and the lane's middle there)
 	choose(1)
 
 
@@ -212,7 +140,7 @@ func choose(n: int) -> void:
 	box = boxes[number - 1][0]
 	heading = boxes[number - 1][1]
 	var side := Vector2.from_angle(heading).orthogonal() * -signf(out) # (orthogonal() is to the left, with y down)
-	stand = box + side * absf(out)
+	stand = boxes[number - 1][2] + side * absf(out)
 	var at := stand + side * BESIDE
 	mechanic = [at.x, at.y, (-side).angle()]
 

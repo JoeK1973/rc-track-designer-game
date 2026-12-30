@@ -154,7 +154,8 @@ static func clean(got, id: String, by: String) -> Dictionary:
 	var where := track_of(got.track)
 	if where.error != "":
 		return no.call(where.error)
-	if CarPhysics.class_on(got.speedClass, where.track) != got.speedClass:
+	# (Outdoors any will do: the 1:5 cars used to race at more of the tracks.)
+	if str(where.track.get("outdoor", "")) == "" and not CarPhysics.suits_track(got.speedClass, where.track):
 		return no.call(UNREADABLE)
 
 	var out := {"id": "shared-" + id, "by": by, "at": int(_num(got.get("at"), 0.0, 1e14)), "what": _words(got.get("what"), 60), "track": where.track,

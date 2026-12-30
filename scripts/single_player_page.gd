@@ -36,7 +36,7 @@ const TYPES := [
 	["Frontie", "", ["frontie"]],
 	["MTC", "", ["mtc"]],
 	["Formula", "Rear-wheel drive", ["f1", "classic"]],
-	["1:5 petrol", "Outdoor tracks", ["tc5", "hatch5", "tour5"]],
+	["1:5 petrol", "8 outdoor tracks", ["tc5", "hatch5", "tour5"]],
 ]
 
 var client # FirebaseClient
@@ -837,8 +837,8 @@ func _show_track() -> void:
 	_board.disabled = t == null or str(t.get("id", "")) == ""
 
 
-## The class to drive on the track picked: the 1:5 car can't go indoors, and is
-## chosen again when the track is an outdoor one.
+## The class to drive on the track picked: the 1:5 cars only go to some, and are
+## chosen again when the track's one of those.
 func speed_class() -> String:
 	return CarPhysics.class_on(prefs.speed_class, _selected_track())
 
@@ -855,6 +855,7 @@ func _show_classes() -> void:
 		b.disabled = not can
 		b.modulate.a = 1.0 if can else 0.45
 		_two_lines_sub(b).text = b.get_meta("about") if can else ("Not at this track" if str(t.get("outdoor", "")) != "" else "Outdoor tracks only")
+		b.tooltip_text = "" if can else "The 1:5 cars race at " + _big_tracks()
 		b.set_pressed_no_signal(i == at)
 	var classes: Array = TYPES[at][2] if at >= 0 else []
 	_class_row.visible = classes.size() > 1
@@ -863,6 +864,16 @@ func _show_classes() -> void:
 		_class.add_item("%s · %d km/h" % [str(CarPhysics.SPEED_CLASSES[c].label).get_slice(" (", 0), _top_speed(c)])
 		_class.set_item_metadata(_class.item_count - 1, c)
 	_class.select(classes.find(now))
+
+
+func _big_tracks() -> String:
+	var names: Array = []
+	for t in local_tracks:
+		var name := str(t.name).get_slice(":", 0)
+		if CarPhysics.suits_track("tc5", t) and not t.has("layout") and not names.has(name):
+			names.append(name)
+	names.sort()
+	return ", ".join(names)
 
 
 func _selected_track():

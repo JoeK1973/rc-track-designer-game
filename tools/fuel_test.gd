@@ -146,7 +146,7 @@ func _run() -> void:
 		if not pits.on_lane(b[0]):
 			_check(false, "a box is outside the lane")
 		least = minf(least, b[0].distance_to(pts[main.gates._nearest(b[0])]))
-	_check(least > 0.65 and pits.boxes.size() == 8, "8 boxes, %.2f m or more from the racing line" % least)
+	_check(least > 0.65 and pits.boxes.size() == 10, "10 boxes, %.2f m or more from the racing line" % least)
 	# Round the lap along the racing line, but in through the pits: a stop, then on round.
 	var line := func(from: Vector2, to: Vector2) -> PackedVector2Array:
 		var out := PackedVector2Array()
@@ -171,7 +171,7 @@ func _run() -> void:
 		into.remove_at(into.size() - 1)
 	await _drive(main, into, 4.0, false, 120.0)
 	var there: float = 0.0
-	while pits._down(there).distance_to(pits.box) > 0.1:
+	while pits._down(there).distance_to(pits.boxes[pits.number - 1][2]) > 0.1:
 		there += 0.05
 	var way := PackedVector2Array()
 	var far := 0.6

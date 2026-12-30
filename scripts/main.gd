@@ -3882,7 +3882,9 @@ func _tester_drive(cls: String) -> void:
 	settings.single.speed_class = cls
 	_save_settings()
 	from_designer = false
-	var track: Dictionary = current_track if CarPhysics.suits_track(cls, current_track) else outdoor_tracks[0]
+	var track: Dictionary = current_track
+	if not CarPhysics.suits_track(cls, track):
+		track = outdoor_tracks.filter(func(t) -> bool: return CarPhysics.suits_track(cls, t))[0]
 	_start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": cls})
 
 
