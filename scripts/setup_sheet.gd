@@ -423,7 +423,12 @@ func _show() -> void:
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
 		var own := _own(each[0])
-		each[2].text = own.label + ("  " + own.unit if own.has("unit") else "")
+		each[2].text = own.label + ("  " + own.unit if own.get("unit", "") != "" else "")
+		if each[0].has("own") and not own.get("worked", false): # (choices for one car can be a range for another)
+			for part: String in CarSetup.parts(each[0]):
+				var box: Node = _values["%s|%s" % [each[0].key, part]].get_parent()
+				box.get_child(0).text = "◀" if own.has("options") else "−"
+				box.get_child(2).text = "▶" if own.has("options") else "+"
 	_show_rollout(_rollout, CarSetup.TWELFTHS.has(CarSetup.same_as(cls)), base)
 	for c: String in _own_rollouts:
 		_show_rollout(_own_rollouts[c], c == cls, base)
