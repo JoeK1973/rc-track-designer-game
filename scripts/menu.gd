@@ -910,6 +910,11 @@ func set_online(race) -> void:
 	_multi.refresh()
 
 
+## The password typed for the room we're about to host ("": none).
+func host_password() -> String:
+	return _multi.host_password()
+
+
 ## A race meeting was just hosted: straight to its setup (Back is the room).
 func open_event() -> void:
 	_event.race = _multi.race

@@ -1735,7 +1735,7 @@ func _on_menu_action(what: String, arg) -> void:
 		"online_change_track":
 			_change_room_track(arg)
 		"online_join":
-			_join_room(str(arg))
+			_join_room(arg)
 		"online_leave":
 			_leave_room()
 		"online_lobby":
@@ -2477,6 +2477,8 @@ func _process(delta: float) -> void:
 		return
 
 	car.impact = 0.0
+	if online != null:
+		online.tick(delta)
 	_update_session(dt)
 	if _update_race():
 		input = [0.0, 1.0, input[2]] # held on the grid until the lights go out
@@ -3407,7 +3409,7 @@ func _online_hud(out: Dictionary) -> void:
 		out.driving = not sidelined
 		var until = online.next_left()
 		var due = online._next_due()
-		out.what = "Room %s" % online.connection.code
+		out.what = online.room_name()
 		out.note = "Watching" if sidelined else "Practice"
 		if due != null and until != null:
 			out.what = "Next: " + RaceEvent.race_title(due)
@@ -3770,10 +3772,10 @@ func _session_text() -> String:
 					"watching" if sidelined else "practice"]
 			match online.phase:
 				"results":
-					return "Room %s · results" % online.connection.code
+					return "%s · results" % online.room_name()
 			if online.practice_on():
 				return "Practice · %s left" % _clock_text(online.practice_left())
-			return "Room %s · lobby (free practice)" % online.connection.code
+			return "%s · lobby (free practice)" % online.room_name()
 		"open":
 			return "Open practice" if session_state != "countdown" else "Get ready…"
 		"race":
@@ -3948,7 +3950,7 @@ func _host_room(cfg: Dictionary) -> void:
 	var conn := RoomConnection.new()
 	add_child(conn)
 	var my_name := _driver_name()
-	var err: String = await conn.host(client, my_name, _room_track(cfg.track))
+	var err: String = await conn.host(client, my_name, _room_track(cfg.track), menu.host_password())
 	online_busy = false
 	if err != "":
 		conn.queue_free()
@@ -3961,12 +3963,15 @@ func _host_room(cfg: Dictionary) -> void:
 		menu.open_event()
 
 
-func _join_room(raw: String) -> void:
+## arg: {code, password}, or just the code.
+func _join_room(arg) -> void:
+	var raw: String = str(arg.code) if arg is Dictionary else str(arg)
+	var password: String = str(arg.get("password", "")) if arg is Dictionary else ""
 	if online_busy or online != null:
 		return
 	var room_code := RoomConnection.normalise_code(raw)
 	if room_code == "":
-		menu.set_online_busy(false, "Room codes are 6 letters and numbers.")
+		menu.set_online_busy(false, "That room can't be found.")
 		return
 	online_busy = true
 	menu.set_online_busy(true)
@@ -3976,7 +3981,7 @@ func _join_room(raw: String) -> void:
 	var conn := RoomConnection.new()
 	add_child(conn)
 	var my_name := _driver_name()
-	var err: String = await conn.join(client, room_code, my_name, func(raw) -> String: return _read_room_track(raw).error)
+	var err: String = await conn.join(client, room_code, my_name, func(raw) -> String: return _read_room_track(raw).error, password)
 	online_busy = false
 	if err != "":
 		await conn.leave()
@@ -4012,6 +4017,8 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	online.practice_start.connect(_on_practice_start)
 	online.changed.connect(_on_online_changed)
 	online.event_save.connect(_save_event)
+	online.late_driver.connect(func(called: String) -> void:
+		_toast("%s has joined: put them in a heat on the race event page" % called))
 	online.track_changed.connect(func(raw: Dictionary) -> void:
 		var moved := _read_room_track(raw)
 		if moved.track == null:

@@ -19,6 +19,7 @@ extends Node
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const TrackSets = preload("res://scripts/designer/track_sets.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
+const RoomList = preload("res://scripts/online/room_list.gd")
 
 signal account_changed
 
@@ -383,6 +384,31 @@ func _track_sets_where(field: String, value: String, file: String) -> Dictionary
 			plain["id"] = str(doc.get("name", "")).get_file()
 			sets.append(plain)
 	return {"sets": sets, "code": 200 if good else (int(r.code) if int(r.code) != 200 else 0), "cached": not good and raw != null}
+
+
+## The rooms open now (online/room_list.gd), without their tracks: {rooms, error}.
+func fetch_rooms() -> Dictionary:
+	var token := await _token()
+	if token == "":
+		return {"rooms": [], "error": "Sign in to see who's racing."}
+	var now := to_firestore({"__timestamp": int(Time.get_unix_time_from_system() * 1000.0)})
+	var body := {"structuredQuery": {
+		"select": {"fields": RoomList.FIELDS.map(func(f: String) -> Dictionary: return {"fieldPath": f})},
+		"from": [{"collectionId": "rooms"}],
+		"where": {"fieldFilter": {"field": {"fieldPath": "expiresAt"}, "op": "GREATER_THAN", "value": now}},
+		"orderBy": [{"field": {"fieldPath": "expiresAt"}, "direction": "DESCENDING"}],
+		"limit": 60,
+	}}
+	var r := await _request("https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:runQuery" % project_id,
+		HTTPClient.METHOD_POST, body, "application/json", token)
+	if r.code != 200 or not (r.data is Array):
+		return {"rooms": [], "error": "Couldn't load the rooms (%s)." % ("no connection" if r.code == 0 else str(r.code))}
+	var rows: Array = []
+	for item in r.data:
+		if item is Dictionary and item.get("document") is Dictionary:
+			rows.append({"code": str(item.document.get("name", "")).get_file(), "at": timestamp_ms(item.get("readTime")),
+				"data": TrackLoader._from_firestore({"mapValue": {"fields": item.document.get("fields", {})}})})
+	return {"rooms": RoomList.read(rows, uid, timestamp_ms), "error": ""}
 
 
 # --- Race events ------------------------------------------------------------------------
