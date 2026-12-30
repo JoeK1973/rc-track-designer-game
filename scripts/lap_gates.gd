@@ -3,7 +3,7 @@
 ## driven through every one of them in order. Miss one and the lap's cut, until the car
 ## goes back for it: the marshal puts it on the racing line at the last gate it did pass.
 ##
-## A gate reaches out to the barriers either side. Where there's nothing to stop it (an
+## A gate reaches out to the barriers either side, all the way. Where there's nothing to stop it (an
 ## outdoor track's grass, or open carpet) it goes a little way past the racing surface: only
 ## just on the inside of a bend, where that's a short cut, and well over on the outside, where
 ## it's only a slow way round. It never reaches into another part of the lap.
@@ -128,6 +128,7 @@ func _reach(field, i: int, dir: Vector2, inside: bool, outside: bool) -> float:
 	var from := points[i]
 	var r := STEP
 	var over := 0.0 # how far it's gone past the racing surface
+	var mine := 0.0 # how far this part of the lap's the nearest, once it isn't (indoors)
 	while r < REACH:
 		var p := from + dir * r
 		if field.at(p.x, p.y) <= 0.0:
@@ -137,9 +138,27 @@ func _reach(field, i: int, dir: Vector2, inside: bool, outside: bool) -> float:
 		elif over > 0.0:
 			break # (track again: another lane)
 		if not _ours(i, p, r):
-			break
+			if _outdoors:
+				break
+			# Indoors it goes on to the barrier, or a car that runs wide out of a hairpin could
+			# go round the end of it. But not across another part of the lap.
+			if mine == 0.0:
+				mine = r
+			if _on_another(i, p, r):
+				return maxf(mine, 0.15)
 		r += STEP
-	return maxf(r, 0.15)
+	return maxf(mine if r >= REACH and mine > 0.0 else r, 0.15)
+
+
+## Whether p, r from the line at i, is on another part of it.
+func _on_another(i: int, p: Vector2, r: float) -> bool:
+	var n := points.size()
+	for k in n:
+		if Geometry2D.get_closest_point_to_segment(p, points[k], points[(k + 1) % n]).distance_squared_to(p) < STEP * STEP:
+			var gap := absf(_along[k] - _along[i])
+			if minf(gap, _length - gap) > r * 1.2 + 0.2:
+				return true
+	return false
 
 
 ## Whether this part of the lap is still the nearest one to p, r from the line.
@@ -217,6 +236,16 @@ func back_to(p: Vector2):
 	var i := start if done == 0 else at[done - 1]
 	i = (i + 2) % points.size()
 	return {"x": points[i].x, "y": points[i].y, "heading": _way(i).angle()}
+
+
+## The marshal's put the car down at p. If that's just past the next gate, it's been through it
+## (or it'd be one it had missed).
+func put_at(p: Vector2) -> void:
+	if not ok or cut or done >= at.size():
+		return
+	var i := at[done]
+	if (p - points[i]).dot(ways[done]) > -0.02 and p.distance_to(points[i]) < 0.6:
+		done += 1
 
 
 func _through(k: int, from: Vector2, to: Vector2) -> bool:

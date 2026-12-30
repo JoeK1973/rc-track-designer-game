@@ -131,6 +131,11 @@ func _laps(main, track: Dictionary) -> void:
 	var was := Vector2(main.car.x, main.car.y)
 	main._marshal()
 	_check(was.distance_to(Vector2(main.car.x, main.car.y)) < 1.2 and g.done == third + 1, "one that hasn't cut goes back where it stopped (%.2f m away)" % was.distance_to(Vector2(main.car.x, main.car.y)))
+	# Put down just past a gate it hadn't got to: that's not one it's missed.
+	var after: Vector2 = pts[g.at[g.done]] + g.ways[g.done] * 0.1
+	main.gates.put_at(after)
+	_check(g.done == third + 2, "the marshal putting it down just past the next gate counts as going through it")
+	g.done -= 1
 	# Over the barrier into another lane, and the marshal called before a gate's been crossed.
 	_put(main, (pts[g.at[on]] + pts[g.at[on + 1]]) / 2.0)
 	main._marshal()
@@ -145,6 +150,54 @@ func _laps(main, track: Dictionary) -> void:
 	_check(main.lap_times.size() == count and main.lap_start != null, "crossing the line again before the first gate isn't a lap")
 	main._reset_car()
 	_check(g.done == 0 and not g.cut, "resetting starts again")
+	if main.outdoor == null:
+		var ways_round := range(g.at.size()).filter(func(k: int) -> bool: return _way_round(g, main.colliders.segments, k))
+		_check(ways_round.is_empty(), "however wide a car runs, the barriers leave no way round a gate %s" % [ways_round])
+
+
+## Whether a car (its middle no nearer a barrier than 5 cm) can get from just before a gate to just
+## after it without going through it, or all the way round the lap.
+func _way_round(g, segs: PackedFloat64Array, k: int) -> bool:
+	const CELL := 0.05
+	var walls := []
+	for i in range(0, segs.size(), 5):
+		walls.append([Vector2(segs[i], segs[i + 1]), Vector2(segs[i + 2], segs[i + 3]), segs[i + 4] + 0.05])
+	for q: int in [k, (k + g.at.size() / 2) % g.at.size()]:
+		walls.append([g.ends[q * 2], g.ends[q * 2 + 1], CELL * 1.1])
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for p: Vector2 in g.points:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	lo -= Vector2(2, 2)
+	hi += Vector2(2, 2)
+	var nx := int((hi.x - lo.x) / CELL) + 1
+	var ny := int((hi.y - lo.y) / CELL) + 1
+	var full := PackedByteArray()
+	full.resize(nx * ny)
+	for w: Array in walls:
+		var box := Rect2(w[0], Vector2.ZERO).expand(w[1]).grow(w[2])
+		for y in range(maxi(0, int((box.position.y - lo.y) / CELL)), mini(ny - 1, int((box.end.y - lo.y) / CELL) + 1) + 1):
+			for x in range(maxi(0, int((box.position.x - lo.x) / CELL)), mini(nx - 1, int((box.end.x - lo.x) / CELL) + 1) + 1):
+				var p := lo + Vector2(x, y) * CELL
+				if Geometry2D.get_closest_point_to_segment(p, w[0], w[1]).distance_to(p) < w[2]:
+					full[y * nx + x] = 1
+	var cell := func(p: Vector2) -> int: return roundi((p.y - lo.y) / CELL) * nx + roundi((p.x - lo.x) / CELL)
+	var mid: Vector2 = g.points[g.at[k]]
+	var from: int = cell.call(mid - g.ways[k] * 0.2)
+	var to: int = cell.call(mid + g.ways[k] * 0.2)
+	var next := PackedInt32Array([from])
+	while not next.is_empty():
+		var c := next[-1]
+		next.remove_at(next.size() - 1)
+		if c == to:
+			return true
+		for d: int in [1, -1, nx, -nx]:
+			var e := c + d
+			if e >= 0 and e < nx * ny and full[e] == 0:
+				full[e] = 1
+				next.append(e)
+	return false
 
 
 func _race(main, name: String) -> void:
