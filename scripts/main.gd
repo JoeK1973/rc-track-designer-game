@@ -1323,6 +1323,7 @@ func _build_menu() -> void:
 	menu.bindings_changed.connect(func(b: Dictionary) -> void: bindings = b)
 	menu.resized.connect(_fit_vr_panel)
 	menu.resized.connect(_fit_desktop_menu)
+	menu.page_shown.connect(_fit_desktop_menu)
 	# Both hosts are built; the menu moves between them when switching VR on/off.
 	# VR: drawn into a texture shown on a panel; the controller's laser clicks it.
 	vr_viewport = SubViewport.new()
@@ -1413,10 +1414,24 @@ func _fit_vr_panel() -> void:
 		(vr_panel.mesh as QuadMesh).size = Vector2(px) / 1000.0
 
 
-## On the monitor the menu shrinks to fit a window that's too small for it.
+## On the monitor the menu shrinks to fit a window that's too small for it, and the pages where
+## you pick what to play are drawn bigger: always as much wider, and as much taller as there's room for.
 func _fit_desktop_menu() -> void:
-	if not in_vr and menu_centre != null:
-		FitWindow.fit(menu_centre, Menu.SIZE.max(menu.get_combined_minimum_size()))
+	if menu_centre == null:
+		return
+	if in_vr or not menu.current_page() in Menu.PLAY_PAGES:
+		if menu.custom_minimum_size != Menu.SIZE:
+			menu.custom_minimum_size = Menu.SIZE
+			menu.size = Menu.SIZE
+		if not in_vr:
+			FitWindow.fit(menu_centre, Menu.SIZE.max(menu.get_combined_minimum_size()))
+		return
+	FitWindow.fit(menu_centre, Vector2(Menu.SIZE.x, maxf(Menu.SIZE.y, menu.get_combined_minimum_size().y)), Menu.PLAY_BIGGER)
+	var k := menu_centre.scale.x
+	var room := (get_viewport().get_visible_rect().size.x - FitWindow.EDGE * 2.0) / k
+	var wide := maxf(Menu.SIZE.x, minf(Menu.SIZE.x * Menu.PLAY_BIGGER / k, room))
+	if absf(menu.custom_minimum_size.x - wide) > 0.5:
+		menu.custom_minimum_size.x = wide
 
 
 func _host_menu() -> void:

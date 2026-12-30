@@ -52,8 +52,13 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 signal action(name: String, arg)
 ## The controller bindings were changed and saved.
 signal bindings_changed(bindings: Dictionary)
+## Another page is showing.
+signal page_shown
 
 const SIZE := Vector2(820, 790)
+## The pages where you pick what to play, and how much bigger they are on a monitor with room for it.
+const PLAY_PAGES := ["single", "multi"]
+const PLAY_BIGGER := 1.2
 const STEPS := ["left", "right", "throttle", "brake", "reset", "camera", "test"]
 const STEP_TEXT := {
 	"wake": ["Wake the controller", "Switch the transmitter on, wiggle the steering a little and let it go back to centre.\n(The controller hasn't sent any readings yet.)", false],
@@ -379,6 +384,7 @@ func _show_page(page_name: String) -> void:
 	if page_name == "wizard" or page_name == "test":
 		# Controller buttons pressed during setup mustn't click a focused button.
 		get_viewport().gui_release_focus()
+	page_shown.emit()
 
 
 ## The desktop main menu sits straight on the picture; every other page

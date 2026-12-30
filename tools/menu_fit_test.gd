@@ -179,6 +179,8 @@ func _pages() -> void:
 	main._set_menu(true, "home")
 	menu._go_single()
 	await _look("single", menu)
+	if root.size.x >= 1200:
+		_check(absf(menu.get_global_rect().size.x - menu.SIZE.x * menu.PLAY_BIGGER) < 2.0, "it's a fifth wider than the other pages (%d x %d)" % [menu.get_global_rect().size.x, menu.get_global_rect().size.y])
 	menu._single._toggle_browser()
 	await _look("single tracks", menu)
 	menu._single._toggle_browser()
