@@ -79,6 +79,7 @@ func _c(x: float) -> float:
 
 func _plan_bays() -> void:
 	_lamp_cut = LAMP_CUT
+	_gloom = Vector3(DIM, DIM_FROM, DIM_TO)
 	_k = width / UMCC.y
 	_j = length / UMCC.x
 	bays = [0.0, width]
@@ -99,19 +100,6 @@ func _plan_bays() -> void:
 		_holes[wall_c].append(_open)
 
 
-## Everything on the walls up there is in the same gloom.
-func _commit() -> void:
-	for key: String in _batches:
-		var b: Dictionary = _batches[key]
-		if b.mat in ["wall", "roof", "glow", "sign"]:
-			continue
-		for i in b.verts.size():
-			var c: Color = b.colours[i]
-			var k := sqrt(lerpf(1.0, DIM, smoothstep(DIM_FROM, DIM_TO, b.verts[i].y))) # (sRGB)
-			b.colours[i] = Color(c.r * k, c.g * k, c.b * k, c.a)
-	super()
-
-
 func _make_materials(noise: Texture2D) -> void:
 	super(noise)
 	var wall: ShaderMaterial = _materials.wall
@@ -120,6 +108,7 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("paint", Vector3(0.785, 0.85, 0.89))
 	wall.set_shader_parameter("bounced", 0.22)
 	wall.set_shader_parameter("lamps", 1.95)
+	_materials.roof.set_shader_parameter("level", 1.0)
 	wall.set_shader_parameter("joints", 0.45)
 	_materials.roof.set_shader_parameter("bounce", Vector3(0.08, 0.115, 0.14))
 	_materials.roof.set_shader_parameter("tiles", 1.0)
