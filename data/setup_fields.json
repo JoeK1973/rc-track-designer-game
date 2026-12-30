@@ -3311,8 +3311,8 @@
           "max": 43,
           "step": 0.1,
           "help": {
-            "up": "Bigger front tyres: more front grip and a softer, lazier feel.",
-            "down": "Worn or trued down: sharper as you turn in, with a little less front grip.",
+            "up": "Bigger front tyres: more sidewall to flex, so it turns in softer and lazier, and is gentler when it lets go.",
+            "down": "Worn or trued down: sharper as you turn in, with a little more front bite.",
             "note": "Under 40 mm there's too little foam left to fold under, so it won't traction roll. Ride height is set separately, as if you'd reset it after changing tyres. Hold the button to go faster."
           },
           "own": {
@@ -3331,8 +3331,8 @@
           "max": 43,
           "step": 0.1,
           "help": {
-            "up": "Bigger rear tyres: more rollout, so more top speed and softer acceleration, and a little more rear grip.",
-            "down": "Worn or trued down: less rollout, so it pulls harder and tops out sooner, with a little less rear grip.",
+            "up": "Bigger rear tyres: more rollout, so more top speed and softer acceleration, and a softer feel.",
+            "down": "Worn or trued down: less rollout, so it pulls harder and tops out sooner, and it holds a little firmer.",
             "note": "Only the rear tyres change the rollout. Gear up as they wear to keep it the same. Hold the button to go faster."
           },
           "own": {

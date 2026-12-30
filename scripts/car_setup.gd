@@ -473,8 +473,7 @@ const MINI_GRIP := {"front": 0.205, "front_on": 0.285, "front_off": 0.18, "rear"
 ## low: how high its weight is above its underside (m); high: its body, against a touring
 ## car's; down: what the air presses on each end (N at 1 m/s); grip: its balance as it starts;
 ## damp: its damping against the F1 car's (front, back, side to side); tuck: the push that
-## folds its front tyres (Derived.tuckAt) at 35 shore and 43 mm, with no glue; thin: the grip
-## each millimetre off its tyres costs (0.006 if it isn't given).
+## folds its front tyres (Derived.tuckAt) at 35 shore and 43 mm, with no glue.
 const TWELFTHS := {
 	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
 	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
@@ -485,13 +484,15 @@ const TWELFTHS := {
 	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
 		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpPinion": 22.0, "lmpSpur": 46.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.6, "thin": -0.002},
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.6},
 }
 
 
 ## The 1:12 cars' foam tyres, by how hard they are (shore), softest first: what Contact
 ## sell across the classes. The GT12 Evo and LMGT3 have control tyres, 38 at both ends.
 const SHORES := [28.0, 30.0, 32.0, 35.0, 37.0, 38.0, 40.0, 42.0, 45.0, 47.0, 50.0]
+## The grip each millimetre less of foam gives, its sidewalls flexing less (an estimate).
+const THIN_GRIP := 0.002
 ## What each point harder does (estimates): grip lost, and how much sharper that end is, its
 ## foam giving less. Measured from the tyres its class starts on.
 const SHORE_GRIP := 0.012
@@ -1044,13 +1045,11 @@ static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
 	out.sideArm = 0.045
 	out.wheel = float(own.lmpFrontSize) / 2000.0
 	out.wheel_back = float(own.lmpRearSize) / 2000.0
-	# Less foam gives less: sharper, with a little less grip. The Mini's have the most to lose, and
-	# their sidewalls flex the most, so with less of it they bite harder as it turns in.
-	var less := float(kind.get("thin", 0.006))
+	# Less foam flexes less: sharper, and it bites a little harder as it turns in.
 	var worn_f := float(base.lmpFrontSize) - float(own.lmpFrontSize)
 	var worn_r := float(base.lmpRearSize) - float(own.lmpRearSize)
-	out.gripF.mid *= 1.0 - less * worn_f
-	out.gripR.mid *= 1.0 - less * worn_r
+	out.gripF.mid *= 1.0 + THIN_GRIP * worn_f
+	out.gripR.mid *= 1.0 + THIN_GRIP * worn_r
 	out.cornerF *= 1.0 + 0.025 * worn_f
 	out.cornerR *= 1.0 + 0.025 * worn_r
 	# Harder foam holds less and reacts sooner.
