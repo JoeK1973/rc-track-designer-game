@@ -1,8 +1,17 @@
 ## Plays what announcer.gd decides: speech by the computer's own voices and
 ## the start beeps.
+##
+## On Windows the voice holds up the whole game: 60 to 300 ms each time it starts
+## to say something (Godot makes the sound in the game's own time), and 200 more
+## to cut off what's being said (it's still "speaking" for most of a second after
+## a word). So there it waits its turn rather than cut anything off, or isn't said
+## at all if that takes too long; and the cars let go one a second at a heat's
+## start get beeps, not their numbers. (tools/start_lag.gd measures it.)
 extends Node
 
 const RATE := 22050
+const LATE := 4000 # ms: how late a lap time, or the like, can be
+const FOREVER := 1 << 60
 ## Which of the computer's voices are men's: they don't say.
 const MEN := ["george", "ryan", "thomas", "daniel", "arthur", "oliver", "james", "harry", "alfie", "elliot", "ethan", "noah",
 	"david", "mark", "guy", "christopher", "eric", "roger", "steffan", "andrew", "brian", "richard", "william", "liam", "sean", "connor", "mitchell", "luke", "alex", "fred", "tom", "male"]
@@ -13,12 +22,16 @@ const COUNTRIES := {"GB": "British", "US": "American", "AU": "Australian", "IE":
 var choice := ""
 var volume := 1.0
 
+var own := 0 # our own car's number in this race (0: not in it)
+
+var _slow := OS.get_name() == "Windows" # the voice holds up the game
+var _mine: AudioStreamWAV
 var _beeper: AudioStreamPlayer
 var _tick: AudioStreamWAV
 var _start: AudioStreamWAV
 var _voice := ""
 var _for := "?"
-var _waiting: Array[String] = []
+var _waiting: Array[Dictionary] = [] # [{text, rate, until: ms, too late after that}]
 var _spoke_at := -1000
 
 
@@ -26,6 +39,7 @@ func _ready() -> void:
 	_beeper = AudioStreamPlayer.new()
 	add_child(_beeper)
 	_tick = _tone([880.0], 0.15)
+	_mine = _tone([1320.0], 0.5)
 	_start = _tone([1320.0, 990.0, 1320.0, 990.0, 1320.0, 990.0, 1320.0, 990.0, 1320.0, 990.0], 0.1)
 
 
@@ -77,24 +91,37 @@ func say(text: String, now := false) -> void:
 			quiet()
 		return
 	if now:
-		_waiting.clear()
-		_speak(text, true)
+		_next(text)
 	else:
-		_waiting.append(text)
+		_waiting.append({"text": text, "until": FOREVER})
 
 
 ## A lap time: said even with the race announcer off, in place of any older one.
 func lap(text: String) -> void:
 	if volume > 0.0:
-		_waiting.clear()
-		_speak(text, true)
+		_next(text)
+
+
+## At once, or as soon as what's being said is done; in place of anything waiting.
+func _next(text: String) -> void:
+	_waiting.clear()
+	if _slow and _speaking():
+		_waiting.append({"text": text, "until": Time.get_ticks_msec() + LATE})
+	else:
+		_speak(text, not _slow)
+
+
+func _speaking() -> bool:
+	return Time.get_ticks_msec() - _spoke_at < 300 or DisplayServer.tts_is_speaking()
 
 
 ## What's still to be said, one at a time: on Windows, Godot's own queue stops
 ## after the first until something else is said.
 func _process(_delta: float) -> void:
-	if not _waiting.is_empty() and Time.get_ticks_msec() - _spoke_at > 300 and not DisplayServer.tts_is_speaking():
-		_speak(_waiting.pop_front(), false)
+	while not _waiting.is_empty() and _waiting[0].until < Time.get_ticks_msec():
+		_waiting.pop_front()
+	if not _waiting.is_empty() and not _speaking():
+		_speak(_waiting.pop_front().text, false)
 
 
 func _speak(text: String, interrupt: bool) -> void:
@@ -106,7 +133,7 @@ func _speak(text: String, interrupt: bool) -> void:
 
 ## Something's being said, or waiting to be.
 func busy() -> bool:
-	return not _waiting.is_empty() or Time.get_ticks_msec() - _spoke_at < 300 or DisplayServer.tts_is_speaking()
+	return not _waiting.is_empty() or _speaking()
 
 
 func quiet() -> void:
@@ -117,12 +144,20 @@ func quiet() -> void:
 
 func play(events: Array) -> void:
 	for e in events:
-		if e.has("say"):
+		if e.has("say") and _slow and str(e.say).is_valid_int(): # (a car let go)
+			if choice != "off":
+				_beep(_mine if int(e.say) == own else _tick)
+		elif e.has("say"):
 			say(e.say, e.now)
-		elif volume > 0.0:
-			_beeper.volume_db = linear_to_db(volume)
-			_beeper.stream = _tick if e.beep == "tick" else _start
-			_beeper.play()
+		else:
+			_beep(_tick if e.beep == "tick" else _start)
+
+
+func _beep(what: AudioStreamWAV) -> void:
+	if volume > 0.0:
+		_beeper.volume_db = linear_to_db(volume)
+		_beeper.stream = what
+		_beeper.play()
 
 
 ## Notes one after another, each `length` seconds.

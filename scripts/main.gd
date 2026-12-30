@@ -290,7 +290,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true,
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true, "sectors": true,
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -590,6 +590,8 @@ func _load_settings() -> void:
 			settings.fullscreen = data.fullscreen
 		if data.get("show_fps") is bool:
 			settings.show_fps = data.show_fps
+		if data.get("sectors") is bool:
+			settings.sectors = data.sectors
 		if data.get("people") is bool:
 			settings.people = data.people
 		if data.get("vr_scale") is float:
@@ -1411,6 +1413,7 @@ func _menu_state() -> Dictionary:
 		"fullscreen": settings.fullscreen,
 		"show_fps": settings.show_fps,
 		"people": settings.people,
+		"sectors": settings.sectors,
 		"triple": settings.triple, "triple_bezel": float(settings.triple_bezel),
 		"triple_angle": float(settings.triple_angle), "triple_fov": float(settings.triple_fov),
 		"triple_rostrum": settings.triple_rostrum,
@@ -1613,6 +1616,10 @@ func _on_menu_action(what: String, arg) -> void:
 				_toggle_fullscreen()
 		"show_fps":
 			settings.show_fps = bool(arg) if arg != null else not settings.show_fps
+		"sectors":
+			settings.sectors = bool(arg) if arg != null else not settings.sectors
+			_save_settings()
+			menu.refresh(_menu_state())
 		"people":
 			settings.people = bool(arg) if arg != null else not settings.people
 			_save_settings()
@@ -1662,12 +1669,14 @@ func _on_menu_action(what: String, arg) -> void:
 			settings.voice = str(arg)
 			_apply_volume()
 			_save_settings()
+			voice.quiet()
 			voice.say("2 minutes to the start of Heat 1", true)
 			menu.refresh(_menu_state())
 		"say_laps", "say_best":
 			settings[what] = bool(arg)
 			_save_settings()
 			if arg:
+				voice.quiet()
 				voice.lap("Fastest lap, 10.28" if what == "say_best" else "10.28")
 			menu.refresh(_menu_state())
 		"volume":
@@ -3325,7 +3334,7 @@ func _update_hud() -> void:
 	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, _class_label(),
 		CAMERA_LABELS[camera_mode], "   VR" if in_vr else ""]
 	vr_hud.text = "%s%.0f km/h\n%s\nBest %s" % [line + "\n" if line != "" else "", speed, _format_time(current), _format_time(best_lap)]
-	if gates.ok:
+	if gates.ok and settings.sectors:
 		vr_hud.text += _sectors_text()
 
 
@@ -3347,7 +3356,7 @@ func _hud_state(current) -> Dictionary:
 		"lap": _format_time(current), "last": _format_time(last_lap), "best": _format_time(best_lap), "valid": lap_valid and not gates.cut,
 		"timing": built.has_start_line, "speed": absf(car.forwardSpeed) * 3.6,
 		"speed_class": _class_label(), "places": []}
-	if gates.ok:
+	if gates.ok and settings.sectors:
 		out.sectors = sectors.state(sim_time)
 	if not built.has_start_line:
 		out.note = "No start line: no lap timing"
@@ -3813,6 +3822,7 @@ func _announce() -> void:
 	var now = null
 	if online != null:
 		now = online.announcement()
+		voice.own = online._car_number(online.self_id) if race.active and not race.watching else 0
 	elif session_mode == "timed" and not menu_open:
 		var going := session_state != "countdown"
 		now = {"id": "solo%d" % heat_no, "name": "timed practice", "kind": "solo", "gap": 30.0,
@@ -4350,9 +4360,13 @@ func _update_remotes() -> void:
 	remote_people.clear()
 	var now := RoomConnection.now_ms()
 	if online != null and world != null:
+		var made := false
 		for other in online.remote_cars():
 			var r = remotes.get(other.id)
 			if r == null:
+				if made: # (one a frame: a whole grid at once held the game up for most of a second)
+					continue
+				made = true
 				var visual := CarVisual.new()
 				visual.livery = other.livery
 				visual.car = other.car
