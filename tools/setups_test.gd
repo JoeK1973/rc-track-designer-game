@@ -135,7 +135,7 @@ func _run() -> void:
 	_check(sheet._values["fdr|"].text == "4.69" and is_equal_approx(last.s.fdr, 120.0 / 42.0 * 1.64) and sheet.changed_count("club") == 1, "a tooth more and it's lower (%s): one change" % sheet._values["fdr|"].text)
 	sheet._step(fields.gearPinion, "", -1)
 	_check(sheet.changed_count("club") == 0 and sheet._values["fdr|"].get_theme_color("font_color") == SetupSheet.NORMAL, "and back again")
-	for each_ratio: Array in [["lmp12", "1.95"], ["lmgt3", "1.95"], ["classic", "4.00"]]:
+	for each_ratio: Array in [["lmp12", "1.95"], ["lmgt3", "1.95"], ["classic", "4.04"]]:
 		sheet.show_class(each_ratio[0])
 		var said: Label = sheet._ratios["classic" if each_ratio[0] == "classic" else "lmp12"]
 		_check(said.text == each_ratio[1] and said.get_parent().visible, "the %s says its ratio (%s)" % [each_ratio[0], said.text])
@@ -146,7 +146,7 @@ func _run() -> void:
 	_check(CarSetup.for_class({"mtcBase": 300}, "mtc").mtcBase == 237.0 and CarSetup.for_class({"mtcBase": 210}, "frontie").mtcBase == 225.0, "nothing else, and nor can another car")
 	sheet.show_class("mtc")
 	_check(sheet._rows.mtcBase.visible and sheet._values["fdr|"].text == "5.50", "the MTC's, on its own internal ratio")
-	for each_car: Array in [["f1", "72.1"], ["classic", "43.2"]]:
+	for each_car: Array in [["f1", "72.1"], ["classic", "42.7"]]:
 		sheet.show_class(each_car[0])
 		_check(sheet._own_rollouts[each_car[0]].text == each_car[1] and sheet._own_rollouts[each_car[0]].get_parent().visible and not sheet._rows.fdr.visible, "the %s says its rollout (%s mm)" % [each_car[0], sheet._own_rollouts[each_car[0]].text])
 
@@ -192,11 +192,9 @@ func _run() -> void:
 	_check(not sheet._rows.centreSpring.visible and not sheet._heads[0][0][0].visible and _touring_head(sheet).visible, "a touring car hasn't got them")
 	# The Formula Classic's.
 	sheet.show_class("classic")
-	_check(sheet._rows.tPlate.visible and sheet._rows.classicPinion.visible and not sheet._rows.pinion.visible and sheet._rows.trackGrip.visible and not sheet._rows.sideSpring.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.timing.visible and sheet.changed_count(sheet.cls) == 0, "the Formula Classic has its own too")
-	_check(CarSetup.for_class({"classic": {"pinion": 23.0}}, "classic").classic == CarSetup.DEFAULT_SETUP.classic and CarSetup.for_class({"pan": {"ratio": 2.7}}, "f1").pan == CarSetup.DEFAULT_SETUP.pan, "older setups on the first standard gears are on the new ones")
-	_check(CarSetup.for_class({"classic": {"pinion": 25.0}}, "classic").classic.classicPinion == 28.0, "and others on the nearest")
-	sheet._step(fields.classicPinion, "classic", 1)
-	_check(last.s.car == "classic" and last.s.classic.classicPinion == 27.0 and sheet.setups.f1.classic.classicPinion == 26.0 and absf(CarSetup.ratio_of(last.s, "classic") - 5.5 * 26.0 / 27.0) < 0.001, "which change")
+	_check(sheet._rows.tPlate.visible and sheet._rows.pinion.visible and sheet._rows.trackGrip.visible and not sheet._rows.sideSpring.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.timing.visible and sheet.changed_count(sheet.cls) == 0, "the Formula Classic has its own too")
+	sheet._step(fields.pinion, "classic", 1)
+	_check(last.s.car == "classic" and last.s.classic.pinion == 24.0 and sheet.setups.f1.classic.pinion == 23.0 and absf(CarSetup.ratio_of(last.s, "classic") - 5.5 * 23.0 / 24.0) < 0.001, "which change")
 	sheet._show_help = true
 	sheet._refresh_info()
 	_check(sheet._info.text.contains("T-plate"), "with advice of its own")

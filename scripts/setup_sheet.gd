@@ -227,7 +227,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		elif f.key == "lmpSpur":
 			_ratios.lmp12 = _build_ratio(table)
 			_rollout = _build_rollout(table, "The pinion, the spur gear and the rear tyres set it.")
-		elif f.key == "classicPinion":
+		elif f.key == "pinion" and f.get("classic", false):
 			_ratios.classic = _build_ratio(table)
 			_own_rollouts.classic = _build_rollout(table, "The pinion sets it, on 55 mm rear tyres.")
 
@@ -383,8 +383,6 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 		s.fdr = CarSetup.geared(s.gearPinion, s.gearSpur, cls)
 	elif f.key in ["panPinion", "panSpur"]:
 		s.pan.ratio = float(s.pan.panSpur) / float(s.pan.panPinion)
-	elif f.key == "classicPinion":
-		s.classic.pinion = CarSetup.classic_pinion(s.classic.classicPinion)
 	_apply(s)
 
 
@@ -414,7 +412,7 @@ func show_class(c: String) -> void:
 ## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars, the 1:5 ones and the 1:12 ones: their own
 ## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary, which := cls) -> bool:
-	if f.get("hidden", false) or f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
+	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
 		return false
 	if which in CarSetup.PAN:
 		return (f.get(CarSetup.PAN[which], false) and not f.key in CarSetup.TWELFTHS.get(CarSetup.same_as(which), {}).get("fixed", [])) or f.key in CarSetup.shared(which)

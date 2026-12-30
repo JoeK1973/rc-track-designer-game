@@ -3384,30 +3384,14 @@
           }
         },
         {
-          "key": "classicPinion",
-          "label": "Pinion",
-          "unit": "T",
-          "axle": false,
-          "classic": true,
-          "min": 22,
-          "max": 32,
-          "step": 1,
-          "help": {
-            "up": "Bigger pinion: higher top speed, softer out of corners.",
-            "down": "Smaller pinion: harder acceleration, lower top speed. For small, twisty tracks.",
-            "note": "The brushed motor drives a 104-tooth spur gear on the axle. Its can is sealed, so there's no timing to set."
-          }
-        },
-        {
           "key": "pinion",
           "label": "Pinion",
           "unit": "T",
           "axle": false,
           "classic": true,
-          "hidden": true,
           "min": 20,
           "max": 29,
-          "step": 0.01,
+          "step": 1,
           "help": {
             "up": "Bigger pinion: higher top speed, softer out of corners.",
             "down": "Smaller pinion: harder acceleration, lower top speed. For small, twisty tracks.",
@@ -4228,8 +4212,7 @@
       "shockOil": 400,
       "topDeck": "none",
       "ballDiff": 5,
-      "pinion": 23.25,
-      "classicPinion": 26,
+      "pinion": 23,
       "tyreKind": "foam",
       "frontFoam": "medium",
       "rearFoam": "medium",
