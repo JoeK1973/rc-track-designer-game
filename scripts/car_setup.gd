@@ -466,7 +466,7 @@ const DIFF_GRIP := {"front": 0.17, "front_on": 0.18, "front_off": 0.285, "rear":
 ## (The LMP12 has the most grip, so the back of it needs holding more as it lifts.)
 const LMP12_GRIP := {"front": 0.133, "front_on": 0.215, "front_off": 0.33, "rear": -0.028, "rear_on": 0.25, "rear_off": 0.335}
 const SOLID_GRIP := {"front": 0.205, "front_on": 0.14, "front_off": 0.295, "rear": -0.03, "rear_on": 0.3, "rear_off": 0.46}
-const MINI_GRIP := {"front": 0.155, "front_on": 0.25, "front_off": 0.08, "rear": 0.336, "rear_on": 0.27, "rear_off": 0.535}
+const MINI_GRIP := {"front": 0.155, "front_on": 0.25, "front_off": 0.08, "rear": 0.336, "rear_on": 0.27, "rear_off": 0.525}
 ## The 1:12 pan cars, which are the same kind of car and share their settings (each class
 ## has a setup of its own). setup: what each starts with, where that isn't the LMP12's;
 ## fixed: the settings its rules leave no choice of (control tyres, a fixed-timing motor).
@@ -474,7 +474,8 @@ const MINI_GRIP := {"front": 0.155, "front_on": 0.25, "front_off": 0.08, "rear":
 ## car's; down: what the air presses on each end (N at 1 m/s); grip: its balance as it starts;
 ## damp: its damping against the F1 car's (front, back, side to side); tuck: the push that
 ## folds its front tyres (Derived.tuckAt) at 35 shore and 43 mm, with no glue;
-## glue: how much harder all the glue makes that (GLUE_HOLD if it isn't given: the Mini's taller sidewalls gain the most).
+## glue: how much harder all the glue makes that (GLUE_HOLD if it isn't given: the Mini's taller sidewalls gain the most);
+## coast: the drag brake (%) it's like with none set.
 const TWELFTHS := {
 	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
 	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
@@ -483,9 +484,9 @@ const TWELFTHS := {
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
 	# bands and springs are all there is) and a fixed-timing motor.
 	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
-		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
+		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 0.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7},
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0},
 }
 
 
@@ -748,7 +749,7 @@ const CARS := {
 	"gt12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 8.64, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
 	"gt12evo": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 7.824, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
 	"lmgt3": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "tyre_back": 0.039, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.737, "bite": 1.648, "yaw": 9.96, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
-	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.023, "wheel_back": 0.024, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.948, "bite": 1.947, "yaw": 4.5, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.03},
+	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.023, "wheel_back": 0.024, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.948, "bite": 1.947, "yaw": 5.0, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "feather": true, "indoors": 1.03},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)
@@ -1079,6 +1080,8 @@ static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
 	out.tuckBy = FOLD_TRIP * clampf(tall / 3.0, 0.0, 1.0)
 	out.tuckAt = float(kind.tuck) * exp(0.04 * (shore_of(own.lmpFrontTyre) - 35.0)) * (1.0 + float(kind.get("glue", GLUE_HOLD)) * glue) / (1.0 + 0.06 * (tall - 3.0)) / float(TRACK_GRIP[setup.trackGrip])
 	out.gripR.off -= DRAG_TURN * (float(own.lmpRearDrag) - float(base.lmpRearDrag))
+	# What its motor and gears slow it by with no drag brake set, which turns it in too.
+	out.dragDecel += float(TWELFTH_FEEL.drag) * float(kind.get("coast", 0.0)) / 100.0
 	out.rearBrakeGrip = TWELFTH_BRAKE_HOLD
 	out.heavy = 0.67
 	out.high = kind.high

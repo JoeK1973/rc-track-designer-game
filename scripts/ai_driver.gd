@@ -539,6 +539,7 @@ class AiDriver:
 	var big := false # the 1:5 car
 	var snappy := false # a 1:12 car: more lock, and quicker to turn and to slide
 	var pedal := 1.0 # the hardest it presses the brake (less in a corner)
+	var feather := false # it slows a lot off the power (a 1:12 Mini)
 	var pace_cap := 1.0 # the fastest an ordinary corner gets (speed factor)
 	var size: Dictionary # its car (CarSetup.CARS)
 	var top := 12.0
@@ -573,6 +574,7 @@ class AiDriver:
 		big = wheelbase > 0.4
 		snappy = wheelbase <= 0.2
 		pedal = car_size.get("pedal", 1.0)
+		feather = car_size.get("feather", false)
 		var brake: float = minf(_level("brake"), car_size.get("brake", INF))
 		line_noise = _level("line_noise")
 		pace_noise = _level("pace_noise")
@@ -839,6 +841,8 @@ class AiDriver:
 			v_target = minf(v_target, au * 0.97)
 		var err := v_target - u
 		var throttle := clampf(err * 0.9 + 0.15, 0.0, 1.0) if err > 0.0 else 0.0
+		if feather and err <= 0.0 and err > -0.25: # (off the power altogether it slows a lot: enough to hold it)
+			throttle = 0.05
 		var brake := clampf(-err * 0.8, 0.0, 1.0) if err < -0.25 else 0.0
 		if pedal < 1.0: # (its brakes can lock: gently, and gentler still while turning)
 			var used: float = car.ay / (1.8 * CarPhysics.G)

@@ -285,6 +285,29 @@ func _run() -> void:
 		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none", "lmpFrontTyre": foam}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "full" if cls == "mini" else "half", "lmpFrontTyre": foam}), "%s: on high grip, %d mm fronts and %d shore without glue, but not with it" % [cls, tall, foam])
 	# (a Mini driver's: at the Forest of Dean, where there's most grip, 43 mm is the biggest he goes to)
 	_check(not _rolls("mini", "high", {"lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontGlue": "none", "lmpFrontTyre": 40.0}) and not _rolls("mini", "high", {}), "the Mini doesn't on 43 mm tyres, nor as it comes")
+	var sheds := {}
+	for c: String in ["lmgt3", "mini"]:
+		var from := _with(c, {"lmpRearDrag": 0.0})
+		var e := _up_to(c, 9.0, from)
+		for i in 250:
+			CarPhysics.step_car(e, 0.0, 0.0, 0.0, c, DT, open, from)
+		sheds[c] = 9.0 - e.forwardSpeed
+	_check(sheds.mini > 2.0 and sheds.mini > sheds.lmgt3 * 2.0, "off the power the Mini slows a lot without any drag brake (%.1f m/s in half a second)" % sheds.mini)
+	# Catching the end of a board with its side: 3 cm of it is a nudge, square on stops it.
+	for c: String in ["lmp12"] + CARS:
+		var its := _with(c, {})
+		var left := []
+		for over: float in [0.03, 0.08]:
+			var e := _up_to(c, 5.0, its)
+			var half := 0.0
+			for i in e.sph.size() / 4:
+				half = maxf(half, e.sph[i * 4 + 1] + e.sph[i * 4 + 3])
+			var y: float = e.y + half + 0.055 - over
+			var board := TrackColliders.new(PackedFloat64Array([e.x + 0.4, y, e.x + 0.4, y + 3.0, 0.055]), PackedFloat64Array())
+			for i in 100:
+				CarPhysics.step_car(e, 0.3, 0.0, 0.0, c, DT, board, its)
+			left.append(Vector2(e.vx, e.vy).length() / 5.0)
+		_check(left[0] > 0.85 and left[1] < 0.5, "%s: clipping the end of a board leaves it %.0f%% of its speed, hitting it square %.0f%%" % [c, left[0] * 100.0, left[1] * 100.0])
 	_check(sizes_from_39(data), "and any of them can go down to 39 mm")
 	_check(OnlineRace.CAR_IDS.find("lmp12") == 8 and OnlineRace.CAR_IDS.find("gt12") == 9 and OnlineRace.CAR_IDS.find("gt12evo") == 10 and OnlineRace.CAR_IDS.find("mini") == 12, "the older cars keep their places online")
 	var board := Leaderboard.new()

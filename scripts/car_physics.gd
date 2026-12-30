@@ -246,6 +246,8 @@ const LIGHT_BOUNCE := 0.8
 const HARD_BOUNCE := 0.45
 const GIVE_SPEED := 2.5
 const SHELL_SCRAPE := 0.10
+## How far in from its side (a share of half its width) the end of a barrier has to catch a 1:12 car to stop it as squarely as it can.
+const CLIP := 0.6
 const TYRE_SCRAPE := 0.14
 ## How high up the car a knock pushes, as a share of the contact's height from
 ## the centre of mass. A light one is taken by the shell and rolls the car away
@@ -1359,10 +1361,39 @@ static func resolve_collisions(car: State, colliders) -> void:
 		mnx /= nl
 		mny /= nl
 		mnz /= nl
+		if car.feel.clip_give > 0.0 and top < TALL_HEIGHT and (not is_seg or _at_end(segs, k, float(q[0]), float(q[1]))):
+			var turned := _glance(car, mx / w, my / w, mnx, mny)
+			mnx = turned.x
+			mny = turned.y
 		car.x += mnx * max_pen
 		car.y += mny * max_pen
 		car.z -= mnz * max_pen
 		_barrier_impulse(car, R, mx / w, my / w, mz / w, mnx, mny, mnz, mmu / w, top >= TALL_HEIGHT)
+
+
+## Whether that closest point is one of the barrier's ends.
+static func _at_end(segs: PackedFloat64Array, k: int, x: float, y: float) -> bool:
+	return minf(absf(x - segs[k]) + absf(y - segs[k + 1]), absf(x - segs[k + 2]) + absf(y - segs[k + 3])) < 1e-6
+
+
+## Which way the end of a barrier pushes a car whose side catches it (contact (ax, ay) from its
+## middle, pushing along (nx, ny)). The less of the car there is in the way, the more the shell and
+## the foam give and let it slide by: it's pushed aside, not stopped. All of it from CLIP in.
+static func _glance(car: State, ax: float, ay: float, nx: float, ny: float) -> Vector2:
+	var fx := cos(car.heading)
+	var fy := sin(car.heading)
+	var along := nx * fx + ny * fy
+	var across := ny * fx - nx * fy
+	var side := ay * fx - ax * fy
+	var wide := 0.0
+	for i in car.sph.size() / 4:
+		wide = maxf(wide, absf(car.sph[i * 4 + 1]) + car.sph[i * 4 + 3])
+	var caught := clampf((wide - absf(side)) / (CLIP * wide), 0.0, 1.0)
+	along *= lerpf(1.0, caught, car.feel.clip_give)
+	# (and pushed out to the side it's on)
+	across = -signf(side) * maxf(absf(across), 1e-3)
+	var n := Vector2(along, across).normalized()
+	return Vector2(n.x * fx - n.y * fy, n.x * fy + n.y * fx)
 
 
 ## The closest point (x, y) of a segment or circle centre to (px, py).

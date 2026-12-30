@@ -37,6 +37,17 @@ func _drive(cls: String, s: CarSetup.Derived, steps := 3000, grass := false, box
 	return [c, wildest]
 
 
+## How fast it still is after 0.2 s of all its brakes from 10 m/s, in the open.
+func _locked(cls: String, s: CarSetup.Derived) -> float:
+	var open := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	while c.forwardSpeed < 10.0:
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
+	for i in roundi(0.2 / DT):
+		CarPhysics.step_car(c, 0.0, 1.0, 0.0, cls, DT, open, s)
+	return c.forwardSpeed
+
+
 ## How fast it still is after lifting off at 18 m/s, in the open.
 func _coast(cls: String, s: CarSetup.Derived) -> float:
 	var open := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
@@ -115,6 +126,10 @@ func _init() -> void:
 							if d.key == "lock_grip" else [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v}}), 3000, false, room)[0])
 					if not _same(ends[0], ends[1]):
 						continue
+					if d.key == "lock_grip": # (one that slows a lot off the power never locks up in that drive: straight from speed, then)
+						ends = [most[0], most[1]].map(func(v: float) -> float: return _locked(cls, CarSetup.derive(base, {car: {d.key: v, "brakes": 300.0}})))
+						if absf(ends[0] - ends[1]) > 0.05:
+							continue
 				if d.key not in ["spin_grip", "lock_grip"] or _same(hard.call(most[0]), hard.call(most[1])):
 					dead.append(d.key)
 		_check(off.is_empty(), "%s: every slider's standard number is the standard car %s" % [car, off])

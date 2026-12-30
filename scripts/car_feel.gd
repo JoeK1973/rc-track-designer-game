@@ -60,7 +60,7 @@ const FIELDS := [
 		"up": "Tucks in when you lift off or brake.", "down": "Stays calm when you lift off or brake."},
 	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "pro": 2.0, "fwd": 4.0, "mtc": 4.0, "f1": 5.0, "classic": 3.0, "tc5": 4.0, "hatch5": 3.0, "tour5": 3.0, "lmp12": 25.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 27.0,
 		"up": "The back stays planted when you accelerate.", "down": "The back steps out when you accelerate."},
-	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0, "hatch5": 8.0, "tour5": 8.0, "lmp12": 33.5, "gt12": 48.0, "gt12evo": 48.0, "lmgt3": 46.0, "mini": 53.5,
+	{"key": "rear_off", "group": 2, "label": "Rear grip off power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 10.0, "pro": 30.0, "fwd": 3.5, "mtc": 0.0, "f1": 8.0, "classic": 7.0, "tc5": 6.0, "hatch5": 8.0, "tour5": 8.0, "lmp12": 33.5, "gt12": 48.0, "gt12evo": 48.0, "lmgt3": 46.0, "mini": 52.5,
 		"up": "The back stays planted when you lift off.", "down": "The back swings round when you lift off."},
 	{"key": "pull_front", "group": 2, "label": "Steering lost to power, front", "unit": "%", "min": 0.0, "max": 200.0, "step": 5.0, "tc": 60.0, "pro": 80.0, "fwd": 120.0, "mtc": 120.0, "f1": 45.0, "classic": 60.0, "tc5": 50.0, "hatch5": 60.0, "tour5": 60.0, "lmp12": 60.0, "gt12": 60.0, "gt12evo": 60.0, "lmgt3": 60.0, "mini": 60.0,
 		"up": "Driving or braking takes more away from the steering.", "down": "It steers nearly as well on the power as off it."},
@@ -245,6 +245,7 @@ class Feel:
 	var hard_bounce := 0.45
 	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
 	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
+	var clip_give := 0.0 ## how much the shell and tyres give where only its side catches the end of a barrier (CarPhysics.CLIP)
 	var scrape := 1.0
 	var roll_hit := 1.0
 	var grass_drag := 1.0
@@ -361,6 +362,7 @@ static func _standard(car: String) -> Feel:
 		f.hard_bounce = 0.2
 		f.roll_hit = 0.2
 		f.shell_give = 0.5
+		f.clip_give = 1.0
 		f.scrape = 0.4
 		f.steer_fast = 1.2
 		f.shape = 1.15 # (foam doesn't let go: full lock turns it as hard as it goes)
