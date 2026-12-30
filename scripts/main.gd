@@ -15,6 +15,9 @@ const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const LapGates = preload("res://scripts/lap_gates.gd")
 const Sectors = preload("res://scripts/sectors.gd")
+const Fuel = preload("res://scripts/fuel.gd")
+const Pits = preload("res://scripts/pits.gd")
+const PitStop = preload("res://scripts/pit_stop.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 const HallKind = preload("res://scripts/hall_kind.gd")
@@ -320,7 +323,8 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"gt12evo_livery": "venom", # and the GT12 Evo's
 	"lmgt3_livery": "scarlet", # and the LMGT3's
 	"mini_livery": "sunburst", # and the Mini's
-	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
+	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0},
+	"fuel_reminders": Fuel.REMINDERS.duplicate(true)}
 
 # Session -----------------------------------------------------------------------
 ## "none" (main menu, the car parked behind it), "open" or "timed" practice.
@@ -375,6 +379,20 @@ var ai_cars: Array = [] # Ai.AiDriver, in a race against the computer
 var ai_line = null # Ai.RacingLine for the current track
 var ai_line_built = null # the built track it was traced on
 var gates := LapGates.new() # the mini-sectors a lap has to go through, once they're worked out (gates_for)
+var pits = null # this track's pit lane and refuelling box (Pits; null: none)
+var pit_box: Node3D # its paint and fuel can, there only when refuelling is on
+var fuel = null # your car's tank (Fuel; null: not refuelling)
+var test_input: Array = [] # (tools/fuel_test.gd drives with it: throttle, brake, steer)
+var fuel_stop := 0.0 # s it's stood in the box
+var fuel_filling := false
+var fuel_done := false # it's been filled (or sent off early): not again till it's left the box
+var fuel_lift := 0.0 # how far your car is out of the pit lane: 0 in its box, 1 on the stand behind the wall
+var fuel_from := Vector3.ZERO # where it was picked up from: x, y, heading
+var fuel_empty := 0.0 # s it's stood on the track with none
+var fuel_landing := false # going down again: nobody was in the way
+var fuel_minutes := 0 # how long a full tank lasts here (0: no refuelling), whoever's driving
+var _room_tank_key := ""
+var _pits_shown := [false, 1]
 var sectors := Sectors.new() # the lap in three: their times, and the best of them
 var _gates_made = null # [the built track, its gates], from the thread that traces the line
 var carpet_material: ShaderMaterial
@@ -383,7 +401,9 @@ var ai_tick := 0
 var ai_traffic = null # Traffic: where everyone in the race is, for the computer drivers
 var ai_cast: Array = [] # their characters (DriverCharacter), in grid order: new ones each race
 var _keep_cast := false # the race is being restarted: the same drivers again
-var race_laps := 0 # laps in a race against the computer
+var race_laps := 0 # laps in a race against the computer (UNTIL_TIME: it's over minutes)
+var race_minutes := 0 # ... and its length then
+const UNTIL_TIME := 1 << 30
 var record_track := "" # a website track's id while its lap records count
 var record_best := INF # our record there (this speed class)
 const AI_NAMES := ["Max", "Lena", "Ravi", "Sofia", "Tom"]
@@ -591,8 +611,11 @@ func _load_settings() -> void:
 					settings.single[k] = data.single[k]
 			if not CarPhysics.SPEED_CLASSES.has(settings.single.speed_class):
 				settings.single.speed_class = "club" # (one this version of the game hasn't got)
-			for k in ["minutes", "ai", "race_laps"]:
+			for k in ["minutes", "ai", "race_laps", "race_minutes", "fuel"]:
 				settings.single[k] = int(settings.single[k])
+			if not settings.single.fuel in Fuel.TANKS:
+				settings.single.fuel = 0
+		settings.fuel_reminders = Fuel.clean(data.get("fuel_reminders"))
 		if data.get("traces") is Array:
 			settings.traces = data.traces.filter(func(k) -> bool: return k in TraceView.ALL)
 		if data.get("trace_ghost") is bool:
@@ -1482,6 +1505,7 @@ func _menu_state() -> Dictionary:
 		"msaa_value": int(settings.msaa), "msaa_levels": MSAA_LEVELS,
 		"quality": settings.quality, "upscaling": settings.upscaling, "foveation": settings.foveation,
 		"volume_value": float(settings.volume),
+		"fuel_reminders": settings.fuel_reminders,
 		"say_laps": settings.say_laps, "say_best": settings.say_best,
 		"voice": settings.voice, "voices": RaceVoice.voices(),
 		"runtimes": XrRuntimes.available(), "runtime_wanted": _wanted_runtime(), "runtime_default": _runtime_text_default(),
@@ -1738,6 +1762,14 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 			voice.quiet()
 			voice.say("2 minutes to the start of Heat 1", true)
+			menu.refresh(_menu_state())
+		"fuel_reminder": # [which, 0 when or 1 how, the new value]
+			var reminder: Array = settings.fuel_reminders[int(arg[0])]
+			reminder[int(arg[1])] = str(arg[2])
+			_save_settings()
+			voice.quiet()
+			if reminder[0] != "":
+				_fuel_says(Fuel.words(reminder[0]), reminder[1], false)
 			menu.refresh(_menu_state())
 		"say_laps", "say_best":
 			settings[what] = bool(arg)
@@ -2215,6 +2247,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	field_thread = Thread.new()
 	field_thread.start(_build_outdoor_line.bind(built))
 
+	pits = Pits.open(outdoor)
 	var scenery: Node3D = outdoor.scene()
 	world.add_child(scenery)
 	var laid = outdoor.layout_barriers(scenery)
@@ -2244,7 +2277,11 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	marks.setup(GroundKind.new(outdoor.dir, field), outdoor.terrain)
 	marks.set_level(settings.quality, in_vr)
 	_add_scuffs()
-	world.add_child(DrawnGround.new(outdoor.dir))
+	var drawn := DrawnGround.new(outdoor.dir)
+	world.add_child(drawn)
+	pit_box = pits.build(outdoor.terrain, drawn) if pits != null else null
+	if pit_box != null:
+		world.add_child(pit_box)
 	_set_outdoor_look(true)
 	sun.transform = Transform3D.IDENTITY
 	sun.position = Vector3(track_length / 2, 30, track_width / 2)
@@ -2421,6 +2458,8 @@ func _take_gates() -> void:
 	if made[0] != built:
 		return
 	gates = made[1]
+	if outdoor != null:
+		gates.add_pit_lane(pits, built)
 	if lap_start != null:
 		gates.begin_at(Vector2(car.x, car.y))
 		sectors.join(gates.sectors())
@@ -2486,12 +2525,19 @@ func _reset_pressed() -> void:
 			_marshal()
 		return
 	_reset_car()
+	if fuel != null: # (practice: filled up too)
+		if online != null:
+			_room_tank(true)
+		else:
+			_fresh_tank(fuel_minutes)
 	_toast("Reset")
 
 
 func _marshal() -> void:
 	if race.active and RoomConnection.now_ms() < race.release_at:
 		return
+	if fuel_lift > 0.0:
+		return # (it's on the stand already)
 	_join_field_thread() # the distance field must be finished
 	var travel = null
 	for p in trail:
@@ -2558,7 +2604,10 @@ func _process(delta: float) -> void:
 	if online != null:
 		online.tick(delta)
 	_update_session(dt)
-	if _update_race():
+	if not test_input.is_empty():
+		input = test_input
+	_grid_hold = _update_race()
+	if _grid_hold:
 		input = [0.0, 1.0, input[2]] # held on the grid until the lights go out
 	var out_now: bool = online != null and not race.active and not online.can_drive(online.self_id)
 	if out_now != sidelined:
@@ -2603,11 +2652,23 @@ func _process(delta: float) -> void:
 		prev_heading = car.heading
 		prev_origin = CarPhysics.view_origin(car)
 		prev_quat = CarPhysics.view_quat(car)
-		CarPhysics.step_car(car, input[0], input[1], input[2], speed_class, PHYSICS_DT, colliders, own)
+		if fuel_lift > 0.0: # (being refuelled: in the mechanic's hands, not on the track)
+			sim_time += PHYSICS_DT
+			_step_refuel(input[0])
+			if not ai_cars.is_empty():
+				_step_ai(PHYSICS_DT)
+				_check_race_over()
+			_collide_cars()
+			accumulator -= PHYSICS_DT
+			continue
+		var gas: float = input[0] if fuel == null else fuel.feed(input[0], PHYSICS_DT)
+		CarPhysics.step_car(car, gas, input[1], input[2], speed_class, PHYSICS_DT, colliders, own)
 		if CarPhysics.update_tipped(car, PHYSICS_DT):
 			_marshal()
 		sim_time += PHYSICS_DT
 		_update_laps()
+		if fuel != null:
+			_step_fuel(input[0])
 		if ghost_on and lap_start != null:
 			ghost.record(sim_time - lap_start, car.x, car.y, car.heading, car.steer)
 		if not ai_cars.is_empty():
@@ -2683,6 +2744,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 	elif audio != null:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
 		audio.wheel_radius = _own_part().wheel_back
+		audio.engine_runs = fuel == null or not fuel.out()
 		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, CarSetup.ratio_of(setup, speed_class), brake, dt, _engine(car, top_speed))
 	if info_board != null or race_tv != null or timing_board != null:
 		boards_timer -= dt
@@ -3318,7 +3380,10 @@ func _within_line(x: float, y: float) -> bool:
 	if len_sq < 1e-6:
 		return false
 	var t := ((x - built.line_ax) * lx + (y - built.line_ay) * ly) / len_sq
-	return t >= -0.05 and t <= 1.05
+	if t >= -0.05 and t <= 1.05:
+		return true
+	# (just past the end of the line, in the pit lane beside it)
+	return fuel_minutes > 0 and maxf(-t, t - 1.0) * sqrt(len_sq) < 3.0 and pits.on_lane(Vector2(x, y))
 
 
 ## Seconds on this car's race clock: from the start signal or, in a heat,
@@ -3326,6 +3391,175 @@ func _within_line(x: float, y: float) -> bool:
 func _race_clock() -> float:
 	var from: float = race.own_start if race.rolling else race.start_at
 	return (RoomConnection.now_ms() - from) / 1000.0
+
+
+# --- Refuelling the 1:5 cars (scripts/fuel.gd, scripts/pits.gd) -------------------------
+
+const FUEL_CARRY := PitStop.CARRY # s stood empty on the track before it's in the pits
+var _grid_hold := false # (nothing's burnt while it's held for the start)
+
+
+## A full tank that lasts that many minutes (0: no refuelling), if it's a car and track for it.
+## number: your car's, and so its box. count: how many cars there are. driving: false to only watch.
+func _fresh_tank(minutes: int, number := 1, count := 1, driving := true) -> void:
+	fuel_minutes = minutes if minutes > 0 and pits != null and speed_class in CarSetup.BIG else 0
+	fuel = Fuel.new(minutes, settings.fuel_reminders) if fuel_minutes > 0 and driving else null
+	fuel_stop = 0.0
+	fuel_filling = false
+	fuel_empty = 0.0
+	fuel_done = false
+	fuel_lift = 0.0
+	fuel_landing = false
+	if pits != null:
+		pits.choose(number)
+	_show_pits(fuel_minutes > 0, count)
+
+
+## The boxes, and the stands and mechanics for so many cars.
+func _show_pits(on: bool, count: int) -> void:
+	_pits_shown = [on, count]
+	if pit_box != null and is_instance_valid(pit_box):
+		pit_box.visible = on
+		pits.show_kits(count)
+	if people != null and is_instance_valid(people):
+		var spots: Array = []
+		if on:
+			spots.append(pits.mechanic)
+			for n in range(1, mini(count, Pits.BOXES) + 1):
+				if n != pits.number:
+					spots.append(pits.place(n).mechanic)
+		people.set_mechanics(spots, outdoor.terrain if outdoor != null else null, not in_vr and settings.quality in ["high", "ultra"])
+
+
+## In a room: the tank the host has set, and the box with our car's number. afresh: filled up whatever's changed.
+func _room_tank(afresh := false) -> void:
+	if online == null or (fuel_lift > 0.0 and not afresh):
+		return
+	online.pits_here = pits != null
+	var racing: bool = race.active
+	var minutes: int = online.race_fuel if racing else online.fuel_on()
+	var count := 1
+	for id in online.drivers if racing and not online.drivers.is_empty() else online.sorted_players().map(func(p) -> String: return p.id):
+		count = maxi(count, online._car_number(id))
+	var number := maxi(1, online._car_number(online.self_id))
+	var driving: bool = not (racing and race.watching)
+	var key := JSON.stringify([minutes, count, number, driving, speed_class, racing, current_track.get("name", "")])
+	if key == _room_tank_key and not afresh:
+		return
+	_room_tank_key = key
+	_fresh_tank(minutes, number, count, driving)
+
+
+## Every other car that's about, for the pit lane.
+func _other_cars() -> Array:
+	return ai_cars.map(func(d) -> Variant: return d.car) + remote_states
+
+
+## After each physics step: burning it, taking it on, and running out.
+func _step_fuel(throttle: float) -> void:
+	if _grid_hold or race_done or (race.active and race.finished):
+		return
+	var had: bool = not fuel.out()
+	var part := _own_part()
+	var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * part.maxSpeedFactor
+	fuel.burn(car.throttle, CarPhysics.engine_revs(car.forwardSpeed, car.throttle, top, part.engage, car.spin), PHYSICS_DT)
+	if had and fuel.out():
+		_fuel_says("Out of fuel", "voice")
+	var speed := Vector2(car.vx, car.vy).length()
+	# Stopped in the box, off the throttle: the mechanic lifts it out over the wall.
+	if not pits.in_box(Vector2(car.x, car.y), car.heading):
+		fuel_done = false
+	elif speed < Pits.STOPPED and throttle < 0.05 and not fuel_done:
+		fuel_empty = 0.0
+		fuel_stop += PHYSICS_DT
+		if fuel_stop >= Pits.WAIT:
+			fuel_from = Vector3(car.x, car.y, car.heading)
+			fuel_filling = true
+			fuel_landing = false
+			fuel_lift = 0.001
+		return
+	fuel_stop = 0.0
+	fuel_filling = false
+	if fuel.out():
+		fuel_empty = fuel_empty + PHYSICS_DT if speed < 0.3 else 0.0
+		if fuel_empty >= FUEL_CARRY:
+			_carry_to_pits()
+		return
+	var reminder: Dictionary = fuel.due()
+	if not reminder.is_empty():
+		_fuel_says(reminder.text, reminder.how)
+
+
+## While it's out of the pit lane: up over the wall, filled on the stand, and back down into the
+## box once it's full, or sooner if the driver's on the throttle.
+func _step_refuel(throttle: float) -> void:
+	if fuel_filling and fuel_lift >= 1.0:
+		fuel.fill(PHYSICS_DT)
+		if fuel.full():
+			_fuel_says("Full tank", "voice")
+		fuel_filling = not fuel.full() and throttle < 0.2
+	fuel_lift = clampf(fuel_lift + PHYSICS_DT / Pits.LIFT_TIME * (1.0 if fuel_filling else -1.0), 0.0, 1.0)
+	if not fuel_filling and not fuel_landing and fuel_lift <= Pits.DOWN: # (not onto anyone going by)
+		fuel_landing = Pits.clear(car, fuel_from, _other_cars(), outdoor.terrain)
+		if not fuel_landing:
+			fuel_lift = Pits.DOWN
+	prev_x = car.x
+	prev_y = car.y
+	prev_heading = car.heading
+	prev_origin = CarPhysics.view_origin(car)
+	prev_quat = CarPhysics.view_quat(car)
+	if fuel_lift <= 0.0:
+		car = _new_car(fuel_from.x, fuel_from.y, fuel_from.z)
+		trail.clear()
+		fuel_done = true
+		fuel_stop = 0.0
+		return
+	Pits.carry(car, _own_part(), outdoor.terrain, fuel_from, pits.place(pits.number), fuel_lift)
+
+
+func _fuel_says(text: String, how: String, message := true) -> void:
+	if message:
+		_toast(text, 3.0)
+	if how == "voice":
+		voice.fuel(text)
+	elif how == "beep":
+		_beep(1560.0, 0.35)
+
+
+## Run dry on the track: the marshal brings it in. The lap it was on is lost; the next one
+## counts from the box, if that's near enough the start of the lap to be nearly a whole one.
+func _carry_to_pits() -> void:
+	fuel_empty = 0.0
+	car = _new_car(pits.box.x, pits.box.y, pits.heading)
+	fuel_from = Vector3(car.x, car.y, car.heading)
+	fuel_filling = true
+	fuel_landing = false
+	fuel_lift = 1.0
+	trail.clear()
+	previous_side = _line_side(car.x, car.y) if built.has_start_line else 0.0
+	cam_initialised = false
+	if lap_start != null:
+		lap_start = sim_time
+		lap_whole = false
+		gates.begin_at(pits.box)
+		lap_valid = gates.done <= gates.at.size() / 4
+		sectors.begin(-INF)
+	fuel.broken_lap()
+	_toast("In the pits: it's being filled", 3.0)
+
+
+## What to do about it now, under the clock.
+func _pit_text() -> String:
+	if fuel_lift > 0.0:
+		return "Refuelling %d%%: throttle to go now" % floori(fuel.part() * 100.0) if fuel_filling else ("Waiting for a gap" if not fuel_landing and fuel_lift <= Pits.DOWN else "Going back down")
+	if fuel.out():
+		return "Out of fuel: the marshal's bringing it in, %d s" % ceili(FUEL_CARRY - fuel_empty) if fuel_empty > 0.0 else "Out of fuel"
+	if pits.on_lane(Vector2(car.x, car.y)):
+		if fuel_done:
+			return "Go!"
+		if fuel.part() < 0.9 and Vector2(car.x, car.y).distance_to(pits.box) < 12.0 and (pits.box - Vector2(car.x, car.y)).dot(Vector2.from_angle(pits.heading)) > -0.5:
+			return "Stop in box %d" % pits.number
+	return ""
 
 
 ## Practice: says the lap just done, if it's wanted (Options → Sound).
@@ -3353,6 +3587,8 @@ func _update_laps() -> void:
 				lap_start = sim_time
 				lap_valid = true
 				lap_whole = true
+				if fuel != null:
+					fuel.lap(false)
 				gates.begin()
 				sectors.begin(sim_time)
 				if ghost_on:
@@ -3373,6 +3609,8 @@ func _update_laps() -> void:
 					ghost.begin_lap()
 				lap_times.append(time)
 				lap_counted.append(lap_valid)
+				if fuel != null:
+					fuel.lap(lap_whole)
 				var parts := sectors.finish(time, sim_time, lap_valid, gates.round()) if gates.ok else []
 				if not (race.active and race.finished): # (the slowing-down laps)
 					lap_log.add(time, lap_valid, parts)
@@ -3451,6 +3689,11 @@ func _update_hud() -> void:
 	hud.text = "%s%s\n%.0f km/h   %s   %s camera%s" % [line + "   " if line != "" else "", timing, speed, _class_label(),
 		CAMERA_LABELS[camera_mode], "   VR" if in_vr else ""]
 	vr_hud.text = "%s%.0f km/h\n%s\nBest %s" % [line + "\n" if line != "" else "", speed, _format_time(current), _format_time(best_lap)]
+	if fuel != null:
+		vr_hud.text += "\nFuel %d%%  %s" % [ceili(fuel.part() * 100.0), RaceHud.fuel_text(fuel.state())]
+		var pit_words := _pit_text()
+		if pit_words != "" or toast_timer > 0.0:
+			vr_hud.text += "\n" + (pit_words if pit_words != "" else toast_label.text)
 	if gates.ok and settings.sectors:
 		vr_hud.text += _sectors_text()
 
@@ -3475,6 +3718,9 @@ func _hud_state(current) -> Dictionary:
 		"speed_class": _class_label(), "places": []}
 	if gates.ok and settings.sectors:
 		out.sectors = sectors.state(sim_time)
+	if fuel != null:
+		out.fuel = fuel.state()
+		out.prompt = _pit_text()
 	if not built.has_start_line:
 		out.note = "No start line: no lap timing"
 	if session_mode == "online":
@@ -3495,10 +3741,12 @@ func _hud_state(current) -> Dictionary:
 			if not waiting:
 				out.note = _left_text(end_time - sim_time)
 		"race":
-			out.what = "Race · %d laps" % race_laps
+			out.what = _race_name()
 			if flag_at >= 0.0 and session_state == "running":
 				out.note = RaceEnd.note(race_done, _still_racing(), _race_left())
-			out.total = race_laps
+			elif race_minutes > 0 and session_state == "running":
+				out.note = _left_text(race_minutes * 60.0 - (sim_time - go_time))
+			out.total = race_laps if race_minutes <= 0 else null
 			out.places = _solo_cars().map(func(c) -> Dictionary:
 				return {"car": c.car, "name": c.name, "laps": c.laps, "finished": c.finished, "you": c.car == 1,
 					"about": ai_cars[c.car - 2].who.words() if waiting and c.car > 1 else ""})
@@ -3745,7 +3993,9 @@ func _tester_drive(cls: String) -> void:
 	settings.single.speed_class = cls
 	_save_settings()
 	from_designer = false
-	var track: Dictionary = current_track if CarPhysics.suits_track(cls, current_track) else outdoor_tracks[0]
+	var track: Dictionary = current_track
+	if not CarPhysics.suits_track(cls, track):
+		track = outdoor_tracks.filter(func(t) -> bool: return CarPhysics.suits_track(cls, t))[0]
 	_start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": cls})
 
 
@@ -3771,6 +4021,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	session.speed_class = speed_class
 	if cfg.track != current_track:
 		_build_world(cfg.track)
+	_fresh_tank(int(cfg.get("fuel", 0)), 1, clampi(int(cfg.get("ai", 3)), 1, 5) + 1 if session_mode == "race" else 1)
 	_reset_car()
 	_clear_ai()
 	voice.quiet()
@@ -3793,7 +4044,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	sectors.forget()
 	lap_times = []
 	lap_counted = []
-	_begin_laps({"open": "Open practice", "timed": "Timed practice · %d min" % int(cfg.get("minutes", 0)), "race": "Race · %d laps" % race_laps}[session_mode])
+	_begin_laps({"open": "Open practice", "timed": "Timed practice · %d min" % int(cfg.get("minutes", 0)), "race": _race_name()}[session_mode])
 	last_cross = -1.0
 	end_time = INF
 	heat_no += 1
@@ -3918,6 +4169,8 @@ func _session_text() -> String:
 				return "Finished P%d of %d" % [_race_position(), ai_cars.size() + 1]
 			if flag_at >= 0.0:
 				return "P%d of %d · finish this lap" % [_race_position(), ai_cars.size() + 1]
+			if race_minutes > 0:
+				return "P%d of %d · %d lap%s · %s left" % [_race_position(), ai_cars.size() + 1, laps, "" if laps == 1 else "s", _clock_text(race_minutes * 60.0 - (sim_time - go_time))]
 			return "P%d of %d · Lap %d/%d" % [_race_position(), ai_cars.size() + 1, mini(laps + 1, race_laps), race_laps]
 		"timed":
 			match session_state:
@@ -3958,7 +4211,7 @@ func _announce() -> void:
 				finished.append(i + 2)
 		now = {"id": id, "name": "the race", "kind": "final", "gap": 30.0,
 			"left": null if going else countdown, "since": sim_time - go_time if going else null,
-			"minutes": 0, "order": [], "standings": [], "finished": finished,
+			"minutes": race_minutes, "order": [], "standings": [], "finished": finished,
 			"over": {"id": id, "order": solo_order} if session_state == "done" else null}
 	if now != null:
 		voice.play(announcer.tick(now))
@@ -3987,7 +4240,7 @@ func _solo_board() -> Dictionary:
 		"timed":
 			out.caption = "Timed practice · %d min" % session.minutes
 		"race":
-			out.caption = "Race · %d laps" % race_laps
+			out.caption = _race_name()
 	if session_state != "done":
 		board_clock = ceilf(maxf(0.0, countdown)) if waiting else sim_time - go_time
 	out.timer = board_clock
@@ -4146,7 +4399,8 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 			_reset_car()
 		if race.active:
 			_begin_laps("Online practice")
-		race.active = false)
+		race.active = false
+		_room_tank(true))
 	online.practice_start.connect(_on_practice_start)
 	online.changed.connect(_on_online_changed)
 	online.event_save.connect(_save_event)
@@ -4170,6 +4424,7 @@ func _enter_room(conn: RoomConnection, my_name: String, track: Dictionary) -> vo
 	if track != current_track:
 		_build_world(track)
 	_reset_car()
+	_room_tank(true)
 	laps = 0
 	last_lap = null
 	best_lap = null
@@ -4209,6 +4464,7 @@ func _move_room(track: Dictionary) -> void:
 	if track != current_track:
 		_build_world(track)
 	_reset_car()
+	_room_tank(true)
 	laps = 0
 	last_lap = null
 	best_lap = null
@@ -4237,6 +4493,7 @@ func _leave_room() -> void:
 		colliders.set_dynamic(PackedFloat64Array())
 	menu.set_online(null)
 	session_mode = "none"
+	_fresh_tank(0)
 	_reset_car()
 	_set_menu(true, "home")
 	menu.go("multi")
@@ -4253,6 +4510,7 @@ static func _clock_text(seconds: float) -> String:
 
 func _on_race_start(slot: int, start_at_local: float, race_laps: int, race_minutes: int) -> void:
 	_put_on_grid(slot, start_at_local, race_laps, race_minutes)
+	_room_tank(true)
 	if not online.computers().is_empty() and not room_drivers.begin(self, online, _start_spots(maxi(online.grid_size, 1), online.rolling), start_at_local):
 		_toast("The computer drivers can't find their way round this track")
 
@@ -4306,6 +4564,7 @@ func _on_practice_start(slot: int, count: int) -> void:
 	last_lap = null
 	best_lap = null
 	sectors.forget()
+	_room_tank(true)
 	_begin_laps("Practice · %d min" % online.practice.minutes)
 	_beep(1320.0, 0.5)
 	voice.say("Practice has started. %d minutes" % online.practice.minutes)
@@ -4316,6 +4575,8 @@ func _on_online_changed() -> void:
 	if online == null:
 		return
 	_follow_meeting()
+	if not race.active:
+		_room_tank()
 	if online.practice_on() != _was_practice:
 		_was_practice = online.practice_on()
 		if online.practice != null and not _was_practice:
@@ -4355,6 +4616,7 @@ func _update_race() -> bool:
 		race.active = false
 		if race.watching:
 			_reset_car() # (it was on the leader)
+		_room_tank(true)
 		_begin_laps("Online practice")
 		return false
 	var now := RoomConnection.now_ms()
@@ -4559,7 +4821,8 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		_make_gates(ai_line, built, outdoor != null)
 	if not ai_line.ok:
 		return false
-	race_laps = int(cfg.get("race_laps", 5))
+	race_minutes = int(cfg.get("race_minutes", 0))
+	race_laps = int(cfg.get("race_laps", 5)) if race_minutes <= 0 else UNTIL_TIME
 	var skill: Dictionary = Ai.SKILLS.get(str(cfg.get("skill", "medium")), Ai.SKILLS.medium)
 	var count := clampi(int(cfg.get("ai", 3)), 1, 5)
 	var start_index: int = _line_for_class().nearest(Vector2(built.line_cx, built.line_cy)) # (the start can be well before it)
@@ -4590,6 +4853,8 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		d.start_index = start_index
 		d.race(ai_cast[i], lanes)
 		d.craft = Racecraft.new(d, lanes, d.who, i + 1)
+		if fuel_minutes > 0:
+			d.pit = PitStop.new(d, pits, i + 2, fuel_minutes, derived.of(CarPhysics.feel_of(speed_class)), outdoor.terrain, top / 0.92)
 		var pose: Dictionary = spots.poses[i]
 		d.grid_ahead = spots.ahead[i]
 		d.car = _new_car(pose.x, pose.y, pose.heading)
@@ -4668,35 +4933,58 @@ func _clear_ai() -> void:
 ## by their own game, so only ours takes its share here.
 func _collide_cars() -> void:
 	for i in ai_cars.size():
-		CarPhysics.collide_cars(car, ai_cars[i].car)
+		if ai_cars[i].pit != null and ai_cars[i].pit.lifted(): # (over the pit wall)
+			continue
+		if fuel_lift <= 0.0:
+			CarPhysics.collide_cars(car, ai_cars[i].car)
 		for k in range(i + 1, ai_cars.size()):
-			CarPhysics.collide_cars(ai_cars[i].car, ai_cars[k].car)
-	for other in remote_states:
+			if ai_cars[k].pit == null or not ai_cars[k].pit.lifted():
+				CarPhysics.collide_cars(ai_cars[i].car, ai_cars[k].car)
+	for other in remote_states if fuel_lift <= 0.0 else []:
 		CarPhysics.collide_cars(car, other, false)
 
 
 func _step_ai(dt: float) -> void:
 	ai_tick += 1
 	if ai_tick % 25 == 1 and ai_traffic != null:
-		var cars := [{"id": 0, "car": car, "laps": laps, "started": lap_start != null}]
+		var cars := []
+		# (one that's refuelling isn't in anybody's way)
+		if fuel_minutes <= 0 or (fuel_lift <= 0.0 and not (absf(car.forwardSpeed) < 6.0 and pits.among(Vector2(car.x, car.y)))):
+			cars.append({"id": 0, "car": car, "laps": laps, "started": lap_start != null})
 		for i in ai_cars.size():
+			if ai_cars[i].pit != null and ai_cars[i].pit.in_lane():
+				continue
 			cars.append({"id": i + 1, "car": ai_cars[i].car, "laps": ai_cars[i].laps, "started": ai_cars[i].lap_start != null})
 		ai_traffic.update(cars)
 		for d in ai_cars:
 			if d.craft != null:
 				d.craft.think(ai_traffic)
+			if d.pit != null:
+				d.pit.think(0.0 if d.finished else PitStop.laps_to_go(d.laps, d.last_part, race_laps if race_minutes <= 0 else 0,
+					race_minutes * 60.0 - (sim_time - go_time), flag_at >= 0.0, d.best_lap if d.best_lap != null else 20.0))
+	var others: Array = ai_cars.map(func(d) -> Variant: return d.car) if fuel_minutes > 0 else []
+	if fuel_minutes > 0 and fuel_lift <= 0.0:
+		others.append(car)
 	for d in ai_cars:
 		if ai_tick % 5 == 0:
-			d.ctl = d.control(dt * 5.0)
+			d.ctl = d.control(dt * 5.0) if d.pit == null else d.pit.control(dt * 5.0, others)
 		d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
 		d.prev_o = CarPhysics.view_origin(d.car)
 		d.prev_q = CarPhysics.view_quat(d.car)
+		if d.pit != null and d.pit.step(dt, others):
+			continue
 		CarPhysics.step_car(d.car, d.ctl[0], d.ctl[1], d.ctl[2], speed_class, dt, colliders, derived)
+		if d.pit != null and ai_tick % 5 == 0:
+			d.pit.drove(dt * 5.0)
 		if CarPhysics.update_tipped(d.car, dt):
 			d.back_on_line()
+			if d.pit != null:
+				d.pit.put_back()
 			d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
 			d.previous_side = _line_side(d.car.x, d.car.y)
-		elif d.check_stuck(dt):
+		elif (d.pit == null or not d.pit.busy()) and d.check_stuck(dt):
+			if d.pit != null:
+				d.pit.put_back()
 			d.prev = Vector3(d.car.x, d.car.y, d.car.heading)
 			d.previous_side = _line_side(d.car.x, d.car.y)
 		_ai_laps(d)
@@ -4829,12 +5117,21 @@ func _still_racing() -> int:
 	return ai_cars.filter(func(d) -> bool: return not d.finished).size() + (0 if race_done else 1)
 
 
+## "Race · 5 laps", or "Race · 30 min"
+func _race_name() -> String:
+	return "Race · %d min" % race_minutes if race_minutes > 0 else "Race · %d laps" % race_laps
+
+
 func _race_left() -> float:
 	return flag_at + RaceEnd.WINDOW - (sim_time - go_time)
 
 
 ## It's over when the last car has finished, or its time is up.
 func _check_race_over() -> void:
+	# (over minutes: the time's up, and everyone finishes the lap they're on)
+	if race_minutes > 0 and session_mode == "race" and session_state == "running" and flag_at < 0.0 and sim_time - go_time >= race_minutes * 60.0:
+		flag_at = race_minutes * 60.0
+		_beep(990.0, 0.6)
 	if session_mode == "race" and session_state == "running" and flag_at >= 0.0 and (_still_racing() == 0 or _race_left() <= 0.0):
 		_finish_ai_race()
 
@@ -4848,7 +5145,7 @@ func _finish_ai_race() -> void:
 	solo_order = rows.filter(func(r) -> bool: return r.laps > 0).map(func(r) -> int: return r.car)
 	var track_name: String = str(current_track.get("name", ""))
 	menu.show_race_results({"track": track_name if track_name.strip_edges() != "" else "(unnamed track)",
-		"laps": race_laps, "skill": str(session.get("skill", "medium")), "rows": rows,
+		"laps": race_laps if race_minutes <= 0 else 0, "minutes": race_minutes, "skill": str(session.get("skill", "medium")), "rows": rows,
 		"lap_times": lap_times.duplicate(), "lap_valid": lap_counted.duplicate(), "best": best_lap})
 	lap_log.finish(rows.map(func(r) -> Dictionary:
 		return {"name": r.name, "laps": r.laps, "time": r.time if r.finished else 0.0, "best": r.best if r.best != null else 0.0, "you": r.you}))
@@ -5236,14 +5533,15 @@ func _begin_recording() -> void:
 			minutes = int(session.minutes)
 			what = "Timed practice · %d min" % minutes
 		elif session_mode == "race":
-			over = race_laps
-			what = "Race · %d laps" % race_laps
+			over = race_laps if race_minutes <= 0 else 0
+			minutes = race_minutes
+			what = _race_name()
 	_rec_laps = _rec_cars.map(func(_c) -> int: return 0)
 	_rec_cross = _rec_cars.map(func(_c) -> float: return 0.0)
 	if not _rec_cars.is_empty():
 		var info := {"what": what, "track": current_track.duplicate(true), "speedClass": speed_class, "minutes": minutes, "laps": over, "cars": _rec_cars,
 			"fine_cars": range(_rec_cars.size()).filter(func(i) -> bool: return online == null or _rec_cars[i].you),
-			"setup": setup.duplicate(true), "version": Version.current(), "test": _testing()}
+			"setup": setup.duplicate(true), "version": Version.current(), "test": _testing(), "fuel": fuel_minutes}
 		if built.has_start_line:
 			info.line = [built.line_cx, built.line_cy, built.line_dx, built.line_dy]
 		recorder.begin(info, Replay.LONGEST if session_mode == "open" else 0.0)
@@ -5357,6 +5655,9 @@ func _start_replay(r: Dictionary, back: String) -> void:
 		marks.begin_replay(r)
 	if scuffs != null and is_instance_valid(scuffs):
 		scuffs.begin_replay(r)
+	var had := _pits_shown
+	_show_pits(int(r.get("fuel", 0)) > 0 and pits != null, r.cars.size())
+	_pits_shown = had # (put back when it's over)
 	replay_playing = true
 	replay_speed = 1.0
 	replay_kept = ReplayStore.is_kept(r.id)
@@ -5406,6 +5707,7 @@ func _clear_replay() -> void:
 	for d in ai_cars:
 		if is_instance_valid(d.visual):
 			d.visual.visible = true
+	_show_pits(_pits_shown[0], _pits_shown[1])
 	cam_initialised = false
 	watch_at = 0
 
@@ -5608,6 +5910,7 @@ var _heard_gain := 0.0
 
 
 func _replay_sound(dt: float) -> void:
+	audio.engine_runs = true
 	var speed := Replay.speed(replay, _followed(), replay_t) * minf(1.0, replay_speed) if replay_playing and not menu_open else 0.0
 	var top := float(_replay_class().maxSpeed)
 	var heard := CarPhysics.create_state(view_x, view_y, view_heading)

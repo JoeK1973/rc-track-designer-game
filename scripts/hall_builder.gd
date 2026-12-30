@@ -10,6 +10,7 @@ extends RefCounted
 const Assets = preload("res://scripts/assets.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const FlexPiece = preload("res://scripts/flex_piece.gd")
+const FloorPiece = preload("res://scripts/floor_piece.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const ClubHall = preload("res://scripts/club_hall.gd")
 const FodHall = preload("res://scripts/fod_hall.gd")
@@ -64,6 +65,8 @@ const HOSE_RED := Color8(0xc4, 0x1f, 0x22)
 const HOSE_WHITE := Color8(0xee, 0xec, 0xe6)
 const TAPE_COLOUR := Color8(0xe6, 0xc8, 0x6a)
 const ORANGE_TAPE := Color8(0xdc, 0x38, 0x10)
+const LOW_WHITE := Color8(0xee, 0xee, 0xea)
+const DOT_COLOURS := {"orange": Color8(0xcc, 0x26, 0x00), "green": Color8(0x00, 0x7e, 0x22)}
 
 const TEX := "res://assets/textures/"
 ## Render layer for the roof, lamps and basketball hoops, which the top-down
@@ -447,6 +450,8 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	_build_barriers(_fitted(track.pipes, track_length, track_width))
 	_build_markers(track)
 	_build_tapes(track.tapes, track.orange_tapes)
+	_lines_on_floor(track.lows.map(func(l: Array) -> Array: return [l[0], l[1], FloorPiece.LOW_WIDE, LOW_WHITE]), FloorPiece.LOW_HIGH, 0.45)
+	_build_dots(track.dots)
 	_build_start_line(track)
 	_build_grid(track)
 	if fod:
@@ -851,6 +856,32 @@ func _build_tapes(tapes: Array, orange: Array) -> void:
 			for i in range(1, t.size()):
 				lines.append([t[i - 1], t[i], kind[1], kind[2]])
 		_lines_on_floor(lines, kind[3], 0.85)
+
+
+## Bot dots: thin discs flat on the carpet, all of them one mesh.
+func _build_dots(dots: Array) -> void:
+	if dots.is_empty():
+		return
+	const AROUND := 40
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var first := 0
+	for d in dots:
+		st.set_color(DOT_COLOURS[d.colour])
+		st.add_vertex(Vector3(d.c.x, FloorPiece.DOT_HIGH, d.c.y))
+		for k in AROUND:
+			var out := Vector2.from_angle(TAU * k / AROUND) * float(d.r)
+			st.add_vertex(Vector3(d.c.x + out.x, FloorPiece.DOT_HIGH, d.c.y + out.y))
+		for k in AROUND:
+			for i in [first, first + 1 + k, first + 1 + (k + 1) % AROUND]:
+				st.add_index(i)
+		first += AROUND + 1
+	var mat := _plain(Color.WHITE, 0.9)
+	mat.metallic_specular = 0.1 # (matt)
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	_mesh(hall, st.commit(), mat, Vector3.ZERO, false)
 
 
 ## Every curve's strips, dowels and tape: one mesh of each for all of them.

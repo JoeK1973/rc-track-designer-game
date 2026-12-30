@@ -1019,7 +1019,7 @@ func show_race_results(r: Dictionary) -> void:
 	for i in r.rows.size():
 		if r.rows[i].you:
 			pos = i + 1
-	_results_title.text = "Race vs AI · %d laps · %s · %s" % [r.laps, str(r.skill).capitalize(), r.track]
+	_results_title.text = "Race vs AI · %s · %s · %s" % ["%d min" % r.minutes if int(r.get("minutes", 0)) > 0 else "%d laps" % r.laps, str(r.skill).capitalize(), r.track]
 	_results_main.text = "You won!" if pos == 1 else ("You finished P%d of %d" if r.rows[pos - 1].finished else "Out of time: P%d of %d") % [pos, r.rows.size()]
 	var t := "[table=4][cell][b]Pos   [/b][/cell][cell][b]Driver   [/b][/cell][cell][b]Result   [/b][/cell][cell][b]Best lap[/b][/cell]"
 	for i in r.rows.size():

@@ -106,7 +106,7 @@ static func normalise(data: Dictionary):
 		if not (p is Dictionary):
 			continue
 		var type := str(p.get("type", ""))
-		if type not in ["straight", "oval", "arc", "flex", "tape", "orange-tape", "yellow-marker", "red-marker"] or (FlexPiece.has(type) and FlexPiece.clean(p.get("pts")).is_empty()):
+		if type not in ["straight", "oval", "arc", "flex", "tape", "orange-tape", "orange-dots", "green-dots", "low-straight", "orange-dot", "green-dot", "yellow-marker", "red-marker"] or (FlexPiece.has(type) and FlexPiece.clean(p.get("pts")).is_empty()):
 			continue
 		clean.append({
 			"type": type,

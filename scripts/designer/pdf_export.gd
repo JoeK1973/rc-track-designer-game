@@ -177,6 +177,8 @@ static func _piece_colour(p: Dictionary) -> String:
 		return "d8a900"
 	if p.type == "orange-tape":
 		return "ea580c"
+	if DesignModel.FloorPiece.is_dot(p.type) or DesignModel.FloorPiece.is_dots(p.type):
+		return "16a34a" if DesignModel.FloorPiece.colour_of(p.type) == "green" else "f4511e"
 	return TRACK_COLOURS.get(DesignModel._trim(float(p.length), 3), "646464")
 
 
@@ -227,6 +229,8 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 		row_y += 5.5 * close
 		for r in rows:
 			pdf.font(false, 9.5 * close)
+			var room := picking_w - 16.0 # (a long name is written smaller, clear of its quantity)
+			pdf.font(false, 9.5 * close * minf(1.0, room / maxf(pdf.text_width(r.label), 1.0)))
 			pdf.text(r.label, margin + 4, row_y)
 			pdf.font(true, 9.5 * close)
 			pdf.text(str(r.quantity), margin + picking_w - 4, row_y, "right")
@@ -257,7 +261,16 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 			pdf.stroke_colour("282828")
 			pdf.line_width(0.3)
 			var at: Vector2 = to_pdf.call(c)
-			pdf.circle(at.x, at.y, DesignModel.MARKER_RADIUS * scale, "B")
+			pdf.circle(at.x, at.y, DesignModel.marker_radius(p) * scale, "B")
+			continue
+		if DesignModel.FloorPiece.is_dots(p.type):
+			pdf.fill_colour(_piece_colour(p))
+			pdf.stroke_colour("282828")
+			pdf.line_width(0.15)
+			for d in model.dots(p):
+				var at: Vector2 = to_pdf.call(d)
+				pdf.circle(at.x, at.y, DesignModel.FloorPiece.CURVE_DOT / 2.0 * scale, "B")
+			_label(pdf, model.flex_note(p), to_pdf.call(model.flex_label(p, 0.25 + 7.0 / scale))) # (clear of the dots)
 			continue
 		var e := model.endpoints(p)
 		var s: Vector2 = to_pdf.call(e[0])
@@ -283,6 +296,16 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 			if p.type == "flex": # (tape's are too short to have room for one: it's in the list)
 				_label(pdf, DesignModel.format_length(float(p.length)), to_pdf.call(model.flex_label(p, 0.5)))
 			continue
+		if DesignModel.FloorPiece.is_low(p.type): # (white, with a dark edge)
+			var wide := maxf(1.4, DesignModel.FloorPiece.LOW_WIDE * scale)
+			var along := (t - s).normalized() * 0.3
+			pdf.stroke_colour("282828")
+			pdf.line_width(wide)
+			pdf.line(s.x, s.y, t.x, t.y)
+			pdf.stroke_colour("ffffff")
+			pdf.line_width(wide - 0.6)
+			s += along
+			t -= along
 		pdf.line(s.x, s.y, t.x, t.y)
 		var mid: Vector2 = (e[0] + e[1]) / 2.0
 		var rot := DesignModel.normalise_rotation(float(p.rotation))

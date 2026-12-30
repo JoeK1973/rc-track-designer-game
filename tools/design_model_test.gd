@@ -10,6 +10,8 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
 const FlexPiece = preload("res://scripts/flex_piece.gd")
+const FloorPiece = preload("res://scripts/floor_piece.gd")
+const PdfExport = preload("res://scripts/designer/pdf_export.gd")
 const SharedReplay = preload("res://scripts/shared_replay.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
@@ -459,10 +461,94 @@ func _ride_checks() -> void:
 				check("%s rides over at %s m/s, %d degrees" % [cls, speed, roundi(rad_to_deg(way))], over > 5.2 and least > 0.6 and c.upright > 0.98, [over, least, c.upright])
 
 
+## Low white straights, bot dots, and curves of them.
+func _flat_checks(out: Dictionary) -> void:
+	var ring := PackedFloat64Array()
+	for i in 9:
+		ring.append_array([5.0 + 2.0 * cos(i * PI / 4.0), 5.0 + 2.0 * sin(i * PI / 4.0)])
+	var shapes := [PackedFloat64Array([1, 1, 4, 1]), ring, ring.slice(0, 10), PackedFloat64Array([1, 1, 6, 1.2, 6.6, 1.5, 6.8, 2.2, 6.4, 3, 2, 3.1]),
+		PackedFloat64Array([1, 1, 5, 5, 5, 1, 1, 5]), PackedFloat64Array([1, 1, 1.1, 1]), PackedFloat64Array([2, 2, 2.3, 2, 2.3, 2.1, 2, 2.1])]
+	for s: PackedFloat64Array in shapes:
+		var line := FlexPiece.run("orange-dots", s)
+		var at := FloorPiece.along(line)
+		out.dots.append({"pts": Array(s), "dots": Array(at)})
+		var nearest := INF
+		var furthest := 0.0
+		for i in range(0, at.size(), 2):
+			for k in range(0, i, 2):
+				nearest = minf(nearest, Vector2(at[i] - at[k], at[i + 1] - at[k + 1]).length())
+			if i > 0:
+				furthest = maxf(furthest, absf(Vector2(at[i] - at[i - 2], at[i + 1] - at[i - 1]).length() - 0.26))
+		check("no dot lies on another", nearest > 0.2499, nearest)
+		if s != shapes[4] and s != shapes[6]: # (those cross, or come back beside themselves)
+			check("10 mm between each and the next", furthest < 1e-5, furthest)
+	check("a 3 m line takes 12", FloorPiece.along(PackedFloat64Array([1, 1, 4, 1])).size() / 2 == 12)
+	check("a ring isn't closed with one on top of the first", FloorPiece.along(FlexPiece.run("orange-dots", ring)).size() / 2 == 48, FloorPiece.along(FlexPiece.run("orange-dots", ring)).size() / 2)
+	# In the designer.
+	var m := DesignModel.new()
+	m.track_length = 20.0
+	m.track_width = 10.0
+	m.add_piece({"type": "low-straight", "length": 2.0}, Vector2(50, 50))
+	var low: Dictionary = m.pieces[-1]
+	var big := m.find(m.add_piece({"type": "orange-dot", "length": 0.3}, Vector2(56.2, 50.3))) as Dictionary
+	check("a dot goes just off the end of a low straight", m.centre(big).distance_to(Vector2(11.16, 5.0)) < 1e-6, m.centre(big))
+	var small := m.find(m.add_piece({"type": "green-dot", "length": 0.25}, Vector2(57.4, 50.1))) as Dictionary
+	check("and 10 mm from another", absf(m.centre(small).distance_to(m.centre(big)) - 0.285) < 1e-6, m.centre(small).distance_to(m.centre(big)))
+	var alone := m.find(m.add_piece({"type": "green-dot", "length": 0.25}, Vector2(30, 30))) as Dictionary
+	check("elsewhere it stays where it's put", m.centre(alone).distance_to(Vector2(6, 3)) < 1e-6)
+	var curve := m.add_flex("orange-dots", PackedVector2Array([Vector2(3, 7), Vector2(4.5, 6), Vector2(6, 7)]))
+	var many := m.dots(m.find(curve)).size()
+	check("a curve has its dots", many > 12 and m.flex_note(m.find(curve)) == "%d dots" % many, many)
+	check("nothing to join, no overlaps, all on the track", m.disconnected_endpoints().is_empty() and m.collisions().is_empty() and m.boundary_violations().is_empty() and m.connection_nodes().is_empty())
+	var count := func(label: String) -> int:
+		for r in m.picking_list():
+			if r.label == label:
+				return r.quantity
+		return 0
+	check("in the picking list, a curve as its dots", count.call("2m White straight (low)") == 1 and count.call("300mm Orange dot") == 1 and count.call("250mm Orange dot") == many and count.call("250mm Green dot") == 2, m.picking_list())
+	var set := {"pieces": [{"type": "low-straight", "length": 2.0, "quantity": 1}, {"type": "orange-dot", "length": 0.3, "quantity": 0}, {"type": "orange-dot", "length": 0.25, "quantity": many}, {"type": "green-dot", "length": 0.25, "quantity": 2}]}
+	check("a set with enough has nothing to say", m.inventory_issues(set).is_empty(), m.inventory_issues(set))
+	set.pieces[2].quantity = many - 1
+	set.pieces.remove_at(0)
+	check("one without says so", m.inventory_issues(set) == ["2m White straight (low): uses 1, but your track set has none", "250mm Orange dot: uses %d, but your track set has %d" % [many, many - 1]], m.inventory_issues(set))
+	m.change_length(alone.instanceId, 1, DesignModel.available_lengths(alone, {"pieces": [{"type": "green-dot", "length": 0.25}, {"type": "green-dot", "length": 0.3}]}))
+	check("a dot can be made the bigger size", is_equal_approx(m.find(alone.instanceId).length, 0.3))
+	m.find(alone.instanceId).x = 0.5
+	m.touch()
+	check("a dot over the edge is noticed", m.boundary_violations().size() == 1 and absf(m.boundary_violations()[0].amount - 0.05) < 1e-6, m.boundary_violations())
+	alone = m.find(alone.instanceId)
+	alone.x = 30.0
+	m.add_piece({"type": "straight", "length": 2.0}, Vector2(45.5, 60))
+	var barrier: Dictionary = m.pieces[-1]
+	barrier.x = 40.0
+	barrier.y = 50.0
+	m.touch()
+	check("a barrier's end that a low straight carries on from is joined", m.disconnected_endpoints().size() == 1, m.disconnected_endpoints())
+	# Saving, the physics, and the way through an online room.
+	var t: Dictionary = TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict())))
+	check("saved and read", t.pieces.size() == m.pieces.size(), t.pieces)
+	var built := TrackGeometry.build_track(t.pieces, 20.0, 10.0, null)
+	var plain := TrackGeometry.build_track([t.pieces[-1]], 20.0, 10.0, null)
+	check("cars hit none of them, nor feel them", built.segments == plain.segments and built.circles == plain.circles and built.strips.is_empty() and built.bumps().is_empty())
+	check("they're all there to draw", built.lows.size() == 1 and built.dots.size() == many + 3, [built.lows.size(), built.dots.size()])
+	check("computer drivers keep off them", TrackGeometry.clearance_at(10.2, 5.04, built.edges(), built.circles) < 0.0 and TrackGeometry.clearance_at(10.2, 5.06, built.edges(), built.circles) > 0.0
+		and built.dots.all(func(d) -> bool: return absf(TrackGeometry.clearance_at(d.c.x, d.c.y, built.edges(), built.circles) + d.r) < 1e-6))
+	var sent: Array = JSON.parse_string(JSON.stringify(ArcPiece.for_room(t.pieces, 20.0, 10.0)))
+	var laid: Array = JSON.parse_string(JSON.stringify(FlexPiece.laid_for_room(t.pieces)))
+	check("a room carries them apart, for older versions", sent.size() == 1 and sent[0].type == "straight" and laid.size() == t.pieces.size() - 1, [sent, laid])
+	var got: Dictionary = TrackLoader.normalise({"pieces": sent, "laid": laid, "trackLength": 20.0, "trackWidth": 10.0})
+	var there := TrackGeometry.build_track(got.pieces, 20.0, 10.0, null)
+	check("and everyone in it gets the same", there.edges() == built.edges(), got.pieces)
+	out.flat.append({"pieces": t.pieces, "length": 20.0, "width": 10.0, "laid": laid, "edges": Array(built.edges()), "segments": built.segment_count(),
+		"dots": built.dots.map(func(d) -> Array: return [d.c.x, d.c.y, d.r, d.colour])})
+	var pdf := PdfExport.build(m, m.picking_list())
+	check("the PDF takes them", pdf.size() > 1000)
+
+
 ## Flexible barriers and masking tape: through as many points as wanted. With a file
 ## name after --, writes the cases the website's tools/flexCheck.mjs compares with.
 func _flex_checks() -> void:
-	var out := {"runs": [], "saved": [], "rooms": [], "boards": []}
+	var out := {"runs": [], "saved": [], "rooms": [], "boards": [], "dots": [], "flat": []}
 	# Points round a circle make the circle; a free end runs on naturally.
 	var ring := PackedFloat64Array()
 	for i in 9:
@@ -577,6 +663,7 @@ func _flex_checks() -> void:
 				check("its feet stand on the track only there (%s, %s, %s)" % [hall, corner, side], feet == (3 if hall == "rugracers" else 0) and range(feet).all(func(i: int) -> bool:
 					return Rect2(0.1, 0.1, 27.8, 17.8).has_point(Vector2(b.circles[i * 3], b.circles[i * 3 + 1]))), b.circles)
 				out.boards.append({"hall": hall, "corner": corner, "rostrum": side, "circles": Array(b.circles)})
+	_flat_checks(out)
 	if not OS.get_cmdline_user_args().is_empty():
 		var file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 		file.store_string(JSON.stringify(out, "", true, true))

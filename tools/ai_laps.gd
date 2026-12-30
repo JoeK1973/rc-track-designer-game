@@ -12,6 +12,7 @@ const OutdoorDriver = preload("res://scripts/outdoor_driver.gd")
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const TrackColliders = preload("res://scripts/track_colliders.gd")
+const Fuel = preload("res://scripts/fuel.gd")
 const DT := 1.0 / 500.0
 
 var classes: PackedStringArray = ["club"]
@@ -88,7 +89,10 @@ func _drive(d, t, b, ground, derived, cls: String) -> String:
 	var looks := 0
 	var last := 0.0
 	var part_before := 0.0
+	var fuel := 0.0 # a petrol car's, against what Fuel.RACING says it burns racing
+	var own = derived.of(CarPhysics.feel_of(cls))
 	var half := false
+	var first := 0.0
 	var done := -1
 	var time := 0.0
 	var tick := 0
@@ -104,6 +108,8 @@ func _drive(d, t, b, ground, derived, cls: String) -> String:
 			marshals += 1
 		elif d.check_stuck(DT):
 			marshals += 1
+		if own.petrol and done >= 1:
+			fuel += Fuel.burn_rate(d.car.throttle, CarPhysics.engine_revs(d.car.forwardSpeed, d.car.throttle, float(CarPhysics.SPEED_CLASSES[cls].maxSpeed) * own.maxSpeedFactor, own.engage, d.car.spin)) * DT
 		tick += 1
 		time += DT
 		var part := float((d.index - from + n) % n) / n
@@ -112,7 +118,9 @@ func _drive(d, t, b, ground, derived, cls: String) -> String:
 			if done > 0:
 				times.append("%.2f" % (time - last))
 			done += 1
+			if done == 1:
+				first = time
 			last = time
 			half = false
 		part_before = part
-	return "%s%s%s off %.2f" % [" ".join(times), " MARSHAL %d" % marshals if marshals > 0 else "", " GRASS %.1f%%" % (100.0 * grass / looks) if grass > 0 else "", off / looks]
+	return "%s%s%s%s off %.2f" % [" ".join(times), " fuel x%.2f" % (fuel / (last - float(first))) if own.petrol else "", " MARSHAL %d" % marshals if marshals > 0 else "", " GRASS %.1f%%" % (100.0 * grass / looks) if grass > 0 else "", off / looks]

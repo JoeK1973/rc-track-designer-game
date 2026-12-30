@@ -14,6 +14,7 @@ const StartSpots = preload("res://scripts/start_spots.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
 const FlexPiece = preload("res://scripts/flex_piece.gd")
+const FloorPiece = preload("res://scripts/floor_piece.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 
 const DARK := Color("17212b")
@@ -26,6 +27,10 @@ const YELLOW := Color("f2c94c")
 const YELLOW_EDGE := Color("d8a900")
 const RED := Color("e4503b")
 const RED_EDGE := Color("c93427")
+const ORANGE_DOT := Color("ff5a1a")
+const ORANGE_DOT_EDGE := Color("b53a0a")
+const GREEN_DOT := Color("12b850")
+const GREEN_DOT_EDGE := Color("0b7a35")
 const WARN := Color("d97706")
 const MOST_ZOOM := 8.0
 const PIECE_HALF_HEIGHT := 17.0 # px: the website's 34 px piece box
@@ -62,7 +67,8 @@ var arc_mode := false:
 			set_selection([], "")
 		queue_redraw()
 
-## Drawing a flexible barrier ("flex") or tape ("tape", "orange-tape"): click each of its
+## Drawing a flexible barrier ("flex"), tape ("tape", "orange-tape") or a curve of bot dots
+## ("orange-dots", "green-dots"): click each of its
 ## points, then the last one again to finish. "": not.
 var flex_mode := "":
 	set(v):
@@ -196,7 +202,7 @@ func px_to_pct(px: Vector2, clamp_inside := false):
 
 func _piece_length_px(p: Dictionary) -> float:
 	if DesignModel.is_marker(p.type):
-		return DesignModel.MARKER_DIAMETER * _ppm
+		return DesignModel.marker_radius(p) * 2.0 * _ppm
 	return minf(float(p.length), model.safe_length()) * _ppm
 
 
@@ -217,7 +223,7 @@ func piece_at(px: Vector2):
 	for i in range(model.pieces.size() - 1, -1, -1):
 		var p: Dictionary = model.pieces[i]
 		if FlexPiece.has(p.type):
-			if _path_distance(px, model.path(p)) <= (8.0 if FlexPiece.is_tape(p.type) else 11.0):
+			if _path_distance(px, model.path(p)) <= (8.0 if FlexPiece.is_tape(p.type) else maxf(8.0, FloorPiece.CURVE_DOT / 2.0 * _ppm) if FloorPiece.is_dots(p.type) else 11.0):
 				if p.type == "flex":
 					return p
 				if under == null: # (tape's under everything else)
@@ -228,7 +234,10 @@ func piece_at(px: Vector2):
 				return p
 			continue
 		if Geometry2D.is_point_in_polygon(px, _piece_box(p)):
-			return p
+			if not FloorPiece.is_low(p.type):
+				return p
+			if under == null:
+				under = p
 	return under
 
 
@@ -865,11 +874,11 @@ func _draw() -> void:
 		for b in model.boundary_violations():
 			boundary_ids[b.id] = true
 	var pulse := 0.65 + 0.35 * (0.5 + 0.5 * sin(_time * TAU / 1.4))
-	for p in model.pieces: # (tape first: it's on the floor)
-		if FlexPiece.is_tape(p.type) and not selected.has(p.instanceId):
+	for p in model.pieces: # (what's flat on the floor first)
+		if DesignModel.is_under(p.type) and not selected.has(p.instanceId):
 			_draw_piece(p, false, boundary_ids.has(p.instanceId), pulse, font)
 	for p in model.pieces:
-		if not FlexPiece.is_tape(p.type) and not selected.has(p.instanceId):
+		if not DesignModel.is_under(p.type) and not selected.has(p.instanceId):
 			_draw_piece(p, collisions.has(p.instanceId), boundary_ids.has(p.instanceId), pulse, font)
 	for p in model.pieces: # selected on top
 		if selected.has(p.instanceId):
@@ -893,7 +902,7 @@ func _draw() -> void:
 	if flex_mode != "":
 		_draw_new_flex(area, font)
 	elif _handled_flex() != null:
-		_say(DesignModel.format_length(float(_handled_flex().length)) + " long. Drag a dot to move that point, or a small one to add another. Right-click a dot to take it out", area, font)
+		_say(model.flex_note(_handled_flex()) + (", 10 mm apart" if FloorPiece.is_dots(_handled_flex().type) else " long") + ". Drag a dot to move that point, or a small one to add another. Right-click a dot to take it out", area, font)
 	if not _arc_drag.is_empty():
 		var p = model.find(_arc_drag.id)
 		if p != null:
@@ -1064,10 +1073,21 @@ func _draw_piece_shape(p: Dictionary, color: Color, alpha: float, glow: bool) ->
 	var c := pct_to_px(Vector2(p.x, p.y))
 	var a := deg_to_rad(float(p.rotation))
 	var u := Vector2(cos(a), sin(a))
-	if p.type == "yellow-marker" or p.type == "red-marker":
-		var rad := DesignModel.MARKER_RADIUS * _ppm
-		var fill := YELLOW if p.type == "yellow-marker" else RED
-		var edge := YELLOW_EDGE if p.type == "yellow-marker" else RED_EDGE
+	if FloorPiece.is_dots(p.type):
+		var at := model.dots(p)
+		if glow:
+			for d in at:
+				draw_circle(m_to_px(d), FloorPiece.CURVE_DOT / 2.0 * _ppm + 4.0, Color(ACCENT, 0.3))
+		var paint := _dot_paint(p.type)
+		for d in at:
+			draw_circle(m_to_px(d), FloorPiece.CURVE_DOT / 2.0 * _ppm, Color(color if color == WARN else paint[1], alpha), true, -1.0, true)
+			draw_circle(m_to_px(d), maxf(1.0, FloorPiece.CURVE_DOT / 2.0 * _ppm - 1.2), Color(paint[0], alpha), true, -1.0, true)
+		return
+	if DesignModel.is_marker(p.type):
+		var rad := DesignModel.marker_radius(p) * _ppm
+		var paint := _dot_paint(p.type)
+		var fill: Color = paint[0]
+		var edge: Color = paint[1]
 		if glow:
 			draw_circle(c, rad + 4.0, Color(ACCENT, 0.3))
 		draw_circle(c, rad, Color(fill, alpha))
@@ -1088,6 +1108,13 @@ func _draw_piece_shape(p: Dictionary, color: Color, alpha: float, glow: bool) ->
 	var half := _piece_length_px(p) / 2.0
 	var s := c - u * half
 	var e := c + u * half
+	if FloorPiece.is_low(p.type): # (its real width, white with a thin edge)
+		var wide := maxf(FloorPiece.LOW_WIDE * _ppm, 4.0)
+		if glow:
+			draw_line(s, e, Color(ACCENT, 0.3), wide + 8.0, true)
+		draw_line(s, e, Color(color if color != DARK else MUTED, alpha), wide + 2.0, true)
+		draw_line(s + u, e - u, Color(Color.WHITE, alpha), wide, true)
+		return
 	if glow:
 		draw_line(s, e, Color(ACCENT, 0.25), 10.0, true)
 	draw_line(s + Vector2(0, 1), e + Vector2(0, 1), Color(0, 0, 0, 0.18 * alpha), 4.0, true)
@@ -1103,6 +1130,16 @@ func _draw_piece_shape(p: Dictionary, color: Color, alpha: float, glow: bool) ->
 		draw_colored_polygon(pts, Color(PAPER, alpha))
 		draw_polyline(pts, Color(color, alpha), 2.0, true)
 		draw_set_transform(Vector2.ZERO)
+
+
+## A round piece's colour, and its edge's.
+static func _dot_paint(type: String) -> Array:
+	match type:
+		"yellow-marker":
+			return [YELLOW, YELLOW_EDGE]
+		"red-marker":
+			return [RED, RED_EDGE]
+	return [GREEN_DOT, GREEN_DOT_EDGE] if FloorPiece.colour_of(type) == "green" else [ORANGE_DOT, ORANGE_DOT_EDGE]
 
 
 func _draw_piece(p: Dictionary, collision: bool, boundary: bool, pulse: float, font: Font) -> void:
@@ -1210,7 +1247,7 @@ func _say(text: String, area: Rect2, font: Font) -> void:
 
 ## The flexible barrier or tape being drawn, and what to do next.
 func _draw_new_flex(area: Rect2, font: Font) -> void:
-	var what := "tape" if FlexPiece.is_tape(flex_mode) else "barrier"
+	var what := "tape" if FlexPiece.is_tape(flex_mode) else "curve of dots" if FloorPiece.is_dots(flex_mode) else "barrier"
 	var say := "Click where the %s starts" % what
 	if _flex.size() > 0:
 		say = "Click each point it goes through" if _flex.size() < 2 else "Click the next point, or the last one again to finish (or press Enter). Right-click takes one back"
@@ -1220,7 +1257,7 @@ func _draw_new_flex(area: Rect2, font: Font) -> void:
 		var p := {"type": flex_mode}
 		if model.place_flex(p, pts):
 			_draw_piece_shape(p, DARK, 0.85, false)
-			_centred(font, DesignModel.format_length(float(p.length)), m_to_px(pts[-1]) + Vector2(0, -20), 12, DARK, true)
+			_centred(font, model.flex_note(p), m_to_px(pts[-1]) + Vector2(0, -20), 12, DARK, true)
 		for v in _flex:
 			draw_circle(m_to_px(v), 6.0, ACCENT)
 			draw_circle(m_to_px(v), 2.5, Color.WHITE)
@@ -1267,8 +1304,8 @@ func _draw_length_label(p: Dictionary, font: Font) -> void:
 			_beside_apex(p, DesignModel.format_length(DesignModel.piece_length(p)), 12, DARK, font)
 		return
 	if FlexPiece.has(p.type):
-		if p.type == "flex" and not selected.has(p.instanceId): # (it would hide the points, or the tape)
-			_centred(font, DesignModel.format_length(float(p.length)), m_to_px(model.flex_label(p, 22.0 / _ppm)), 12, DARK, true)
+		if not FlexPiece.is_tape(p.type) and not selected.has(p.instanceId): # (it would hide the points, or the tape)
+			_centred(font, model.flex_note(p), m_to_px(model.flex_label(p, 0.2 + 30.0 / _ppm if FloorPiece.is_dots(p.type) else 22.0 / _ppm)), 12, DARK, true)
 		return
 	var w := model.safe_length() * _ppm
 	var h := model.safe_width() * _ppm

@@ -284,16 +284,21 @@ func _run() -> void:
 	quit(1 if failed else 0)
 
 
-## Joe's rule: a petrol car is for the outdoor tracks only.
+## Joe's rule: the petrol cars are only for eight of the outdoor tracks.
 func _outdoors_only() -> void:
 	var hall := {"name": "Hall", "trackLength": 20.0, "trackWidth": 10.0, "pieces": []}
-	var circuit: Dictionary = load("res://scripts/track_loader.gd").outdoor_tracks()[0]
+	var circuit: Dictionary = load("res://scripts/track_loader.gd").outdoor_tracks().filter(func(t) -> bool: return t.outdoor.contains("/cotswold/"))[0]
 	_check(CarPhysics.class_on("tc5", circuit) == "tc5" and CarPhysics.class_on("tc5", hall) == "club", "it races outdoors, and is Club indoors")
 	_check(CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or CarPhysics.suits_track(c, hall)), "every other class goes indoors")
 	var all: Array = load("res://scripts/track_loader.gd").outdoor_tracks()
-	var not_at: Array = all.filter(func(t) -> bool: return not CarPhysics.suits_track("tc5", t)).map(func(t) -> String: return t.name)
-	_check(not_at == ["Southend"] and CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or all.all(func(t) -> bool: return CarPhysics.suits_track(c, t))), "every outdoor track but Southend has it (not at %s)" % [not_at])
-	_check(CarPhysics.class_on("tc5", {"outdoor": {"track": "southend"}, "pieces": null}) == "club" and CarPhysics.class_on("tc5", {"outdoor": {"track": "ashby"}, "pieces": null}) == "tc5", "online rooms and their meetings too")
+	var at: Array = all.filter(func(t) -> bool: return CarPhysics.suits_track("tc5", t)).map(func(t) -> String: return t.outdoor.get_base_dir().get_file())
+	var once := {}
+	for t in at:
+		once[t] = true
+	at = once.keys()
+	at.sort()
+	_check(at == ["brookland", "cotswold", "craigavon", "crystal_palace", "mendip", "snetterton", "stannes", "wombwell"] and CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or all.all(func(t) -> bool: return CarPhysics.suits_track(c, t))), "it's for Joe's eight tracks (%s), and every other class goes to them all" % [at])
+	_check(CarPhysics.class_on("tc5", {"outdoor": {"track": "tibshelf"}, "pieces": null}) == "club" and CarPhysics.class_on("tc5", {"outdoor": {"track": "cotswold"}, "pieces": null}) == "tc5", "online rooms and their meetings too")
 	var page = load("res://scripts/single_player_page.gd").new()
 	page.local_tracks = [circuit, hall]
 	page.prefs.speed_class = "tc5"

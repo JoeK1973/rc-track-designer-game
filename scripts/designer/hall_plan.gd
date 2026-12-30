@@ -137,7 +137,7 @@ func _draw() -> void:
 	draw_rect(hall, FLOOR)
 	draw_rect(track, CARPET)
 	for p in model.pieces: # to find your way round
-		if not DesignModel.is_marker(p.type) and not DesignModel.FlexPiece.is_tape(p.type):
+		if not DesignModel.is_marker(p.type) and not DesignModel.is_under(p.type):
 			draw_polyline(model.path(p), Color(0.68, 0.71, 0.74), 2.0 * px)
 	var spot := TrackGeometry.rostrum_placement(model.rostrum, track.size.x, track.size.y, model.real_margins(), model.pit_tables, model.hall)
 	if model.hall == HallKind.EWS: # (on the balcony, over the wall)

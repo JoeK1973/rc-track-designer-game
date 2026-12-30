@@ -703,6 +703,9 @@ func _build_area(work: HBoxContainer) -> void:
 	_tools.flex = _button("Draw flexible barrier", func() -> void: _draw_flex("flex"), g, "The red and white one that bends: click each point it goes through, then the last one again to finish. Select it later to move its points, pull out new ones from the small dots, or right-click one to take it out")
 	_tools.orange = _button("Lay orange tape", func() -> void: _draw_flex("orange-tape"), g, "Orange tape on the floor, to help drivers see the inside and outside edges of the track. It's only a guide: cars drive over it. Click each point it curves through, then the last one again to finish")
 	_tools.tape = _button("Lay masking tape", func() -> void: _draw_flex("tape"), g, "Masking tape stuck to the floor, to show where cars are put down or pulled off: click each point, then the last one again to finish. Cars drive over it")
+	g = _group(tools, "Bot dot curve")
+	for colour in ["orange", "green"]:
+		_tools[colour + "_dots"] = _button(colour.capitalize() + " dots", func() -> void: _draw_flex(colour + "-dots"), g, "A curve of 250 mm %s bot dots, 10 mm apart: click each point it goes through, then the last one again to finish. Select it later to move its points. Cars drive over them. Single dots are in the list of pieces" % colour)
 	g = _group(tools, "Measure")
 	_tools.measure = _button("Measure", func() -> void:
 		canvas.measure_mode = not canvas.measure_mode
@@ -1576,8 +1579,8 @@ func _fill_palette() -> void:
 	var s = current_set()
 	if s == null:
 		return
-	var order := {"straight": 0, "oval": 1, "yellow-marker": 2, "red-marker": 3}
-	var list: Array = s.get("pieces", []).filter(func(p) -> bool: return str(p.get("type", "")) in DesignModel.PIECE_TYPES)
+	var order := {"straight": 0, "oval": 1, "low-straight": 2, "orange-dot": 3, "green-dot": 4, "yellow-marker": 5, "red-marker": 6}
+	var list: Array = s.get("pieces", []).filter(func(p) -> bool: return order.has(str(p.get("type", ""))))
 	list.sort_custom(func(a, b) -> bool:
 		if order[a.type] != order[b.type]:
 			return order[a.type] < order[b.type]
@@ -1592,7 +1595,8 @@ func _piece_card(p: Dictionary) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.disabled = read_only
 	var marker := DesignModel.is_marker(p.type)
-	var kind: String = {"straight": "Straight", "oval": "Oval end", "yellow-marker": "Yellow marker", "red-marker": "Red marker"}[p.type]
+	var dot := DesignModel.FloorPiece.is_dot(p.type)
+	var kind: String = {"straight": "Straight", "oval": "Oval end", "low-straight": "White straight (low)", "orange-dot": "Orange dot", "green-dot": "Green dot", "yellow-marker": "Yellow marker", "red-marker": "Red marker"}[p.type]
 	var q = p.get("quantity")
 	var qty := "1" if q == null else ("Unlimited" if float(q) == 0.0 else str(int(q)))
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
@@ -1601,14 +1605,14 @@ func _piece_card(p: Dictionary) -> Button:
 			var box: StyleBox = base.duplicate()
 			box.content_margin_left = 78.0
 			b.add_theme_stylebox_override(state, box)
-	b.text = "%s   %s   · Qty %s" % ["30 cm" if marker else DesignModel.format_length(float(p.get("length", 0))), kind, qty]
+	b.text = "%s   %s   · Qty %s" % ["%d mm" % roundi(DesignModel.FloorPiece.dot_size(p.get("length")) * 1000.0) if dot else "30 cm" if marker else DesignModel.format_length(float(p.get("length", 0))), kind, qty]
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 15)
 	var icon := Control.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.position = Vector2(10, 12)
 	icon.size = Vector2(56, 26)
-	icon.draw.connect(_draw_piece_icon.bind(icon, str(p.type)))
+	icon.draw.connect(_draw_piece_icon.bind(icon, str(p.type), DesignModel.FloorPiece.dot_size(p.get("length"))))
 	b.add_child(icon)
 	b.button_down.connect(func() -> void:
 		if not read_only:
@@ -1616,7 +1620,7 @@ func _piece_card(p: Dictionary) -> Button:
 	return b
 
 
-func _draw_piece_icon(icon: Control, type: String) -> void:
+func _draw_piece_icon(icon: Control, type: String, size := 0.3) -> void:
 	var ink := Color(0.92, 0.92, 0.92)
 	match type:
 		"straight":
@@ -1626,6 +1630,12 @@ func _draw_piece_icon(icon: Control, type: String) -> void:
 			icon.draw_set_transform(Vector2(48, 13), 0.0, Vector2(0.7, 1.0))
 			icon.draw_arc(Vector2.ZERO, 11.0, 0, TAU, 24, ink, 2.0, true)
 			icon.draw_set_transform(Vector2.ZERO)
+		"low-straight":
+			icon.draw_rect(Rect2(0, 9, 56, 8), Color.WHITE)
+		"orange-dot", "green-dot":
+			var paint := DesignCanvas._dot_paint(type)
+			icon.draw_circle(Vector2(20, 13), 11.0 * size / 0.3, paint[1], true, -1.0, true)
+			icon.draw_circle(Vector2(20, 13), 11.0 * size / 0.3 - 1.5, paint[0], true, -1.0, true)
 		"yellow-marker":
 			icon.draw_circle(Vector2(20, 13), 11.0, DesignCanvas.YELLOW)
 			icon.draw_arc(Vector2(20, 13), 10.0, 0, TAU, 24, DesignCanvas.YELLOW_EDGE, 2.0, true)
@@ -1920,6 +1930,9 @@ func _refresh_tools() -> void:
 	_tools.orange.text = "Cancel" if canvas.flex_mode == "orange-tape" else "Lay orange tape"
 	_tools.orange.disabled = read_only
 	_tools.flex.disabled = read_only
+	for colour in ["orange", "green"]:
+		_tools[colour + "_dots"].text = "Cancel" if canvas.flex_mode == colour + "-dots" else colour.capitalize() + " dots"
+		_tools[colour + "_dots"].disabled = read_only
 	_tools.tape.disabled = read_only
 	_tools.measure.text = "Exit measure" if canvas.measure_mode else "Measure"
 	_tools.measure_delete.disabled = read_only or canvas.selected_measurement < 0

@@ -6,6 +6,7 @@ extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
+const Fuel = preload("res://scripts/fuel.gd")
 
 ## Same actions as the menu's: the main scene applies them.
 signal action(name: String, arg)
@@ -67,6 +68,7 @@ var _volume_value: Label
 var _mute_row: HBoxContainer
 var _voice: OptionButton
 var _say_laps: TextureButton
+var _fuel: Array = [] # each reminder's [when, how] drop-downs
 var _say_best: TextureButton
 var _voice_row: HBoxContainer
 var _voice_ids: Array = []
@@ -259,6 +261,20 @@ func _build_sound(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "Say every lap time", "In practice, as you cross the line", _say_laps)
 	_say_best = UiStyle.switch(func(on: bool) -> void: action.emit("say_best", on))
 	UiStyle.setting_row(g, "Say when it's the fastest lap", "In practice, when you beat your best of the session", _say_best)
+	g = UiStyle.group(p, "Fuel reminders", "stopwatch")
+	for i in Fuel.REMINDERS.size():
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 8)
+		var when := UiStyle.select(func(k: int) -> void: action.emit("fuel_reminder", [i, 0, Fuel.WHENS[k]]), 170)
+		for w in Fuel.WHENS:
+			when.add_item(Fuel.when_label(w))
+		var how := UiStyle.select(func(k: int) -> void: action.emit("fuel_reminder", [i, 1, Fuel.HOWS[k]]), 150)
+		for h in ["Voice", "Beep", "Message only"]:
+			how.add_item(h)
+		pair.add_child(when)
+		pair.add_child(how)
+		_fuel.append([when, how])
+		UiStyle.setting_row(g, "Reminder %d" % (i + 1), "1:5 cars, with refuelling on. There's always a message too" if i == 0 else "", pair)
 
 
 static func _percent(v: float) -> String:
@@ -618,6 +634,11 @@ func refresh(s: Dictionary) -> void:
 		else "No English voices found: add one in Windows settings, under Time & language, Speech")
 	_say_laps.set_pressed_no_signal(s.get("say_laps", false))
 	_say_best.set_pressed_no_signal(s.get("say_best", false))
+	var reminders: Array = s.get("fuel_reminders", Fuel.REMINDERS)
+	for i in _fuel.size():
+		_fuel[i][0].select(Fuel.WHENS.find(reminders[i][0]))
+		_fuel[i][1].select(Fuel.HOWS.find(reminders[i][1]))
+		_fuel[i][1].disabled = reminders[i][0] == ""
 	# Controls
 	if _waiting.is_empty():
 		_refresh_keys()

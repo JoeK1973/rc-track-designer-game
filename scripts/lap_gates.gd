@@ -41,6 +41,9 @@ var thirds := PackedInt32Array() # the gates that end sectors 1 and 2 (the start
 var done := 0
 var cut := false
 
+## Gates across a pit lane too, for the part of the lap it goes past: gate: [end, end, way].
+var pit := {}
+
 var _along := PackedFloat32Array() # how far round the lap each point is from the start line (m)
 var _length := 0.0
 var _outdoors := false
@@ -95,6 +98,44 @@ func build(line, field, b, outdoors: bool) -> void:
 		ends.append(points[i] + left * _reach(field, i, left, bend < -BEND, bend > BEND))
 		ends.append(points[i] - left * _reach(field, i, -left, bend > BEND, bend < -BEND))
 	ok = at.size() >= 3
+
+
+## A pit lane (pits.gd): going down it instead does those gates too, so refuelling isn't a cut.
+## b: the built track, as the start line may be on the way.
+func add_pit_lane(pits, b) -> void:
+	pit.clear()
+	if not ok or pits == null:
+		return
+	var lane: PackedVector2Array = pits.lane
+	var enter := _along[_nearest(lane[0])]
+	var span := fposmod(_along[_nearest(lane[-1])] - enter, _length)
+	# How far down the lane each point is, and where it passes the start line.
+	var far := PackedFloat32Array([0.0])
+	var c := Vector2(b.line_cx, b.line_cy)
+	var d := Vector2(b.line_dx, b.line_dy)
+	var line_at := -1.0
+	for i in range(1, lane.size()):
+		var was := (lane[i - 1] - c).dot(d)
+		var now := (lane[i] - c).dot(d)
+		var step := lane[i - 1].distance_to(lane[i])
+		if was < 0.0 and now >= 0.0:
+			line_at = far[-1] + step * was / (was - now)
+		far.append(far[-1] + step)
+	var to_line := fposmod(-enter, _length) # (the lap's own way to the line)
+	for k in at.size():
+		var gone := fposmod(_along[at[k]] - enter, _length)
+		if gone > span:
+			continue
+		var want := gone / span * far[-1]
+		if line_at >= 0.0 and to_line < span:
+			want = gone / to_line * line_at if gone < to_line else line_at + (gone - to_line) / (span - to_line) * (far[-1] - line_at)
+		var i := 0
+		while i < lane.size() - 2 and far[i + 1] < want:
+			i += 1
+		var way := (lane[i + 1] - lane[i]).normalized()
+		var p := lane[i] + way * (want - far[i])
+		var side: Vector2 = way.orthogonal() * pits.wide
+		pit[k] = [p + side, p - side, way]
 
 
 ## The line's first point past the start line, where it goes through it.
@@ -278,12 +319,16 @@ func put_at(p: Vector2) -> void:
 
 
 func _through(k: int, from: Vector2, to: Vector2) -> bool:
-	var a := ends[k * 2]
-	var before := (from - a).dot(ways[k])
-	var after := (to - a).dot(ways[k])
+	if _crossed(ends[k * 2], ends[k * 2 + 1], ways[k], from, to):
+		return true
+	return pit.has(k) and _crossed(pit[k][0], pit[k][1], pit[k][2], from, to)
+
+
+static func _crossed(a: Vector2, b: Vector2, way: Vector2, from: Vector2, to: Vector2) -> bool:
+	var before := (from - a).dot(way)
+	var after := (to - a).dot(way)
 	if before > 0.0 or after <= 0.0: # (it has to start behind the gate and finish past it)
 		return false
-	var b := ends[k * 2 + 1]
 	var p := from.lerp(to, before / (before - after))
 	var across := (p - a).dot(b - a) / (b - a).length_squared()
 	return across >= 0.0 and across <= 1.0

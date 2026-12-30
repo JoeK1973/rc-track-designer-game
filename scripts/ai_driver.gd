@@ -557,6 +557,8 @@ class AiDriver:
 	var _drift_for := 0.0
 	var wait := 0.0 # s before it reacts to the start
 	var _away := 1.0 # how well it pulls away
+	var pit = null # PitStop: its fuel, when there's refuelling
+	var most := INF # m/s, no faster than this (on the way to the pits)
 
 	## top_speed: the fastest the car gets on a straight (m/s). driver_ability:
 	## 0 to 1, the weakest to the best at this level. car_size: its car (CarSetup.CARS).
@@ -701,7 +703,7 @@ class AiDriver:
 
 	## The most it may do because of a car ahead, and how hard it's pressing on.
 	func _held_to(v: float) -> float:
-		return minf(v * craft.pace, craft.cap) if craft != null else v
+		return minf(minf(v * craft.pace, craft.cap) if craft != null else v, most)
 
 	## Corners: where the plan starts to slow by a useful amount.
 	func _find_corners() -> void:

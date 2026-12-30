@@ -11,6 +11,7 @@
 ## computer). tools/start_lag.gd measures it.
 extends Node
 
+const Fuel = preload("res://scripts/fuel.gd")
 const RATE := 22050
 const LATE := 4000 # ms: how late a lap time, or the like, can be
 const FOREVER := 1 << 60
@@ -47,6 +48,11 @@ func _ready() -> void:
 	for i in range(1, CALLS + 1):
 		_calls[str(i)] = load("res://assets/audio/calls/%d.ogg" % i)
 		_calls["Car %d finished" % i] = load("res://assets/audio/calls/finished_%d.ogg" % i)
+	for when in Fuel.WHENS:
+		if when != "":
+			_calls[Fuel.words(when)] = load("res://assets/audio/calls/fuel_%s.ogg" % when.replace(":", "_"))
+	for k in ["out", "full"]:
+		_calls[{"out": "Out of fuel", "full": "Full tank"}[k]] = load("res://assets/audio/calls/fuel_%s.ogg" % k)
 	_start = _tone([1320.0, 990.0, 1320.0, 990.0, 1320.0, 990.0, 1320.0, 990.0, 1320.0, 990.0], 0.1)
 
 
@@ -101,6 +107,12 @@ func say(text: String, now := false) -> void:
 		_next(text)
 	else:
 		_waiting.append({"text": text, "until": FOREVER})
+
+
+## A fuel reminder: recorded, and said even with the race announcer off, as the player asked for it.
+func fuel(text: String) -> void:
+	if volume > 0.0:
+		_next(text)
 
 
 ## A lap time: said even with the race announcer off, in place of any older one.

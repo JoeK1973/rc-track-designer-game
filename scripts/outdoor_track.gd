@@ -15,6 +15,7 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const StartMarks = preload("res://scripts/start_marks.gd")
+const FenceGaps = preload("res://scripts/fence_gaps.gd")
 const StartSpots = preload("res://scripts/start_spots.gd")
 const TrackDrums = preload("res://scripts/track_drums.gd")
 const TyreTreads = preload("res://scripts/tyre_treads.gd")
@@ -386,6 +387,7 @@ func scene() -> Node3D:
 	node.position = Vector3(float(o.glb_offset[0]), float(o.glb_offset[1]), float(o.glb_offset[2]))
 	_matt_leaves(node)
 	TyreTreads.apply(node)
+	FenceGaps.cut(dir.get_file(), node)
 	if _layout != null:
 		for n in OutdoorLayout.TRACKS[_layout.track].nodes:
 			var own := node.find_child(n, true, false) as Node3D

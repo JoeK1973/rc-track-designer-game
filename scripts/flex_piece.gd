@@ -1,7 +1,8 @@
 ## Pieces drawn through as many points as wanted: the flexible red and white
 ## strip ("flex"), a smooth curve through its points and a low bump to cars, and
 ## tape stuck to the floor: masking tape ("tape"), straight between them, and
-## orange tape ("orange-tape"), which curves like the barrier. Port of the
+## orange tape ("orange-tape"), which curves like the barrier. Curves of bot dots
+## ("orange-dots", "green-dots": FloorPiece) are drawn the same way. Port of the
 ## website's lib/flexPiece.ts: keep the two the same.
 ##
 ## Saved like any piece (x, y: % of the track; rotation: degrees) plus `pts`: its
@@ -9,7 +10,9 @@
 ## `length` is how long it is, along the curve.
 extends RefCounted
 
-const TYPES := ["flex", "tape", "orange-tape"]
+const FloorPiece = preload("res://scripts/floor_piece.gd")
+
+const TYPES := ["flex", "tape", "orange-tape", "orange-dots", "green-dots"]
 const MOST_POINTS := 60
 ## Points nearer than this to the one before are left out (m).
 const NEAREST := 0.02
@@ -191,15 +194,29 @@ static func middles(type: String, pts: PackedFloat64Array) -> PackedVector2Array
 
 ## Only what's saved of it.
 static func plain(piece: Dictionary) -> Dictionary:
-	return {"type": piece.type, "length": float(piece.get("length", 0.0)), "x": float(piece.x), "y": float(piece.y),
-		"rotation": float(piece.get("rotation", 0.0)), "pts": Array(clean(piece.get("pts")))}
+	var out := {"type": piece.type, "length": float(piece.get("length", 0.0)), "x": float(piece.x), "y": float(piece.y),
+		"rotation": float(piece.get("rotation", 0.0))}
+	if has(piece.type):
+		out["pts"] = Array(clean(piece.get("pts")))
+	return out
 
 
-## The flexible barriers and tape on a track, for a room's own `laid` list. Older
-## versions ignore it: cars ride over both, so nothing they'd hit is missing.
+## Whether a piece goes in a room's `laid` list: anything that isn't solid, but for the
+## corner markers.
+static func is_laid(type) -> bool:
+	return has(type) or FloorPiece.is_flat(type)
+
+
+## Where a curve's dots are, in metres on the track: [x, y, ...].
+static func dots(piece: Dictionary, track_length: float, track_width: float) -> PackedFloat64Array:
+	return FloorPiece.along(path(piece, track_length, track_width))
+
+
+## The flexible barriers, tape, low straights and dots on a track, for a room's own `laid` list. Older
+## versions ignore it: cars ride over them all, so nothing they'd hit is missing.
 static func laid_for_room(pieces: Array) -> Array:
 	var out: Array = []
 	for p in pieces:
-		if has(p.type) and not clean(p.get("pts")).is_empty():
+		if FloorPiece.is_flat(p.type) and not has(p.type) or has(p.type) and not clean(p.get("pts")).is_empty():
 			out.append(plain(p))
 	return out

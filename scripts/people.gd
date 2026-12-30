@@ -40,7 +40,7 @@ const HIPS_DOWN := 0.43
 const OUTDOOR_MARSHALS := {
 	# (behind the club's netting screens and the pit wall; the three on the infield, on chairs so the drivers see over them)
 	"adur": [[88.15, 19.85, -2.939], [87.71, 7.73, 2.761], [52.15, 5.33, 1.145], [31.38, 8.12, 0.276], [58.5, 15.3, 2.96], [32.63, 26.47, -0.443], [43.8, 26.6, -0.616], [67.83, 26.12, -1.97], [58.83, 16.15, 0.203], [50.65, 27.02, -0.873]],
-	"craigavon": [[63.6, 44.2, -3.111], [56.7, 16.75, 2.237], [34.3, 3.8, 1.513], [9.6, 23.05, 1.238], [2.45, 43.5, -0.076], [19.5, 57.6, -1.376]],
+	"craigavon": [[63.6, 44.2, -3.111], [56.7, 16.75, 2.237], [34.3, 3.8, 1.513], [8.8, 20.9, 1.238], [2.45, 43.5, -0.076], [19.5, 57.6, -1.376]],
 	"stalbans": [[17.0, 5.25, 1.571], [29.0, 5.0, 1.571], [38.0, 4.65, 2.002], [37.2, 12.7, -2.107], [32.35, 16.25, -2.371], [22.65, 25.8, -1.999], [15.4, 29.75, -1.502], [7.4, 22.4, -0.476], [5.65, 15.6, -0.072]],
 	"southend": [[31.42, 29.44, -2.275], [41.05, 21.6, -2.881], [40.3, 9.04, 2.811], [32.1, 2.42, 2.299], [19.8, 2.43, 1.556], [6.53, 5.29, 0.672], [2.43, 15.97, 0.002], [8.8, 28.16, -0.826]],
 	"stonehaven": [[28.0, 39.0, -1.571], [12.8, 21.0, 2.996], [23.5, 4.78, 1.502], [37.6, 23.6, 2.476], [56.6, 4.88, 1.669], [60.0, 11.45, 1.985], [72.6, 21.6, -2.005], [43.4, 39.4, -1.46]],
@@ -103,6 +103,7 @@ class Person:
 var marshals: Array[Person] = []
 var marshal_spots: Array = [] # {x, y} of each
 var drivers := {} # key -> Person
+var mechanics: Array[Person] = [] # the 1:5 cars', one a car: yours is the first
 var time := 0.0
 var outdoors := false
 var _placement := {}
@@ -126,6 +127,40 @@ func setup(placement: Dictionary, deck: float, outside: bool, spots: Array) -> v
 			_sit(p, s)
 		marshals.append(p)
 		marshal_spots.append(s)
+
+
+## The ones who refuel the 1:5 cars, each beside their car's box: [[x, y, facing], ...], yours first.
+## always: all of them stand there the whole time; if not, the others only while a car's by (a person costs a VR
+## headset more than most things do).
+func set_mechanics(spots: Array, terrain, always: bool) -> void:
+	_always = always
+	if spots == _mechanic_spots:
+		return
+	_mechanic_spots = spots.duplicate(true)
+	for m in mechanics:
+		m.node.queue_free()
+	mechanics.clear()
+	for i in spots.size():
+		var at: Array = spots[i]
+		var m := _person(MARSHALS[(2 + i) % MARSHALS.size()], 23 + i, Color.WHITE, outdoors, true)
+		if m == null:
+			return
+		m.node.position = Vector3(at[0], terrain.height_at(at[0], at[1]) - 0.01, at[1])
+		m.node.rotation.y = -float(at[2])
+		mechanics.append(m)
+
+
+var _mechanic_spots: Array = []
+var _always := true
+const COMES := 7.0 # m from a car, for a mechanic who isn't there all the time
+
+
+static func _nearest(at: Vector3, targets: Array) -> Vector3:
+	var nearest := Vector3.INF
+	for t: Vector3 in targets:
+		if t.distance_squared_to(at) < nearest.distance_squared_to(at) or not nearest.is_finite():
+			nearest = t
+	return nearest
 
 
 ## cars: whose drivers are on the rostrum, as {key, livery, at: Vector3}.
@@ -161,6 +196,12 @@ func update(dt: float, cars: Array, mine, limit: float, targets: Array, spot: Di
 		p.node.rotation.y = -f
 		p.watch(c.at, 10.0 if p.fresh else dt, time)
 		p.fresh = false
+	for i in mechanics.size() if not targets.is_empty() else 0:
+		var m := mechanics[i]
+		var car: Vector3 = targets[-1] if i == 0 else _nearest(m.node.position, targets) # (yours)
+		m.node.visible = i == 0 or _always or car.distance_to(m.node.position) < COMES
+		if m.node.visible:
+			m.watch(car, dt, time)
 	for i in marshals.size():
 		var p := marshals[i]
 		p.node.visible = spot.is_empty() or Vector2(spot.x - marshal_spots[i].x, spot.y - marshal_spots[i].y).length() > 0.8

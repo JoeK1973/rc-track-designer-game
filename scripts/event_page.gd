@@ -11,6 +11,7 @@ const RaceEvent = preload("res://scripts/online/race_event.gd")
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const ReadyPanel = preload("res://scripts/ready_panel.gd")
+const HostPanel = preload("res://scripts/host_panel.gd")
 const LEVELS := ["Easy", "Medium", "Hard"]
 const DIM := Color(0.62, 0.64, 0.68)
 const ACCENT := Color(1.0, 0.69, 0.4)
@@ -380,7 +381,8 @@ func refresh() -> void:
 	if race != null:
 		_room.text = race.room_name()
 	var key := JSON.stringify([ev, race.trying if race != null else "", race.phase if race != null else "", race.next_held >= 0.0 if race != null else false, _host(),
-		race.players.values().map(func(p) -> Array: return [p.id, p.ready]) if race != null else [], race.waiting if race != null else false, race.class_choices() if race != null else []])
+		race.players.values().map(func(p) -> Array: return [p.id, p.ready]) if race != null else [], race.waiting if race != null else false, race.class_choices() if race != null else [],
+		[race.fuel, race.fuel_matters(), race.without_fuel()] if race != null else []])
 	if key == _key:
 		return
 	_key = key
@@ -443,7 +445,7 @@ func _setup(ev: Dictionary) -> void:
 		2:
 			var f := UiStyle.group(_content, "Finals", "trophy")
 			_stepper(f, "Drivers per final", "Finals run from the lowest letter up; the A final is last", "finalSize", 2, RaceEvent.MAX_HEAT)
-			_stepper(f, "Final length", "", "finalMinutes", 1, 30, " min")
+			_stepper(f, "Final length", "", "finalMinutes", 1, 60, " min")
 			_choice(f, "Bump-ups", "The first home in each final also race in the next one up", "bumpUps", [false, true], ["Off", "On"])
 			if cfg.bumpUps:
 				_stepper(f, "Drivers bumped up", "", "bumpCount", 1, cfg.finalSize - 1)
@@ -457,6 +459,16 @@ func _setup(ev: Dictionary) -> void:
 			if cfg.has("gapSeconds"):
 				_stepper(b, "Gap to next race", "Each race starts by itself this long after the last one ends. Its drivers can practise until 30 seconds before, when their cars are put in their starting places",
 					"gapSeconds", 30, 600, "", 30, _clock(gap) + " min")
+			if _host() and race.fuel_matters():
+				var w := UiStyle.group(_content, "Refuelling", "flag")
+				var pick := UiStyle.select(func(i: int) -> void:
+					race.set_fuel(race.FUEL_OPTIONS[i])
+					refresh(), 190)
+				pick.name = "fuel"
+				for n in race.FUEL_OPTIONS:
+					pick.add_item("Off" if n == 0 else "%d minute tank" % n)
+				pick.select(maxi(0, race.FUEL_OPTIONS.find(race.fuel)))
+				UiStyle.setting_row(w, "1:5 cars' fuel", HostPanel.fuel_note(race) + " In every heat and final", pick)
 			var k := UiStyle.group(_content, "Comfort break before the finals", "player-pause")
 			_choice(k, "Finals start", "", "breakOn", [false, true], ["When the host says", "After a timed break"])
 			if cfg.breakOn:

@@ -27,6 +27,10 @@ var _laps: Label
 var _total: Label
 var _times := {}
 var _speed: Label
+var _fuel: VBoxContainer
+var _fuel_text: Label
+var _fuel_back: ColorRect
+var _fuel_bar: ColorRect
 var _class: Label
 var _sectors_panel: PanelContainer
 var _sectors: Array = [] # each one's {bar, name, time, gap}
@@ -117,6 +121,24 @@ func _build_laps() -> void:
 	_speed = _label(foot, "", 22)
 	_speed.size_flags_horizontal = SIZE_EXPAND_FILL
 	_class = _label(foot, "", 18, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+	_fuel = VBoxContainer.new()
+	_fuel.add_theme_constant_override("separation", 4)
+	col.add_child(_fuel)
+	_fuel.add_child(UiStyle.rule())
+	var row := HBoxContainer.new()
+	_fuel.add_child(row)
+	_label(row, "Fuel", 20, UiStyle.DIM, UiStyle.FONT_SEMIBOLD).size_flags_horizontal = SIZE_EXPAND_FILL
+	_fuel_text = _label(row, "", 20)
+	_fuel_back = ColorRect.new()
+	_fuel_back.color = Color(1, 1, 1, 0.12)
+	_fuel_back.custom_minimum_size.y = 8
+	_fuel_back.mouse_filter = MOUSE_FILTER_IGNORE
+	_fuel.add_child(_fuel_back)
+	_fuel_bar = ColorRect.new()
+	_fuel_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	_fuel_back.add_child(_fuel_bar)
+	_fuel_bar.set_anchors_preset(PRESET_FULL_RECT)
+	_fuel.visible = false
 
 
 func _build_sectors() -> void:
@@ -165,6 +187,25 @@ func _build_sectors() -> void:
 	_flash_name = _label(line, "", 24, UiStyle.DIM, UiStyle.FONT_BOLD)
 	_flash_name.size_flags_vertical = SIZE_SHRINK_CENTER
 	_flash = _label(line, "", 38)
+
+
+## f: Fuel.state(), or null for a car that isn't using any.
+func _show_fuel(f) -> void:
+	_fuel.visible = f != null
+	if f == null:
+		return
+	_fuel_text.text = fuel_text(f)
+	_fuel_text.add_theme_color_override("font_color", BAD if f.low else UiStyle.TEXT)
+	_fuel_bar.color = BAD if f.low else (Color(0.95, 0.7, 0.2) if f.part <= 0.25 else Color(0.5, 0.86, 0.6))
+	_fuel_bar.anchor_right = f.part
+
+
+## "12 min · 24 laps", or in seconds at the end.
+static func fuel_text(f: Dictionary) -> String:
+	if f.out:
+		return "Empty"
+	var out := "%d min" % floori(f.time / 60.0) if f.time >= 120.0 else "%d s" % floori(f.time)
+	return out + (" · %d lap%s" % [floori(f.laps), "" if floori(f.laps) == 1 else "s"] if f.laps >= 0.0 else "")
 
 
 ## s: Sectors.state(), or null to hide them.
@@ -285,10 +326,11 @@ func _build_places() -> void:
 ##  their last column is, if not laps);
 ##  and if there are any: ready: [{name, ready (null: can't say), you}], the
 ##  next race's drivers, shown instead; prompt, under the clock; camera, the
-##  one in use while watching; sectors, Sectors.state()}
+##  one in use while watching; sectors, Sectors.state(); fuel, Fuel.state()}
 func show_state(s: Dictionary) -> void:
 	_laps_panel.visible = s.driving
 	_show_sectors(s.get("sectors") if s.driving else null)
+	_show_fuel(s.get("fuel"))
 	_laps.text = str(s.laps) if s.timing else "–"
 	_total.text = "/ %d" % s.total if s.total != null else ""
 	_times.Lap.text = s.lap + ("" if s.valid else "  cut")
