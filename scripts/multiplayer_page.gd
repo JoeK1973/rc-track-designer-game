@@ -451,7 +451,10 @@ func refresh() -> void:
 			pos += 1
 	_people.text = t
 	_people.visible = t != ""
-	_people.custom_minimum_size = Vector2(0, 60 if lobby else 180)
+	# (the refuelling row takes some of the lists' room: they scroll)
+	var less := 100 if host and race.event == null and race.fuel_matters() else 0
+	_people.custom_minimum_size = Vector2(0, 60 if lobby else 180 - less)
+	_ready_scroll.custom_minimum_size = Vector2(0, 200 - less)
 	var in_event: bool = race.event != null
 	_event.text = ("Race event: " + {"setup": "setting up", "seeding": "seeding", "qualifying": "qualifying", "break": "break",
 		"finals": "finals", "done": "results"}.get(race.event.stage, "") + "…") if in_event else "Race event…"

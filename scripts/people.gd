@@ -103,7 +103,7 @@ class Person:
 var marshals: Array[Person] = []
 var marshal_spots: Array = [] # {x, y} of each
 var drivers := {} # key -> Person
-var mechanic: Person = null
+var mechanics: Array[Person] = [] # the 1:5 cars', one a car: yours is the first
 var time := 0.0
 var outdoors := false
 var _placement := {}
@@ -129,17 +129,38 @@ func setup(placement: Dictionary, deck: float, outside: bool, spots: Array) -> v
 		marshal_spots.append(s)
 
 
-## The one who refuels the 1:5 cars, beside the box: at [x, y, facing], or [] for nobody.
-func set_mechanic(at: Array, terrain) -> void:
-	if mechanic != null:
-		mechanic.node.queue_free()
-		mechanic = null
-	if at.is_empty():
+## The ones who refuel the 1:5 cars, each beside their car's box: [[x, y, facing], ...], yours first.
+## always: all of them stand there the whole time; if not, the others only while a car's by (a person costs a VR
+## headset more than most things do).
+func set_mechanics(spots: Array, terrain, always: bool) -> void:
+	_always = always
+	if spots == _mechanic_spots:
 		return
-	mechanic = _person(MARSHALS[2 % MARSHALS.size()], 23, Color.WHITE, outdoors, true)
-	if mechanic != null:
-		mechanic.node.position = Vector3(at[0], terrain.height_at(at[0], at[1]) - 0.01, at[1])
-		mechanic.node.rotation.y = -float(at[2])
+	_mechanic_spots = spots.duplicate(true)
+	for m in mechanics:
+		m.node.queue_free()
+	mechanics.clear()
+	for i in spots.size():
+		var at: Array = spots[i]
+		var m := _person(MARSHALS[(2 + i) % MARSHALS.size()], 23 + i, Color.WHITE, outdoors, true)
+		if m == null:
+			return
+		m.node.position = Vector3(at[0], terrain.height_at(at[0], at[1]) - 0.01, at[1])
+		m.node.rotation.y = -float(at[2])
+		mechanics.append(m)
+
+
+var _mechanic_spots: Array = []
+var _always := true
+const COMES := 7.0 # m from a car, for a mechanic who isn't there all the time
+
+
+static func _nearest(at: Vector3, targets: Array) -> Vector3:
+	var nearest := Vector3.INF
+	for t: Vector3 in targets:
+		if t.distance_squared_to(at) < nearest.distance_squared_to(at) or not nearest.is_finite():
+			nearest = t
+	return nearest
 
 
 ## cars: whose drivers are on the rostrum, as {key, livery, at: Vector3}.
@@ -175,8 +196,12 @@ func update(dt: float, cars: Array, mine, limit: float, targets: Array, spot: Di
 		p.node.rotation.y = -f
 		p.watch(c.at, 10.0 if p.fresh else dt, time)
 		p.fresh = false
-	if mechanic != null and not targets.is_empty():
-		mechanic.watch(targets[-1], dt, time) # (yours)
+	for i in mechanics.size() if not targets.is_empty() else 0:
+		var m := mechanics[i]
+		var car: Vector3 = targets[-1] if i == 0 else _nearest(m.node.position, targets) # (yours)
+		m.node.visible = i == 0 or _always or car.distance_to(m.node.position) < COMES
+		if m.node.visible:
+			m.watch(car, dt, time)
 	for i in marshals.size():
 		var p := marshals[i]
 		p.node.visible = spot.is_empty() or Vector2(spot.x - marshal_spots[i].x, spot.y - marshal_spots[i].y).length() > 0.8

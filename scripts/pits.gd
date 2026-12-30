@@ -11,6 +11,7 @@
 extends RefCounted
 
 const UiStyle = preload("res://scripts/ui_style.gd")
+const CarPhysics = preload("res://scripts/car_physics.gd")
 
 const TRACKS := {
 	# The club's pit lane, behind the pit wall.
@@ -72,6 +73,9 @@ const LIFT := 0.006 # m above the ground as it's drawn
 const STOPPED := 0.15 # m/s
 const STAND := 0.42 # m, the top of the stand it's filled on
 const BESIDE := 0.62 # m, the mechanic from the middle of that
+const WAIT := 0.6 # s stopped in the box before the mechanic has it
+const LIFT_TIME := 0.9 # s to lift it over the wall, and to put it back
+const DOWN := 0.35 # how far down (of the lift) it's held until there's nobody in the way
 
 var lane := PackedVector2Array()
 var wide := 0.75
@@ -83,6 +87,8 @@ var box := Vector2.ZERO # yours
 var heading := 0.0
 var stand := Vector2.ZERO # where your car's filled
 var mechanic: Array = [] # where yours stands: [x, y, facing]
+var long := 0.0 # m, the lane
+var kits: MultiMesh # the stands and cans, a box's each
 
 
 ## Null where there's nowhere to refuel, the lap goes the other way round, or a layout's
@@ -132,18 +138,59 @@ func _init(t: Dictionary) -> void:
 		var way := (_down(far + 0.5) - _down(far - 0.5)).angle()
 		var across := ((rows - 1) / 2.0 - nth % rows) * APART * -signf(out)
 		boxes.append([_down(far) + Vector2.from_angle(way).orthogonal() * across, way, _down(far)]) # (and the lane's middle there)
+	for i in lane.size() - 1:
+		long += lane[i].distance_to(lane[i + 1])
 	choose(1)
 
 
 ## Which box is yours: your car's number.
 func choose(n: int) -> void:
 	number = clampi(n, 1, BOXES)
-	box = boxes[number - 1][0]
-	heading = boxes[number - 1][1]
-	var side := Vector2.from_angle(heading).orthogonal() * -signf(out) # (orthogonal() is to the left, with y down)
-	stand = boxes[number - 1][2] + side * absf(out)
-	var at := stand + side * BESIDE
-	mechanic = [at.x, at.y, (-side).angle()]
+	var p := place(number)
+	box = p.box
+	heading = p.heading
+	stand = p.stand
+	mechanic = p.mechanic
+
+
+## Car n's: {box, heading, lane (its middle there), stand, mechanic}.
+func place(n: int) -> Dictionary:
+	var b: Array = boxes[clampi(n, 1, BOXES) - 1]
+	var side := Vector2.from_angle(b[1]).orthogonal() * -signf(out) # (orthogonal() is to the left, with y down)
+	var on: Vector2 = b[2] + side * absf(out)
+	var at := on + side * BESIDE
+	return {"box": b[0], "heading": b[1], "lane": b[2], "stand": on, "mechanic": [at.x, at.y, (-side).angle()]}
+
+
+## A car in the mechanic's hands: lift 0 in the box (from: where it stopped, x, y, heading), 1 on the stand.
+static func carry(car: CarPhysics.State, part, terrain, from: Vector3, to: Dictionary, lift: float) -> void:
+	var t := smoothstep(0.0, 1.0, lift)
+	car.x = lerpf(from.x, to.stand.x, t)
+	car.y = lerpf(from.y, to.stand.y, t)
+	car.heading = lerp_angle(from.z, to.heading, t)
+	car.vx = 0.0
+	car.vy = 0.0
+	car.yawRate = 0.0
+	car.forwardSpeed = 0.0
+	car.throttle = 0.0
+	car.steer = 0.0
+	CarPhysics.place(car, part)
+	car.z = part.h + lerpf(terrain.height_at(from.x, from.y), terrain.height_at(to.stand.x, to.stand.y) + STAND, t) + sin(t * PI) * 0.35
+
+
+## Nobody in the way of this car being put down there. cars: everyone's (CarPhysics.State).
+static func clear(me, from: Vector3, cars: Array, terrain) -> bool:
+	for c in cars:
+		if c == me:
+			continue
+		var off := Vector2(c.x - from.x, c.y - from.y)
+		if off.length_squared() > 9.0 or c.z - terrain.height_at(c.x, c.y) > 0.3: # (that one's on a stand)
+			continue
+		off = off.rotated(-from.z)
+		var speed := Vector2(c.vx, c.vy).length()
+		if absf(off.y) < 0.6 and off.x < 1.1 and off.x > -1.1 - speed * 0.6:
+			return false
+	return true
 
 
 ## So many metres down the lane.
@@ -163,13 +210,23 @@ func on_lane(p: Vector2) -> bool:
 	return false
 
 
+## In among the boxes, not just by one end of the lane.
+func among(p: Vector2) -> bool:
+	return on_lane(p) and p.distance_to(lane[0]) > 2.5 and p.distance_to(lane[-1]) > 2.5
+
+
 ## The middle of the car in the box, and near enough straight.
 func in_box(p: Vector2, facing: float) -> bool:
-	var off := (p - box).rotated(-heading)
-	return absf(off.x) <= (gap - SPACE) * 0.42 and absf(off.y) <= WIDE * 0.5 and absf(angle_difference(facing, heading)) < 0.6
+	return near_box(p, facing, {"box": box, "heading": heading})
 
 
-## The boxes' paint, and your mechanic's stand and fuel can. drawn: DrawnGround.
+## The same for anyone's (which: from place()).
+func near_box(p: Vector2, facing: float, which: Dictionary) -> bool:
+	var off: Vector2 = (p - which.box).rotated(-which.heading)
+	return absf(off.x) <= (gap - SPACE) * 0.42 and absf(off.y) <= WIDE * 0.5 and absf(angle_difference(facing, which.heading)) < 0.6
+
+
+## The boxes' paint, and a stand and fuel can for each that's in use (show_kits). drawn: DrawnGround.
 func build(terrain, drawn) -> Node3D:
 	var node := Node3D.new()
 	node.name = "Pits"
@@ -218,28 +275,43 @@ func build(terrain, drawn) -> Node3D:
 	lines.mesh = st.commit()
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(lines)
-	# The stand the car's filled on, and the can by the mechanic's feet.
-	var kit := Node3D.new()
-	kit.name = "Kit"
-	node.add_child(kit)
-	kit.position = Vector3(stand.x, terrain.height_at(stand.x, stand.y), stand.y)
-	kit.rotation.y = -heading
+	# The stand the car's filled on, and the can by the mechanic's feet: one mesh for all of them.
 	var red := StandardMaterial3D.new()
 	red.albedo_color = Color(0.72, 0.05, 0.04)
 	red.roughness = 0.45
 	var black := StandardMaterial3D.new()
 	black.albedo_color = Color(0.05, 0.05, 0.055)
 	black.roughness = 0.6
-	var can := Vector3(0.45, 0.0, -signf(out) * -BESIDE)
-	for part in [[Vector3(0.15, 0.34, 0.25), can + Vector3(0.0, 0.17, 0.0), red], [Vector3(0.025, 0.025, 0.17), can + Vector3(0.0, 0.395, 0.0), red],
-			[Vector3(0.025, 0.05, 0.025), can + Vector3(0.0, 0.36, 0.07), red], [Vector3(0.025, 0.05, 0.025), can + Vector3(0.0, 0.36, -0.07), red],
-			[Vector3(0.4, 0.03, 0.24), Vector3(0.0, STAND - 0.015, 0.0), black], [Vector3(0.05, STAND - 0.03, 0.05), Vector3(0.0, STAND / 2.0, 0.0), black],
-			[Vector3(0.38, 0.025, 0.3), Vector3(0.0, 0.0125, 0.0), black]]:
-		var block := BoxMesh.new()
-		block.size = part[0]
-		block.material = part[2]
-		var mi := MeshInstance3D.new()
-		mi.mesh = block
-		mi.position = part[1]
-		kit.add_child(mi)
+	var can := Vector3(0.45, 0.0, signf(out) * BESIDE)
+	var mesh := ArrayMesh.new()
+	for of in [[red, [[Vector3(0.15, 0.34, 0.25), can + Vector3(0.0, 0.17, 0.0)], [Vector3(0.025, 0.025, 0.17), can + Vector3(0.0, 0.395, 0.0)],
+				[Vector3(0.025, 0.05, 0.025), can + Vector3(0.0, 0.36, 0.07)], [Vector3(0.025, 0.05, 0.025), can + Vector3(0.0, 0.36, -0.07)]]],
+			[black, [[Vector3(0.4, 0.03, 0.24), Vector3(0.0, STAND - 0.015, 0.0)], [Vector3(0.05, STAND - 0.03, 0.05), Vector3(0.0, STAND / 2.0, 0.0)],
+				[Vector3(0.38, 0.025, 0.3), Vector3(0.0, 0.0125, 0.0)]]]]:
+		var part := SurfaceTool.new()
+		part.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for piece in of[1]:
+			var block := BoxMesh.new()
+			block.size = piece[0]
+			part.append_from(block, 0, Transform3D(Basis.IDENTITY, piece[1]))
+		part.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, of[0])
+	kits = MultiMesh.new()
+	kits.transform_format = MultiMesh.TRANSFORM_3D
+	kits.mesh = mesh
+	kits.instance_count = BOXES
+	for i in BOXES:
+		var at := place(i + 1)
+		kits.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -at.heading), Vector3(at.stand.x, terrain.height_at(at.stand.x, at.stand.y), at.stand.y)))
+	kits.visible_instance_count = 0
+	var all := MultiMeshInstance3D.new()
+	all.name = "Kits"
+	all.multimesh = kits
+	node.add_child(all)
 	return node
+
+
+## Stands for the first so many boxes.
+func show_kits(n: int) -> void:
+	if kits != null:
+		kits.visible_instance_count = clampi(n, 0, BOXES)

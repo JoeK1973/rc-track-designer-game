@@ -22,6 +22,7 @@ const DriverCharacter = preload("res://scripts/driver_character.gd")
 const RacingLanes = preload("res://scripts/racing_lanes.gd")
 const Traffic = preload("res://scripts/traffic.gd")
 const Racecraft = preload("res://scripts/racecraft.gd")
+const PitStop = preload("res://scripts/pit_stop.gd")
 const RoomConnection = preload("res://scripts/online/room_connection.gd")
 
 const DT := 1.0 / 500.0
@@ -44,6 +45,8 @@ var _task := -1
 var _seen: Array = [] # everyone else: [{id, car (a copy), laps, started}]
 var _minutes := 0
 var _rolling := false
+var _fuel := 0 # minutes a tank lasts (0: no refuelling)
+var _pits # Pits
 var _finishes: Array = [] # [id, seconds, laps] since the last frame
 var cost := 0.0 # ms the last frame spent on them, and
 var missed := 0 # frames they weren't ready for
@@ -60,6 +63,8 @@ func begin(game, online, spots: Dictionary, start_at: float) -> bool:
 	_colliders = game.colliders
 	_minutes = online.minutes
 	_rolling = online.rolling
+	_fuel = online.race_fuel if game.pits != null and CarPhysics.car_of(_cls) in CarSetup.BIG else 0
+	_pits = game.pits
 	var who: Array = online.computers()
 	if who.is_empty():
 		return true
@@ -91,6 +96,8 @@ func begin(game, online, spots: Dictionary, start_at: float) -> bool:
 		d.start_index = start_index
 		d.race(character, lanes)
 		d.craft = Racecraft.new(d, lanes, d.who, bot.id)
+		if _fuel > 0:
+			d.pit = PitStop.new(d, game.pits, online._car_number(bot.id), _fuel, _derived.of(CarPhysics.feel_of(_cls)), terrain, top / 0.92)
 		var pose: Dictionary = spots.poses[bot.slot]
 		d.grid_ahead = spots.ahead[bot.slot]
 		d.car = game._new_car(pose.x, pose.y, pose.heading)
@@ -167,7 +174,8 @@ func _remember(d) -> void:
 func _one_step(at: float) -> void:
 	_tick += 1
 	if _tick % 25 == 1:
-		_look()
+		_look(at)
+	var others: Array = (cars.map(func(c) -> Variant: return c.d.car) + _seen.map(func(o) -> Variant: return o.car)) if _fuel > 0 else []
 	for c in cars:
 		var d = c.d
 		if not c.go and at >= c.from:
@@ -177,16 +185,22 @@ func _one_step(at: float) -> void:
 		if not c.go:
 			d.ctl = [0.0, 1.0, 0.0]
 		elif _tick % 5 == 0:
-			d.ctl = d.control(DT * 5.0)
+			d.ctl = d.control(DT * 5.0) if d.pit == null else d.pit.control(DT * 5.0, others)
 		_remember(d)
+		if d.pit != null and c.go and d.pit.step(DT, others):
+			continue
 		CarPhysics.step_car(d.car, d.ctl[0], d.ctl[1], d.ctl[2], _cls, DT, _colliders, _derived)
+		if d.pit != null and c.go and _tick % 5 == 0:
+			d.pit.drove(DT * 5.0)
 		var put_back := false
 		if CarPhysics.update_tipped(d.car, DT):
 			d.back_on_line()
 			put_back = true
-		elif c.go:
+		elif c.go and (d.pit == null or not d.pit.busy()):
 			put_back = d.check_stuck(DT)
 		if put_back:
+			if d.pit != null:
+				d.pit.put_back()
 			_remember(d)
 			d.previous_side = _game._line_side(d.car.x, d.car.y)
 		if c.go:
@@ -194,10 +208,12 @@ func _one_step(at: float) -> void:
 	# (Two cars both waiting to go can't touch: at a heat's start that's most of
 	# them, closely packed, and working it out took longer than a frame.)
 	for i in cars.size():
+		if cars[i].d.pit != null and cars[i].d.pit.lifted(): # (over the pit wall)
+			continue
 		var one = cars[i].d.car
 		var waits: bool = not cars[i].go
 		for k in range(i + 1, cars.size()):
-			if not (waits and not cars[k].go):
+			if not (waits and not cars[k].go) and not (cars[k].d.pit != null and cars[k].d.pit.lifted()):
 				CarPhysics.collide_cars(one, cars[k].d.car)
 		# (everyone else's car is moved by their own game)
 		for o in _seen:
@@ -244,10 +260,16 @@ static func _copy(car: CarPhysics.State) -> CarPhysics.State:
 
 
 ## Where everyone is, for the drivers to race by.
-func _look() -> void:
-	_traffic.update(cars.map(func(c) -> Dictionary: return {"id": c.id, "car": c.d.car, "laps": c.d.laps, "started": c.d.lap_start != null}) + _seen)
+func _look(at: float) -> void:
+	# (one that's refuelling isn't in anybody's way)
+	_traffic.update(cars.filter(func(c) -> bool: return c.d.pit == null or not c.d.pit.in_lane()).map(func(c) -> Dictionary: return {"id": c.id, "car": c.d.car, "laps": c.d.laps, "started": c.d.lap_start != null})
+		+ _seen.filter(func(o) -> bool: return _fuel <= 0 or absf(o.car.vx) + absf(o.car.vy) > 6.0 or not _pits.among(Vector2(o.car.x, o.car.y))))
 	for c in cars:
 		c.d.craft.think(_traffic)
+		if c.d.pit != null and c.go:
+			var so_far: float = (at - c.from) / 1000.0
+			c.d.pit.think(0.0 if c.d.finished else PitStop.laps_to_go(c.d.laps, c.d.last_part, 0, _minutes * 60.0 - so_far, so_far >= _minutes * 60.0,
+				c.d.last_cross / c.d.laps if c.d.laps > 0 else 20.0))
 
 
 ## The same as _ai_laps in main.gd, on this car's own clock.
