@@ -89,6 +89,7 @@ static func sheet_material() -> StandardMaterial3D:
 
 func _plan_bays() -> void:
 	_lamp_cut = LAMP_CUT
+	_gloom = Vector3(DIM, DIM_FROM, DIM_TO)
 	_light_rows = 56
 	_light_step = 0.28
 	bays = []
@@ -117,21 +118,9 @@ func _make_materials(noise: Texture2D) -> void:
 	wall.set_shader_parameter("gable", GABLE)
 	wall.set_shader_parameter("bounced", 0.17)
 	wall.set_shader_parameter("lamps", 1.58)
+	_materials.roof.set_shader_parameter("level", 1.0)
 	_materials.roof.set_shader_parameter("bounce", Vector3(0.18, 0.175, 0.165))
 	_materials["sign"] = sheet_material()
-
-
-## Everything on the walls up there is in the same gloom.
-func _commit() -> void:
-	for key: String in _batches:
-		var b: Dictionary = _batches[key]
-		if b.mat in ["wall", "roof", "glow", "sign"]:
-			continue
-		for i in b.verts.size():
-			var c: Color = b.colours[i]
-			var k := lerpf(1.0, DIM, smoothstep(DIM_FROM, DIM_TO, b.verts[i].y))
-			b.colours[i] = Color(c.r * sqrt(k), c.g * sqrt(k), c.b * sqrt(k), c.a) # (sRGB)
-	super()
 
 
 # --- The shell ---------------------------------------------------------------
