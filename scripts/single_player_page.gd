@@ -498,7 +498,7 @@ func _build_bottom() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
 	add_child(bottom)
-	var setup := _button("Setup sheet", func() -> void: request.emit("setup", null), bottom)
+	var setup := _button("Setup Sheet", func() -> void: request.emit("setup", null), bottom)
 	setup.icon = UiStyle.icon("tool")
 	setup.custom_minimum_size = Vector2(0, 52)
 	_board = _button("Leaderboard", func() -> void:

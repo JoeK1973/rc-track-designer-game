@@ -1,11 +1,11 @@
 {
   "sections": [
     {
-      "title": "Front end",
+      "title": "Front End",
       "fields": [
         {
           "key": "frontRide",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "pan": true,
@@ -35,7 +35,7 @@
         },
         {
           "key": "kingpinSpring",
-          "label": "Kingpin springs",
+          "label": "Kingpin Springs",
           "axle": false,
           "pan": true,
           "options": [
@@ -53,7 +53,7 @@
             },
             {
               "value": 2.3,
-              "label": "Very hard"
+              "label": "Very Hard"
             }
           ],
           "help": {
@@ -64,7 +64,7 @@
         },
         {
           "key": "kingpinOil",
-          "label": "Kingpin oil",
+          "label": "Kingpin Oil",
           "unit": "cSt",
           "axle": false,
           "pan": true,
@@ -117,7 +117,7 @@
         },
         {
           "key": "frontToe",
-          "label": "Toe (+ in / − out)",
+          "label": "Toe (+ In / − Out)",
           "unit": "°",
           "axle": false,
           "pan": true,
@@ -146,7 +146,7 @@
         },
         {
           "key": "frontWidth",
-          "label": "Track width",
+          "label": "Track Width",
           "unit": "mm",
           "axle": false,
           "pan": true,
@@ -160,7 +160,7 @@
         },
         {
           "key": "lmpFrontRide",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -190,7 +190,7 @@
         },
         {
           "key": "lmpKingpinSpring",
-          "label": "Kingpin springs",
+          "label": "Kingpin Springs",
           "axle": false,
           "lmp12": true,
           "options": [
@@ -208,7 +208,7 @@
             },
             {
               "value": 1.9,
-              "label": "Very hard"
+              "label": "Very Hard"
             }
           ],
           "help": {
@@ -218,7 +218,7 @@
           },
           "own": {
             "mini": {
-              "label": "Front springs",
+              "label": "Front Springs",
               "options": [
                 {
                   "value": 1.77,
@@ -238,7 +238,7 @@
         },
         {
           "key": "lmpKingpinOil",
-          "label": "Kingpin oil",
+          "label": "Kingpin Oil",
           "unit": "cSt",
           "axle": false,
           "lmp12": true,
@@ -291,7 +291,7 @@
         },
         {
           "key": "lmpFrontToe",
-          "label": "Toe (+ in / − out)",
+          "label": "Toe (+ In / − Out)",
           "unit": "°",
           "axle": false,
           "lmp12": true,
@@ -320,7 +320,7 @@
         },
         {
           "key": "lmpFrontWidth",
-          "label": "Track width",
+          "label": "Track Width",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -345,11 +345,11 @@
       ]
     },
     {
-      "title": "Rear pod",
+      "title": "Rear Pod",
       "fields": [
         {
           "key": "rearRide",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "pan": true,
@@ -378,7 +378,7 @@
         },
         {
           "key": "centreSpring",
-          "label": "Centre spring",
+          "label": "Centre Spring",
           "axle": false,
           "pan": true,
           "options": [
@@ -415,7 +415,7 @@
         },
         {
           "key": "centreOil",
-          "label": "Centre damper oil",
+          "label": "Centre Damper Oil",
           "unit": "cSt",
           "axle": false,
           "pan": true,
@@ -452,7 +452,7 @@
         },
         {
           "key": "sideSpring",
-          "label": "Side springs",
+          "label": "Side Springs",
           "axle": false,
           "pan": true,
           "options": [
@@ -493,7 +493,7 @@
         },
         {
           "key": "sidePreload",
-          "label": "Side spring preload",
+          "label": "Side Spring Preload",
           "unit": "mm",
           "axle": false,
           "pan": true,
@@ -508,7 +508,7 @@
         },
         {
           "key": "sideOil",
-          "label": "Side damper oil",
+          "label": "Side Damper Oil",
           "unit": "cSt",
           "axle": false,
           "pan": true,
@@ -545,7 +545,7 @@
         },
         {
           "key": "podPivot",
-          "label": "Pivot height",
+          "label": "Pivot Height",
           "unit": "mm",
           "axle": false,
           "pan": true,
@@ -560,7 +560,7 @@
         },
         {
           "key": "podAngle",
-          "label": "Pod angle (anti-squat)",
+          "label": "Pod Angle (Anti-Squat)",
           "unit": "°",
           "axle": false,
           "pan": true,
@@ -574,7 +574,7 @@
         },
         {
           "key": "rearWidth",
-          "label": "Track width",
+          "label": "Track Width",
           "unit": "mm",
           "axle": false,
           "pan": true,
@@ -588,7 +588,7 @@
         },
         {
           "key": "axleDiff",
-          "label": "Diff oil",
+          "label": "Diff Oil",
           "unit": "cSt",
           "axle": false,
           "pan": true,
@@ -619,7 +619,7 @@
             },
             {
               "value": 1000000,
-              "label": "Locked axle"
+              "label": "Locked Axle"
             }
           ],
           "help": {
@@ -629,7 +629,7 @@
         },
         {
           "key": "rearWing",
-          "label": "Rear wing",
+          "label": "Rear Wing",
           "axle": false,
           "pan": true,
           "options": [
@@ -653,7 +653,7 @@
         },
         {
           "key": "lmpRearRide",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -682,7 +682,7 @@
         },
         {
           "key": "lmpCentreSpring",
-          "label": "Centre spring",
+          "label": "Centre Spring",
           "axle": false,
           "lmp12": true,
           "options": [
@@ -717,7 +717,7 @@
               "options": [
                 {
                   "value": 1.89,
-                  "label": "Super soft"
+                  "label": "Super Soft"
                 },
                 {
                   "value": 2.19,
@@ -737,7 +737,7 @@
         },
         {
           "key": "lmpCentreOil",
-          "label": "Centre damper oil",
+          "label": "Centre Damper Oil",
           "unit": "cSt",
           "axle": false,
           "lmp12": true,
@@ -774,7 +774,7 @@
         },
         {
           "key": "lmpSideSpring",
-          "label": "Side springs",
+          "label": "Side Springs",
           "axle": false,
           "lmp12": true,
           "options": [
@@ -810,7 +810,7 @@
           },
           "own": {
             "mini": {
-              "label": "Side bands",
+              "label": "Side Bands",
               "options": [
                 {
                   "value": 0.35,
@@ -838,7 +838,7 @@
         },
         {
           "key": "lmpSidePreload",
-          "label": "Side spring preload",
+          "label": "Side Spring Preload",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -853,7 +853,7 @@
         },
         {
           "key": "lmpSideOil",
-          "label": "Side damper oil",
+          "label": "Side Damper Oil",
           "unit": "cSt",
           "axle": false,
           "lmp12": true,
@@ -890,7 +890,7 @@
         },
         {
           "key": "lmpPodPivot",
-          "label": "Pivot height",
+          "label": "Pivot Height",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -905,7 +905,7 @@
         },
         {
           "key": "lmpPodAngle",
-          "label": "Pod angle (anti-squat)",
+          "label": "Pod Angle (Anti-Squat)",
           "unit": "°",
           "axle": false,
           "lmp12": true,
@@ -919,7 +919,7 @@
         },
         {
           "key": "lmpRearWidth",
-          "label": "Track width",
+          "label": "Track Width",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -962,11 +962,11 @@
             },
             {
               "value": 10000,
-              "label": "Very firm"
+              "label": "Very Firm"
             },
             {
               "value": 1000000,
-              "label": "Solid axle"
+              "label": "Solid Axle"
             }
           ],
           "help": {
@@ -977,11 +977,11 @@
       ]
     },
     {
-      "title": "Front suspension",
+      "title": "Front Suspension",
       "fields": [
         {
           "key": "coilSpring",
-          "label": "Kingpin springs",
+          "label": "Kingpin Springs",
           "axle": false,
           "classic": true,
           "options": [
@@ -1006,7 +1006,7 @@
         },
         {
           "key": "coilRide",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "classic": true,
@@ -1021,7 +1021,7 @@
         },
         {
           "key": "coilToe",
-          "label": "Toe (+ in / − out)",
+          "label": "Toe (+ In / − Out)",
           "unit": "°",
           "axle": false,
           "classic": true,
@@ -1037,17 +1037,17 @@
       ]
     },
     {
-      "title": "T-plate & rubbing discs",
+      "title": "T-Plate & Rubbing Discs",
       "fields": [
         {
           "key": "tPlate",
-          "label": "T-plate",
+          "label": "T-Plate",
           "axle": false,
           "classic": true,
           "options": [
             {
               "value": "soft",
-              "label": "Soft (glass fibre)"
+              "label": "Soft (Glass Fibre)"
             },
             {
               "value": "standard",
@@ -1055,7 +1055,7 @@
             },
             {
               "value": "stiff",
-              "label": "Stiff (carbon)"
+              "label": "Stiff (Carbon)"
             }
           ],
           "help": {
@@ -1066,7 +1066,7 @@
         },
         {
           "key": "rollScrew",
-          "label": "T-plate screws, slackness",
+          "label": "T-Plate Screws, Slackness",
           "unit": "mm",
           "axle": false,
           "classic": true,
@@ -1081,7 +1081,7 @@
         },
         {
           "key": "discNut",
-          "label": "Disc spring nut",
+          "label": "Disc Spring Nut",
           "axle": false,
           "classic": true,
           "options": [
@@ -1106,7 +1106,7 @@
         },
         {
           "key": "discGrease",
-          "label": "Disc grease",
+          "label": "Disc Grease",
           "axle": false,
           "classic": true,
           "options": [
@@ -1130,7 +1130,7 @@
         },
         {
           "key": "axleHeight",
-          "label": "Rear axle spacers",
+          "label": "Rear Axle Spacers",
           "unit": "mm",
           "axle": false,
           "classic": true,
@@ -1145,7 +1145,7 @@
         },
         {
           "key": "topDeck",
-          "label": "Upper deck",
+          "label": "Upper Deck",
           "axle": false,
           "classic": true,
           "options": [
@@ -1155,7 +1155,7 @@
             },
             {
               "value": "glass",
-              "label": "Glass fibre"
+              "label": "Glass Fibre"
             },
             {
               "value": "carbon",
@@ -1171,7 +1171,7 @@
       ]
     },
     {
-      "title": "Rear shock",
+      "title": "Rear Shock",
       "fields": [
         {
           "key": "shockSpring",
@@ -1200,7 +1200,7 @@
         },
         {
           "key": "shockPreload",
-          "label": "Spring spacers",
+          "label": "Spring Spacers",
           "unit": "mm",
           "axle": false,
           "classic": true,
@@ -1256,11 +1256,11 @@
       ]
     },
     {
-      "title": "Engine, clutch & gears",
+      "title": "Engine, Clutch & Gears",
       "fields": [
         {
           "key": "firstGear",
-          "label": "First pinion",
+          "label": "First Pinion",
           "unit": "teeth",
           "axle": false,
           "tc5": true,
@@ -1275,17 +1275,17 @@
         },
         {
           "key": "secondGear",
-          "label": "Second pinion",
+          "label": "Second Pinion",
           "axle": false,
           "tc5": true,
           "options": [
             {
               "value": 24,
-              "label": "24 teeth"
+              "label": "24 Teeth"
             },
             {
               "value": 25,
-              "label": "25 teeth"
+              "label": "25 Teeth"
             }
           ],
           "help": {
@@ -1296,7 +1296,7 @@
         },
         {
           "key": "clutchSpring",
-          "label": "Clutch setting",
+          "label": "Clutch Setting",
           "axle": false,
           "tc5": true,
           "options": [
@@ -1321,17 +1321,17 @@
         },
         {
           "key": "clutchShoes",
-          "label": "Clutch shoes",
+          "label": "Clutch Shoes",
           "axle": false,
           "tc5": true,
           "options": [
             {
               "value": "mixed",
-              "label": "3 mixed"
+              "label": "3 Mixed"
             },
             {
               "value": "aluminium",
-              "label": "1 mixed, 2 aluminium"
+              "label": "1 Mixed, 2 Aluminium"
             }
           ],
           "help": {
@@ -1358,7 +1358,7 @@
         },
         {
           "key": "clutchSpring",
-          "label": "Clutch setting",
+          "label": "Clutch Setting",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -1384,18 +1384,18 @@
         },
         {
           "key": "clutchShoes",
-          "label": "Clutch shoes",
+          "label": "Clutch Shoes",
           "axle": false,
           "hatch5": true,
           "tour5": true,
           "options": [
             {
               "value": "mixed",
-              "label": "3 mixed"
+              "label": "3 Mixed"
             },
             {
               "value": "aluminium",
-              "label": "1 mixed, 2 aluminium"
+              "label": "1 Mixed, 2 Aluminium"
             }
           ],
           "help": {
@@ -1407,11 +1407,11 @@
       ]
     },
     {
-      "title": "Limited slip diff & disc brakes",
+      "title": "Limited Slip Diff & Disc Brakes",
       "fields": [
         {
           "key": "diffPads",
-          "label": "Diff pads",
+          "label": "Diff Pads",
           "axle": false,
           "tc5": true,
           "options": [
@@ -1421,15 +1421,15 @@
             },
             {
               "value": "low",
-              "label": "Low grip"
+              "label": "Low Grip"
             },
             {
               "value": "medium",
-              "label": "Medium grip"
+              "label": "Medium Grip"
             },
             {
               "value": "high",
-              "label": "High grip"
+              "label": "High Grip"
             }
           ],
           "help": {
@@ -1440,7 +1440,7 @@
         },
         {
           "key": "diffRamp",
-          "label": "Diff ramp",
+          "label": "Diff Ramp",
           "axle": false,
           "tc5": true,
           "min": 1,
@@ -1454,7 +1454,7 @@
         },
         {
           "key": "discBrake",
-          "label": "Brake strength",
+          "label": "Brake Strength",
           "unit": "%",
           "axle": false,
           "tc5": true,
@@ -1469,7 +1469,7 @@
         },
         {
           "key": "brakeBias",
-          "label": "Brake bias to the front",
+          "label": "Brake Bias to the Front",
           "unit": "%",
           "axle": false,
           "tc5": true,
@@ -1485,11 +1485,11 @@
       ]
     },
     {
-      "title": "Diffs, belt & disc brakes",
+      "title": "Diffs, Belt & Disc Brakes",
       "fields": [
         {
           "key": "diffFront",
-          "label": "Front diff oil",
+          "label": "Front Diff Oil",
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
@@ -1548,7 +1548,7 @@
         },
         {
           "key": "diffRear",
-          "label": "Rear diff oil",
+          "label": "Rear Diff Oil",
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
@@ -1606,7 +1606,7 @@
         },
         {
           "key": "discBrake",
-          "label": "Brake strength",
+          "label": "Brake Strength",
           "unit": "%",
           "axle": false,
           "hatch5": true,
@@ -1623,11 +1623,11 @@
       ]
     },
     {
-      "title": "Front arms & shocks",
+      "title": "Front Arms & Shocks",
       "fields": [
         {
           "key": "rideFront",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "tc5": true,
@@ -1669,7 +1669,7 @@
         },
         {
           "key": "oilFront",
-          "label": "Shock oil",
+          "label": "Shock Oil",
           "unit": "cSt",
           "axle": false,
           "tc5": true,
@@ -1683,7 +1683,7 @@
         },
         {
           "key": "shockFront",
-          "label": "Shock position",
+          "label": "Shock Position",
           "axle": false,
           "tc5": true,
           "options": [
@@ -1707,7 +1707,7 @@
         },
         {
           "key": "barFront",
-          "label": "Anti-roll bar",
+          "label": "Anti-Roll Bar",
           "axle": false,
           "tc5": true,
           "options": [
@@ -1777,7 +1777,7 @@
         },
         {
           "key": "rollFront",
-          "label": "Roll centre spacers",
+          "label": "Roll Centre Spacers",
           "unit": "mm",
           "axle": false,
           "tc5": true,
@@ -1791,7 +1791,7 @@
         },
         {
           "key": "rideFront",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "hatch5": true,
@@ -1836,7 +1836,7 @@
         },
         {
           "key": "oilFront",
-          "label": "Shock oil",
+          "label": "Shock Oil",
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
@@ -1851,7 +1851,7 @@
         },
         {
           "key": "shockFront",
-          "label": "Shock position",
+          "label": "Shock Position",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -1876,7 +1876,7 @@
         },
         {
           "key": "barFront",
-          "label": "Anti-roll bar",
+          "label": "Anti-Roll Bar",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -1950,7 +1950,7 @@
         },
         {
           "key": "rollFront",
-          "label": "Roll centre spacers",
+          "label": "Roll Centre Spacers",
           "unit": "mm",
           "axle": false,
           "hatch5": true,
@@ -1966,11 +1966,11 @@
       ]
     },
     {
-      "title": "Rear arms & shocks",
+      "title": "Rear Arms & Shocks",
       "fields": [
         {
           "key": "rideRear",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "tc5": true,
@@ -2012,7 +2012,7 @@
         },
         {
           "key": "oilRear",
-          "label": "Shock oil",
+          "label": "Shock Oil",
           "unit": "cSt",
           "axle": false,
           "tc5": true,
@@ -2026,7 +2026,7 @@
         },
         {
           "key": "shockRear",
-          "label": "Shock position",
+          "label": "Shock Position",
           "axle": false,
           "tc5": true,
           "options": [
@@ -2050,7 +2050,7 @@
         },
         {
           "key": "barRear",
-          "label": "Anti-roll bar",
+          "label": "Anti-Roll Bar",
           "axle": false,
           "tc5": true,
           "options": [
@@ -2092,7 +2092,7 @@
         },
         {
           "key": "toeRear",
-          "label": "Toe-in",
+          "label": "Toe-In",
           "unit": "°",
           "axle": false,
           "tc5": true,
@@ -2106,7 +2106,7 @@
         },
         {
           "key": "rollRear",
-          "label": "Roll centre spacers",
+          "label": "Roll Centre Spacers",
           "unit": "mm",
           "axle": false,
           "tc5": true,
@@ -2120,7 +2120,7 @@
         },
         {
           "key": "rideRear",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": false,
           "hatch5": true,
@@ -2165,7 +2165,7 @@
         },
         {
           "key": "oilRear",
-          "label": "Shock oil",
+          "label": "Shock Oil",
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
@@ -2180,7 +2180,7 @@
         },
         {
           "key": "shockRear",
-          "label": "Shock position",
+          "label": "Shock Position",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -2205,7 +2205,7 @@
         },
         {
           "key": "barRear",
-          "label": "Anti-roll bar",
+          "label": "Anti-Roll Bar",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -2249,7 +2249,7 @@
         },
         {
           "key": "toeRear",
-          "label": "Toe-in",
+          "label": "Toe-In",
           "unit": "°",
           "axle": false,
           "hatch5": true,
@@ -2264,7 +2264,7 @@
         },
         {
           "key": "rollRear",
-          "label": "Roll centre spacers",
+          "label": "Roll Centre Spacers",
           "unit": "mm",
           "axle": false,
           "hatch5": true,
@@ -2280,7 +2280,7 @@
       ]
     },
     {
-      "title": "Wheelbase, weights & wing",
+      "title": "Wheelbase, Weights & Wing",
       "fields": [
         {
           "key": "longBase",
@@ -2312,7 +2312,7 @@
         },
         {
           "key": "ballastFront",
-          "label": "Weights at the front",
+          "label": "Weights at the Front",
           "unit": "g",
           "axle": false,
           "tc5": true,
@@ -2326,7 +2326,7 @@
         },
         {
           "key": "ballastRear",
-          "label": "Weights at the back",
+          "label": "Weights at the Back",
           "unit": "g",
           "axle": false,
           "tc5": true,
@@ -2340,7 +2340,7 @@
         },
         {
           "key": "wingAngle",
-          "label": "Rear wing",
+          "label": "Rear Wing",
           "axle": false,
           "tc5": true,
           "options": [
@@ -2364,7 +2364,7 @@
         },
         {
           "key": "tyreFront",
-          "label": "Front tyres",
+          "label": "Front Tyres",
           "axle": false,
           "tc5": true,
           "options": [
@@ -2388,7 +2388,7 @@
         },
         {
           "key": "tyreRear",
-          "label": "Rear tyres",
+          "label": "Rear Tyres",
           "axle": false,
           "tc5": true,
           "options": [
@@ -2433,7 +2433,7 @@
         },
         {
           "key": "ballastFront",
-          "label": "Weights at the front",
+          "label": "Weights at the Front",
           "unit": "g",
           "axle": false,
           "hatch5": true,
@@ -2448,7 +2448,7 @@
         },
         {
           "key": "ballastRear",
-          "label": "Weights at the back",
+          "label": "Weights at the Back",
           "unit": "g",
           "axle": false,
           "hatch5": true,
@@ -2463,7 +2463,7 @@
         },
         {
           "key": "wingAngle",
-          "label": "Rear wing",
+          "label": "Rear Wing",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -2488,7 +2488,7 @@
         },
         {
           "key": "tyreFront",
-          "label": "Front tyres",
+          "label": "Front Tyres",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -2513,7 +2513,7 @@
         },
         {
           "key": "tyreRear",
-          "label": "Rear tyres",
+          "label": "Rear Tyres",
           "axle": false,
           "hatch5": true,
           "tour5": true,
@@ -2539,11 +2539,11 @@
       ]
     },
     {
-      "title": "Ride height & droop",
+      "title": "Ride Height & Droop",
       "fields": [
         {
           "key": "rideHeight",
-          "label": "Ride height",
+          "label": "Ride Height",
           "unit": "mm",
           "axle": true,
           "min": 3.5,
@@ -2592,7 +2592,7 @@
         },
         {
           "key": "toe",
-          "label": "Toe (+ in / − out)",
+          "label": "Toe (+ In / − Out)",
           "unit": "°",
           "axle": true,
           "min": -3,
@@ -2607,7 +2607,7 @@
         },
         {
           "key": "trackWidth",
-          "label": "Track width",
+          "label": "Track Width",
           "unit": "mm",
           "axle": true,
           "min": 184,
@@ -2622,7 +2622,7 @@
         },
         {
           "key": "rollCentre",
-          "label": "Roll centre (1 low – 5 high)",
+          "label": "Roll Centre (1 Low – 5 High)",
           "axle": true,
           "min": 1,
           "max": 5,
@@ -2637,7 +2637,7 @@
         },
         {
           "key": "axleShim",
-          "label": "Wheelbase shims",
+          "label": "Wheelbase Shims",
           "unit": "mm",
           "axle": true,
           "min": -2,
@@ -2651,7 +2651,7 @@
         },
         {
           "key": "antiGeometry",
-          "label": "Anti-dive (F) / anti-squat (R)",
+          "label": "Anti-Dive (F) / Anti-Squat (R)",
           "unit": "°",
           "axle": true,
           "min": 0,
@@ -2667,11 +2667,11 @@
       ]
     },
     {
-      "title": "Shocks & anti-roll bars",
+      "title": "Shocks & Anti-Roll Bars",
       "fields": [
         {
           "key": "spring",
-          "label": "Spring (C rate)",
+          "label": "Spring (C Rate)",
           "axle": true,
           "min": 2,
           "max": 3.4,
@@ -2685,7 +2685,7 @@
         },
         {
           "key": "shockOil",
-          "label": "Shock oil",
+          "label": "Shock Oil",
           "unit": "cSt",
           "axle": true,
           "min": 150,
@@ -2698,7 +2698,7 @@
         },
         {
           "key": "pistonHoles",
-          "label": "Piston holes",
+          "label": "Piston Holes",
           "axle": true,
           "min": 2,
           "max": 6,
@@ -2710,7 +2710,7 @@
         },
         {
           "key": "shockPosition",
-          "label": "Shock position",
+          "label": "Shock Position",
           "axle": true,
           "options": [
             {
@@ -2735,7 +2735,7 @@
         },
         {
           "key": "antiRollBar",
-          "label": "Anti-roll bar",
+          "label": "Anti-Roll Bar",
           "axle": true,
           "options": [
             {
@@ -2778,7 +2778,7 @@
       ]
     },
     {
-      "title": "Steering & drivetrain",
+      "title": "Steering & Drivetrain",
       "fields": [
         {
           "key": "caster",
@@ -2795,17 +2795,17 @@
         },
         {
           "key": "frontAxle",
-          "label": "Front axle",
+          "label": "Front Axle",
           "axle": false,
           "fourWheel": true,
           "options": [
             {
               "value": "gearDiff",
-              "label": "Gear diff"
+              "label": "Gear Diff"
             },
             {
               "value": "spool",
-              "label": "Solid axle (spool)"
+              "label": "Solid Axle (Spool)"
             }
           ],
           "help": {
@@ -2815,7 +2815,7 @@
         },
         {
           "key": "frontDiffOil",
-          "label": "Front diff oil",
+          "label": "Front Diff Oil",
           "unit": "cSt",
           "axle": false,
           "options": [
@@ -2860,7 +2860,7 @@
         },
         {
           "key": "rearDiffOil",
-          "label": "Rear diff oil",
+          "label": "Rear Diff Oil",
           "unit": "cSt",
           "axle": false,
           "fourWheel": true,
@@ -2909,7 +2909,7 @@
         },
         {
           "key": "steeringAngle",
-          "label": "Steering angle",
+          "label": "Steering Angle",
           "unit": "°",
           "axle": false,
           "min": 12,
@@ -2923,7 +2923,7 @@
         },
         {
           "key": "steeringRate",
-          "label": "Steering dual rate",
+          "label": "Steering Dual Rate",
           "unit": "%",
           "axle": false,
           "min": 50,
@@ -2937,7 +2937,7 @@
       ]
     },
     {
-      "title": "Weight, tyres & track",
+      "title": "Weight, Tyres & Track",
       "fields": [
         {
           "key": "wheelbase",
@@ -2962,7 +2962,7 @@
         },
         {
           "key": "balance",
-          "label": "Weight on the front",
+          "label": "Weight on the Front",
           "unit": "%",
           "axle": false,
           "pan": true,
@@ -2976,7 +2976,7 @@
         },
         {
           "key": "frontTyre",
-          "label": "Front tyres",
+          "label": "Front Tyres",
           "axle": false,
           "pan": true,
           "options": [
@@ -3000,7 +3000,7 @@
         },
         {
           "key": "rearTyre",
-          "label": "Rear tyres",
+          "label": "Rear Tyres",
           "axle": false,
           "pan": true,
           "options": [
@@ -3044,7 +3044,7 @@
         },
         {
           "key": "frontFoam",
-          "label": "Front tyres",
+          "label": "Front Tyres",
           "axle": false,
           "classic": true,
           "options": [
@@ -3068,7 +3068,7 @@
         },
         {
           "key": "rearFoam",
-          "label": "Rear tyres",
+          "label": "Rear Tyres",
           "axle": false,
           "classic": true,
           "options": [
@@ -3092,7 +3092,7 @@
         },
         {
           "key": "frontWeight",
-          "label": "Front weight",
+          "label": "Front Weight",
           "unit": "%",
           "axle": false,
           "min": 46,
@@ -3106,7 +3106,7 @@
         },
         {
           "key": "tyre",
-          "label": "Tyre compound",
+          "label": "Tyre Compound",
           "axle": false,
           "options": [
             {
@@ -3129,12 +3129,12 @@
         },
         {
           "key": "trackGrip",
-          "label": "Carpet grip",
+          "label": "Carpet Grip",
           "axle": false,
           "options": [
             {
               "value": "low",
-              "label": "Low (dusty)"
+              "label": "Low (Dusty)"
             },
             {
               "value": "medium",
@@ -3142,7 +3142,7 @@
             },
             {
               "value": "high",
-              "label": "High (rubbered in)"
+              "label": "High (Rubbered In)"
             }
           ],
           "help": {
@@ -3152,7 +3152,7 @@
         },
         {
           "key": "lmpBalance",
-          "label": "Weight on the front",
+          "label": "Weight on the Front",
           "unit": "%",
           "axle": false,
           "lmp12": true,
@@ -3166,53 +3166,53 @@
         },
         {
           "key": "lmpFrontTyre",
-          "label": "Front tyre hardness",
+          "label": "Front Tyre Hardness",
           "axle": false,
           "lmp12": true,
           "options": [
             {
               "value": 28,
-              "label": "28 shore"
+              "label": "28 Shore"
             },
             {
               "value": 30,
-              "label": "30 shore"
+              "label": "30 Shore"
             },
             {
               "value": 32,
-              "label": "32 shore"
+              "label": "32 Shore"
             },
             {
               "value": 35,
-              "label": "35 shore"
+              "label": "35 Shore"
             },
             {
               "value": 37,
-              "label": "37 shore"
+              "label": "37 Shore"
             },
             {
               "value": 38,
-              "label": "38 shore"
+              "label": "38 Shore"
             },
             {
               "value": 40,
-              "label": "40 shore"
+              "label": "40 Shore"
             },
             {
               "value": 42,
-              "label": "42 shore"
+              "label": "42 Shore"
             },
             {
               "value": 45,
-              "label": "45 shore"
+              "label": "45 Shore"
             },
             {
               "value": 47,
-              "label": "47 shore"
+              "label": "47 Shore"
             },
             {
               "value": 50,
-              "label": "50 shore"
+              "label": "50 Shore"
             }
           ],
           "help": {
@@ -3223,53 +3223,53 @@
         },
         {
           "key": "lmpRearTyre",
-          "label": "Rear tyre hardness",
+          "label": "Rear Tyre Hardness",
           "axle": false,
           "lmp12": true,
           "options": [
             {
               "value": 28,
-              "label": "28 shore"
+              "label": "28 Shore"
             },
             {
               "value": 30,
-              "label": "30 shore"
+              "label": "30 Shore"
             },
             {
               "value": 32,
-              "label": "32 shore"
+              "label": "32 Shore"
             },
             {
               "value": 35,
-              "label": "35 shore"
+              "label": "35 Shore"
             },
             {
               "value": 37,
-              "label": "37 shore"
+              "label": "37 Shore"
             },
             {
               "value": 38,
-              "label": "38 shore"
+              "label": "38 Shore"
             },
             {
               "value": 40,
-              "label": "40 shore"
+              "label": "40 Shore"
             },
             {
               "value": 42,
-              "label": "42 shore"
+              "label": "42 Shore"
             },
             {
               "value": 45,
-              "label": "45 shore"
+              "label": "45 Shore"
             },
             {
               "value": 47,
-              "label": "47 shore"
+              "label": "47 Shore"
             },
             {
               "value": 50,
-              "label": "50 shore"
+              "label": "50 Shore"
             }
           ],
           "help": {
@@ -3279,7 +3279,7 @@
         },
         {
           "key": "lmpFrontGlue",
-          "label": "Front sidewall glue",
+          "label": "Front Sidewall Glue",
           "axle": false,
           "lmp12": true,
           "options": [
@@ -3289,7 +3289,7 @@
             },
             {
               "value": "half",
-              "label": "Half way"
+              "label": "Half Way"
             },
             {
               "value": "full",
@@ -3303,7 +3303,7 @@
         },
         {
           "key": "lmpFrontSize",
-          "label": "Front tyre diameter",
+          "label": "Front Tyre Diameter",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -3323,7 +3323,7 @@
         },
         {
           "key": "lmpRearSize",
-          "label": "Rear tyre diameter",
+          "label": "Rear Tyre Diameter",
           "unit": "mm",
           "axle": false,
           "lmp12": true,
@@ -3348,7 +3348,7 @@
       "fields": [
         {
           "key": "ratio",
-          "label": "Final drive ratio",
+          "label": "Final Drive Ratio",
           "axle": false,
           "pan": true,
           "min": 2,
@@ -3362,7 +3362,7 @@
         },
         {
           "key": "timing",
-          "label": "Motor timing",
+          "label": "Motor Timing",
           "unit": "°",
           "axle": false,
           "pan": true,
@@ -3376,7 +3376,7 @@
         },
         {
           "key": "rearBrake",
-          "label": "Brake strength",
+          "label": "Brake Strength",
           "unit": "%",
           "axle": false,
           "pan": true,
@@ -3391,7 +3391,7 @@
         },
         {
           "key": "rearDrag",
-          "label": "Drag brake",
+          "label": "Drag Brake",
           "unit": "%",
           "axle": false,
           "pan": true,
@@ -3420,7 +3420,7 @@
         },
         {
           "key": "ballDiff",
-          "label": "Ball diff",
+          "label": "Ball Diff",
           "axle": false,
           "classic": true,
           "min": 1,
@@ -3434,7 +3434,7 @@
         },
         {
           "key": "classicBrake",
-          "label": "Brake strength",
+          "label": "Brake Strength",
           "unit": "%",
           "axle": false,
           "classic": true,
@@ -3449,7 +3449,7 @@
         },
         {
           "key": "classicDrag",
-          "label": "Drag brake",
+          "label": "Drag Brake",
           "unit": "%",
           "axle": false,
           "classic": true,
@@ -3484,7 +3484,7 @@
         },
         {
           "key": "motorTiming",
-          "label": "Motor timing",
+          "label": "Motor Timing",
           "unit": "°",
           "axle": false,
           "onlyClass": "mtc",
@@ -3500,7 +3500,7 @@
         },
         {
           "key": "fdr",
-          "label": "Final drive ratio",
+          "label": "Final Drive Ratio",
           "axle": false,
           "min": 3.5,
           "max": 9,
@@ -3512,7 +3512,7 @@
         },
         {
           "key": "punch",
-          "label": "ESC punch",
+          "label": "ESC Punch",
           "axle": false,
           "min": 1,
           "max": 10,
@@ -3524,7 +3524,7 @@
         },
         {
           "key": "brakeStrength",
-          "label": "Brake strength",
+          "label": "Brake Strength",
           "unit": "%",
           "axle": false,
           "min": 30,
@@ -3537,7 +3537,7 @@
         },
         {
           "key": "dragBrake",
-          "label": "Drag brake",
+          "label": "Drag Brake",
           "unit": "%",
           "axle": false,
           "min": 0,
@@ -3571,7 +3571,7 @@
         },
         {
           "key": "lmpSpur",
-          "label": "Spur gear",
+          "label": "Spur Gear",
           "unit": "T",
           "axle": false,
           "lmp12": true,
@@ -3592,7 +3592,7 @@
         },
         {
           "key": "lmpTiming",
-          "label": "Motor timing",
+          "label": "Motor Timing",
           "unit": "°",
           "axle": false,
           "lmp12": true,
@@ -3606,7 +3606,7 @@
         },
         {
           "key": "lmpRearBrake",
-          "label": "Brake strength",
+          "label": "Brake Strength",
           "unit": "%",
           "axle": false,
           "lmp12": true,
@@ -3621,7 +3621,7 @@
         },
         {
           "key": "lmpRearDrag",
-          "label": "Drag brake",
+          "label": "Drag Brake",
           "unit": "%",
           "axle": false,
           "lmp12": true,
@@ -4093,7 +4093,7 @@
     }
   ],
   "defaultSetup": {
-    "name": "Baseline carpet",
+    "name": "Baseline Carpet",
     "front": {
       "rideHeight": 5,
       "downstop": 5.5,

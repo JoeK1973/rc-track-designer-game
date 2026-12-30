@@ -203,6 +203,18 @@ func _run() -> void:
 	sheet._flash('Saved "%s"' % "Long name ".repeat(6))
 	await process_frame
 	_check(sheet.get_combined_minimum_size().x <= 776.0, "and with a long message")
+	# Its labels are in Title Case (AGENTS.md).
+	var small := RegEx.create_from_string("(^|[^A-Za-z'])(?!of\\b|to\\b|the\\b|and\\b|in\\b|on\\b|at\\b|mm\\b|c?St\\b)[a-z]")
+	var wrong: Array = []
+	var fields: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json"))
+	for section: Dictionary in fields.sections:
+		var labels: Array = [section.title]
+		for f: Dictionary in section.fields:
+			for one: Dictionary in [f] + f.get("own", {}).values():
+				labels.append(one.get("label", ""))
+				labels.append_array(one.get("options", []).map(func(o: Dictionary) -> String: return str(o.label)))
+		wrong.append_array(labels.filter(func(l: String) -> bool: return small.search(l.replace("N/mm", "")) != null))
+	_check(wrong.is_empty(), "every label is in Title Case %s" % str(wrong))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SetupSheet.SAVED_PATH))
 	sheet.queue_free()
 	await process_frame

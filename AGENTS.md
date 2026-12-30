@@ -183,6 +183,12 @@ Plain English for someone at a club night. Say what a setting does to the car, n
 real units (mm, shore, teeth, km/h). Short: one sentence beside a setting. Show a worked-out figure, such as rollout, rather
 than explaining how to work it out.
 
+**Names and labels are in Title Case:** every label on the setup sheet (its sections, settings and choices), and the names of
+tracks, layouts, halls and car classes. "Front Tyre Diameter", "Brake Bias to the Front", "Very Hard", "Brookland: Long
+Straight". Small words (of, to, the, and, in, on, at) stay small unless they come first or last, units stay as they are (mm,
+N/mm, cSt), and both halves of a hyphenated word get a capital ("Anti-Roll Bar"). Help, notes and messages are ordinary
+sentences. The setup sheet's labels come from the website (above), so change them there too, or the next export undoes it.
+
 ## Still open
 
 - `tester_test`'s "60 cars at the ends of the sliders" fails and has for a while.

@@ -32,7 +32,7 @@ const SECTIONS := [
 	{"id": "setup", "title": "Setting up the car", "note": "The setup sheet, and what to change", "icon": "tool",
 		"try": ["Open the setup sheet", "setup"], "steps": [
 		["The setup sheet", "Each class has its own setup. Press − and + to change something: the car has it straight away, and the right-hand side says what your change does. Settings you've changed are orange."],
-		["When it won't handle", "Handling help lists what a car does wrong, with what to try for each, best first. Change one thing at a time. Save keeps a setup under its name, and Baseline puts everything back. Share lets other players use yours, and Shared setups has theirs."]]},
+		["When it won't handle", "Handling Help lists what a car does wrong, with what to try for each, best first. Change one thing at a time. Save keeps a setup under its name, and Baseline puts everything back. Share lets other players use yours, and Shared setups has theirs."]]},
 	{"id": "online", "title": "Racing online", "note": "Rooms with friends, and race meetings", "icon": "users",
 		"try": ["Open Multiplayer", "multi"], "steps": [
 		["Rooms", "Sign in, then host a room: pick a track, and a password if you only want friends in. Everyone else finds it in the list under Multiplayer and presses Join, at any time. In an indoor room they can use the website instead of the game. The race starts when everyone has pressed ready."],

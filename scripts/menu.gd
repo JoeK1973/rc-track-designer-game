@@ -947,9 +947,9 @@ func _build_pause(p: VBoxContainer) -> void:
 	_camera_buttons = _row(p)
 	_section(p, "Car setup")
 	r = _row(p)
-	_button("Setup sheet…", func() -> void: _go_setup(str(state.get("speed_class", "club"))), r)
+	_button("Setup Sheet…", func() -> void: _go_setup(str(state.get("speed_class", "club"))), r)
 	_pause_sharing = [_button("Share setup…", func() -> void: _go_share_setup(str(state.get("speed_class", "club"))), r),
-		_button("Shared setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
+		_button("Shared Setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
 	_spacer(p)
 	r = _row(p)
 	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)

@@ -418,7 +418,7 @@ func _setups(be: Callable) -> void:
 	await _shot("s2-shared")
 	menu.back()
 	check("setups: Back is the pause menu", menu.current_page() == "pause")
-	_press("Setup sheet…", menu._pages.pause)
+	_press("Setup Sheet…", menu._pages.pause)
 	await _shot("s3-sheet")
 	_press("Share…", sheet)
 	share._name.text = "From the sheet"
@@ -438,7 +438,7 @@ func _setups(be: Callable) -> void:
 	his.punch = 4
 	main._on_menu_action("setup", his)
 	menu.refresh(main._menu_state())
-	_press("Shared setups…", sheet)
+	_press("Shared Setups…", sheet)
 	await _until("setups: his list", listed)
 	check("setups: hers, and not his to delete", page._found.size() == 2 and page._found.all(func(e) -> bool: return not e.mine and e.owner == "Ann"), page._found)
 	await _shot("s4-list")
@@ -453,7 +453,7 @@ func _setups(be: Callable) -> void:
 	check("setups: kept already, so nothing to lose", sheet.unsaved("club") == (sheet._name.text != "Ann, From the sheet") or not sheet.unsaved("club"))
 	page._classes.select(0)
 	menu.back()
-	_press("Shared setups…", menu._pages.pause)
+	_press("Shared Setups…", menu._pages.pause)
 	await _until("setups: from the pause menu", listed)
 	page.forget()
 	page._classes.select(3)

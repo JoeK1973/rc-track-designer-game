@@ -71,7 +71,7 @@ func _ready() -> void:
 	saved = _load_saved()
 	add_theme_constant_override("separation", 8)
 
-	var top := UiStyle.header(self, "Setup sheet", "tool")
+	var top := UiStyle.header(self, "Setup Sheet", "tool")
 	_class = _label("", 22, UiStyle.ACCENT_TEXT)
 	top.add_child(_class)
 	UiStyle.primary(_button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -79,7 +79,7 @@ func _ready() -> void:
 	var tools := _row(self)
 	_name = LineEdit.new()
 	_name.max_length = 60
-	_name.placeholder_text = "Setup name"
+	_name.placeholder_text = "Setup Name"
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name.text_changed.connect(func(t: String) -> void:
 		setup.name = t
@@ -105,7 +105,7 @@ func _ready() -> void:
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var under := _row(self)
 	under.add_child(_hint)
-	for each: Array in [["Share…", share.emit, "Let other players use this setup"], ["Shared setups…", others.emit, "The ones other players have shared"]]:
+	for each: Array in [["Share…", share.emit, "Let other players use this setup"], ["Shared Setups…", others.emit, "The ones other players have shared"]]:
 		var b := _button(each[0], each[1], under)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.tooltip_text = each[2]
@@ -138,7 +138,7 @@ func _ready() -> void:
 	_info.add_theme_font_size_override("normal_font_size", 17)
 	_info.add_theme_font_size_override("bold_font_size", 18)
 	aside.add_child(_info)
-	_help_button = _button("Handling help", func() -> void:
+	_help_button = _button("Handling Help", func() -> void:
 		_show_help = not _show_help
 		_refresh_info(), aside)
 	show_class(cls)
@@ -472,7 +472,7 @@ func _effect(f: Dictionary, axle: String, dir: String) -> String:
 func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
-		_help_button.text = "Back to setting help"
+		_help_button.text = "Back to Setting Help"
 		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(CarSetup.same_as(cls), "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
@@ -490,7 +490,7 @@ func _refresh_info() -> void:
 			t += "\n"
 		_info.text = t
 		return
-	_help_button.text = "Handling help"
+	_help_button.text = "Handling Help"
 	if not _last.is_empty():
 		var lf := _own(_last.field)
 		t += "[color=#ffb066]Effect of your last change[/color]\n[b]%s%s %s[/b]\n%s\n\n" % [
@@ -542,7 +542,7 @@ func _refresh_tools() -> void:
 			popup.add_item(str(saved[i].name), i)
 			exists = exists or str(saved[i].name) == str(setup.name)
 	_load.disabled = popup.item_count == 0
-	_load.text = "Load…" if popup.item_count > 0 else "No saved setups"
+	_load.text = "Load…" if popup.item_count > 0 else "No Saved Setups"
 	_delete.visible = exists
 
 

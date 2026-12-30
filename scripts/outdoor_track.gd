@@ -306,7 +306,7 @@ static func entry(path: String, data: Dictionary) -> Dictionary:
 			pts.append(Vector2(float(p[0]), float(p[1])))
 		outline.append(pts)
 	return {
-		"name": str(data.get("name", "Outdoor track")),
+		"name": str(data.get("name", "Outdoor Track")).replace("Short straight", "Short Straight"), # (not changed in tracks/: everyone would download it again)
 		"trackLength": float(data.get("trackLength", 40.0)),
 		"trackWidth": float(data.get("trackWidth", 50.0)),
 		"rostrum": "bottom",

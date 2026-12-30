@@ -85,7 +85,7 @@ func _built_in() -> void:
 	check("round part of Carlisle (%.1f m)" % round_.length, not round_.blocked and round_.length > 75.0 and round_.length < 95.0, round_.length)
 	var laid = c.with_layout(shut)
 	check("only the painted places on its lap are used", laid.meta.grid.size() == 6 and c.meta.grid.size() == 10 and laid.meta.grid[0] == c.meta.grid[4], laid.meta.grid)
-	var long := every.filter(func(t) -> bool: return t.name == "Brookland: Long straight")
+	var long := every.filter(func(t) -> bool: return t.name == "Brookland: Long Straight")
 	check("Brookland's long straight is built in", long.size() == 1 and long[0].layout.barriers.size() == 5 and long[0].official, long.size())
 	var b = OutdoorTrack.open(str(long[0].outdoor))
 	var whole := LayoutEditor.find_lap(b, "brookland", long[0].layout.barriers)
@@ -369,7 +369,7 @@ func _browser() -> void:
 		page._list.select(i)
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short straight": true, "Brookland: Long straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short Straight": true, "Brookland: Long Straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame
