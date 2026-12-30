@@ -229,6 +229,8 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 		row_y += 5.5 * close
 		for r in rows:
 			pdf.font(false, 9.5 * close)
+			var room := picking_w - 16.0 # (a long name is written smaller, clear of its quantity)
+			pdf.font(false, 9.5 * close * minf(1.0, room / maxf(pdf.text_width(r.label), 1.0)))
 			pdf.text(r.label, margin + 4, row_y)
 			pdf.font(true, 9.5 * close)
 			pdf.text(str(r.quantity), margin + picking_w - 4, row_y, "right")
@@ -268,7 +270,7 @@ static func build(model: DesignModel, picking: Array) -> PackedByteArray:
 			for d in model.dots(p):
 				var at: Vector2 = to_pdf.call(d)
 				pdf.circle(at.x, at.y, DesignModel.FloorPiece.CURVE_DOT / 2.0 * scale, "B")
-			_label(pdf, model.flex_note(p), to_pdf.call(model.flex_label(p, 0.6)))
+			_label(pdf, model.flex_note(p), to_pdf.call(model.flex_label(p, 0.25 + 7.0 / scale))) # (clear of the dots)
 			continue
 		var e := model.endpoints(p)
 		var s: Vector2 = to_pdf.call(e[0])
