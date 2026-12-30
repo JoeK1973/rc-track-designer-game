@@ -43,7 +43,7 @@ func _init() -> void:
 				m.hall_margins[side] = {"gap": [0.0, 0.5, 1.0, 1.7, 2.5, 4.0][rng.randi() % 6], "pitTables": rng.randf() < 0.2}
 		var arrow = {"x": rng.randi_range(5, 95), "y": rng.randi_range(5, 95), "rotation": rng.randi_range(0, 3) * 90 + rng.randi_range(-30, 30)} if rng.randf() < 0.8 else null
 		m.direction_arrow = arrow
-		m.hall = HallKind.KINDS[n % 5] if n % 5 < HallKind.KINDS.size() else ""
+		m.hall = HallKind.KINDS[n % HallKind.KINDS.size()]
 		var given = m.hall_margins
 		m.hall_margins = m.real_margins() # with room for the crash mats
 		var tables: Array = []

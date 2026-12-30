@@ -33,6 +33,7 @@ var _fullscreen: TextureButton
 var _colour: OptionButton
 var _fps: TextureButton
 var _people: TextureButton
+var _sectors: TextureButton
 var _msaa: PanelContainer
 var _quality: PanelContainer
 var _upscaling: PanelContainer
@@ -123,6 +124,8 @@ func _build_graphics(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "FPS counter", "Also shown in the headset", _fps)
 	_people = UiStyle.switch(func(on: bool) -> void: action.emit("people", on))
 	UiStyle.setting_row(g, "People", "The other drivers on the rostrum, and marshals round the track", _people)
+	_sectors = UiStyle.switch(func(on: bool) -> void: action.emit("sectors", on))
+	UiStyle.setting_row(g, "Sector times", "While you drive. Off, they're still on the Lap times page", _sectors)
 
 	g = UiStyle.group(p, "Quality", "sparkles")
 	_quality = UiStyle.segmented(["Low", "Medium", "High", "Ultra"], func(i: int) -> void: action.emit("quality", QUALITY[i]))
@@ -531,6 +534,7 @@ func refresh(s: Dictionary) -> void:
 	_fullscreen.set_pressed_no_signal(s.get("fullscreen", false))
 	_fps.set_pressed_no_signal(s.get("show_fps", false))
 	_people.set_pressed_no_signal(s.get("people", true))
+	_sectors.set_pressed_no_signal(s.get("sectors", true))
 	_colour.clear()
 	for k in s.get("colour_modes", []):
 		_colour.add_item(s.colour_labels[k])

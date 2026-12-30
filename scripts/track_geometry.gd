@@ -438,7 +438,7 @@ static func race_start(start_line, direction_arrow, track_length: float, track_w
 ## or gets shorter, to leave a way off it past any pit tables.
 static func rostrum_placement(side: String, track_length: float, track_width: float, margins = null, tables: Array = [], hall := "") -> Dictionary:
 	var m := HallMargins.effective(margins, side)
-	var offset := minf(1.3, m[side].gap - ROSTRUM_FRONT)
+	var offset := HallKind.rostrum_out(hall, minf(1.3, m[side].gap - ROSTRUM_FRONT), m[side].gap)
 	var across := track_width if side in ["left", "right"] else track_length
 	var span := minf(6.0, across * 0.6)
 	var shift := 0.0
