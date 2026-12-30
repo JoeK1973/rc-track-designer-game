@@ -45,6 +45,8 @@ const DEFAULT_SETUP := {
 	"tyre": "medium",
 	"trackGrip": "medium",
 	"fdr": 5.5,
+	"gearPinion": 34.0, # the belt cars' gears, which make the final drive ratio (GEARBOXES)
+	"gearSpur": 114.0,
 	"motor": "21.5T", # the MTC's (MOTORS); other classes keep these two
 	"motorTiming": 40.0,
 	"punch": 6.0,
@@ -563,6 +565,58 @@ static func _motor(motor: Dictionary, timing: float) -> Array:
 	return [motor.revs * (1.0 + 0.08 * more), motor.pull * (1.0 - 0.02 * more - 0.015 * pow(maxf(0.0, more), 2.0))]
 
 
+## The belt cars' gears: how much the belts gear the car down again after the spur gear, and
+## the spur it starts with (Jon's figures for the insides, 30 Dec 2026; the teeth are our own).
+## Final drive ratio = spur / pinion x inside.
+const GEARBOXES := {
+	"beginner": {"inside": 1.64, "spur": 120},
+	"club": {"inside": 1.64, "spur": 120},
+	"pro": {"inside": 1.64, "spur": 120},
+	"modified": {"inside": 1.64, "spur": 120},
+	"frontie": {"inside": 1.64, "spur": 114},
+	"mtc": {"inside": 1.636, "spur": 111},
+}
+## The fewest and most teeth (as setup_fields.json has them), for ratios from 3.5 to 9.
+const PINIONS := [23, 45]
+const SPURS := [96, 126]
+## Two final drive ratios this close are the same one, to the two places the sheet shows.
+const FDR_CLOSE := 0.005
+
+
+## The final drive ratio a class's gears make.
+static func geared(pinion: float, spur: float, cls: String) -> float:
+	return spur / pinion * float(GEARBOXES[cls].inside)
+
+
+## The gears and the ratio have to agree. "fdr" is what the car drives by, and all that the website,
+## older versions and older setups have: gears that don't make it are changed for the nearest that do.
+static func _fit_gears(s: Dictionary, cls: String) -> void:
+	if not GEARBOXES.has(cls):
+		s.gearPinion = DEFAULT_SETUP.gearPinion
+		s.gearSpur = DEFAULT_SETUP.gearSpur
+		return
+	var wanted := float(s.fdr)
+	if _teeth(s.gearPinion, PINIONS) and _teeth(s.gearSpur, SPURS) and absf(geared(s.gearPinion, s.gearSpur, cls) - wanted) <= FDR_CLOSE:
+		return
+	var best := INF
+	for spur: int in range(SPURS[0], SPURS[1] + 1):
+		for pinion: int in range(PINIONS[0], PINIONS[1] + 1):
+			# (of those that make it, the spur nearest its usual one)
+			var off := absf(geared(pinion, spur, cls) - wanted)
+			var score := (0.0 if off <= FDR_CLOSE else off * 1000.0) + absf(spur - float(GEARBOXES[cls].spur)) * 0.001 + off * 0.01
+			if score < best:
+				best = score
+				s.gearPinion = float(pinion)
+				s.gearSpur = float(spur)
+	var made := geared(s.gearPinion, s.gearSpur, cls)
+	if absf(made - wanted) > FDR_CLOSE:
+		s.fdr = made
+
+
+static func _teeth(v, between: Array) -> bool:
+	return (v is float or v is int) and float(v) >= between[0] and float(v) <= between[1]
+
+
 ## A setup as that class can have it; its "car" says which. The front-wheel drive
 ## cars have no rear diff, and their rules don't allow a spool.
 static func for_class(value, cls: String) -> Dictionary:
@@ -590,6 +644,7 @@ static func for_class(value, cls: String) -> Dictionary:
 	if cls in FRONT_DRIVE:
 		s.frontAxle = "gearDiff"
 		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
+	_fit_gears(s, cls)
 	if cls != "mtc" or not MOTORS.has(s.motor):
 		s.motor = DEFAULT_SETUP.motor
 	var own_timing: bool = cls == "mtc" and not MOTORS[s.motor].fixed and (s.motorTiming is float or s.motorTiming is int)
@@ -610,7 +665,7 @@ static func steering_angle(cls: String) -> float:
 ## the sheet itself isn't changed. The website's heldTo is the same.
 static func held_to(setup: Dictionary, cls: String, limits: Dictionary) -> Dictionary:
 	var least = limits.get("minFdr")
-	if (least is float or least is int) and not cls in PAN and float(setup.fdr) < float(least):
+	if (least is float or least is int) and not cls in PAN and float(setup.fdr) < float(least) - FDR_CLOSE:
 		setup = setup.duplicate(true)
 		setup.fdr = float(least)
 	if cls == "classic" and limits.get("tyres") in ["foam", "rubber"] and setup.classic.tyreKind != limits.tyres:
@@ -684,6 +739,20 @@ static func lmp12_ratio(s: Dictionary) -> float:
 ## mm a turn of the motor: 66.9 as the LMP12 comes.
 static func lmp12_rollout(s: Dictionary) -> float:
 	return PI * float(s.lmpRearSize) * float(s.lmpPinion) / float(s.lmpSpur)
+
+
+## The same for any car with no belts: the 1:12s and the two formula cars. mm a turn of the motor.
+static func rollout_of(setup: Dictionary, cls: String) -> float:
+	match cls:
+		"f1":
+			return TAU * 1000.0 * float(CARS.f1.wheel_back) / float(setup.pan.ratio)
+		"classic":
+			return TAU * 1000.0 * float(CARS.classic.wheel) * float(setup.classic.pinion) / CLASSIC_SPUR
+	return lmp12_rollout(setup.lmp12) if same_as(cls) in TWELFTHS else 0.0
+
+
+## The Formula Classic's spur gear, which doesn't change.
+const CLASSIC_SPUR := 93.0
 
 
 ## The 1:5 car's two pairs of gears, engine to wheels.

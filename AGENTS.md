@@ -173,6 +173,8 @@ The game shares accounts, tracks, rooms and much of its physics with https://rc-
 
 - Where a comment says "keep the same as the website", change both or tell Joe. An assistant without the website's code
   says so and doesn't guess.
+- The 1:10 belt cars' pinion and spur are only in the game so far. The website has the final drive ratio alone, which the game
+  turns into the nearest gears (`GEARBOXES` in `car_setup.gd`).
 - `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
 - Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.
 - Saved setups, designs and replays from before a change must still load.

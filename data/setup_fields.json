@@ -3499,15 +3499,52 @@
           }
         },
         {
+          "key": "gearPinion",
+          "label": "Pinion",
+          "unit": "T",
+          "axle": false,
+          "min": 23,
+          "max": 45,
+          "step": 1,
+          "help": {
+            "up": "Bigger pinion: lower FDR, so more top speed and softer acceleration.",
+            "down": "Smaller pinion: higher FDR, so harder acceleration and lower top speed."
+          }
+        },
+        {
+          "key": "gearSpur",
+          "label": "Spur Gear",
+          "unit": "T",
+          "axle": false,
+          "min": 96,
+          "max": 126,
+          "step": 1,
+          "help": {
+            "up": "Bigger spur: higher FDR, so harder acceleration and lower top speed. A finer change than the pinion.",
+            "down": "Smaller spur: lower FDR, so more top speed and softer acceleration."
+          }
+        },
+        {
           "key": "fdr",
           "label": "Final Drive Ratio",
           "axle": false,
+          "worked": true,
           "min": 3.5,
           "max": 9,
           "step": 0.1,
           "help": {
             "up": "Higher FDR: harder acceleration, lower top speed.",
-            "down": "Lower FDR: higher top speed, softer acceleration."
+            "down": "Lower FDR: higher top speed, softer acceleration.",
+            "note": "How many times the motor turns for each turn of the wheels. The pinion and spur gear set it, with this car's internal ratio of 1.64:1."
+          },
+          "own": {
+            "mtc": {
+              "help": {
+                "up": "Higher FDR: harder acceleration, lower top speed.",
+                "down": "Lower FDR: higher top speed, softer acceleration.",
+                "note": "How many times the motor turns for each turn of the wheels. The pinion and spur gear set it, with this car's internal ratio of 1.636:1."
+              }
+            }
           }
         },
         {
@@ -4132,6 +4169,8 @@
     "tyre": "medium",
     "trackGrip": "medium",
     "fdr": 5.5,
+    "gearPinion": 34,
+    "gearSpur": 114,
     "motor": "21.5T",
     "motorTiming": 40,
     "punch": 6,

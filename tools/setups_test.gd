@@ -118,6 +118,26 @@ func _run() -> void:
 	sheet._step(caster, "", 1)
 	_check(last.s.car == "frontie" and last.s.caster == 5.0 and sheet.setups.club.caster == 7.0 and sheet.setups.beginner.caster == 4.0, "a change is for the class shown")
 
+	# The belt cars' gears make their final drive ratio (Jon's internal ratios, 30 Dec 2026).
+	for each_class: String in CarSetup.GEARBOXES:
+		var b := CarSetup.baseline(each_class)
+		_check(b.fdr == (4.8 if each_class in CarSetup.TOURING else 5.5) and absf(CarSetup.geared(b.gearPinion, b.gearSpur, each_class) - b.fdr) <= 0.005, "a new %s car's gears (%d/%d) make its ratio, %.2f" % [each_class, b.gearPinion, b.gearSpur, b.fdr])
+	var older := CarSetup.for_class({"fdr": 4.2}, "club")
+	_check(absf(older.fdr - 4.2) < 0.005 and absf(CarSetup.geared(older.gearPinion, older.gearSpur, "club") - 4.2) <= 0.005, "a setup with only a ratio gets gears that make it (%d/%d)" % [older.gearPinion, older.gearSpur])
+	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(older)), "club") == older, "and they're saved with it")
+	sheet.set_setups(CarSetup.baselines())
+	sheet.show_class("club")
+	_check(sheet._rows.gearPinion.visible and sheet._rows.fdr.visible and sheet._values["fdr|"].text == "4.80" and not sheet._rollout.get_parent().visible, "the sheet says a touring car's ratio, and no rollout")
+	sheet._step(fields.gearPinion, "", 1)
+	_check(sheet._values["fdr|"].text == "4.69" and is_equal_approx(last.s.fdr, 120.0 / 42.0 * 1.64) and sheet.changed_count("club") == 1, "a tooth more and it's lower (%s): one change" % sheet._values["fdr|"].text)
+	sheet._step(fields.gearPinion, "", -1)
+	_check(sheet.changed_count("club") == 0 and sheet._values["fdr|"].get_theme_color("font_color") == SetupSheet.NORMAL, "and back again")
+	sheet.show_class("mtc")
+	_check(sheet._values["fdr|"].text == "5.50", "the MTC's, on its own internal ratio")
+	for each_car: Array in [["f1", "72.1"], ["classic", "42.7"]]:
+		sheet.show_class(each_car[0])
+		_check(sheet._own_rollouts[each_car[0]].text == each_car[1] and sheet._own_rollouts[each_car[0]].get_parent().visible and not sheet._rows.fdr.visible, "the %s says its rollout (%s mm)" % [each_car[0], sheet._own_rollouts[each_car[0]].text])
+
 	# The F1 car's own sheet.
 	sheet.show_class("f1")
 	_check(sheet._rows.centreSpring.visible and sheet._rows.sideSpring.visible and sheet._rows.trackGrip.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.rearDiffOil.visible and not sheet._rows.fdr.visible, "the F1 car has its own settings, not a touring car's")

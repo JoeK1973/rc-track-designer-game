@@ -59,6 +59,7 @@ var _sharing := [] # the buttons for it
 var _info: RichTextLabel
 var _help_button: Button
 var _rollout: Label # the 1:12 cars', worked out from their gears and rear tyres
+var _own_rollouts := {} # and the formula cars': class -> Label
 var _last := {} # {field, axle, dir}
 var _selected := {} # {field, axle}
 var _show_help := false
@@ -206,7 +207,9 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(l)
-		if f.get("axle", false):
+		if f.get("worked", false): # (only shown: other settings make it)
+			_values["%s|" % f.key] = _figure(row)
+		elif f.get("axle", false):
 			_stepper(row, f, "front")
 			_stepper(row, f, "rear")
 		else:
@@ -216,23 +219,33 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 			_refresh_info())
 		_rows[f.key] = row
 		_all_rows.append([f, row, l])
+		if f.key == "ratio" and f.get("pan", false):
+			_own_rollouts.f1 = _build_rollout(table, "The final drive ratio sets it, on 62 mm rear tyres.")
+		elif f.key == "pinion" and f.get("classic", false):
+			_own_rollouts.classic = _build_rollout(table, "The pinion sets it, on 55 mm rear tyres.")
 	if section.fields.any(func(f: Dictionary) -> bool: return f.key == "lmpRearSize"):
-		_build_rollout(table)
+		_rollout = _build_rollout(table, "The pinion, the spur gear and the rear tyres set it.")
 
 
-## How far a 1:12 car goes for each turn of its motor. It's only shown: the gears and the rear tyres set it.
-func _build_rollout(table: VBoxContainer) -> void:
+## How far a car with no belts goes for each turn of its motor. It's only shown: its gears and rear tyres set it.
+func _build_rollout(table: VBoxContainer, why: String) -> Label:
 	var row := _row(table)
-	row.tooltip_text = "How far the car goes for each turn of the motor. The pinion, the spur gear and the rear tyres set it."
+	row.tooltip_text = "How far the car goes for each turn of the motor. " + why
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var l := _label("Rollout  mm", 17)
 	l.custom_minimum_size = Vector2(150, 0)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
-	_rollout = _label("", 17)
-	_rollout.custom_minimum_size = Vector2(308, 0)
-	_rollout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(_rollout)
+	return _figure(row)
+
+
+## A figure that's only shown, where a setting has its buttons.
+func _figure(row: HBoxContainer) -> Label:
+	var l := _label("", 17)
+	l.custom_minimum_size = Vector2(308, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	return l
 
 
 func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
@@ -293,6 +306,8 @@ static func _decimals(step: float) -> int:
 
 func _format(f: Dictionary, v) -> String:
 	f = _own(f)
+	if f.get("worked", false):
+		return "%.2f" % float(v)
 	if f.has("options"):
 		for o in f.options:
 			if _same(o.value, v):
@@ -348,6 +363,8 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 		s[axle][f.key] = next
 	else:
 		s[f.key] = next
+	if f.key in ["gearPinion", "gearSpur"]:
+		s.fdr = CarSetup.geared(s.gearPinion, s.gearSpur, cls)
 	_apply(s)
 
 
@@ -397,16 +414,15 @@ func _show() -> void:
 				var label: Label = _values["%s|%s" % [f.key, axle]]
 				var v = _read(setup, f, axle)
 				label.text = _format(f, v)
-				label.add_theme_color_override("font_color", NORMAL if _same(v, _read(base, f, axle)) else CHANGED)
+				var plain: bool = absf(float(v) - float(_read(base, f, axle))) <= CarSetup.FDR_CLOSE if f.get("worked", false) else _same(v, _read(base, f, axle))
+				label.add_theme_color_override("font_color", NORMAL if plain else CHANGED)
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
 		var own := _own(each[0])
 		each[2].text = own.label + ("  " + own.unit if own.has("unit") else "")
-	_rollout.get_parent().visible = CarSetup.TWELFTHS.has(CarSetup.same_as(cls))
-	if _rollout.get_parent().visible:
-		var far := CarSetup.lmp12_rollout(setup.lmp12)
-		_rollout.text = "%.1f" % far
-		_rollout.add_theme_color_override("font_color", NORMAL if is_equal_approx(far, CarSetup.lmp12_rollout(base.lmp12)) else CHANGED)
+	_show_rollout(_rollout, CarSetup.TWELFTHS.has(CarSetup.same_as(cls)), base)
+	for c: String in _own_rollouts:
+		_show_rollout(_own_rollouts[c], c == cls, base)
 	for part: Array in _heads:
 		for node: Control in part[0]:
 			node.visible = part[1].any(_has)
@@ -415,6 +431,14 @@ func _show() -> void:
 	_refresh_tools()
 	_refresh_hint()
 	_refresh_info()
+
+
+func _show_rollout(label: Label, yes: bool, base: Dictionary) -> void:
+	label.get_parent().visible = yes
+	if yes:
+		var far := CarSetup.rollout_of(setup, cls)
+		label.text = "%.1f" % far
+		label.add_theme_color_override("font_color", NORMAL if is_equal_approx(far, CarSetup.rollout_of(base, cls)) else CHANGED)
 
 
 ## Is there anywhere to share setups?
@@ -438,7 +462,7 @@ func _apart(a: Dictionary, b: Dictionary, which: String) -> int:
 	var n := 0
 	for section in data.sections:
 		for f in section.fields:
-			for axle in (CarSetup.parts(f) if _has(f, which) else []):
+			for axle in (CarSetup.parts(f) if _has(f, which) and not f.get("worked", false) else []):
 				if not _same(_read(a, f, axle), _read(b, f, axle)):
 					n += 1
 	return n
@@ -457,7 +481,7 @@ func _refresh_hint() -> void:
 		var held := CarSetup.held_to(setup, cls, rule)
 		text = "This race meeting: %s. " % RaceEvent.limits_text(rule)
 		if held.fdr != setup.fdr:
-			text += "Your sheet says %.1f, so your car runs at %.1f." % [float(setup.fdr), float(held.fdr)]
+			text += "Your sheet says %.2f, so your car runs at %.2f." % [float(setup.fdr), float(held.fdr)]
 		elif held.classic.tyreKind != setup.classic.tyreKind:
 			text += "Your sheet says %s, so your car runs on %s." % [setup.classic.tyreKind, held.classic.tyreKind]
 		else:
