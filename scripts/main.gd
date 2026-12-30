@@ -2436,6 +2436,8 @@ func _marshal() -> void:
 	if back != null:
 		pose = back
 		gates.cut = false
+	elif lap_start != null:
+		gates.put_at(Vector2(pose.x, pose.y))
 	car = _new_car(pose.x, pose.y, pose.heading)
 	trail.clear()
 	# Being put back on the track doesn't count as crossing the line.
