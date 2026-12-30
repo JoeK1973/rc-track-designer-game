@@ -161,7 +161,7 @@ func _ready() -> void:
 	style.shadow_offset = Vector2(0, 10)
 	style.set_content_margin_all(22)
 	_panel_dark = style
-	# The desktop main menu has no panel: it sits straight on the blurred hall.
+	# The desktop main menu has no panel: it sits straight on the picture.
 	var clear := StyleBoxEmpty.new()
 	clear.set_content_margin_all(22)
 	_panel_clear = clear
@@ -381,7 +381,7 @@ func _show_page(page_name: String) -> void:
 		get_viewport().gui_release_focus()
 
 
-## The desktop main menu sits straight on the blurred hall; every other page
+## The desktop main menu sits straight on the picture; every other page
 ## (and everything in VR, where the panel floats in the hall) is a dark panel.
 func _update_panel_style() -> void:
 	if _panel_dark == null:

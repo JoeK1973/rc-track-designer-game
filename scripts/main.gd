@@ -237,6 +237,8 @@ var help_shown := true
 var menu: Menu
 var menu_open := false
 var menu_centre: CenterContainer
+var menu_picture: TextureRect # carpet and tarmac, behind the menu on the monitor
+var _picture_for := 0.0 # seconds it's been up
 var vr_panel: MeshInstance3D
 var vr_viewport: SubViewport
 var laser: MeshInstance3D
@@ -1316,7 +1318,7 @@ func _build_menu() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
-	# The hall, blurred, behind the desktop menu.
+	# Behind the desktop menu: in a session, the track, blurred; otherwise a picture.
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1325,6 +1327,18 @@ func _build_menu() -> void:
 	backdrop.material = blur
 	backdrop.visible = false
 	layer.add_child(backdrop)
+	menu_picture = TextureRect.new()
+	menu_picture.texture = load("res://assets/ui/menu_background.jpg")
+	menu_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	menu_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ground := ShaderMaterial.new()
+	ground.shader = load("res://assets/shaders/menu_ground.gdshader")
+	menu_picture.material = ground
+	menu_picture.resized.connect(func() -> void: ground.set_shader_parameter("window", menu_picture.size))
+	menu_picture.visible = false
+	layer.add_child(menu_picture)
 	menu_centre = CenterContainer.new()
 	menu_centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_centre.visible = false
@@ -1451,6 +1465,20 @@ func _set_menu(open: bool, page := "") -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if open and in_vr else Input.MOUSE_MODE_VISIBLE
 	if mouse_cursor != null:
 		mouse_cursor.visible = false
+
+
+## The picture behind the menu when there's no session, on the monitor. The track
+## behind it is drawn for the first moments (so its shaders are ready), then not.
+func _update_menu_picture(delta: float) -> void:
+	var on := menu_centre.visible and session_mode == "none" and online == null and not _replaying()
+	menu_picture.visible = on
+	if on:
+		_picture_for += delta
+		if _picture_for > 2.0:
+			get_viewport().disable_3d = true
+	elif _picture_for > 0.0:
+		_picture_for = 0.0
+		get_viewport().disable_3d = livery_viewer != null or (triple != null and triple.active)
 
 
 ## In front of the player at chest height, facing them (in origin space, so it
@@ -2391,6 +2419,7 @@ func _cycle_camera() -> void:
 # --- Main loop --------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_update_menu_picture(delta)
 	# Pick up the distance field (and carpet rubber) when the thread is done.
 	if field_thread != null and field_thread.is_started() and not field_thread.is_alive():
 		_join_field_thread()
