@@ -6,7 +6,7 @@ extends RefCounted
 const CarFeel = preload("res://scripts/car_feel.gd")
 
 const DEFAULT_SETUP := {
-	"name": "Baseline carpet",
+	"name": "Baseline Carpet",
 	"front": {
 		"rideHeight": 5.0,
 		"downstop": 5.5,
@@ -424,7 +424,7 @@ static func default_setup() -> Dictionary:
 static func baseline(cls: String) -> Dictionary:
 	var out := for_class(TOURING_BASELINE if cls in TOURING else null, cls)
 	if cls in BIG:
-		out.name = "Baseline outdoor" # (it never sees carpet)
+		out.name = "Baseline Outdoor" # (it never sees carpet)
 	return out
 
 

@@ -47,15 +47,15 @@ const SPEED_CLASSES := {
 	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
 	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.944, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
 	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
-	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.17875, "drive": 10.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
+	"classic": {"label": "Formula Classic (21T Brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.17875, "drive": 10.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1), 8% quicker and a
 	# quarter stronger than worked out, as its two test drivers wanted (28 Dec 2026).
-	"tc5": {"label": "1:5 Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635 * 1.08, "drive": 15.625, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
+	"tc5": {"label": "1:5 Touring (23cc Petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (63.0 / 34.0 * 72.0 / 24.0) * TAU * 0.0635 * 1.08, "drive": 15.625, "steer": 1.0, "front": 1.0, "rwd": true, "car": "tc5", "outdoor": true},
 	# The 1:5 four-wheel drive car: the same engine (5.33:1) in a heavier, blunter car, and the belt
 	# and second diff take a little of its pull. (Without the 8% of top speed the drivers added there.)
-	"hatch5": {"label": "1:5 4WD Hatch (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "hatch5", "outdoor": true},
+	"hatch5": {"label": "1:5 4WD Hatch (23cc Petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "hatch5", "outdoor": true},
 	# The 1:5 four-wheel drive touring car: the same engine and gears, longer, lower and a little slipperier.
-	"tour5": {"label": "1:5 4WD Touring (23cc petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "tour5", "outdoor": true},
+	"tour5": {"label": "1:5 4WD Touring (23cc Petrol)", "kv": 0.0, "maxSpeed": TOP_REVS / 60.0 / (40.0 / 24.0 * 48.0 / 15.0) * TAU * 0.0635, "drive": 13.3, "steer": 1.0, "front": 1.0, "car": "tour5", "outdoor": true},
 	# (The 1:12 cars pull hard from the first touch: a LiPo cell gives all it has at once. Jon's, 29 Dec 2026.)
 	# Their motors' kv are from Surpass's table of its V3 spec motors: 13.5T 3200, 17.5T 2300, 25.5T 1650 (Jon's, 30 Dec 2026).
 	# The LMP12, the first of the 1:12 pan cars: with a 13.5 turn motor on one LiPo cell (3.85 V under load),
