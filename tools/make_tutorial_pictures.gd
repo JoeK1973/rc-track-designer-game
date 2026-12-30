@@ -284,11 +284,11 @@ func _online() -> void:
 	conn.host_id = "h"
 	conn.code = "ABC123"
 	root.add_child(conn)
-	main._enter_room(conn, "You", main.tracks[0])
+	main._enter_room(conn, "Joe", main.tracks[0])
 	var online = main.online
 	online.self_id = "h"
 	online.players = {}
-	var names := ["You", "Sam", "Alex", "Priya", "Tom", "Mia"]
+	var names := ["Joe", "Sam", "Alex", "Priya", "Tom", "Mia"]
 	for i in names.size():
 		var id: String = "h" if i == 0 else "p%d" % i
 		online.players[id] = {"id": id, "name": names[i], "livery": "blaze", "index": i, "ready": i != 3, "out": false, "at": 0}
