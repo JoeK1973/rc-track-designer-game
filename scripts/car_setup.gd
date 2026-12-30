@@ -466,7 +466,7 @@ const DIFF_GRIP := {"front": 0.17, "front_on": 0.18, "front_off": 0.285, "rear":
 ## (The LMP12 has the most grip, so the back of it needs holding more as it lifts.)
 const LMP12_GRIP := {"front": 0.133, "front_on": 0.215, "front_off": 0.33, "rear": -0.028, "rear_on": 0.25, "rear_off": 0.335}
 const SOLID_GRIP := {"front": 0.205, "front_on": 0.14, "front_off": 0.295, "rear": -0.03, "rear_on": 0.3, "rear_off": 0.46}
-const MINI_GRIP := {"front": 0.112, "front_on": 0.29, "front_off": 0.215, "rear": -0.055, "rear_on": 0.3, "rear_off": 0.44}
+const MINI_GRIP := {"front": 0.205, "front_on": 0.285, "front_off": 0.18, "rear": 0.115, "rear_on": 0.27, "rear_off": 0.445}
 ## The 1:12 pan cars, which are the same kind of car and share their settings (each class
 ## has a setup of its own). setup: what each starts with, where that isn't the LMP12's;
 ## fixed: the settings its rules leave no choice of (control tyres, a fixed-timing motor).
@@ -484,7 +484,7 @@ const TWELFTHS := {
 	"mini": {"setup": {"lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
 		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 46.0, "lmpRearSize": 48.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpPinion": 22.0, "lmpSpur": 46.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 3.6},
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.6},
 }
 
 
@@ -736,7 +736,7 @@ const CARS := {
 	"gt12": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 8.64, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
 	"gt12evo": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.02025, "wheel_back": 0.02075, "tyre": 0.026, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.68, "bite": 1.648, "yaw": 7.824, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
 	"lmgt3": {"length": 0.2, "nose": -5.0, "narrower": 16.0, "wheel": 0.0215, "tyre": 0.026, "tyre_back": 0.039, "long": 0.84, "wide": 0.9, "ahead": 0.001, "grip": 1.737, "bite": 1.648, "yaw": 9.96, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.25},
-	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.023, "wheel_back": 0.024, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.92, "bite": 1.955, "yaw": 6.72, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.03},
+	"mini": {"length": 0.175, "nose": -4.0, "narrower": 27.0, "wheel": 0.023, "wheel_back": 0.024, "tyre": 0.024, "long": 0.71, "wide": 0.85, "ahead": 0.004, "grip": 1.866, "bite": 1.86, "yaw": 9.0, "punch": 3.0, "brake": 6.5, "pedal": 0.43, "indoors": 1.03},
 }
 const FWD_GRIP := {"front": 0.0, "front_on": -0.2, "front_off": 0.08, "rear": 0.03, "rear_on": 0.04, "rear_off": 0.0}
 const FWD_REAR_OFF := 0.035 # the frontie's own (the MTC keeps the one above)

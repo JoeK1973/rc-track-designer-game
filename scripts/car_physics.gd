@@ -79,7 +79,7 @@ const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "m
 ## Mardave Assassin set to 28°). Real wheels turn less than the angle they're set to.
 const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.7}
 ## And at speed: the LMP12's a touch less, so it answers the wheel as the LMGT3 does.
-const FAST_STEER := {"lmp12": 0.84, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.0}
+const FAST_STEER := {"lmp12": 0.84, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.2} # (its wheels turn 28 degrees, not 30)
 ## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
 const IDLE_REVS := 3300.0
