@@ -38,6 +38,7 @@ const HIPS_DOWN := 0.43
 ## Where they stand at the outdoor tracks (metres, as in track.json), and if
 ## they need them the way they face and whether they sit.
 const OUTDOOR_MARSHALS := {
+	"takahashi": [[13.93, 8.98, -1.571], [18.81, 8.67, 0.785], [30.11, 7.15, -2.875], [13.62, 15.09, 0.322], [23.82, 11.73, 2.952], [28.58, 23.33, 3.142], [15.02, 37.07, 1.531], [14.23, 27.12, 0.989], [9.04, 43.18, -1.153]],
 	# (behind the club's netting screens and the pit wall; the three on the infield, on chairs so the drivers see over them)
 	"adur": [[88.15, 19.85, -2.939], [87.71, 7.73, 2.761], [52.15, 5.33, 1.145], [31.38, 8.12, 0.276], [58.5, 15.3, 2.96], [32.63, 26.47, -0.443], [43.8, 26.6, -0.616], [67.83, 26.12, -1.97], [58.83, 16.15, 0.203], [50.65, 27.02, -0.873]],
 	"craigavon": [[63.6, 44.2, -3.111], [56.7, 16.75, 2.237], [34.3, 3.8, 1.513], [8.8, 20.9, 1.238], [2.45, 43.5, -0.076], [19.5, 57.6, -1.376]],
