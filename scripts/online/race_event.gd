@@ -412,13 +412,151 @@ static func remove_driver(ev: Dictionary, id: String) -> void:
 	ev.entries = ev.entries.filter(func(e) -> bool: return e.id != id)
 	for h in ev.heats:
 		h.drivers.erase(id)
-	ev.heats = ev.heats.filter(func(h) -> bool: return not h.drivers.is_empty())
+	if ev.stage != "qualifying": # (its races know the heats by number)
+		ev.heats = ev.heats.filter(func(h) -> bool: return not h.drivers.is_empty())
 	_fill(ev)
 	for i in range(ev.current, ev.races.size()):
 		ev.races[i].drivers.erase(id)
 	for f in ev.finals:
 		if ev.stage != "finals" or not _final_started(ev, f):
 			f.drivers.erase(id)
+
+
+# --- coming in late ------------------------------------------------------------------------
+
+## Where the host can put a driver once the meeting's started, whether they're
+## new, back again, or in another heat: every heat and final still to come.
+## running: the next race is being run now, so it's too late for that one.
+## [{kind: "seed"|"seeded"|"heat"|"new"|"final", cls, n (the heat), letter, title, count, in, full}]
+static func places(ev: Dictionary, id: String, running := false) -> Array:
+	var out: Array = []
+	var first: int = int(ev.current) + (1 if running else 0)
+	var who = entry(ev, id)
+	for cls in ev.config.classes:
+		var tag := " · " + class_name_of(cls) if ev.config.classes.size() > 1 else ""
+		match ev.stage:
+			"seeding":
+				var any := false
+				for i in range(first, ev.races.size()):
+					var race: Dictionary = ev.races[i]
+					if race.cls == cls:
+						any = true
+						out.append(_place(ev, "seed", cls, int(race.heat), "", "Seeding heat %d" % race.heat + tag, race.drivers, id))
+				if not any:
+					var there := _place(ev, "seeded", cls, 0, "", "Qualifying, after the seeding" + tag, [], id)
+					there.in = who != null and who.classes.has(cls)
+					out.append(there)
+			"qualifying":
+				for n in range(1, ev.heats.size() + 1):
+					var left: Array = range(first, ev.races.size()).filter(func(i) -> bool: return ev.races[i].kind == "qual" and int(ev.races[i].heat) == n)
+					if ev.heats[n - 1].cls == cls and not left.is_empty():
+						var next: Dictionary = ev.races[left[0]]
+						out.append(_place(ev, "heat", cls, n, "", "Heat %d" % n + tag + (" (from round %d)" % next.round if int(next.round) > 1 else ""),
+							next.drivers, id))
+				var round := _next_round(ev, first)
+				if round > 0:
+					out.append(_place(ev, "new", cls, ev.heats.size() + 1, "", "A new heat" + tag + (" (from round %d)" % round if round > 1 else ""), [], id))
+			"break", "finals":
+				for f in ev.finals:
+					var leg := _legs_begun(ev, f, first) + 1
+					if f.cls == cls and leg <= (int(ev.config.aLegs) if f.letter == "A" else 1):
+						# (those bumped up from the final below need room too)
+						var kept: int = ev.config.bumpCount if ev.config.bumpUps and ev.finals.any(func(b) -> bool:
+							return b.cls == cls and LETTERS.find(b.letter) == LETTERS.find(f.letter) + 1 and not _final_started(ev, b)) else 0
+						out.append(_place(ev, "final", cls, 0, f.letter, "%s Final" % f.letter + tag + (" (from leg %d)" % leg if leg > 1 else ""),
+							f.drivers, id, MAX_HEAT - kept))
+	return out
+
+
+static func _place(ev: Dictionary, kind: String, cls: String, n: int, letter: String, title: String, drivers: Array, id: String, most := MAX_HEAT) -> Dictionary:
+	var bots: int = drivers.filter(func(d) -> bool: return is_computer(ev, d)).size()
+	return {"kind": kind, "cls": cls, "n": n, "letter": letter, "title": title, "count": drivers.size(), "in": drivers.has(id),
+		"full": drivers.size() >= most and bots == 0}
+
+
+## The first round a heat could still be added to the end of (0: none).
+static func _next_round(ev: Dictionary, first: int) -> int:
+	for round in range(1, int(ev.config.rounds) + 1):
+		if _end_of_round(ev, round) >= first:
+			return round
+	return 0
+
+
+## Where in the races a round's next heat would go.
+static func _end_of_round(ev: Dictionary, round: int) -> int:
+	var at := 0
+	for i in ev.races.size():
+		if ev.races[i].kind == "qual" and int(ev.races[i].round) == round:
+			at = i + 1
+	return at
+
+
+static func _legs_begun(ev: Dictionary, f: Dictionary, first: int) -> int:
+	return range(mini(first, ev.races.size())).filter(func(i) -> bool:
+		return ev.races[i].kind == "final" and ev.races[i].cls == f.cls and ev.races[i].letter == f.letter).size()
+
+
+## Puts a driver in one of those places (to: {kind, cls, n, letter}), and out of
+## any other heat, or final not begun, of that class. When it's as full as the
+## meeting's heats are, a computer driver makes way; without one there, the host
+## can go over that, up to MAX_HEAT. False if it can't be done.
+static func place(ev: Dictionary, id: String, called: String, to: Dictionary, running := false) -> bool:
+	var there: Array = places(ev, id, running).filter(func(p) -> bool:
+		return p.kind == to.kind and p.cls == to.cls and p.n == int(to.n) and p.letter == to.letter)
+	if there.is_empty() or there[0].full or there[0].in or is_computer(ev, id):
+		return false
+	var first: int = int(ev.current) + (1 if running else 0)
+	var cls: String = to.cls
+	var who = entry(ev, id)
+	if who == null:
+		who = {"id": id, "name": called, "classes": []}
+		ev.entries.append(who)
+	who.classes = ev.config.classes.filter(func(c) -> bool: return c == cls or who.classes.has(c))
+	match to.kind:
+		"seed", "heat", "new":
+			for h in ev.heats:
+				if h.cls == cls:
+					h.drivers.erase(id)
+			for i in range(first, ev.races.size()):
+				if ev.races[i].cls == cls:
+					ev.races[i].drivers.erase(id)
+	match to.kind:
+		"seed":
+			_squeeze_in(ev, ev.races.slice(first).filter(func(r) -> bool: return r.cls == cls and int(r.heat) == int(to.n)), id, ev.config.heatSize, running)
+		"heat":
+			_squeeze_in(ev, [ev.heats[int(to.n) - 1]] + ev.races.slice(first).filter(func(r) -> bool: return r.kind == "qual" and int(r.heat) == int(to.n)), id, ev.config.heatSize, running)
+		"new":
+			ev.heats.append({"cls": cls, "drivers": [id]})
+			for round in range(1, int(ev.config.rounds) + 1):
+				var at := _end_of_round(ev, round)
+				if at >= first:
+					ev.races.insert(at, _race(ev, "qual", cls, round, ev.heats.size(), "", 1, ev.config.heatMinutes, [id]))
+		"final":
+			var lists: Array = []
+			for f in ev.finals:
+				if f.cls != cls:
+					continue
+				# (the next race has a list of its own)
+				var both: Array = [f] + ev.races.slice(first).filter(func(r) -> bool: return r.kind == "final" and r.cls == cls and r.letter == f.letter)
+				if f.letter == to.letter:
+					lists = both
+				elif _legs_begun(ev, f, first) == 0:
+					for x in both:
+						x.drivers.erase(id)
+			_squeeze_in(ev, lists, id, ev.config.finalSize, running)
+	return true
+
+
+## A driver into a heat's (or final's) lists, in a computer driver's place if it's full.
+static func _squeeze_in(ev: Dictionary, lists: Array, id: String, size: int, running: bool) -> void:
+	var bots: Array = lists[0].drivers.filter(func(d) -> bool: return is_computer(ev, d))
+	var bot: String = bots[-1] if not bots.is_empty() and lists[0].drivers.size() >= size else ""
+	for x in lists:
+		x.drivers.erase(bot)
+		x.drivers.append(id)
+	# (with nothing to its name it's out of the meeting)
+	if bot != "" and not ev.races.any(func(r) -> bool: return r.drivers.has(bot) and (r.results != null or (running and is_same(r, next_race(ev))))):
+		ev.entries = ev.entries.filter(func(e) -> bool: return e.id != bot)
 
 
 static func _final_started(ev: Dictionary, f: Dictionary) -> bool:

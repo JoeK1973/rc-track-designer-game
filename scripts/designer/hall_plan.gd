@@ -6,6 +6,7 @@ extends Control
 
 const DesignModel = preload("res://scripts/designer/design_model.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
+const HallKind = preload("res://scripts/hall_kind.gd")
 const PitTables = preload("res://scripts/pit_tables.gd")
 const HallBoards = preload("res://scripts/hall_boards.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
@@ -139,6 +140,10 @@ func _draw() -> void:
 		if not DesignModel.is_marker(p.type) and not DesignModel.FlexPiece.is_tape(p.type):
 			draw_polyline(model.path(p), Color(0.68, 0.71, 0.74), 2.0 * px)
 	var spot := TrackGeometry.rostrum_placement(model.rostrum, track.size.x, track.size.y, model.real_margins(), model.pit_tables, model.hall)
+	if model.hall == HallKind.EWS: # (on the balcony, over the wall)
+		var inside := hall.grow(-0.67)
+		spot.x = clampf(spot.x, inside.position.x, inside.end.x)
+		spot.y = clampf(spot.y, inside.position.y, inside.end.y)
 	var upright: bool = model.rostrum in ["left", "right"]
 	var stand := Vector2(1.33, spot.span) if upright else Vector2(spot.span, 1.33)
 	# Tables are 1.8 m along the wall; behind them is the rostrum's, so leave it clear.

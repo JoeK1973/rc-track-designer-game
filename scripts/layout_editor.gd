@@ -7,6 +7,7 @@ extends Control
 ## "close" (the layout's id, "" if it was never saved), "drive" (track), "changed" (a layout was saved).
 signal request(what: String, arg)
 
+const ViewZoom = preload("res://scripts/view_zoom.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const OutdoorTrack = preload("res://scripts/outdoor_track.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
@@ -360,6 +361,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		save()
 	elif k.keycode == KEY_ESCAPE:
 		canvas._pick(-1)
+	elif ViewZoom.key(k) != 0:
+		canvas.zoom(1.15 if ViewZoom.key(k) > 0 else 1.0 / 1.15)
 	else:
 		return
 	get_viewport().set_input_as_handled()

@@ -10,6 +10,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx, shadows_disabled;
 // Warm, off the wooden floor.
 uniform vec3 bounce = vec3(0.37, 0.34, 0.295);
 uniform float bay = 4.0;
+// 1: square ceiling tiles instead of liner sheets (Kettering).
+uniform float tiles = 0.0;
 
 varying vec4 paint;
 
@@ -26,7 +28,11 @@ float lines(float x, float spacing, float width) {
 
 void fragment() {
 	vec3 albedo = paint.rgb;
-	if (paint.a > 0.75) {
+	if (paint.a > 0.75 && tiles > 0.5) {
+		vec2 t = floor(UV / 0.6);
+		albedo *= 0.965 + 0.05 * fract(sin(dot(t, vec2(12.9898, 78.233))) * 437.5453);
+		albedo *= 1.0 - 0.34 * max(lines(UV.x, 0.6, 0.018), lines(UV.y, 0.6, 0.018));
+	} else if (paint.a > 0.75) {
 		// Profiled liner sheets: ribs running down the slope.
 		albedo *= 1.0 - 0.10 * lines(UV.x, 0.2, 0.03);
 		albedo *= 1.0 - 0.06 * lines(UV.y, 1.1, 0.01);

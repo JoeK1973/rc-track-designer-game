@@ -1,17 +1,23 @@
-## One player's connection to a private room: a port of the website's
+## One player's connection to a room: a port of the website's
 ## lib/online/room.ts, so desktop and browser players share rooms.
 ##
 ## Firestore introduces the players (see the website's firestore.rules):
-##   rooms/{code}                  host, track snapshot, expiry
+##   rooms/{code}                  host, track snapshot, expiry, and what the
+##                                 session browser lists (room_list.gd)
 ##   rooms/{code}/peers/{guestUid} the guest's offer, the host's answer
 ## then they talk over WebRTC (rtc_link.gd). A star: the host keeps a link to
 ## each guest and passes each player's car state on to the others, with the
 ## sender's index in the packet's first byte.
 ##
+## A room can have a password. Only the host's computer knows it: a guest's
+## offer comes with a proof that they do too, and without the right one the
+## host's answer is REFUSED + why.
+##
 ## The website listens to Firestore live; here the documents are polled.
 extends Node
 
 const RtcLink = preload("res://scripts/online/rtc_link.gd")
+const RoomList = preload("res://scripts/online/room_list.gd")
 
 signal link_opened(peer_id: String)
 signal link_closed(peer_id: String)
@@ -27,6 +33,9 @@ const TURN_URL := "https://rc-track-sim.vercel.app/api/turn"
 const ROOM_LIFETIME_MS := 8 * 60 * 60 * 1000
 const CODE_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const CONNECT_TIMEOUT := 20.0
+const ANSWER_TIMEOUT := 25.0 # s a guest waits for the host to answer
+const REFUSED := "refused:"
+const MOST_TRIES := 10 # wrong passwords from one player
 const HOST_POLL := 1.0
 const GUEST_POLL := 0.5
 
@@ -39,8 +48,16 @@ var self_id := ""
 var host_id := ""
 var links := {} # peer id -> RtcLink
 var closed := false
-## The room as loaded when joining: {hostUid, hostName, track}.
+## The room as loaded when joining: {hostUid, hostName, track, locked}.
 var room_info := {}
+## Host: what guests need to come in ("": nothing).
+var password := ""
+## Guest: the host turned us away: "password".
+var refused := ""
+
+var _answered := false
+var _wrong := {} # host: peer id -> wrong passwords
+var _turned_away := {} # host: peer id -> the offer
 
 var _index_of := {}
 var _id_at := {}
@@ -111,13 +128,14 @@ func load_room(room_code: String):
 		return null
 	if client.timestamp_ms(r.data.get("expiresAt")) < int(Time.get_unix_time_from_system() * 1000.0):
 		return null
-	return {"hostUid": str(r.data.get("hostUid", "")), "hostName": str(r.data.get("hostName", "Host")),
-		"track": r.data.get("track", {})}
+	return {"hostUid": str(r.data.get("hostUid", "")), "hostName": str(r.data.get("hostName", "Host")).left(24),
+		"track": r.data.get("track", {}), "locked": r.data.get("locked") == true}
 
 
 ## Creates a room for `track` (the website's RoomTrack shape). "" or an error.
-func host(firebase, host_name: String, track: Dictionary) -> String:
+func host(firebase, host_name: String, track: Dictionary, room_password := "") -> String:
 	client = firebase
+	password = RoomList.tidy_password(room_password)
 	role = "host"
 	self_id = client.uid
 	host_id = self_id
@@ -136,6 +154,7 @@ func host(firebase, host_name: String, track: Dictionary) -> String:
 		"hostUid": self_id,
 		"hostName": host_name,
 		"track": track,
+		"locked": password != "",
 		"createdAt": {"__timestamp": now},
 		"expiresAt": {"__timestamp": now + ROOM_LIFETIME_MS},
 	})
@@ -148,6 +167,17 @@ func host(firebase, host_name: String, track: Dictionary) -> String:
 	return ""
 
 
+## Host: we're still here, and this is what's going on (room_list.gd). A room
+## that's in use doesn't run out.
+func announce(what: Dictionary) -> void:
+	if closed or client == null or code == "":
+		return
+	var fields := what.duplicate()
+	fields["locked"] = password != ""
+	fields["expiresAt"] = {"__timestamp": int(Time.get_unix_time_from_system() * 1000.0) + ROOM_LIFETIME_MS}
+	await client.firestore_commit("rooms/" + code, fields, fields.keys(), ["seenAt"], true)
+
+
 ## Host: the room is on another track from now on (one write; whoever joins
 ## later reads it as they do). False: it couldn't be saved.
 func change_track(track: Dictionary) -> bool:
@@ -156,19 +186,22 @@ func change_track(track: Dictionary) -> bool:
 
 ## Joins a room as a guest. "" or an error. cant_race: given the room's track,
 ## why we can't race on it ("" when we can), asked before the host hears of us.
-func join(firebase, room_code: String, my_name: String, cant_race := Callable()) -> String:
+func join(firebase, room_code: String, my_name: String, cant_race := Callable(), room_password := "") -> String:
 	client = firebase
 	role = "guest"
 	self_id = client.uid
 	code = room_code
 	var room = await load_room(room_code)
 	if room == null:
-		return "That room doesn't exist or has closed."
+		return "That room has closed."
 	if room.hostUid == self_id:
 		return "You're signed in as this room's host. Each driver needs their own account: sign in with a different one to join."
 	var why: String = cant_race.call(room.track) if cant_race.is_valid() else ""
 	if why != "":
 		return why
+	if room.locked and RoomList.tidy_password(room_password) == "":
+		refused = "password"
+		return "That room needs a password."
 	host_id = room.hostUid
 	room_info = room
 	var link = _new_link(host_id, await _ice_servers())
@@ -178,16 +211,25 @@ func join(firebase, room_code: String, my_name: String, cant_race := Callable())
 	if offer == "":
 		return "Couldn't set up the connection."
 	print("Online: joining %s, we offer %s" % [code, candidate_kinds(offer)])
-	var w: int = await client.firestore_write("rooms/%s/peers/%s" % [code, self_id], {
+	var ours := {
 		"name": my_name, "offer": offer, "answer": null,
 		"createdAt": {"__timestamp": int(Time.get_unix_time_from_system() * 1000.0)},
-	})
+	}
+	if room.locked:
+		ours["pass"] = RoomList.proof(code, self_id, room_password)
+	var w: int = await client.firestore_write("rooms/%s/peers/%s" % [code, self_id], ours)
 	if w != 200:
 		_drop(host_id)
 		return "Couldn't join the room (%s)." % ("no connection" if w == 0 else str(w))
 	_set_status(host_id, "waiting", room.hostName)
 	_polling = true
-	return ""
+	var waited := 0.0
+	while not _answered and refused == "" and not closed:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+		if waited > ANSWER_TIMEOUT:
+			return "The host isn't answering. They may have closed the game."
+	return "That password isn't right." if refused == "password" else ("The host has turned you away." if refused != "" else "")
 
 
 ## Which kinds of route a description offers: host, srflx (via STUN), relay (TURN).
@@ -272,7 +314,11 @@ func _poll_firestore() -> void:
 			if not (offer is String) or (answered is String and answered != ""):
 				continue
 			var existing = links.get(d.id)
-			if existing != null and existing.offer_sdp == offer:
+			if (existing != null and existing.offer_sdp == offer) or _turned_away.get(d.id) == offer:
+				continue
+			if password != "" and not _knows_password(d.id, data.get("pass")):
+				_turned_away[d.id] = offer
+				client.firestore_write("rooms/%s/peers/%s" % [code, d.id], {"answer": REFUSED + "password"}, ["answer"])
 				continue
 			var guest_name := str(data.get("name", "A driver"))
 			_set_status(d.id, "answering", guest_name)
@@ -286,8 +332,12 @@ func _poll_firestore() -> void:
 			if closed:
 				return
 			var answer = r.data.get("answer") if r.data is Dictionary else null
-			if answer is String and answer != "" and links.get(host_id) == link:
+			if answer is String and answer.begins_with(REFUSED):
 				_polling = false
+				refused = answer.trim_prefix(REFUSED)
+			elif answer is String and answer != "" and links.get(host_id) == link:
+				_polling = false
+				_answered = true
 				print("Online: host answered, offering %s" % candidate_kinds(answer))
 				_set_status(host_id, "connecting")
 				var err: int = link.accept_answer(answer)
@@ -295,6 +345,15 @@ func _poll_firestore() -> void:
 					error.emit("Couldn't read the host's answer (%d)." % err)
 				_timers[host_id] = CONNECT_TIMEOUT
 	_poll_busy = false
+
+
+func _knows_password(guest_id: String, shown) -> bool:
+	if _wrong.get(guest_id, 0) >= MOST_TRIES:
+		return false
+	if shown is String and shown == RoomList.proof(code, guest_id, password):
+		return true
+	_wrong[guest_id] = _wrong.get(guest_id, 0) + 1
+	return false
 
 
 func _answer_guest(guest_id: String, offer: String, guest_name: String) -> void:

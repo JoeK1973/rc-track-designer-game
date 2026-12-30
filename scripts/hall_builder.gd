@@ -15,6 +15,8 @@ const ClubHall = preload("res://scripts/club_hall.gd")
 const FodHall = preload("res://scripts/fod_hall.gd")
 const HolbeachHall = preload("res://scripts/holbeach_hall.gd")
 const RugHall = preload("res://scripts/rug_hall.gd")
+const EwsHall = preload("res://scripts/ews_hall.gd")
+const KetteringHall = preload("res://scripts/kettering_hall.gd")
 const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
 const RostrumStand = preload("res://scripts/rostrum_stand.gd")
@@ -77,6 +79,10 @@ var fod := false
 var holbeach := false
 ## It's the Rug Racers'.
 var rug := false
+## It's the Essex Winter Series'.
+var ews := false
+## It's the Kettering club's.
+var kettering := false
 ## The tables placed one at a time, as they stand (PitTables.placed).
 var placed_tables: Array = []
 ## The club's own tables along the walls: x along each, z out from the wall.
@@ -103,7 +109,9 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	fod = hall_kind == HallKind.FOD
 	holbeach = hall_kind == HallKind.HOLBEACH
 	rug = hall_kind == HallKind.RUG
-	var club: ClubHall = FodHall.new() if fod else (HolbeachHall.new() if holbeach else (RugHall.new() if rug else ClubHall.new()))
+	ews = hall_kind == HallKind.EWS
+	kettering = hall_kind == HallKind.KETTERING
+	var club: ClubHall = FodHall.new() if fod else (HolbeachHall.new() if holbeach else (RugHall.new() if rug else (EwsHall.new() if ews else (KetteringHall.new() if kettering else ClubHall.new()))))
 	hall = Node3D.new()
 	hall.name = "Hall"
 	parent.add_child(hall)
@@ -140,10 +148,14 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 
 	# Wooden sports floor (Poly Haven "Wood Floor", CC0), or green carpet.
 	var floor_mat := ShaderMaterial.new()
-	if fod:
+	if fod or ews:
 		floor_mat.shader = load("res://assets/shaders/barn_floor.gdshader")
 		floor_mat.set_shader_parameter("fibre_tex", Assets.texture(TEX + "carpet/carpet_fibre.png"))
 		floor_mat.set_shader_parameter("macro_noise", _macro_noise())
+		if ews: # painted green, with grey carpet down in the pits
+			floor_mat.set_shader_parameter("green", Color8(0x35, 0x70, 0x2a))
+			floor_mat.set_shader_parameter("concrete", Color8(0x6c, 0x6b, 0x67))
+			floor_mat.set_shader_parameter("matt", 1.0)
 	else:
 		floor_mat.shader = load("res://assets/shaders/hall_floor.gdshader")
 		floor_mat.set_shader_parameter("albedo_tex", Assets.texture(TEX + "wood_floor/wood_floor_diff_2k.jpg"))
@@ -156,6 +168,9 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 			floor_mat.set_shader_parameter("tint", Vector3(1.17, 1.36, 1.22))
 		if holbeach: # golden, not pale
 			floor_mat.set_shader_parameter("tint", Vector3(1.22, 1.08, 0.54))
+		if kettering: # golden maple, in narrow strips
+			floor_mat.set_shader_parameter("tile", 1.25)
+			floor_mat.set_shader_parameter("tint", Vector3(1.36, 1.28, 0.80))
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(hall_w, hall_d)
 	ground.append(_mesh(hall, floor_mesh, floor_mat, Vector3(cx, -0.003, cz)))
@@ -163,7 +178,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	# Court markings on the wood (only the parts outside the carpet show).
 	var line_cols := [Color8(0xf5, 0xf5, 0xf0), Color8(0x25, 0x63, 0xeb), Color8(0xdc, 0x26, 0x26)]
 	var insets := [0.9, 1.6, 2.2]
-	for n in (0 if fod or rug else (1 if holbeach else 3)):
+	for n in (0 if fod or rug or ews or kettering else (1 if holbeach else 3)):
 		var mat := _plain(line_cols[n], 0.4)
 		var x0: float = bounds.minX + insets[n]
 		var x1: float = bounds.maxX - insets[n]
@@ -178,6 +193,9 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 
 	if rug:
 		_build_court(ahead)
+	if kettering:
+		_mark_courts(ahead)
+		_floor_past_store(floor_mat, ahead)
 
 	# The club's hall round it: walls, roof and everything on them.
 	# Too close behind the drivers, the hoop is folded up out of their way.
@@ -185,9 +203,12 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	club.hoop_folded = behind < 1.3
 	# (the side the hall itself faces from)
 	var from_side: String = HallMargins.OPPOSITE[rostrum_side] if turned else rostrum_side
-	if fod or holbeach or rug:
+	if fod or holbeach or rug or ews or kettering:
 		var right: String = TrackGeometry.RIGHT_OF[from_side]
 		club.gaps = {"a": margins[HallMargins.OPPOSITE[from_side]].gap, "b": margins[right].gap, "c": margins[from_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
+	if ews:
+		for t in placed_tables:
+			(club as EwsHall).tables.append(Vector3(t.x, 0.0, t.y))
 	if holbeach:
 		(club as HolbeachHall).stage = Vector2(placement.x, placement.y)
 		(club as HolbeachHall).stage_long = placement.span
@@ -199,6 +220,9 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		for i in mini(2, (club as FodHall).bare.size()):
 			var r: Rect2 = (club as FodHall).bare[i]
 			floor_mat.set_shader_parameter(["bare_a", "bare_b"][i], Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+
+	if ews:
+		_lay_pit_carpet(floor_mat, rostrum_side, track_length, track_width)
 
 	var sides := {} # each wall's side of the track
 	sides[club.wall_c] = from_side
@@ -340,6 +364,28 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		carpet_mat.set_shader_parameter("roll_shades", 0.05)
 		carpet_mat.set_shader_parameter("patches", 0.8)
 		carpet_mat.set_shader_parameter("brightness", 0.95)
+		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.98))
+	elif ews:
+		# Black, in 4 m rolls across the hall from the drivers' edge, with grey tape.
+		carpet_mat.set_shader_parameter("roll_turned", 0.0 if rostrum_side in ["top", "bottom"] else 1.0)
+		carpet_mat.set_shader_parameter("roll_width", 4.0)
+		carpet_mat.set_shader_parameter("roll_origin", {"bottom": track_width, "right": track_length}.get(rostrum_side, 0.0))
+		carpet_mat.set_shader_parameter("seam_tape", 1.0)
+		carpet_mat.set_shader_parameter("tape_colour", Vector3(0.17, 0.175, 0.18))
+		carpet_mat.set_shader_parameter("roll_shades", 0.05)
+		carpet_mat.set_shader_parameter("patches", 0.8)
+		carpet_mat.set_shader_parameter("brightness", 0.95)
+		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.98))
+	elif kettering:
+		# Dark grey, in 2 m rolls along the hall from the drivers' edge, with pale tape.
+		carpet_mat.set_shader_parameter("roll_turned", 0.0 if rostrum_side in ["top", "bottom"] else 1.0)
+		carpet_mat.set_shader_parameter("roll_origin", {"bottom": track_width, "right": track_length}.get(rostrum_side, 0.0))
+		carpet_mat.set_shader_parameter("seam_tape", 1.0)
+		carpet_mat.set_shader_parameter("tape_colour", Vector3(0.24, 0.245, 0.25))
+		carpet_mat.set_shader_parameter("patches", 0.7)
+		carpet_mat.set_shader_parameter("roll_shades", 0.08)
+		carpet_mat.set_shader_parameter("brightness", 3.1)
+		carpet_mat.set_shader_parameter("tint", Vector3(1.09, 1.0, 0.91))
 	carpet_material = carpet_mat
 	var carpet := PlaneMesh.new()
 	carpet.size = Vector2(carpet_w, carpet_d)
@@ -361,6 +407,10 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		_build_tube_stage(placement)
 		_build_fence(placement, rostrum_side, track_length, track_width)
 		_build_edge_tape(track_length, track_width)
+	elif kettering:
+		_build_low_boxes(placement)
+	elif ews:
+		pass # (the drivers are on its balcony)
 	else:
 		_build_rostrum(placement, bay, steps)
 	if props != null:
@@ -472,7 +522,7 @@ func _tune_prop_materials(root: Node) -> void:
 # length on a side is cut to fit (a 19 m side has four and a 2.8 m one).
 func _build_perimeter(track_length: float, track_width: float) -> void:
 	var plastic := StandardMaterial3D.new()
-	plastic.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_rug.jpg" if rug else ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg")))
+	plastic.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_kettering.jpg" if kettering else "downpipe/pipe_ews.jpg" if ews else "downpipe/pipe_rug.jpg" if rug else ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg")))
 	plastic.roughness = 0.38
 	plastic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var wood := StandardMaterial3D.new()
@@ -572,6 +622,14 @@ func _build_barriers(pipes: Array) -> void:
 	barrier_mat.normal_scale = 0.35
 	barrier_mat.roughness = 0.75
 	barrier_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if ews: # (theirs are wrapped in black)
+		barrier_mat.albedo_color = Color8(0x3a, 0x3d, 0x44)
+		barrier_mat.roughness = 0.36
+	if kettering: # (black, with striped tape along the top)
+		barrier_mat.albedo_texture = Assets.texture(TEX + "tape/tape_kettering.jpg")
+		barrier_mat.albedo_color = Color.WHITE
+		barrier_mat.normal_enabled = false
+		barrier_mat.roughness = 0.5
 	if fod or holbeach or rug: # white plastic pipe, like the perimeter's
 		barrier_mat.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_rug.jpg" if rug else ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg")))
 		barrier_mat.albedo_color = Color.WHITE
@@ -1437,6 +1495,45 @@ func _build_fence(placement: Dictionary, side: String, track_length: float, trac
 	_multimesh(hall, st.commit(), paint, posts, true)
 
 
+## The Essex Winter Series' grey carpet from the far fence to the wall, with the sports hall's
+## yellow lines showing on it.
+func _lay_pit_carpet(material: ShaderMaterial, side: String, track_length: float, track_width: float) -> void:
+	var room := Rect2(bounds.minX, bounds.minZ, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+	var pits := room
+	var left := room
+	const EDGE := 1.1 # (green shows round it)
+	match side:
+		"bottom":
+			pits = Rect2(room.position.x, room.position.y + EDGE, room.size.x, -room.position.y - EDGE)
+			left = Rect2(room.position.x, 0, -room.position.x, track_width)
+		"top":
+			pits = Rect2(room.position.x, track_width, room.size.x, room.end.y - track_width - EDGE)
+			left = Rect2(track_length, 0, room.end.x - track_length, track_width)
+		"left":
+			pits = Rect2(track_length, room.position.y, room.end.x - track_length - EDGE, room.size.y)
+			left = Rect2(0, room.position.y, track_length, -room.position.y)
+		"right":
+			pits = Rect2(room.position.x + EDGE, room.position.y, -room.position.x - EDGE, room.size.y)
+			left = Rect2(0, track_width, track_length, room.end.y - track_width)
+	for i in 2:
+		var r: Rect2 = [pits, left][i]
+		if r.size.x > 0.0 and r.size.y > 0.0:
+			material.set_shader_parameter(["bare_a", "bare_b"][i], Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+	if minf(pits.size.x, pits.size.y) < 6.0:
+		return
+	var yellow := Color8(0xc8, 0xa8, 0x2a)
+	var p := pits.grow(-1.6)
+	var level := side in ["top", "bottom"]
+	var lines: Array = []
+	for k in 3:
+		var at := lerpf(p.position.x, p.end.x, k / 2.0) if level else lerpf(p.position.y, p.end.y, k / 2.0)
+		lines.append([Vector2(at, p.position.y), Vector2(at, p.end.y), 0.05, yellow] if level else [Vector2(p.position.x, at), Vector2(p.end.x, at), 0.05, yellow])
+	for k in 2:
+		var at := lerpf(p.position.y, p.end.y, 0.15 + 0.7 * k) if level else lerpf(p.position.x, p.end.x, 0.15 + 0.7 * k)
+		lines.append([Vector2(p.position.x, at), Vector2(p.end.x, at), 0.05, yellow] if level else [Vector2(at, p.position.y), Vector2(at, p.end.y), 0.05, yellow])
+	_lines_on_floor(lines, -0.0015, 0.7)
+
+
 ## The orange tape the Rug Racers lay round the inside of the track's edge.
 func _build_edge_tape(track_length: float, track_width: float) -> void:
 	const IN := 0.2
@@ -1492,6 +1589,72 @@ func _build_court(ahead: Vector2) -> void:
 				return Vector2(RugHall.RUG_ROOM.y - q.x if flip else q.x, q.y) / Vector2(RugHall.RUG_ROOM.y, RugHall.RUG_ROOM.x) * whole)
 			lines.append([corner + right * ends[0].x + ahead * ends[0].y, corner + right * ends[1].x + ahead * ends[1].y, 0.05, colours[p[0]]])
 	_lines_on_floor(lines, -0.002, 0.4)
+
+
+## The badminton courts painted across the Kettering club's floor, side by side along the
+## hall. Only what's outside the carpet shows.
+func _mark_courts(ahead: Vector2) -> void:
+	const LONG := 13.4
+	const WIDE := 6.1
+	var right := Vector2(-ahead.y, ahead.x)
+	var size := Vector2(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+	var whole := Vector2(absf(right.dot(size)), absf(ahead.dot(size)))
+	var corner := Vector2(bounds.minX + bounds.maxX, bounds.minZ + bounds.maxZ) / 2.0 - ahead * whole.y / 2.0 - right * whole.x / 2.0
+	var from := (whole.y - LONG) / 2.0
+	if from < 0.1:
+		return
+	var plan: Array = []
+	for i in maxi(1, roundi((whole.x + 3.0) / 8.06)):
+		var x := (i + 0.5) * 8.06
+		if x + WIDE / 2.0 > whole.x and x - WIDE / 2.0 > whole.x - 1.0:
+			break
+		for e in [0.0, 0.76, LONG - 0.76, LONG]:
+			plan.append([x - WIDE / 2.0, from + e, minf(x + WIDE / 2.0, whole.x), from + e])
+		for e in [-3.05, -2.59, 2.59, 3.05]:
+			if x + e < whole.x:
+				plan.append([x + e, from, x + e, from + LONG])
+		for e in [0.0, LONG - 4.72]:
+			plan.append([x, from + e, x, from + e + 4.72])
+	_lines_on_floor(plan.map(func(p: Array) -> Array:
+		return [corner + right * p[0] + ahead * p[1], corner + right * p[2] + ahead * p[3], 0.04, Color8(0xee, 0xee, 0xe8)]), -0.002, 0.4)
+
+
+## The floor goes on past the front of the store, to the doors in the end wall.
+func _floor_past_store(material: ShaderMaterial, ahead: Vector2) -> void:
+	var right := Vector2(-ahead.y, ahead.x)
+	var size := Vector2(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+	var mid := Vector2(bounds.minX + bounds.maxX, bounds.minZ + bounds.maxZ) / 2.0 + right * (absf(right.dot(size)) + KetteringHall.STORE) / 2.0
+	var more := PlaneMesh.new()
+	more.size = (right.abs() * KetteringHall.STORE) + (ahead.abs() * absf(ahead.dot(size)))
+	_mesh(hall, more, material, Vector3(mid.x, -0.003, mid.y), false)
+
+
+## The Kettering club's rostrum: low wooden boxes end to end, 30 cm deep (Joe), dark brown
+## with an aluminium edge along the front and a hand hole in each end.
+func _build_low_boxes(placement: Dictionary) -> void:
+	var group := Node3D.new()
+	group.name = "Rostrum"
+	group.position = Vector3(placement.x, 0, placement.y)
+	group.rotation.y = -placement.facing
+	hall.add_child(group)
+	# Local frame: +x faces the track, z runs along it to the drivers' right.
+	const DEEP := 0.3
+	const FRONT := 0.29 # (the drivers' feet are in the middle of it)
+	var brown := _plain(Color8(0x35, 0x24, 0x1e), 0.5)
+	var top := _plain(Color8(0x2c, 0x21, 0x1d), 0.6)
+	var alu := _plain(Color8(0xb4, 0xb6, 0xb8), 0.4, 0.55)
+	var hole := _plain(Color8(0x07, 0x07, 0x08), 0.9)
+	var span: float = placement.span
+	var count := maxi(1, roundi(span / 1.5))
+	var long := span / count
+	for i in count:
+		var z := -span / 2.0 + (i + 0.5) * long
+		_box(group, brown, Vector3(DEEP, deck_height - 0.012, long - 0.008), Vector3(FRONT - DEEP / 2.0, (deck_height - 0.012) / 2.0, z), true)
+		_box(group, top, Vector3(DEEP - 0.002, 0.012, long - 0.01), Vector3(FRONT - DEEP / 2.0, deck_height - 0.006, z))
+		_box(group, alu, Vector3(0.03, 0.003, long - 0.012), Vector3(FRONT - 0.014, deck_height + 0.0005, z))
+		_box(group, alu, Vector3(0.003, 0.03, long - 0.012), Vector3(FRONT + 0.001, deck_height - 0.014, z))
+	for s: float in [-1.0, 1.0]:
+		_box(group, hole, Vector3(0.1, 0.035, 0.004), Vector3(FRONT - DEEP / 2.0, deck_height * 0.72, s * (span / 2.0 - 0.003)))
 
 
 # Driver rostrum: aluminium staging (Blender model) with a club banner.
