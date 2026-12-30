@@ -9,6 +9,7 @@ extends RefCounted
 
 const Assets = preload("res://scripts/assets.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const ClubHall = preload("res://scripts/club_hall.gd")
 const FodHall = preload("res://scripts/fod_hall.gd")
@@ -49,6 +50,13 @@ const STRIP_H := 0.047
 const DOWEL_H := 0.044
 const DOWEL_LONG := 0.07
 const CURVE_TAPE := 0.045 # how far the tape reaches, each way from the join
+## A flexible barrier's strip, and its bands (15 cm each: half of TAPE_TILE).
+const HOSE_W := FlexPiece.FLEX_WIDE
+const HOSE_H := CarPhysics.STRIP_HEIGHT
+const HOSE_RED := Color8(0xc4, 0x1f, 0x22)
+const HOSE_WHITE := Color8(0xee, 0xec, 0xe6)
+const TAPE_COLOUR := Color8(0xe6, 0xc8, 0x6a)
+const ORANGE_TAPE := Color8(0xdc, 0x38, 0x10)
 
 const TEX := "res://assets/textures/"
 ## Render layer for the roof, lamps and basketball hoops, which the top-down
@@ -340,6 +348,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	_build_perimeter(track_length, track_width)
 	_build_barriers(_fitted(track.pipes, track_length, track_width))
 	_build_markers(track)
+	_build_tapes(track.tapes, track.orange_tapes)
 	_build_start_line(track)
 	_build_grid(track)
 	if fod:
@@ -582,8 +591,9 @@ func _build_barriers(pipes: Array) -> void:
 
 	# Where piece ends meet, and in which directions the pieces leave.
 	var ends := {}
+	_build_hoses(_curves(pipes, "flex"))
 	var curves := _curves(pipes)
-	pipes = pipes.filter(func(p) -> bool: return not p.has("curve"))
+	pipes = pipes.filter(func(p) -> bool: return not p.has("curve") and not p.has("flex"))
 	for pts in curves:
 		_add_end(ends, pts[0], (pts[1] - pts[0]).normalized())
 		_add_end(ends, pts[-1], (pts[-2] - pts[-1]).normalized())
@@ -666,17 +676,69 @@ func _build_barriers(pipes: Array) -> void:
 
 ## The curves among the pipes, each as the points along it. (One that runs off
 ## the track's edge and back is more than one.)
-static func _curves(pipes: Array) -> Array:
+static func _curves(pipes: Array, key := "curve") -> Array:
 	var out: Array = []
 	var number := -1
 	for pipe in pipes:
-		if not pipe.has("curve") or (pipe.a as Vector2).distance_to(pipe.b) < 0.001:
+		if not pipe.has(key) or (pipe.a as Vector2).distance_to(pipe.b) < 0.001:
 			continue
-		if pipe.curve != number or (out.back()[-1] as Vector2).distance_to(pipe.a) > 0.001:
+		if pipe[key] != number or (out.back()[-1] as Vector2).distance_to(pipe.a) > 0.001:
 			out.append(PackedVector2Array([pipe.a]))
-			number = pipe.curve
+			number = pipe[key]
 		out.back().append(pipe.b)
 	return out
+
+
+## The flexible barriers, from the Rug Racers' photos: the low rubber strip that covers
+## cables, flat underneath with sloping sides, in red and white bands. The grey tape that
+## holds it down sticks out from under it. One mesh for all of them.
+func _build_hoses(runs: Array) -> void:
+	if runs.is_empty():
+		return
+	var hose := SurfaceTool.new()
+	hose.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var section: Array = [Vector2(0.5, 0.0), Vector2(0.5, 0.15), Vector2(0.25, 0.92), Vector2(0.2, 1.0), Vector2(-0.2, 1.0), Vector2(-0.25, 0.92), Vector2(-0.5, 0.15), Vector2(-0.5, 0.0), Vector2(0.5, 0.0)]
+	section = section.map(func(v: Vector2) -> Vector2: return v * Vector2(HOSE_W, HOSE_H))
+	var count := 0
+	var skirts: Array = []
+	for pts: PackedVector2Array in runs:
+		count = _sweep(hose, count, pts, HOSE_W, HOSE_H, 0.0, section)
+		var total := 0.0
+		for i in range(1, pts.size()):
+			total += pts[i].distance_to(pts[i - 1])
+		# Tape near both ends and about every 70 cm.
+		var gaps := maxi(1, roundi(total / 0.7))
+		for k in gaps + 1:
+			var at := clampf(total * k / gaps, 0.09, maxf(total - 0.09, 0.09))
+			for i in range(1, pts.size()):
+				var step := pts[i].distance_to(pts[i - 1])
+				if at > step and i < pts.size() - 1:
+					at -= step
+					continue
+				var u := (pts[i] - pts[i - 1]) / step
+				var mid := pts[i - 1] + u * minf(at, step)
+				skirts.append([mid - u * 0.055, mid + u * 0.055, HOSE_W + 0.05, Color8(0x5c, 0x5f, 0x64)])
+				break
+	hose.generate_normals()
+	var picture := Image.create(1, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		picture.set_pixel(0, y, HOSE_RED if y < 32 else HOSE_WHITE)
+	picture.generate_mipmaps()
+	var skin := _plain(Color.WHITE, 0.45)
+	skin.albedo_texture = ImageTexture.create_from_image(picture)
+	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mesh(hall, hose.commit(), skin, Vector3.ZERO)
+	_lines_on_floor(skirts, 0.0022, 0.6)
+
+
+## Tape stuck to the floor: masking tape, and the orange kind under it.
+func _build_tapes(tapes: Array, orange: Array) -> void:
+	for kind in [[orange, FlexPiece.ORANGE_WIDE, ORANGE_TAPE, 0.0016], [tapes, FlexPiece.TAPE_WIDE, TAPE_COLOUR, 0.0019]]:
+		var lines: Array = []
+		for t: PackedVector2Array in kind[0]:
+			for i in range(1, t.size()):
+				lines.append([t[i - 1], t[i], kind[1], kind[2]])
+		_lines_on_floor(lines, kind[3], 0.85)
 
 
 ## Every curve's strips, dowels and tape: one mesh of each for all of them.
@@ -800,8 +862,9 @@ static func _add_strips(st: SurfaceTool, base: int, pts: PackedVector2Array) -> 
 
 ## Adds a beam like _beam_mesh's, bent along a line of points on the floor.
 ## Returns how many vertices there are now.
-static func _sweep(st: SurfaceTool, base: int, pts: PackedVector2Array, wide: float, high: float, corner: float) -> int:
-	var section := _beam_section(wide, high, corner)
+static func _sweep(st: SurfaceTool, base: int, pts: PackedVector2Array, wide: float, high: float, corner: float, section: Array = []) -> int:
+	if section.is_empty():
+		section = _beam_section(wide, high, corner)
 	var n := section.size()
 	var along := [0.0]
 	for i in range(1, n):
@@ -1375,10 +1438,9 @@ func _build_fence(placement: Dictionary, side: String, track_length: float, trac
 ## The orange tape the Rug Racers lay round the inside of the track's edge.
 func _build_edge_tape(track_length: float, track_width: float) -> void:
 	const IN := 0.2
-	const WIDE := 0.045
 	_lines_on_floor([[Vector2(IN, IN), Vector2(track_length - IN, IN)], [Vector2(track_length - IN, IN), Vector2(track_length - IN, track_width - IN)],
 		[Vector2(track_length - IN, track_width - IN), Vector2(IN, track_width - IN)], [Vector2(IN, track_width - IN), Vector2(IN, IN)]].map(func(l: Array) -> Array:
-			return [l[0], l[1], WIDE, Color8(0xdc, 0x38, 0x10)]), 0.0015, 0.8)
+			return [l[0], l[1], FlexPiece.ORANGE_WIDE, ORANGE_TAPE]), 0.0015, 0.8)
 
 
 ## Straight lines on the floor, [from, to, how wide, colour], as one mesh.

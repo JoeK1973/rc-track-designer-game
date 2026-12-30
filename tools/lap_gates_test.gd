@@ -3,7 +3,9 @@
 ##   godot --headless --fixed-fps 60 --path . --script res://tools/lap_gates_test.gd
 ## With -- --race=<track folder> (or --race=indoors), --car-class= and --skill= it has
 ## computer drivers race there instead, and checks that none of their laps would be called
-## cut. (Runs the game itself: give config/name a test name first.)
+## cut. With -- --wide=<track folders, or all> it checks that a gate never stops short of the
+## edge of the tarmac, so a fair lap can't be a cut. (Runs the game itself: give config/name a
+## test name first.)
 extends SceneTree
 
 const LapGates = preload("res://scripts/lap_gates.gd")
@@ -65,10 +67,84 @@ func _run() -> void:
 			named = true
 			for name in arg.get_slice("=", 1).split(","):
 				await _race(main, name)
+		elif arg.begins_with("--wide="):
+			named = true
+			_wide(main, arg.get_slice("=", 1).split(","))
 	if not named:
 		await _laps(main, main.tracks[0])
 	print("FAILED %d" % failed if failed else "all passed")
 	quit(1 if failed else 0)
+
+
+## A car just inside the edge of its own lane goes through every gate, however far that is from
+## the racing line; and where a gate stops for another lane, there's no barrier beyond it that
+## this lane goes on to.
+func _wide(main, names: PackedStringArray) -> void:
+	for track: Dictionary in _named(main, names):
+		var began := Time.get_ticks_msec()
+		_open(main, track, "open")
+		var opened := Time.get_ticks_msec() - began
+		var g = main.gates
+		began = Time.get_ticks_usec()
+		g.build(main.ai_line, main.field, main.built, main.outdoor != null)
+		var took := (Time.get_ticks_usec() - began) / 1000
+		var f = main.field
+		var walls := _barriers(main)
+		var short := []
+		var behind := []
+		var kerb := []
+		var widest := 0.0
+		for k in g.at.size():
+			var mid: Vector2 = g.points[g.at[k]]
+			var near: PackedVector2Array = g._walls_near(mid)
+			for s in 2:
+				var end: Vector2 = g.ends[k * 2 + s]
+				var d := (end - mid).normalized()
+				var r := 0.0
+				while r < 15.0 and f.at(mid.x + d.x * r, mid.y + d.y * r) > 0.0 and g._ours(f, g.at[k], mid + d * r, r, near) and g._wall_at(mid, d, near) > r:
+					r += 0.05
+				var out := mid.distance_to(end)
+				widest = maxf(widest, r)
+				if out < r - 0.1:
+					short.append("gate %d %s: lane to %.1f m, gate to %.1f" % [k, "LR"[s], r, out])
+				if f.at(end.x, end.y) > 0.0:
+					for q: Array in walls:
+						var hit = Geometry2D.segment_intersects_segment(end, end + d * 1.5, q[0], q[1])
+						if hit != null and hit.distance_to(end) > 0.3:
+							behind.append("gate %d %s at %.1f m: barrier %.1f beyond" % [k, "LR"[s], out, hit.distance_to(end)])
+							break
+					var more := 0.0
+					while more < 1.0 and f.at(end.x + d.x * more, end.y + d.y * more) > 0.0:
+						more += 0.05
+					if more > 0.3 and more < 1.0 and g._wall_at(mid, d, near) > out + 0.1:
+						kerb.append("%d %s at %.1f m: %.1f" % [k, "LR"[s], out, more])
+		_check(g.ok and short.is_empty(), "%s: %d gates reach the edge of the lane (up to %.1f m; %d ms to work out, opened in %d) %s" % [track.name, g.at.size(), widest, took, opened, short.slice(0, 4)])
+		if not kerb.is_empty():
+			print("      %d stop at another lane with a kerb or grass just beyond: %s" % [kerb.size(), kerb.slice(0, 6)])
+		if not behind.is_empty():
+			print("      %d stop at another lane with a barrier beyond: %s" % [behind.size(), behind.slice(0, 6)])
+
+
+## The tracks of those names: folders of outdoor ones, "all" of them, "indoors", or an indoor
+## track's own .json file.
+func _named(main, names: PackedStringArray) -> Array:
+	var out := []
+	for name in names:
+		if name == "indoors":
+			out.append_array(main.tracks)
+		elif name.ends_with(".json"):
+			out.append_array(main.TrackLoader.load_file(name))
+		else:
+			out.append_array(main.outdoor_tracks.filter(func(t) -> bool: return name == "all" or str(t.outdoor).get_base_dir().get_file() == name))
+	return out
+
+
+func _barriers(main) -> Array:
+	var out := []
+	var segs: PackedFloat64Array = main.built.segments
+	for i in range(0, segs.size(), 5):
+		out.append([Vector2(segs[i], segs[i + 1]), Vector2(segs[i + 2], segs[i + 3])])
+	return out
 
 
 func _open(main, track: Dictionary, mode: String, more := {}) -> void:
@@ -208,7 +284,7 @@ func _race(main, name: String) -> void:
 			cls = arg.get_slice("=", 1)
 		elif arg.begins_with("--skill="):
 			skill = arg.get_slice("=", 1)
-	var all: Array = main.tracks if name == "indoors" else main.outdoor_tracks.filter(func(t) -> bool: return str(t.outdoor).get_base_dir().get_file() == name)
+	var all := _named(main, [name])
 	for track: Dictionary in all:
 		_open(main, track, "race", {"cls": cls, "skill": skill})
 		var g = main.gates

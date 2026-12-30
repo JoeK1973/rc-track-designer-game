@@ -4,7 +4,7 @@
 ## overlaps, disconnected ends, boundary and inventory checks, editing
 ## (rotate, length, duplicate, lock, delete) and undo/redo.
 ## Pieces are stored exactly as the website stores them (placedPieces):
-## {instanceId, id, type, length, x, y, rotation, bend? (curves), locked?} with x and y in
+## {instanceId, id, type, length, x, y, rotation, bend? (curves), pts? (flexible barriers and tape: FlexPiece), locked?} with x and y in
 ## percent of the track area and rotation in degrees.
 extends RefCounted
 
@@ -19,14 +19,16 @@ const PitTables = preload("res://scripts/pit_tables.gd")
 const ViewPoints = preload("res://scripts/view_points.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
+const FlexPiece = preload("res://scripts/flex_piece.gd")
 
 const MARKER_DIAMETER := 0.3
 const MARKER_RADIUS := MARKER_DIAMETER / 2.0
 const CONNECTION_TOLERANCE := 0.35
 const SNAP_DISTANCE := 0.35
+const FLEX_SNAP := 0.12
 const COLLISION_WIDTH := 0.2
 const TRACK_HALF_WIDTH := 0.1
-const PIECE_TYPES := ["straight", "oval", "arc", "yellow-marker", "red-marker"]
+const PIECE_TYPES := ["straight", "oval", "arc", "flex", "tape", "orange-tape", "yellow-marker", "red-marker"]
 const CONNECTOR_TYPES := ["forty-five", "ninety-degree-join", "t-piece", "straight-join"]
 
 var name := ""
@@ -133,6 +135,9 @@ func endpoints(p: Dictionary) -> Array:
 	var c := centre(p)
 	if is_marker(p.type):
 		return [c, c]
+	if FlexPiece.has(p.type):
+		var line := path(p)
+		return [line[0], line[-1]]
 	var a := deg_to_rad(float(p.rotation))
 	var half := float(p.length) / 2.0
 	var d := Vector2(cos(a), sin(a)) * half
@@ -141,10 +146,29 @@ func endpoints(p: Dictionary) -> Array:
 
 ## A piece's centre line in metres: two points, or those along a curve.
 func path(p: Dictionary) -> PackedVector2Array:
+	if FlexPiece.has(p.type):
+		return _pairs(FlexPiece.path(p, safe_length(), safe_width()))
 	var e := endpoints(p)
 	if p.type == "arc":
 		return ArcPiece.path(e[0], e[1], float(p.get("bend", 0.0)))
 	return PackedVector2Array(e)
+
+
+static func _pairs(flat: PackedFloat64Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, flat.size(), 2):
+		out.append(Vector2(flat[i], flat[i + 1]))
+	return out
+
+
+## The points a flexible barrier or a strip of tape was drawn through (metres).
+func flex_points(p: Dictionary) -> PackedVector2Array:
+	return _pairs(FlexPiece.points(p, safe_length(), safe_width()))
+
+
+## The places halfway between them, where another can be pulled out.
+func flex_middles(p: Dictionary) -> PackedVector2Array:
+	return FlexPiece.middles(p.type, FlexPiece.points(p, safe_length(), safe_width()))
 
 
 ## How long a piece is: along the curve, to the nearest cm, for a curve.
@@ -156,6 +180,9 @@ static func piece_length(p: Dictionary) -> float:
 
 ## The way a piece leaves one of its ends, towards the rest of it.
 func inward(p: Dictionary, end: Vector2) -> Vector2:
+	if FlexPiece.has(p.type):
+		var line := path(p)
+		return (line[1] - line[0] if end.distance_to(line[0]) <= end.distance_to(line[-1]) else line[-2] - line[-1]).normalized()
 	if p.type == "arc":
 		var e := endpoints(p)
 		return ArcPiece.inward(e[0], e[1], float(p.get("bend", 0.0)), end.distance_to(e[1]) < end.distance_to(e[0]))
@@ -174,9 +201,19 @@ func arc_label(p: Dictionary, gap: float) -> Vector2:
 	return apex(p) + Vector2(-sin(a), cos(a)) * gap * (1.0 if float(p.get("bend", 0.0)) >= 0.0 else -1.0)
 
 
-## The ends that must connect: both ends of a straight or curve, the open end of an oval.
+## Where a flexible barrier's or tape's length is written: beside its middle.
+func flex_label(p: Dictionary, gap: float) -> Vector2:
+	var line := path(p)
+	var i := floori((line.size() - 1) / 2.0)
+	var u := (line[i + 1] - line[i]).normalized()
+	var out := Vector2(u.y, -u.x)
+	return (line[i] + line[i + 1]) / 2.0 + (out if out.y < 0.0 or (out.y == 0.0 and out.x > 0.0) else -out) * gap
+
+
+## The ends that must connect: both ends of a straight or curve, the open end of an
+## oval. A flexible barrier can lie anywhere.
 func required_endpoints(p: Dictionary) -> Array:
-	if is_marker(p.type):
+	if is_marker(p.type) or FlexPiece.has(p.type):
 		return []
 	var e := endpoints(p)
 	return [e[0]] if p.type == "oval" else e
@@ -244,6 +281,9 @@ func picking_list(connector_types: Array = []) -> Array:
 	var straights := {}
 	var ovals := {}
 	var curves := {}
+	var flexible := {}
+	var tape := 0.0
+	var orange := 0.0
 	var yellow := 0
 	var red := 0
 	for p in pieces:
@@ -258,6 +298,12 @@ func picking_list(connector_types: Array = []) -> Array:
 			"arc":
 				l = piece_length(p)
 				curves[l] = curves.get(l, 0) + 1
+			"flex":
+				flexible[l] = flexible.get(l, 0) + 1
+			"tape":
+				tape += l
+			"orange-tape":
+				orange += l
 			"yellow-marker":
 				yellow += 1
 			"red-marker":
@@ -277,6 +323,14 @@ func picking_list(connector_types: Array = []) -> Array:
 	keys.sort_custom(desc)
 	for l in keys:
 		rows.append({"key": "arc-%s" % l, "label": format_length(l) + " Curve", "quantity": curves[l], "section": "Track Pieces"})
+	keys = flexible.keys()
+	keys.sort_custom(desc)
+	for l in keys:
+		rows.append({"key": "flex-%s" % l, "label": format_length(l) + " Flexible", "quantity": flexible[l], "section": "Track Pieces"})
+	if tape > 0.0:
+		rows.append({"key": "tape", "label": format_length(roundf(tape * 10.0) / 10.0) + " Masking tape", "quantity": 1, "section": "Track Pieces"})
+	if orange > 0.0:
+		rows.append({"key": "orange-tape", "label": format_length(roundf(orange * 10.0) / 10.0) + " Orange tape", "quantity": 1, "section": "Track Pieces"})
 	if yellow > 0:
 		rows.append({"key": "yellow-marker", "label": "Yellow Marker", "quantity": yellow, "section": "Markers"})
 	if red > 0:
@@ -330,8 +384,8 @@ static func segment_distance(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> 
 
 
 func pieces_collide(p: Dictionary, q: Dictionary) -> bool:
-	if is_marker(p.type) or is_marker(q.type):
-		return false
+	if is_marker(p.type) or is_marker(q.type) or FlexPiece.has(p.type) or FlexPiece.has(q.type):
+		return false # (a flexible barrier is often laid against another)
 	var a := endpoints(p)
 	var b := endpoints(q)
 	var pa := path(p)
@@ -387,11 +441,22 @@ func disconnected_endpoints() -> Array:
 			if o.id != r.id and e.distance_to(o.point) <= CONNECTION_TOLERANCE:
 				connected = true
 				break
-		if connected or _yellow_marker_at(r.piece, e):
+		if connected or _yellow_marker_at(r.piece, e) or _flexible_at(e):
 			continue
 		out.append({"id": r.id, "point": e})
 	_cache.disconnected = out
 	return out
+
+
+func _flexible_at(e: Vector2) -> bool:
+	for p in pieces:
+		if p.type != "flex":
+			continue
+		var line := path(p)
+		for i in line.size() - 1:
+			if e.distance_to(nearest_on_segment(e, line[i], line[i + 1])) <= CONNECTION_TOLERANCE:
+				return true
+	return false
 
 
 func _yellow_marker_at(p: Dictionary, e: Vector2) -> bool:
@@ -426,7 +491,7 @@ func boundary_violations() -> Array:
 				var d: Vector2 = e[i + 1] - e[i]
 				if d.length() == 0.0:
 					continue
-				var perp := Vector2(-d.y, d.x) / d.length() * (TRACK_HALF_WIDTH if p.type != "arc" else 0.0) # (a curve may end at the edge, at a slant)
+				var perp := Vector2(-d.y, d.x) / d.length() * (TRACK_HALF_WIDTH if p.type != "arc" and not FlexPiece.has(p.type) else 0.0) # (a curve may end at the edge, at a slant)
 				for corner in [e[i] + perp, e[i] - perp, e[i + 1] + perp, e[i + 1] - perp]:
 					amount = maxf(amount, maxf(maxf(-corner.x, corner.x - L), maxf(-corner.y, corner.y - W)))
 		if amount > 0.000001:
@@ -459,7 +524,7 @@ func inventory_issues(track_set) -> Array:
 	var used := {}
 	var used_order: Array = []
 	for p in pieces:
-		if p.type == "arc": # made to measure: not in track sets
+		if p.type == "arc" or FlexPiece.has(p.type): # made to measure: not in track sets
 			continue
 		var key := _inventory_key(p.type, p.length)
 		if not used.has(key):
@@ -567,12 +632,16 @@ func snap_position(p: Dictionary, others: Array) -> Vector2:
 	if p.type == "red-marker":
 		var s := _snap_red(p, others)
 		return Vector2(s.x, s.y)
+	if FlexPiece.has(p.type): # (it goes just where it's put: only its ends snap, as they're drawn)
+		return Vector2(p.x, p.y)
 	var b := _snap_boundary(p)
 	if b.target != null:
 		return Vector2(b.x, b.y)
 	var mine := endpoints(p)
 	var closest = null
 	for o in others:
+		if FlexPiece.is_tape(o.type):
+			continue
 		var theirs := endpoints(o)
 		for m in mine:
 			for t in theirs:
@@ -590,9 +659,13 @@ func snap_target(p: Dictionary, others: Array):
 		return _snap_yellow(p, others).target
 	if p.type == "red-marker":
 		return _snap_red(p, others).target
+	if FlexPiece.has(p.type):
+		return null
 	var mine := endpoints(p)
 	var closest = null
 	for o in others:
+		if FlexPiece.is_tape(o.type):
+			continue
 		for t in endpoints(o):
 			for m in mine:
 				var dist: float = m.distance_to(t)
@@ -680,7 +753,7 @@ func add_arc(a: Vector2, b: Vector2, bend: float) -> String:
 func snap_end(at: Vector2, but := ""):
 	var best = null
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type):
+		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
 			continue
 		for e in endpoints(p):
 			if at.distance_to(e) <= SNAP_DISTANCE and (best == null or at.distance_to(e) < at.distance_to(best)):
@@ -701,7 +774,7 @@ func arc_bend(a: Vector2, b: Vector2, at: Vector2, but := "") -> Dictionary:
 	var best := {"bend": bend, "smooth": false}
 	var gap := ArcPiece.SMOOTH_SNAP
 	for p in pieces:
-		if p.instanceId == but or is_marker(p.type):
+		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
 			continue
 		for e in endpoints(p):
 			for at_end in [false, true]:
@@ -711,6 +784,67 @@ func arc_bend(a: Vector2, b: Vector2, at: Vector2, but := "") -> Dictionary:
 				if is_finite(smooth) and absf(smooth - bend) <= gap:
 					gap = absf(smooth - bend)
 					best = {"bend": smooth, "smooth": true}
+	return best
+
+
+## Puts a flexible barrier or tape through these points (metres). False, and it's
+## left as it was, when two are on top of each other or there are too few.
+func place_flex(p: Dictionary, at: PackedVector2Array) -> bool:
+	var flat := PackedFloat64Array()
+	for v in at:
+		flat.append_array([v.x, v.y])
+	var saved := FlexPiece.saved(p.type, flat, safe_length(), safe_width())
+	if saved.is_empty() or saved.pts.size() != at.size() * 2:
+		return false
+	p.merge(saved, true)
+	return true
+
+
+## Adds one through these points (metres). Returns its id ("": too few points).
+func add_flex(type: String, at: PackedVector2Array) -> String:
+	var p := {"id": type, "type": type, "instanceId": new_instance_id()}
+	if not place_flex(p, at):
+		return ""
+	record_history()
+	pieces.append(p)
+	touch()
+	return p.instanceId
+
+
+## Takes out one of its points; the last but one takes the whole piece.
+func delete_flex_point(id: String, i: int) -> void:
+	var p = find(id)
+	if p == null or p.get("locked", false) or not FlexPiece.has(p.type):
+		return
+	var at := flex_points(p)
+	if i < 0 or i >= at.size():
+		return
+	if at.size() <= 2:
+		delete_pieces([id])
+		return
+	at.remove_at(i)
+	var before := snapshot()
+	if place_flex(p, at):
+		record_history(before)
+		touch()
+
+
+## Where a point of one snaps to (metres), or null: the end of a barrier close by.
+## Masking tape lies level, upright or at 45 degrees when it's nearly so from `from`.
+func snap_flex(type: String, at: Vector2, from = null, but := ""):
+	if type == "tape":
+		if from == null or at.distance_to(from) < 0.1:
+			return null
+		var way: Vector2 = at - from
+		var straight := snappedf(way.angle(), PI / 4.0)
+		return from + Vector2.from_angle(straight) * way.length() if absf(angle_difference(way.angle(), straight)) <= deg_to_rad(3.0) else null
+	var best = null
+	for p in pieces:
+		if p.instanceId == but or is_marker(p.type) or FlexPiece.is_tape(p.type):
+			continue
+		for e in endpoints(p):
+			if at.distance_to(e) <= FLEX_SNAP and (best == null or at.distance_to(e) < at.distance_to(best)):
+				best = e
 	return best
 
 
@@ -767,7 +901,7 @@ static func available_lengths(p, track_set) -> Array:
 
 func change_length(id: String, direction: int, lengths: Array) -> void:
 	var p = find(id)
-	if p == null or p.get("locked", false) or is_marker(p.type) or lengths.is_empty():
+	if p == null or p.get("locked", false) or is_marker(p.type) or FlexPiece.has(p.type) or lengths.is_empty():
 		return
 	var i := -1
 	for k in lengths.size():
@@ -1219,6 +1353,10 @@ func load_dict(d: Dictionary) -> void:
 		var q := {"id": str(p.get("id", "")), "type": str(p.type), "length": float(p.get("length", 0.0)),
 			"x": float(p.get("x", 50.0)), "y": float(p.get("y", 50.0)), "rotation": float(p.get("rotation", 0.0)),
 			"instanceId": str(p.get("instanceId", "")) if str(p.get("instanceId", "")) != "" else new_instance_id()}
+		if FlexPiece.has(q.type):
+			q.pts = Array(FlexPiece.clean(p.get("pts")))
+			if q.pts.is_empty():
+				continue
 		if q.type == "arc":
 			q.bend = ArcPiece.clean_bend(p.get("bend"), q.length)
 		if p.get("locked", false) == true:

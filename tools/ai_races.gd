@@ -52,8 +52,8 @@ func _track(name: String) -> Dictionary:
 		var tr: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(name))
 		b = TrackGeometry.build_track(tr.pieces, tr.trackLength, tr.trackWidth, tr.directionArrow, tr.get("hallMargins"), tr.rostrum, tr.get("startLine"), tr.get("gridPositions"), tr.get("pitTables", []), str(tr.get("hall", "")))
 		field = LaneLine.new()
-		field.build(b.segments, b.circles, tr.trackLength, tr.trackWidth)
-		ground = TrackColliders.new(b.segments, b.circles, b.bumps())
+		field.build(b.edges(), b.circles, tr.trackLength, tr.trackWidth)
+		ground = TrackColliders.new(b.segments, b.circles, b.bumps(), b.strips)
 		line.build(field, b)
 	else:
 		var folder := name.get_slice(":", 0)

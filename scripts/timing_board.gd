@@ -55,7 +55,7 @@ func build() -> void:
 	case.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_box(case, Vector3(0, middle, -0.03), Vector3(size.x, size.y, 0.058), SILVER)
 	# The tripod, behind it: a post, a bar under the board and three legs with their braces.
-	const BACK := -0.1
+	const BACK := -HallBoards.TRIPOD_BACK
 	_rod(case, Vector3(0, 0.3, BACK), Vector3(0, FEET + 0.95, BACK), 0.05)
 	_rod(case, Vector3(-size.x / 2.0 - 0.04, FEET - 0.02, -0.05), Vector3(size.x / 2.0 + 0.04, FEET - 0.02, -0.05), 0.045)
 	_rod(case, Vector3(0, 0.72, BACK), Vector3(0, 0.84, BACK), 0.085)

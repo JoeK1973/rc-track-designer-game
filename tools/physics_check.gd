@@ -26,7 +26,7 @@ func _initialize() -> void:
 	var built := TrackGeometry.build_track(t.pieces, t.trackLength, t.trackWidth, t.directionArrow)
 	print(_fmt(["start", built.start_x, built.start_y, built.start_heading]))
 	print(_fmt(["line", built.line_ax, built.line_ay, built.line_bx, built.line_by]))
-	var colliders := TrackColliders.new(built.segments, built.circles, built.bumps())
+	var colliders := TrackColliders.new(built.segments, built.circles, built.bumps(), built.strips)
 	var derived := CarSetup.derive(CarSetup.default_setup())
 	var car := CarPhysics.create_state(built.start_x, built.start_y, built.start_heading)
 	var dt := 1.0 / 500.0
@@ -89,7 +89,7 @@ func _initialize() -> void:
 				print(_fmt(["step5", i, car5.x, car5.y, car5.heading, car5.vx, car5.vy, car5.yawRate, car5.roll, car5.pitch]))
 	var t1 := Time.get_ticks_usec()
 	var field := LaneLine.new()
-	field.build(built.segments, built.circles, t.trackLength, t.trackWidth)
+	field.build(built.edges(), built.circles, t.trackLength, t.trackWidth)
 	var t2 := Time.get_ticks_usec()
 	for p in [[3.0, 3.0, 0.4], [6.0, 5.3, 2.0], [10.5, 4.0, -1.0], [car.x, car.y, car.heading]]:
 		var m := field.marshal_pose(p[0], p[1], p[2], null)

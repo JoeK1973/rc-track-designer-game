@@ -3,7 +3,7 @@
 ## driven through every one of them in order. Miss one and the lap's cut, until the car
 ## goes back for it: the marshal puts it on the racing line at the last gate it did pass.
 ##
-## A gate reaches out to the barriers either side, all the way. Where there's nothing to stop it (an
+## A gate reaches out to the barriers either side. Where there's nothing to stop it (an
 ## outdoor track's grass, or open carpet) it goes a little way past the racing surface: only
 ## just on the inside of a bend, where that's a short cut, and well over on the outside, where
 ## it's only a slow way round. It never reaches into another part of the lap.
@@ -17,11 +17,14 @@ const EVERY := 2.5
 const EVERY_OUTDOORS := 4.0
 const START_CLEAR := 1.2 # none closer than this to the start line, which is the last gate
 const STEP := 0.05
-const REACH := 4.0 # m, the furthest a gate goes either side of the line
+## The furthest a gate goes either side of the line (m): well past the widest tarmac there is, so
+## that running wide on it is never a cut (at West London there's 10.5 m of it beside the line).
+const REACH := 11.0
 ## Past the edge of the racing surface: on the inside of a bend, on a straight, and outside.
 const INSIDE := 0.7 # (a kerb and a bit)
 const STRAIGHT := 1.0
 const OUTSIDE := 2.5
+const INDOORS := 0.4 # indoors it's a flexible barrier there, which cars ride over: that much of those
 const BEND := 0.08 # 1/m: straighter than this is a straight
 const MOST_STEP := 0.5 # m: a car that's moved further than this in a step was put there
 
@@ -41,6 +44,7 @@ var cut := false
 var _along := PackedFloat32Array() # how far round the lap each point is from the start line (m)
 var _length := 0.0
 var _outdoors := false
+var _walls := PackedVector2Array() # what stops a car: both ends of each barrier
 
 
 ## line: the racing line (AiDriver.RacingLine); field: the distance to the barriers, or to the
@@ -53,6 +57,10 @@ func build(line, field, b, outdoors: bool) -> void:
 	thirds.clear()
 	points = line.points
 	_outdoors = outdoors
+	_walls.clear()
+	for k in range(0, b.segments.size(), 5):
+		_walls.append(Vector2(b.segments[k], b.segments[k + 1]))
+		_walls.append(Vector2(b.segments[k + 2], b.segments[k + 3]))
 	var n := points.size()
 	if not line.ok or n < 20 or not b.has_start_line:
 		return
@@ -124,54 +132,75 @@ func _bend(i: int) -> float:
 
 ## How far a gate goes from the line that way.
 func _reach(field, i: int, dir: Vector2, inside: bool, outside: bool) -> float:
-	var spare := INSIDE if inside else (OUTSIDE if outside else STRAIGHT)
+	var spare := (INSIDE if inside else (OUTSIDE if outside else STRAIGHT)) * (1.0 if _outdoors else INDOORS)
 	var from := points[i]
+	var near := _walls_near(from)
+	var wall := _wall_at(from, dir, near)
 	var r := STEP
 	var over := 0.0 # how far it's gone past the racing surface
-	var mine := 0.0 # how far this part of the lap's the nearest, once it isn't (indoors)
 	while r < REACH:
 		var p := from + dir * r
-		if field.at(p.x, p.y) <= 0.0:
+		var on: bool = field.at(p.x, p.y) > 0.0
+		if r >= wall and (on or not _outdoors):
+			break
+		if not on or (over > 0.0 and not _outdoors):
 			over += STEP
-			if not _outdoors or over > spare: # (indoors that's a barrier)
+			if over > spare:
 				break
 		elif over > 0.0:
 			break # (track again: another lane)
-		if not _ours(i, p, r):
-			if _outdoors:
-				break
-			# Indoors it goes on to the barrier, or a car that runs wide out of a hairpin could
-			# go round the end of it. But not across another part of the lap.
-			if mine == 0.0:
-				mine = r
-			if _on_another(i, p, r):
-				return maxf(mine, 0.15)
+		if not _ours(field, i, p, r, near):
+			break
 		r += STEP
-	return maxf(mine if r >= REACH and mine > 0.0 else r, 0.15)
+	return maxf(r, 0.15)
 
 
-## Whether p, r from the line at i, is on another part of it.
-func _on_another(i: int, p: Vector2, r: float) -> bool:
+## Whether this part of the lap is still the nearest one to p, r from the line. Another lane
+## doesn't matter, however near it is, if there's a barrier or (from the tarmac) a kerb or grass
+## before it: near is the barriers about there.
+func _ours(field, i: int, p: Vector2, r: float, near: PackedVector2Array) -> bool:
 	var n := points.size()
-	for k in n:
-		if Geometry2D.get_closest_point_to_segment(p, points[k], points[(k + 1) % n]).distance_squared_to(p) < STEP * STEP:
-			var gap := absf(_along[k] - _along[i])
-			if minf(gap, _length - gap) > r * 1.2 + 0.2:
+	var closer := r * r * 0.98
+	var here := _along[i]
+	for k in range(0, n, 3):
+		if points[k].distance_squared_to(p) < closer:
+			var gap := absf(_along[k] - here)
+			if minf(gap, _length - gap) > r * 1.7 + 0.5 and not _between(field, p, points[k], near):
+				return false
+	return true
+
+
+## The barriers a gate from there could have anything to do with.
+func _walls_near(from: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in range(0, _walls.size(), 2):
+		if Geometry2D.get_closest_point_to_segment(from, _walls[k], _walls[k + 1]).distance_to(from) < REACH * 2.0:
+			out.append(_walls[k])
+			out.append(_walls[k + 1])
+	return out
+
+
+func _between(field, a: Vector2, b: Vector2, near: PackedVector2Array) -> bool:
+	if field.at(a.x, a.y) > 0.0:
+		var steps := ceili(a.distance_to(b) / 0.1)
+		for s in range(1, steps):
+			var p := a.lerp(b, float(s) / steps)
+			if field.at(p.x, p.y) <= 0.0:
 				return true
+	for k in range(0, near.size(), 2):
+		if Geometry2D.segment_intersects_segment(a, b, near[k], near[k + 1]) != null:
+			return true
 	return false
 
 
-## Whether this part of the lap is still the nearest one to p, r from the line.
-func _ours(i: int, p: Vector2, r: float) -> bool:
-	var n := points.size()
-	var near := r * r * 0.98
-	var here := _along[i]
-	for k in range(0, n, 3):
-		if points[k].distance_squared_to(p) < near:
-			var gap := absf(_along[k] - here)
-			if minf(gap, _length - gap) > r * 1.7 + 0.5:
-				return false
-	return true
+## How far it is to the first barrier that way.
+func _wall_at(from: Vector2, dir: Vector2, near: PackedVector2Array) -> float:
+	var out := INF
+	for k in range(0, near.size(), 2):
+		var hit = Geometry2D.segment_intersects_segment(from, from + dir * REACH, near[k], near[k + 1])
+		if hit != null:
+			out = minf(out, from.distance_to(hit))
+	return out
 
 
 # --- The lap --------------------------------------------------------------------

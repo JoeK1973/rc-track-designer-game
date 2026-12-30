@@ -39,7 +39,7 @@ const SECTIONS := [
 		["Race meetings", "Host a race meeting for a proper club day: qualifying heats, then finals from Z to A. The game sorts out who races when. You can run several car classes, set rules for the cars, and fill empty places with computer drivers. The results are kept under Results on the main menu."]]},
 	{"id": "designer", "title": "Track designer", "note": "Build your club's indoor track", "icon": "route", "desktop": true,
 		"try": ["Open the designer", "designer"], "steps": [
-		["Lay out the track", "Drag barriers on to the floor: they snap to each other and to the walls. Click one to pick it, then drag, turn or lengthen it. Draw curve makes a bent barrier. The wheel zooms."],
+		["Lay out the track", "Drag barriers on to the floor: they snap to each other and to the walls. Click one to pick it, then drag, turn or lengthen it. Draw curve makes a bent barrier, Draw flexible barrier a red and white one through as many points as you like, and the two tapes mark the floor. The wheel zooms."],
 		["Finish it and drive it", "Draw the start line across the track. Settings has the size of the track, the rostrum, and the hall's pit tables and boards. Then press Drive track. Save keeps it on this computer, or in your account when you're signed in."]]},
 	{"id": "layouts", "title": "Outdoor layouts", "note": "Move the barriers at the real circuits, and share them", "icon": "road", "desktop": true,
 		"try": ["Open the Layout editor", "layouts"], "steps": [
