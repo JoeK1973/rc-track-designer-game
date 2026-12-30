@@ -55,6 +55,9 @@ const TRACKS := {
 	},
 }
 const BEHIND := 0.25 # m from a bar to the middle of the car waiting at it
+## Places are rounded to this: a Mac's sines and cosines differ from Windows' in the
+## last digit, and rooms need a track's numbers to be the very same (outdoor_rooms.gd).
+const ROUND := 0.000001
 const WIDE := 0.05 # m, the bars' paint
 const LINE_WIDE := 0.08 # m, the start line's
 const LIFT := 0.009 # m above the asphalt (Tibshelf's rubbered-in line is at 5.5 mm)
@@ -75,7 +78,7 @@ static func apply(name: String, data: Dictionary) -> Dictionary:
 	var bars := places(name)
 	if not bars.is_empty():
 		out["grid"] = bars.map(func(m: Array) -> Array:
-			return [m[0] - cos(m[2]) * BEHIND, m[1] - sin(m[2]) * BEHIND, m[2]])
+			return [m[0] - cos(m[2]) * BEHIND, m[1] - sin(m[2]) * BEHIND, m[2]].map(func(v: float) -> float: return snappedf(v, ROUND)))
 	return out
 
 

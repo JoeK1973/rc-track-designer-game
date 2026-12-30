@@ -8,6 +8,7 @@ signal request(what: String, arg)
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const TrackOrder = preload("res://scripts/track_order.gd")
 const AT_ONCE := 12 # cards; more with a button, so that hundreds don't cost anything
 const COLUMNS := 3
 
@@ -26,6 +27,7 @@ var _search: LineEdit
 var _refresh: Button
 var _sign_in: Button
 var _status: Label
+var _order: TrackOrder
 var _scroll: ScrollContainer
 var _grid: GridContainer
 var _more: Button
@@ -106,7 +108,16 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 17)
 	_status.add_theme_color_override("font_color", UiStyle.DIM)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(_status)
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var under := HBoxContainer.new()
+	under.add_theme_constant_override("separation", 12)
+	add_child(under)
+	under.add_child(_status)
+	_order = TrackOrder.new()
+	_order.setup("public_layouts", true, "new")
+	_order.changed.connect(_from_the_top)
+	under.add_child(_order)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -190,7 +201,7 @@ func _fill_tracks(all: Array) -> void:
 	_tracks.clear()
 	_tracks.add_item("All tracks (%d)" % all.size())
 	_tracks.set_item_metadata(0, "")
-	for name in _bases:
+	for name in TrackOrder.by_name(_bases.keys(), _track_name):
 		var n := all.filter(func(l) -> bool: return l.track == name).size()
 		if n > 0:
 			_tracks.add_item("%s (%d)" % [_track_name(name), n])
@@ -216,6 +227,7 @@ func _fill() -> void:
 		_fill_tracks(all)
 	_tracks.visible = not all.is_empty()
 	_search.visible = not all.is_empty()
+	_order.visible = not all.is_empty()
 	_refresh.visible = signed_in
 	_refresh.disabled = _loading
 	_sign_in.visible = not signed_in
@@ -233,8 +245,8 @@ func _fill() -> void:
 	elif shown.is_empty():
 		_status.text = "None match."
 	else:
-		_status.text = "Layouts players have made for the outdoor tracks, newest first."
-	for l in shown.slice(0, _most):
+		_status.text = "Layouts players have made for the outdoor tracks."
+	for l in _order.sorted(shown, func(l) -> String: return str(l.name)).slice(0, _most):
 		_card(l)
 	_more.visible = shown.size() > _most
 	_more.text = "Show more (%d left)" % (shown.size() - _most)

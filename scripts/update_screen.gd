@@ -20,7 +20,9 @@ func _ready() -> void:
 func _run() -> void:
 	Engine.set_meta("program_update_looked", true)
 	ProgramUpdate.clean() # what the last one left
-	var release = await ProgramUpdate.fetch_json(self, ProgramUpdate.update_url() + ProgramUpdate.MANIFEST)
+	# (Not from program_update.gd: an older installed one doesn't know of Macs.)
+	var manifest := "release-mac.json" if OS.get_name() == "macOS" else ProgramUpdate.MANIFEST
+	var release = await ProgramUpdate.fetch_json(self, ProgramUpdate.update_url() + manifest)
 	if ProgramUpdate.needed(release):
 		print("Program update: %s" % release.version)
 		_later.visible = true

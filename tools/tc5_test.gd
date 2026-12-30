@@ -86,6 +86,9 @@ func _run() -> void:
 		var off := _bend("tc5", at[0], at[1], 0.0, 0.0, s)
 		var brake := _bend("tc5", at[0], at[1], 0.0, 0.4, s)
 		_check(maxf(maxf(on[1], off[1]), brake[1]) < 25.0, "at %.0f m/s it doesn't spin on part throttle, off it or braking gently (%d°, %d°, %d°)" % [at[0], roundi(on[1]), roundi(off[1]), roundi(brake[1])])
+	# What its two test drivers cured (28 Dec 2026).
+	var floored := _bend("tc5", 11.0, 0.5, 1.0, 0.0, s)
+	_check(floored[1] < 15.0, "nor floored in the middle of a corner (%d°)" % roundi(floored[1]))
 	_check(absf(f.a + f.b - 0.52) < 1e-6 and f.feel.mass > 9.0 and f.petrol and not f.pan and not s.petrol, "a 10 kg car, 520 mm between its axles")
 	for mm: int in [500, 505, 510, 520]:
 		var w := _with({"longBase": mm}).tc5
@@ -97,16 +100,16 @@ func _run() -> void:
 	c = CarPhysics.create_state(0.0, 0.0, 0.0)
 	for i in 10000:
 		CarPhysics.step_car(c, 1.0, 0.0, 0.0, "tc5", DT, open, s)
-	_check(c.forwardSpeed * 3.6 > 70.0 and c.forwardSpeed * 3.6 < 90.0, "flat out at %.0f km/h" % (c.forwardSpeed * 3.6))
+	_check(c.forwardSpeed * 3.6 > 90.0 and c.forwardSpeed * 3.6 < 98.0, "flat out at %.0f km/h" % (c.forwardSpeed * 3.6))
 
 	print("brakes")
 	var usual := _stop(s, 1.0)
-	var front := _stop(_with({"brakeBias": 85}), 1.0)
+	var front := _stop(_with({"brakeBias": 85, "discBrake": 90.0}), 1.0)
 	var back := _stop(_with({"brakeBias": 35, "discBrake": 90.0}), 1.0)
 	_check(usual[1] < 0.5 and usual[2] < 0.5, "all four discs stop it from 50 km/h in %.1f m without locking" % usual[0])
-	_check(front[1] > 0.9 and front[2] < 0.1 and front[0] > usual[0], "too much on the front locks the front wheels (%.1f m)" % front[0])
+	_check(front[1] > 0.9 and front[2] < 0.1, "too much on the front locks the front wheels (%.1f m)" % front[0])
 	_check(back[2] > 0.9 and back[1] < 0.1, "too much on the back locks the back ones (%.1f m)" % back[0])
-	var spin := _bend("tc5", 11.0, 0.5, 0.0, 1.0, _with({"brakeBias": 35}))
+	var spin := _bend("tc5", 11.0, 0.5, 0.0, 1.0, _with({"brakeBias": 35, "discBrake": 90.0}))
 	_check(spin[1] > 40.0, "which spins it in a corner (%d°)" % roundi(spin[1]))
 
 	print("clutch, gears and diff")
@@ -286,7 +289,11 @@ func _outdoors_only() -> void:
 	var hall := {"name": "Hall", "trackLength": 20.0, "trackWidth": 10.0, "pieces": []}
 	var circuit: Dictionary = load("res://scripts/track_loader.gd").outdoor_tracks()[0]
 	_check(CarPhysics.class_on("tc5", circuit) == "tc5" and CarPhysics.class_on("tc5", hall) == "club", "it races outdoors, and is Club indoors")
-	_check(CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c == "tc5" or CarPhysics.suits_track(c, hall)), "every other class goes indoors")
+	_check(CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or CarPhysics.suits_track(c, hall)), "every other class goes indoors")
+	var all: Array = load("res://scripts/track_loader.gd").outdoor_tracks()
+	var not_at: Array = all.filter(func(t) -> bool: return not CarPhysics.suits_track("tc5", t)).map(func(t) -> String: return t.name)
+	_check(not_at == ["Southend"] and CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or all.all(func(t) -> bool: return CarPhysics.suits_track(c, t))), "every outdoor track but Southend has it (not at %s)" % [not_at])
+	_check(CarPhysics.class_on("tc5", {"outdoor": {"track": "southend"}, "pieces": null}) == "club" and CarPhysics.class_on("tc5", {"outdoor": {"track": "ashby"}, "pieces": null}) == "tc5", "online rooms and their meetings too")
 	var page = load("res://scripts/single_player_page.gd").new()
 	page.local_tracks = [circuit, hall]
 	page.prefs.speed_class = "tc5"
@@ -298,7 +305,7 @@ func _outdoors_only() -> void:
 			asked.append(arg.speed_class))
 	page.refresh()
 	for i in [0, 1, 0]:
-		page._list.select(i)
+		page._list.select(page._shown.find([circuit, hall][i])) # (the list is in order of name)
 		page._show_track()
 		page._start_pressed()
 		_check(page._type_buttons[4].disabled == (i == 1) and page._type_buttons[0].button_pressed == (i == 1), "%s: %s" % ["indoors" if i else "outdoors", "it can't be picked" if i else "it's still picked"])

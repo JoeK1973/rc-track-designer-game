@@ -8,6 +8,7 @@ const Designer = preload("res://scripts/designer/designer.gd")
 const DesignStore = preload("res://scripts/designer/design_store.gd")
 const FirebaseClient = preload("res://scripts/firebase_client.gd")
 const TrackSets = preload("res://scripts/designer/track_sets.gd")
+const TrackLoader = preload("res://scripts/track_loader.gd")
 
 const PIECE := {"id": "a", "type": "straight", "length": 2.0, "quantity": 4}
 
@@ -19,6 +20,9 @@ class Pretend extends FirebaseClient:
 	var shared: Array = []
 	var refuse := "" # the field whose question fails
 	var saved: Dictionary = {}
+	var copies: Array = [] # track sets saved
+	var code := 200 # what saving a set and a track together answers
+	var name_now := "" # the profile's username
 
 	func _token() -> String:
 		return "t" if uid != "" else ""
@@ -32,7 +36,23 @@ class Pretend extends FirebaseClient:
 		return {"code": 200, "data": (own if field == "ownerId" else shared).map(func(s) -> Dictionary: return {"document": {
 			"name": "x/trackSets/" + s.id, "fields": _value(s).mapValue.fields}})}
 
+	func fetch_profile():
+		return {"username": name_now, "displayName": "Me", "role": "user"} if name_now != "" else null
+
+	func firestore_commit_all(writes: Array) -> int:
+		if code == 200:
+			for w in writes:
+				var plain: Dictionary = TrackLoader._from_firestore({"mapValue": {"fields": w.update.fields}})
+				var parts: PackedStringArray = w.update.name.split("/")
+				if parts[-2] == "trackSets":
+					copies.append(plain.merged({"id": parts[-1]}))
+				else:
+					saved = plain
+		return code
+
 	func _value(v) -> Dictionary:
+		if v == null:
+			return {"nullValue": null}
 		if v is Dictionary:
 			var f := {}
 			for k in v:
@@ -98,8 +118,32 @@ func _run() -> void:
 	d._sets.select(3)
 	d._sets.item_selected.emit(3)
 	await process_frame
+	client.name_now = "NewName" # chosen after the designer was opened
+	client.code = 403
 	await d.save_design()
-	_check(client.saved.get("trackSetId") == "z", "and the track saves with the one picked", [client.saved.get("trackSetId"), d._message.text])
+	_check(client.saved.is_empty() and d.model.track_set_id == "z" and d.track_sets.size() == 5, "a refused save changes nothing", d.model.track_set_id)
+	client.code = 200
+	await d.save_design()
+	_check(client.copies.size() == 1, "a public set is copied to your own", client.copies)
+	var copy: Dictionary = client.copies[0] if client.copies.size() == 1 else {}
+	_check(copy.get("ownerId") == "me" and copy.get("copiedFrom") == "z" and copy.get("visibility") == "private" and copy.get("name") == "Zed hall (Copy)" and
+		copy.get("pieces", []).size() == 1 and copy.pieces[0].quantity == 4.0, "private, with its pieces", copy)
+	_check(client.saved.get("trackSetId") == copy.get("id") and d.model.track_set_id == copy.get("id"), "and the track saves with the copy", [client.saved.get("trackSetId"), d._message.text])
+	_check(client.saved.get("ownerUsername") == "NewName", "under the username as it is now", client.saved.get("ownerUsername"))
+	d.model.track_set_id = "z"
+	d._fill_sets()
+	await d.save_design()
+	_check(client.copies.size() == 1 and client.saved.get("trackSetId") == copy.get("id"), "the same set isn't copied twice", client.copies.size())
+	d.model.track_set_id = "z"
+	d._fill_sets()
+	client.own = client.copies
+	d.refresh_account()
+	for i in 5:
+		await process_frame
+	await d.save_design()
+	_check(client.copies.size() == 1, "nor after the sets are loaded again", client.copies.size())
+	d.model.track_set_id = "z"
+	d._fill_sets()
 	client.own = own
 	d.refresh_account()
 	for i in 5:

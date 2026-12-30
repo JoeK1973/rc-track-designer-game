@@ -3,10 +3,11 @@
 ##   godot --path . --xr-mode off --script res://tools/hall_photo.gd -- --desktop --no-update \
 ##     --practice --track=<track.json> --cams=<cams.json> --out=<folder>
 ## cams.json: {"k1": lens, "cams": {name: [along the drivers' front, away from
-## their wall, height, yaw, pitch, roll, focal length in pixels of a 2000 wide picture]}}
+## their wall, height, yaw, pitch, roll, focal length in pixels of a 2000 wide picture]},
+## "size": [2000, 1128]} (left out: that)
 extends SceneTree
 
-const SIZE := Vector2i(2000, 1128)
+var size := Vector2i(2000, 1128)
 
 
 func _arg(key: String) -> String:
@@ -25,18 +26,23 @@ func _initialize() -> void:
 func _go(main: Node) -> void:
 	for i in 150: # (the soft shadows take a few dozen frames to bake)
 		await process_frame
-	var cams: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_arg("cams"))).cams
+	var asked: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_arg("cams")))
+	var cams: Dictionary = asked.cams
+	if asked.has("size"):
+		size = Vector2i(int(asked.size[0]), int(asked.size[1]))
 	var hall: Node3D = main.world.find_child("Hall", true, false)
 	var bounds := AABB()
-	for mi: MeshInstance3D in hall.find_children("Club_wall*", "MeshInstance3D", true, false):
-		bounds = mi.get_aabb()
+	# (its floor: a balcony goes back beyond the walls)
+	var floor_: MeshInstance3D = hall.get_child(0)
+	var across: Vector2 = (floor_.mesh as PlaneMesh).size
+	bounds = AABB(floor_.position - Vector3(across.x, 0, across.y) / 2.0, Vector3(across.x, 1, across.y))
 	var f := Vector3(roundf(cos(main.placement.facing)), 0, roundf(sin(main.placement.facing)))
 	var r := Vector3(-f.z, 0, f.x)
 	var mid := bounds.get_center() * Vector3(1, 0, 1)
 	# The corner between the drivers' wall and the one on their left.
 	var corner := mid - f * absf(f.dot(bounds.size)) / 2.0 - r * absf(r.dot(bounds.size)) / 2.0
 	var view := SubViewport.new()
-	view.size = SIZE
+	view.size = size
 	view.world_3d = root.world_3d
 	view.msaa_3d = Viewport.MSAA_4X
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -52,7 +58,7 @@ func _go(main: Node) -> void:
 		cam.position = corner + r * c[0] + f * c[1] + Vector3.UP * c[2]
 		cam.look_at(cam.position + look, Vector3.UP)
 		cam.rotate_object_local(Vector3.BACK, -c[5])
-		cam.fov = rad_to_deg(2.0 * atan(SIZE.y / 2.0 / c[6]))
+		cam.fov = rad_to_deg(2.0 * atan(size.y / 2.0 / c[6]))
 		for i in 12:
 			await process_frame
 		await RenderingServer.frame_post_draw

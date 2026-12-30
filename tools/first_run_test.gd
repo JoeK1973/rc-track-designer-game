@@ -76,6 +76,7 @@ func _run() -> void:
 	_check(main.menu.current_page() == "home" and not w.visible, "skipped, there's just the main menu")
 	main = await _start(main)
 	_check(main.menu.current_page() == "home" and not main.menu._welcome.visible, "started again, nothing's asked")
+	_small_range(main.menu)
 	main.menu._start_setup(0)
 	main.menu._back_to_controls()
 	_check(main.menu.current_page() == "options", "from Options the wizard goes back to Options")
@@ -103,6 +104,35 @@ func _run() -> void:
 	main._quit()
 	await create_timer(3.0).timeout
 	quit(1 if failed else 0)
+
+
+## The wizard itself, with a pretend transmitter that sends only a sixth of the
+## range. It's nudged a little further on the test page.
+func _small_range(menu) -> void:
+	menu._pad = 0
+	var send := func(steer: float, trigger: float, frames: int) -> void:
+		for i in frames:
+			var ch := PackedFloat64Array()
+			ch.resize(42)
+			ch[0] = steer
+			ch[1] = trigger
+			menu._listen(ch, 1.0 / 60.0)
+	var rest := PackedFloat64Array()
+	rest.resize(42)
+	menu._begin_step("left", {"rest": rest})
+	for move in [["left", -0.17, 0.0], ["right", 0.17, 0.0], ["throttle", 0.0, 0.17], ["brake", 0.0, -0.17]]:
+		_check(menu._step == move[0], "a transmitter with a small range gets to the wizard's %s step" % move[0])
+		send.call(move[1], move[2], 20)
+		_check(is_equal_approx(menu._progress.value, 1.0), "its bar is full at the most it sends")
+		send.call(0.0, 0.0, 90)
+	menu._skip()
+	menu._skip()
+	_check(menu.current_page() == "test", "and on to the test page")
+	send.call(0.18, 0.17, 2)
+	_check(menu._steer_bar.value > 0.99 and menu._throttle_bar.value > 0.99, "where full lock and full throttle fill their bars")
+	send.call(0.17, 0.0, 2)
+	_check(menu._steer_bar.value < 0.96 and is_equal_approx(menu._draft.steer.right, 0.18), "and going further there moves the end out")
+	menu._back_to_controls()
 
 
 func _tutorial(main) -> void:

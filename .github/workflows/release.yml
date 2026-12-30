@@ -1,4 +1,4 @@
-# Builds the Windows game and publishes it as a GitHub Release, which the
+# Builds the game for Windows and Macs and publishes it as a GitHub Release, which the
 # in-game updater (scripts/boot.gd) picks up the next time the sim starts.
 #
 # Release a version by pushing a tag:   git tag v0.2.0 && git push origin v0.2.0
@@ -174,3 +174,33 @@ jobs:
           gh release create "$tag" "$@" build/release/*-Setup.exe build/release/*.json build/release/*.pck \
             build/release/RC-Track-Sim-windows.zip \
             --title "RC Track Designer $tag" --generate-notes --target "$GITHUB_SHA"
+
+  # The Mac's files are made at the same time and added to the release once it's
+  # out. If this fails (GitHub is often short of Macs), the Windows release stands:
+  # Macs just aren't offered it. "Re-run failed jobs" tries again.
+  mac:
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      version: ${{ inputs.version || github.ref_name }}
+    secrets: inherit
+
+  mac-publish:
+    needs: [build, installer, mac]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-mac
+          path: mac
+
+      # release-mac.json goes last: Macs look for it, and the rest must be there by then.
+      - name: Add the Mac's files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="v${{ needs.build.outputs.version }}"
+          gh release upload "$tag" --clobber mac/*.pck mac/*.zip
+          gh release upload "$tag" --clobber mac/release-mac.json

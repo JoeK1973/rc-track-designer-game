@@ -1,0 +1,22 @@
+# Builds and tries a Mac copy on every push to the mac-trial branch (see
+# mac-build.yml). It publishes nothing.
+name: Mac trial
+
+on:
+  push:
+    branches: [mac-trial]
+
+# A newer push replaces the build before it.
+concurrency:
+  group: mac-trial
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    uses: ./.github/workflows/mac-build.yml
+    with:
+      version: 0.62.0-mac.${{ github.run_number }} # (older than 0.62.0, so the next release updates it)
+    secrets: inherit

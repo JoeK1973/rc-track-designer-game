@@ -12,6 +12,7 @@ const TrackMap = preload("res://scripts/track_map.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
+const TrackOrder = preload("res://scripts/track_order.gd")
 
 ## "start" ({track, mode, minutes, speed_class, ghost, ai, skill, race_laps,
 ## leaderboard (a website track: laps count for its lap records)}), "leaderboard" (track), "host" (the same, to host an
@@ -32,7 +33,7 @@ const TYPES := [
 	["Frontie", "", ["frontie"]],
 	["MTC", "", ["mtc"]],
 	["Formula", "Rear-wheel drive", ["f1", "classic"]],
-	["1:5 Touring", "", ["tc5"]],
+	["1:5 petrol", "Outdoor tracks", ["tc5", "hatch5", "tour5"]],
 ]
 
 var client # FirebaseClient
@@ -61,6 +62,7 @@ var _browsing := false # the track browser is showing instead of the steps
 
 var _top: HBoxContainer # the header
 # Hero
+var _hero: HBoxContainer
 var _source_caption: Label
 var _name: Label
 var _details: Label
@@ -70,6 +72,7 @@ var _edit_layout: Button
 # Browser
 var _browser: VBoxContainer
 var _sources: PanelContainer
+var _order: TrackOrder
 var _list: ItemList
 var _search: LineEdit
 var _status: Label
@@ -118,6 +121,7 @@ func _ready() -> void:
 
 func _build_hero() -> void:
 	var hero := HBoxContainer.new()
+	_hero = hero
 	hero.add_theme_constant_override("separation", 18)
 	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(hero)
@@ -192,6 +196,10 @@ func _build_browser() -> void:
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
 	_browser.add_child(tools)
+	_order = TrackOrder.new()
+	_order.setup("single")
+	_order.changed.connect(func() -> void: _fill_list(true))
+	tools.add_child(_order)
 	_which_layouts = UiStyle.segmented(["My layouts", "Public Layouts"], func(i: int) -> void:
 		_layouts_public = i == 1
 		refresh())
@@ -209,7 +217,6 @@ func _build_browser() -> void:
 		else:
 			_fetch(prefs.source), tools)
 	_refresh.icon = UiStyle.icon("refresh")
-	_delete_layout = _button("Delete", _delete_layout_pressed, tools)
 	_sign_in = _button("Sign in…", func() -> void: request.emit("sign_in", null), tools)
 	_sign_in.icon = UiStyle.icon("login")
 	_list = ItemList.new()
@@ -222,7 +229,12 @@ func _build_browser() -> void:
 		refresh())
 	_browser.add_child(_list)
 	_status = _label("", 17, DIM)
-	_browser.add_child(_status)
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var under := HBoxContainer.new()
+	_browser.add_child(under)
+	under.add_child(_status)
+	_delete_layout = _button("Delete", _delete_layout_pressed, under)
 
 
 # --- Steps -----------------------------------------------------------------------------
@@ -557,6 +569,7 @@ func refresh() -> void:
 	_which_layouts.visible = laid
 	UiStyle.segmented_select(_which_layouts, 1 if _layouts_public else 0)
 	_delete_layout.visible = laid and not _layouts_public
+	_search.placeholder_text = "Search" if laid else "Search by track or creator" # (less room there)
 	_delete_layout.text = "Delete"
 	_search.visible = online or laid
 	_open_file.visible = prefs.source == "files"
@@ -683,7 +696,8 @@ func _fetch(which: String) -> void:
 		_fill_list()
 
 
-func _fill_list() -> void:
+## from_top: show the start of the list, not the track picked (it's just been sorted).
+func _fill_list(from_top := false) -> void:
 	var previous = _selected_track()
 	_list.clear()
 	_shown = []
@@ -729,6 +743,9 @@ func _fill_list() -> void:
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
 		if _status_text != "":
 			text += "   " + _status_text
+	_order.offer_newest(prefs.source != "local")
+	var first = _shown[0] if not _shown.is_empty() else null # (whatever the order: what's picked for you doesn't depend on it)
+	_shown = _order.sorted(_shown, _track_name)
 	for t in _shown:
 		var line := "%s   %s m" % [_track_name(t), _size_text(t)]
 		if (prefs.source == "public" or prefs.source == "layouts" and _layouts_public) and str(t.get("owner", "")) != "":
@@ -740,7 +757,7 @@ func _fill_list() -> void:
 		_list.add_item(line)
 	_status.text = text
 	# Keep the selection (same track) or pick the first.
-	var pick := 0
+	var pick := maxi(0, _shown.find(first))
 	for i in _shown.size():
 		if previous != null and _shown[i] == previous:
 			pick = i
@@ -752,7 +769,10 @@ func _fill_list() -> void:
 			_pick_layout = ""
 	if not _shown.is_empty():
 		_list.select(pick)
-		_list.ensure_current_is_visible()
+		if from_top:
+			_list.get_v_scroll_bar().value = 0.0
+		else:
+			_list.ensure_current_is_visible()
 	_show_track()
 
 
@@ -797,6 +817,8 @@ func _show_track() -> void:
 	_delete_layout.text = "Delete"
 	var browse := _browsing or t == null
 	_browser.visible = browse
+	_map.custom_minimum_size.y = 130.0 if browse else 208.0 # (smaller, for more of the list)
+	_hero.size_flags_vertical = Control.SIZE_FILL if browse else Control.SIZE_EXPAND_FILL
 	_steps.visible = not browse
 	_done.visible = t != null
 	_change.text = "Back to the race" if browse and t != null else "Change track"
@@ -822,7 +844,7 @@ func _show_classes() -> void:
 		var can: bool = t == null or CarPhysics.suits_track(TYPES[i][2][0], t)
 		b.disabled = not can
 		b.modulate.a = 1.0 if can else 0.45
-		_two_lines_sub(b).text = b.get_meta("about") if can else "Outdoor tracks only"
+		_two_lines_sub(b).text = b.get_meta("about") if can else ("Not at this track" if str(t.get("outdoor", "")) != "" else "Outdoor tracks only")
 		b.set_pressed_no_signal(i == at)
 	var classes: Array = TYPES[at][2] if at >= 0 else []
 	_class_row.visible = classes.size() > 1

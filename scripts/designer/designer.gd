@@ -26,6 +26,7 @@ const RostrumStand = preload("res://scripts/rostrum_stand.gd")
 const PdfExport = preload("res://scripts/designer/pdf_export.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
+const TrackOrder = preload("res://scripts/track_order.gd")
 const Assets = preload("res://scripts/assets.gd")
 
 ## The smallest window it fits in at full size (a smaller one shrinks it).
@@ -84,6 +85,8 @@ var _hall: OptionButton
 var _rostrum_buttons := {}
 var _margin_rows := {} # side: {on: CheckBox, gap: SpinBox, tables: CheckBox}
 var _margin_note: Label
+var _timing_on: CheckBox
+var _timing_corner: OptionButton
 var _board_rows := {} # "info" / "tv": {on: CheckBox, side: OptionButton, at: HSlider}
 var _hall_plan: HallPlan
 var _table_add: Button
@@ -331,7 +334,7 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 	_hall.add_theme_font_size_override("font_size", 15)
 	_hall.focus_mode = Control.FOCUS_NONE
 	_hall.allow_reselect = true
-	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean one comes at its real size: change the track's size and pick it again to make it fit"
+	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach and Rug Racers ones come at their real size: change the track's size and pick it again to make it fit"
 	for kind: String in HallKind.KINDS:
 		_hall.add_item(HallKind.LABELS[kind])
 	_hall.item_selected.connect(func(i: int) -> void:
@@ -458,6 +461,26 @@ func _build_boards(row: HBoxContainer) -> void:
 			line.add_child(c)
 		boards.add_child(line)
 		_board_rows[key] = {"on": on, "side": side, "at": at}
+	# The timing board, in a corner of the hall.
+	_timing_on = CheckBox.new()
+	_timing_on.text = "Timing board"
+	_timing_on.add_theme_color_override("font_color", HallPlan.BOARDS.timing)
+	_timing_on.add_theme_font_size_override("font_size", 15)
+	_timing_on.custom_minimum_size = Vector2(130, 0)
+	_timing_on.focus_mode = Control.FOCUS_NONE
+	_timing_on.tooltip_text = "Is there a big timing board in a corner of the hall? It turns to face the rostrum"
+	_timing_on.toggled.connect(func(yes: bool) -> void: _set_board("timing", "on", yes))
+	_timing_corner = OptionButton.new()
+	_timing_corner.add_theme_font_size_override("font_size", 15)
+	_timing_corner.tooltip_text = "Which corner, as on the plan"
+	for c: String in HallBoards.CORNERS:
+		_timing_corner.add_item(c.capitalize())
+	_timing_corner.item_selected.connect(func(i: int) -> void: _set_board("timing", "corner", HallBoards.CORNERS[i]))
+	var timing := HBoxContainer.new()
+	timing.add_theme_constant_override("separation", 8)
+	timing.add_child(_timing_on)
+	timing.add_child(_timing_corner)
+	boards.add_child(timing)
 
 
 func _set_margin(side: String, gap: float, tables: bool) -> void:
@@ -490,6 +513,10 @@ func _refresh_margins() -> void:
 		r.on.disabled = read_only
 		r.side.disabled = read_only or not walls[key].on
 		r.at.editable = not read_only and walls[key].on
+	_timing_on.set_pressed_no_signal(walls.timing.on)
+	_timing_corner.select(HallBoards.CORNERS.find(HallBoards.corner_of(walls, model.rostrum)))
+	_timing_on.disabled = read_only
+	_timing_corner.disabled = read_only or not walls.timing.on
 	var m: Dictionary = model.hall_margins if model.hall_margins != null else HallMargins.standard(model.rostrum)
 	var real := HallMargins.effective(HallMargins.with_mats(m, model.mats_side()), model.rostrum)
 	var notes: Array[String] = []
@@ -520,7 +547,7 @@ func _refresh_margins() -> void:
 	_table_add.disabled = read_only or model.pit_tables.size() >= PitTables.MOST
 	_table_turn.disabled = read_only or not one
 	_table_remove.disabled = read_only or not one
-	var stand := TrackGeometry.rostrum_placement(model.rostrum, model.safe_length(), model.safe_width(), model.real_margins(), model.pit_tables)
+	var stand := TrackGeometry.rostrum_placement(model.rostrum, model.safe_length(), model.safe_width(), model.real_margins(), model.pit_tables, model.hall)
 	var kept := PitTables.placed(model.pit_tables, model.real_margins(), model.rostrum, model.safe_length(), model.safe_width())
 	var lost := model.pit_tables.size() - kept.filter(func(t) -> bool: return not PitTables.under_rostrum(t, stand, TrackGeometry.STEPS_RUN)).size()
 	_table_note.add_theme_color_override("font_color", UiStyle.ACCENT if lost > 0 else DIM)
@@ -805,6 +832,11 @@ func _build_dialogs() -> void:
 		var page := VBoxContainer.new()
 		page.name = tab[1]
 		page.set_meta("source", tab[0])
+		var order := TrackOrder.new()
+		order.setup("designs_" + tab[0], true)
+		order.changed.connect(func() -> void: _fill_open_tab(page))
+		page.add_child(order)
+		page.set_meta("order", order)
 		var list := ItemList.new()
 		list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		list.add_theme_font_size_override("font_size", 16)
@@ -919,11 +951,21 @@ func save_design() -> void:
 			_show_message("Your Club Rep account must be assigned to a club before it can publish an official track." if role == "clubRep" else "Select a club for this official track.")
 			return
 	var club_name := _club_name(club) if club != "" else ""
-	var data := _track_fields()
-	data["visibility"] = "public" if official.on else visibility
 	busy = true
 	_show_message("Saving…")
 	_refresh_all()
+	await _refresh_username()
+	var data := _track_fields()
+	data["visibility"] = "public" if official.on else visibility
+	# Somebody else's track set: the track is saved with your own copy of it.
+	var picked = current_set()
+	var new_set := {}
+	if picked is Dictionary and TrackSets.is_public(picked, client.uid):
+		var mine := TrackSets.copy_of(picked, track_sets, client.uid)
+		if mine == "":
+			new_set = TrackSets.copied(picked, client.uid, data.ownerName, data.ownerUsername, client.new_doc_id)
+			mine = client.new_doc_id()
+		data["trackSetId"] = mine
 	var code := 0
 	var creating := model.website_id == ""
 	if creating:
@@ -937,7 +979,7 @@ func save_design() -> void:
 		else:
 			data["officialClubTrackAt"] = null
 		var id: String = client.new_doc_id()
-		code = await client.firestore_commit("trackDesigns/" + id, data, null, stamps, false)
+		code = await _commit_track(id, data, null, stamps, false, new_set)
 		if code == 200:
 			model.website_id = id
 	else:
@@ -946,17 +988,42 @@ func save_design() -> void:
 			mask.append("ownerEmail") # (deleted, as the website does)
 		if not data.has("hall"):
 			mask.append("hall") # (deleted: back in the club hall)
-		code = await client.firestore_commit("trackDesigns/" + model.website_id, data, mask, ["updatedAt"], true)
+		code = await _commit_track(model.website_id, data, mask, ["updatedAt"], true, new_set)
 	busy = false
 	if code == 200:
 		dirty = false
 		official.club_id = club
 		official.club_name = club_name
-		_show_message("Track design saved successfully." if creating else "Track changes saved successfully.")
+		if not new_set.is_empty():
+			track_sets.push_front(new_set.merged({"id": data.trackSetId}))
+		if model.track_set_id != data.trackSetId:
+			model.track_set_id = data.trackSetId
+			track_set_notice = ""
+			_fill_sets()
+		_show_message(("Track design saved successfully." if creating else "Track changes saved successfully.") +
+			("" if new_set.is_empty() else " The track set was added to your own as \"%s\"." % new_set.name))
 		request.emit("tracks_changed", null)
 	else:
 		_show_message("Unable to save the track design. Please try again.", true)
 	_refresh_all()
+
+
+## Saves the track, and with it your copy of its track set if there's a new
+## one: both are saved, or neither.
+func _commit_track(id: String, data: Dictionary, mask, stamps: Array, must_exist: bool, new_set: Dictionary) -> int:
+	if new_set.is_empty():
+		return await client.firestore_commit("trackDesigns/" + id, data, mask, stamps, must_exist)
+	return await client.firestore_commit_all([
+		client.write_of("trackSets/" + str(data.trackSetId), new_set, null, ["createdAt", "updatedAt"], false),
+		client.write_of("trackDesigns/" + id, data, mask, stamps, must_exist)])
+
+
+## Your username as it is now: it can be chosen on the website while the game
+## is running, and the rules refuse a track with any other.
+func _refresh_username() -> void:
+	var now = await client.fetch_profile()
+	if now is Dictionary:
+		profile = now
 
 
 ## The fields every save writes (the website's trackData, without the
@@ -975,6 +1042,7 @@ func make_copy() -> void:
 		return
 	busy = true
 	_refresh_all()
+	await _refresh_username()
 	var data := _track_fields()
 	data["name"] = "%s (Copy)" % (model.name.strip_edges() if model.name.strip_edges() != "" else "Untitled Track")
 	data["visibility"] = "private"
@@ -1320,12 +1388,13 @@ func _show_open() -> void:
 
 func _fill_open_tab(page: Control) -> void:
 	var source: String = page.get_meta("source")
-	var list: ItemList = page.get_child(0)
-	var status: Label = page.get_child(1).get_child(0)
+	var list: ItemList = page.get_child(1)
+	var status: Label = page.get_child(2).get_child(0)
+	var order: TrackOrder = page.get_meta("order")
 	list.clear()
 	var items: Array = []
 	if source == "local":
-		items = DesignStore.list()
+		items = order.sorted(DesignStore.list(), func(d) -> String: return _design_name(d.data))
 		for d in items:
 			list.add_item("%s   %s × %s m   %d pieces   %s" % [_design_name(d.data), d.data.get("trackLength", "?"), d.data.get("trackWidth", "?"),
 				(d.data.get("placedPieces", []) as Array).size(), Time.get_datetime_string_from_unix_time(d.modified, true).substr(0, 16)])
@@ -1342,7 +1411,7 @@ func _fill_open_tab(page: Control) -> void:
 				status.text = r.error
 		return
 	else:
-		items = _website_lists[source]
+		items = order.sorted(_website_lists[source], _design_name)
 		for t in items:
 			var line := "%s   %s × %s m" % [_design_name(t), str(snappedf(t.trackLength, 0.01)), str(snappedf(t.trackWidth, 0.01))]
 			if source == "public" and str(t.get("owner", "")) != "":
@@ -1371,7 +1440,7 @@ func _open_item(source: String, i: int) -> void:
 		load_design(d.data, d.id)
 		return
 	var t: Dictionary = items[i]
-	var status: Label = page.get_child(1).get_child(0)
+	var status: Label = page.get_child(2).get_child(0)
 	status.text = "Opening…"
 	# The full design (measurements, locks, track set) isn't in the list.
 	var full = await client.fetch_design(str(t.id))

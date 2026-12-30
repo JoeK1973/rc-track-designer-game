@@ -25,6 +25,7 @@ const Menu = preload("res://scripts/menu.gd")
 const CarAudio = preload("res://scripts/car_audio.gd")
 const InfoBoard = preload("res://scripts/info_board.gd")
 const RaceTv = preload("res://scripts/race_tv.gd")
+const TimingBoard = preload("res://scripts/timing_board.gd")
 const RaceVoice = preload("res://scripts/race_voice.gd")
 const Announcer = preload("res://scripts/online/announcer.gd")
 const RaceBoard = preload("res://scripts/online/race_board.gd")
@@ -113,6 +114,7 @@ var car_visual: CarVisual
 ## On the hall's walls, if the track has them (see HallBoards).
 var info_board: InfoBoard
 var race_tv: RaceTv
+var timing_board: TimingBoard
 var boards_timer := 0.0
 var board_clock := 0.0
 var voice: RaceVoice
@@ -299,6 +301,8 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"f1_livery": "speckle", # and the F1 car's
 	"classic_livery": "ember", # and the Formula Classic's
 	"tc5_livery": "apex", # and the 1:5 car's
+	"hatch5_livery": "tiger", # and the 1:5 four-wheel drive one's
+	"tour5_livery": "ss_wildfire", # and the 1:5 four-wheel drive touring car's, which says which body too
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5}}
 
 # Session -----------------------------------------------------------------------
@@ -614,7 +618,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1462,7 +1466,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery"}
 
 
 func _my_livery() -> String:
@@ -1586,7 +1590,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -1937,7 +1941,7 @@ func _build_world(track: Dictionary) -> void:
 	track_length = track.trackLength
 	track_width = track.trackWidth
 	rostrum_side = track.rostrum
-	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"), track.get("pitTables", []))
+	built = TrackGeometry.build_track(track.pieces, track_length, track_width, track.directionArrow, track.get("hallMargins"), rostrum_side, track.get("startLine"), track.get("gridPositions"), track.get("pitTables", []), HallKind.normalise(track.get("hall")))
 	colliders = TrackColliders.new(built.segments, built.circles, built.bumps())
 
 	# Distance to the nearest barrier everywhere, for the marshal (on a thread).
@@ -2020,6 +2024,15 @@ func _build_world(track: Dictionary) -> void:
 		b.add_child(bracket)
 		for mi: GeometryInstance3D in b.find_children("*", "GeometryInstance3D", true, false):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # (the key light isn't really overhead)
+	# The timing board in a corner, if the track has one, facing the drivers.
+	timing_board = null
+	var corner := HallBoards.corner_spot(track.get("hallBoards"), rostrum_side, hb, Vector2(placement.x, placement.y))
+	if not corner.is_empty():
+		timing_board = TimingBoard.new()
+		world.add_child(timing_board)
+		timing_board.build()
+		timing_board.position = Vector3(corner.x, 0, corner.y)
+		timing_board.rotation.y = PI / 2.0 - corner.facing
 	boards_timer = 0.0
 
 	# Soft contact shadows on the floor and carpet from everything standing
@@ -2028,7 +2041,7 @@ func _build_world(track: Dictionary) -> void:
 	world.add_child(bake)
 	var ground: Array[MeshInstance3D] = builder.ground
 	bake.finished.connect(func(tex: Texture2D) -> void: _apply_ground_occlusion(ground, tex, hb))
-	bake.bake([builder.hall], hb)
+	bake.bake([builder.hall, timing_board] if timing_board != null else [builder.hall], hb)
 
 	var f: float = placement.facing
 	rostrum_middle = Vector3(placement.x + cos(f) * 0.45, rostrum_deck + 1.7, placement.y + sin(f) * 0.45)
@@ -2146,6 +2159,7 @@ func _build_outdoor_world(track: Dictionary) -> void:
 	# and the race lights box across the track from the rostrum.
 	info_board = null
 	race_tv = null
+	timing_board = null
 	club_board = null
 	race_lights = null
 	gantry_lights = null
@@ -2514,7 +2528,7 @@ func _process(delta: float) -> void:
 		car_visual.set_car(CarPhysics.car_of(speed_class))
 		if car_visual.asked_livery() != _my_livery():
 			car_visual.set_livery(_my_livery())
-		if speed_class == "tc5" and not is_equal_approx(car_visual.wheelbase, _own_part().L):
+		if speed_class in CarSetup.BIG and not is_equal_approx(car_visual.wheelbase, _own_part().L):
 			car_visual.set_wheelbase(_own_part().L)
 		car_visual.visible = not watching
 		# The body as the physics has it: pitch, roll, airborne, upside down.
@@ -2547,7 +2561,7 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 		var top_speed := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * _own_part().maxSpeedFactor
 		audio.wheel_radius = _own_part().wheel_back
 		audio.update(car, Vector3(view_x, car.z, view_y), top_speed, CarSetup.ratio_of(setup, speed_class), brake, dt, _engine(car, top_speed))
-	if info_board != null or race_tv != null:
+	if info_board != null or race_tv != null or timing_board != null:
 		boards_timer -= dt
 		if boards_timer <= 0.0:
 			boards_timer = 0.1
@@ -3379,13 +3393,13 @@ var line_view: MeshInstance3D = null
 var line_view_for := "" # what the drawn line was built for
 
 
-var _wide_line = null # ai_line, moved over for the 1:5 car
+var _wide_line = null # ai_line, moved over for the 1:5 cars
 var _wide_line_for = null
 
 
-## The racing line for this class's car: the 1:5 one needs more room.
+## The racing line for this class's car: the 1:5 ones need more room.
 func _line_for_class():
-	if CarPhysics.car_of(speed_class) != "tc5":
+	if not CarPhysics.car_of(speed_class) in CarSetup.BIG:
 		return ai_line
 	if _wide_line_for != ai_line:
 		_wide_line = Ai.RacingLine.new()
@@ -3756,6 +3770,8 @@ func _update_boards() -> void:
 		info_board.show_state(state)
 	if race_tv != null:
 		race_tv.show_state(state)
+	if timing_board != null:
+		timing_board.show_state(state)
 
 
 ## The same for single player: you are car 1, the computer's cars 2 on.
@@ -4190,7 +4206,7 @@ func _follow_leader() -> void:
 func _start_spots(count: int, rolling: bool) -> Dictionary:
 	_join_field_thread()
 	if rolling:
-		return {"poses": StartSpots.queue_poses(field, built, count, CarPhysics.car_of(speed_class) == "tc5"), "ahead": _repeat(false, count)}
+		return {"poses": StartSpots.queue_poses(field, built, count, CarPhysics.car_of(speed_class) in CarSetup.BIG), "ahead": _repeat(false, count)}
 	var grid := StartSpots.grid_poses(field, built, count)
 	if not grid.is_empty():
 		return {"poses": grid, "ahead": grid.map(_is_past_line) if built.own_grid or not built.grid_marks.is_empty() else _repeat(true, count)}
@@ -4230,7 +4246,7 @@ func _grid_pose(slot: int) -> Dictionary:
 	var normal := Vector2(-dir.y, dir.x)
 	var start := Vector2(built.start_x, built.start_y)
 	var side := -1.0 if slot % 2 == 0 else 1.0
-	var big := CarPhysics.car_of(speed_class) == "tc5" # (over twice as long)
+	var big := CarPhysics.car_of(speed_class) in CarSetup.BIG # (over twice as long)
 	var gap := 1.1 if big else 0.6
 	var staggered := floorf(slot / 2.0) * gap + (slot % 2) * gap / 2.0
 	for lateral in ([0.3, 0.25] if big else [0.2, 0.12]):
@@ -4332,13 +4348,14 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 	var level := str(cfg.get("skill", "medium"))
 	if not _keep_cast or ai_cast.size() != count or ai_cast[0].level != level:
 		_cast_drivers(level, count)
-	var lanes := RacingLanes.new(_line_for_class(), field, outdoor.terrain if outdoor != null else null, CarPhysics.car_of(speed_class) == "tc5")
+	var lanes := RacingLanes.new(_line_for_class(), field, outdoor.terrain if outdoor != null else null, CarPhysics.car_of(speed_class) in CarSetup.BIG)
 	ai_traffic = Traffic.new(lanes, start_index)
 	var can = null # what the car can do, and the ground along the line (outdoors)
 	var ground = null
 	if outdoor != null:
 		can = OutdoorDriver.car_for(derived, speed_class)
 		ground = OutdoorDriver.Ground.new(_line_for_class().points, outdoor.terrain)
+	var paints := Liveries.rivals(CarPhysics.car_of(speed_class), _my_livery())
 	for i in count:
 		# Most of the motor's no-load speed, as a car really reaches on a straight.
 		var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * derived.of(CarPhysics.feel_of(speed_class)).maxSpeedFactor * 0.92
@@ -4349,7 +4366,7 @@ func _start_ai_race(cfg: Dictionary) -> bool:
 		else:
 			d = Ai.AiDriver.new(_line_for_class(), skill, ai_cast[i].ability, top, size)
 		d.name = AI_NAMES[i]
-		d.livery = AI_LIVERIES[i]
+		d.livery = AI_LIVERIES[i] if paints.is_empty() else paints[i % paints.size()]
 		d.start_index = start_index
 		d.race(ai_cast[i], lanes)
 		d.craft = Racecraft.new(d, lanes, d.who, i + 1)
@@ -5133,7 +5150,7 @@ func _start_replay(r: Dictionary, back: String) -> void:
 		visual.livery = str(c.livery)
 		visual.car = CarPhysics.car_of(str(r.speedClass))
 		world.add_child(visual)
-		if c.you and visual.car == "tc5" and str(r.speedClass) == speed_class:
+		if c.you and visual.car in CarSetup.BIG and str(r.speedClass) == speed_class:
 			visual.set_wheelbase(_own_part().L)
 		if r.cars.size() > 1:
 			var tag := Label3D.new()
@@ -5379,7 +5396,7 @@ func _replay_sound(dt: float) -> void:
 	heard.forwardSpeed = speed
 	heard.throttle = minf(0.6, speed / top)
 	var engine := 0.0
-	var part := CarSetup.baseline_part(replay.speedClass) if _replay_class().get("car", "") == "tc5" else null
+	var part := CarSetup.baseline_part(replay.speedClass) if _replay_class().get("car", "") in CarSetup.BIG else null
 	if part != null:
 		# On the throttle or off it, from how its speed is changing.
 		var gain := clampf((speed - _heard_speed) / maxf(dt, 0.001), -30.0, 30.0) if absf(speed - _heard_speed) < 3.0 else 0.0
