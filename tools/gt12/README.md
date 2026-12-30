@@ -7,7 +7,7 @@ Four more 1:12 cars, like the LMP12 (`tools/lmp12/README.md`), each with a body 
   a turn, is an estimate.
 - **LMGT3 (25.5T 2S):** as run at Hednesford: a fixed-timing 25.5 turns on two cells, control tyres (38 shore), 730 g at least,
   172 mm at most, and their suggested 40/77, 70.2 mm a turn.
-- **Mini (25.5T 2S):** `tools/mini/README.md`.
+- **Mini Sport (25.5T 2S) and Mini Clubman (30.5T 2S):** `tools/mini/README.md`.
 
 Ready to race they're taken to weigh 960, 860, 900 and 850 g. That, their grip and how hard they pull are estimates and need driving.
 
