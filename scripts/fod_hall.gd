@@ -33,8 +33,6 @@ const PAINTED := Color8(0xe6, 0xe5, 0xde)
 const SILVER := Color8(0xc2, 0xc6, 0xca)
 const CHAIR := Color8(0x3f, 0x69, 0x57)
 
-## Set before building: the gap between the track and each wall (a, b, c, d; m).
-var gaps := {"a": 9.0, "b": 9.0, "c": 9.0, "d": 9.0}
 ## The bare concrete, on the floor (x, z).
 var bare: Array[Rect2] = []
 
@@ -47,7 +45,7 @@ static func ridge_height(hall_width: float) -> float:
 	return WALL_TOP + minf(1.6, hall_width / 2.0 * FALL)
 
 
-func ridge_for(hall_width: float) -> float:
+func ridge_for(hall_width: float, _hall_length: float) -> float:
 	return ridge_height(hall_width)
 
 
@@ -543,7 +541,7 @@ func _view(side: Transform3D, r: Rect2, z: float, dim: float) -> void:
 
 
 ## A pleated curtain from u0 to u1, standing z off the wall, with a dark hem.
-func _curtain(side: Transform3D, u0: float, u1: float, low: float, high: float, z: float) -> void:
+func _curtain(side: Transform3D, u0: float, u1: float, low: float, high: float, z: float, cloth := CURTAIN, hem := 0.12) -> void:
 	const PLEAT := 0.17
 	const STEPS := 6
 	var n := maxi(1, roundi((u1 - u0) / PLEAT)) * STEPS
@@ -556,8 +554,8 @@ func _curtain(side: Transform3D, u0: float, u1: float, low: float, high: float, 
 		var at := z + 0.035 * fold
 		var normal := (side.basis * Vector3(0.75 * sin(a), 0, 1)).normalized()
 		var shade := 0.62 + 0.38 * (fold * 0.5 + 0.5)
-		for v in [[low, 0.12], [low + 0.07, 0.12], [low + 0.07, 1.0], [high, 0.9]]:
-			var c: Color = CURTAIN * (shade * float(v[1]))
+		for v in [[low, hem], [low + 0.07, hem], [low + 0.07, 1.0], [high, 0.9]]:
+			var c: Color = cloth * (shade * float(v[1]))
 			b.verts.append(side * Vector3(u, v[0], at))
 			b.normals.append(normal)
 			b.colours.append(Color(c, 1.0))

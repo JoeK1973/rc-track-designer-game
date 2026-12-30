@@ -70,7 +70,7 @@ func begin(game, online, spots: Dictionary, start_at: float) -> bool:
 	_derived = CarSetup.derive(CarSetup.held_to(CarSetup.baseline(_cls), _cls, online.limits(_cls)))
 	var terrain = game.outdoor.terrain if game.outdoor != null else null
 	var start_index: int = line.nearest(Vector2(game.built.line_cx, game.built.line_cy))
-	var lanes := RacingLanes.new(line, game.field, terrain, which == "tc5")
+	var lanes := RacingLanes.new(line, game.field, terrain, which in CarSetup.BIG)
 	_traffic = Traffic.new(lanes, start_index)
 	var can = null
 	var ground = null

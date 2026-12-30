@@ -3,6 +3,7 @@
 ## into the control, keeping its shape.
 extends Control
 
+const HallKind = preload("res://scripts/hall_kind.gd")
 const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
@@ -37,7 +38,7 @@ func set_track(track) -> void:
 	elif track != null and track.get("pieces") is Array:
 		_length = maxf(1.0, float(track.get("trackLength", 1.0)))
 		_width = maxf(1.0, float(track.get("trackWidth", 1.0)))
-		_built = TrackGeometry.build_track(track.pieces, _length, _width, track.get("directionArrow"), track.get("hallMargins"), str(track.get("rostrum", "bottom")), track.get("startLine"))
+		_built = TrackGeometry.build_track(track.pieces, _length, _width, track.get("directionArrow"), track.get("hallMargins"), str(track.get("rostrum", "bottom")), track.get("startLine"), null, [], HallKind.normalise(track.get("hall")))
 	queue_redraw()
 
 

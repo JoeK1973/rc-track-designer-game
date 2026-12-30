@@ -46,11 +46,11 @@ func _track(name: String) -> Dictionary:
 	var ground
 	var cls: String = opt["class"]
 	var car_id := CarPhysics.car_of(cls)
-	var big := car_id == "tc5"
+	var big := car_id in ["tc5", "hatch5", "tour5"]
 	var line = Ai.RacingLine.new()
 	if name.ends_with(".json"):
 		var tr: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(name))
-		b = TrackGeometry.build_track(tr.pieces, tr.trackLength, tr.trackWidth, tr.directionArrow, tr.get("hallMargins"), tr.rostrum, tr.get("startLine"), tr.get("gridPositions"), tr.get("pitTables", []))
+		b = TrackGeometry.build_track(tr.pieces, tr.trackLength, tr.trackWidth, tr.directionArrow, tr.get("hallMargins"), tr.rostrum, tr.get("startLine"), tr.get("gridPositions"), tr.get("pitTables", []), str(tr.get("hall", "")))
 		field = LaneLine.new()
 		field.build(b.segments, b.circles, tr.trackLength, tr.trackWidth)
 		ground = TrackColliders.new(b.segments, b.circles, b.bumps())
