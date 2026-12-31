@@ -703,22 +703,33 @@ func _set_pref(key: String, value) -> void:
 	refresh()
 
 
+## Last time's list shows at once (it's kept on this computer), and what the website sends takes its place.
 func _fetch(which: String) -> void:
 	if client == null or not client.is_signed_in():
 		return
 	_loading = which
-	_status_text = "Loading…"
+	_status_text = ""
+	if _online[which] == null:
+		var kept: Array = client.cached_tracks(which)
+		if not kept.is_empty():
+			_online[which] = kept
 	_fill_list()
+	var who: String = client.uid
 	var result: Dictionary = await client.fetch_tracks(which)
-	_loading = ""
-	_online[which] = result.tracks
-	_status_text = result.error
+	if _loading == which:
+		_loading = ""
+	if client.uid != who: # (signed out, or somebody else is in)
+		return
+	if result.error == "" or not result.tracks.is_empty() or _online[which] == null:
+		_online[which] = result.tracks
 	if prefs.source == which:
-		_fill_list()
+		_status_text = result.error
+		_fill_list(false, true)
 
 
 ## from_top: show the start of the list, not the track picked (it's just been sorted).
-func _fill_list(from_top := false) -> void:
+## still: leave it scrolled where it is (nobody pressed anything: new tracks have come).
+func _fill_list(from_top := false, still := false) -> void:
 	var previous = _selected_track()
 	_list.clear()
 	_shown = []
@@ -750,7 +761,7 @@ func _fill_list(from_top := false) -> void:
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
 	elif not signed_in:
 		text = "Sign in with your RC Track Designer account (the website's) to drive your own tracks and everyone's public ones."
-	elif _loading == prefs.source:
+	elif _loading == prefs.source and _online[prefs.source] == null:
 		text = "Loading…"
 	else:
 		var all = _online[prefs.source]
@@ -762,7 +773,9 @@ func _fill_list(from_top := false) -> void:
 			text = "%d track%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
 			if all.is_empty():
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
-		if _status_text != "":
+		if _loading == prefs.source:
+			text += "   Checking for new ones…"
+		elif _status_text != "":
 			text += "   " + _status_text
 	_order.offer_newest(prefs.source != "local")
 	var first = _shown[0] if not _shown.is_empty() else null # (whatever the order: what's picked for you doesn't depend on it)
@@ -780,8 +793,8 @@ func _fill_list(from_top := false) -> void:
 	# Keep the selection (same track) or pick the first.
 	var pick := maxi(0, _shown.find(first))
 	for i in _shown.size():
-		if previous != null and _shown[i] == previous:
-			pick = i
+		if previous != null and (_shown[i] == previous or still and str(previous.get("id", "")) != "" and str(_shown[i].get("id", "")) == str(previous.id)):
+			pick = i # (or it's been changed on the website since)
 	if _pick_layout != "" and prefs.source == "layouts":
 		for i in _shown.size():
 			if str(_shown[i].layout.id) == _pick_layout:
@@ -792,7 +805,7 @@ func _fill_list(from_top := false) -> void:
 		_list.select(pick)
 		if from_top:
 			_list.get_v_scroll_bar().value = 0.0
-		else:
+		elif not still:
 			_list.ensure_current_is_visible()
 	_show_track()
 

@@ -313,9 +313,20 @@ static func _pkce_challenge(verifier: String) -> String:
 
 # --- Tracks ---------------------------------------------------------------------------
 
+static func _tracks_cache(which: String) -> String:
+	return CACHE_DIR + ("/my_tracks.json" if which == "mine" else "/public_tracks.json")
+
+
+## The tracks as they were last time, from this computer, to show at once while fetch_tracks asks for them
+## again ([]: there's no copy).
+func cached_tracks(which: String) -> Array:
+	var cache := _tracks_cache(which)
+	return _sorted(TrackLoader.load_file(cache)) if is_signed_in() and FileAccess.file_exists(cache) else []
+
+
 ## {tracks: Array, error: String, cached: bool}. which: "mine" or "public".
 func fetch_tracks(which: String) -> Dictionary:
-	var cache := CACHE_DIR + ("/my_tracks.json" if which == "mine" else "/public_tracks.json")
+	var cache := _tracks_cache(which)
 	var token := await _token()
 	if token == "":
 		return {"tracks": [], "error": "Sign in to see these tracks.", "cached": false}
@@ -328,9 +339,13 @@ func fetch_tracks(which: String) -> Dictionary:
 	var r := await _request("https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:runQuery" % project_id,
 		HTTPClient.METHOD_POST, body, "application/json", token)
 	if r.code == 200 and r.data is Array:
-		var f := FileAccess.open(cache, FileAccess.WRITE)
+		# (whole or not at all: it's what's shown first next time)
+		var f := FileAccess.open(cache + ".new", FileAccess.WRITE)
 		if f != null:
-			f.store_string(JSON.stringify(r.data))
+			var kept := f.store_string(JSON.stringify(r.data))
+			f.close()
+			if kept:
+				DirAccess.rename_absolute(cache + ".new", cache)
 		return {"tracks": _sorted(TrackLoader.from_data(r.data)), "error": "", "cached": false}
 	var error := "Couldn't load tracks (%s)." % ("no connection" if r.code == 0 else str(r.code))
 	if FileAccess.file_exists(cache):
