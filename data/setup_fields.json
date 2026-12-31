@@ -3017,7 +3017,9 @@
           "label": "Wheelbase",
           "unit": "mm",
           "axle": false,
-          "onlyClass": "mtc",
+          "onlyClass": [
+            "mtc"
+          ],
           "options": [
             {
               "value": 210,
@@ -3445,7 +3447,10 @@
           "key": "motor",
           "label": "Motor",
           "axle": false,
-          "onlyClass": "mtc",
+          "onlyClass": [
+            "mtc",
+            "modified"
+          ],
           "options": [
             {
               "value": "21.5T",
@@ -3460,6 +3465,54 @@
             "up": "17.5T: a little more power and top speed, with its timing fixed at 45°.",
             "down": "21.5T: pulls well from low speed, and you set its timing yourself.",
             "note": "Both race in the same class. Suit the final drive ratio to the motor and the track."
+          },
+          "own": {
+            "modified": {
+              "label": "Motor",
+              "options": [
+                {
+                  "value": "10.5T",
+                  "label": "10.5T"
+                },
+                {
+                  "value": "8.5T",
+                  "label": "8.5T"
+                },
+                {
+                  "value": "7.5T",
+                  "label": "7.5T"
+                },
+                {
+                  "value": "7T",
+                  "label": "7T"
+                },
+                {
+                  "value": "6.5T",
+                  "label": "6.5T"
+                },
+                {
+                  "value": "6T",
+                  "label": "6T"
+                },
+                {
+                  "value": "5.5T",
+                  "label": "5.5T"
+                },
+                {
+                  "value": "5T",
+                  "label": "5T"
+                },
+                {
+                  "value": "4.5T",
+                  "label": "4.5T"
+                }
+              ],
+              "help": {
+                "up": "Fewer turns: more power and revs. Gear it down (a higher final drive ratio) to match.",
+                "down": "More turns: gentler, and easier on the tyres. It can take a lower final drive ratio.",
+                "note": "Modified can race any motor. The 4.5T and 5T are the usual ones on-road."
+              }
+            }
           }
         },
         {
@@ -3467,7 +3520,10 @@
           "label": "Motor Timing",
           "unit": "°",
           "axle": false,
-          "onlyClass": "mtc",
+          "onlyClass": [
+            "mtc",
+            "frontie"
+          ],
           "onlyMotor": "21.5T",
           "min": 0,
           "max": 60,
@@ -3476,6 +3532,16 @@
             "up": "More timing: more revs and top speed, less pull out of slow corners.",
             "down": "Less timing: more pull from low speed, lower top speed.",
             "note": "Most power is at about 55°. With more timing, try a slightly higher final drive ratio."
+          },
+          "own": {
+            "frontie": {
+              "fixed": true,
+              "help": {
+                "up": "",
+                "down": "",
+                "note": "The Frontie's motor has fixed timing, so this can't be changed."
+              }
+            }
           }
         },
         {
@@ -3519,6 +3585,7 @@
           },
           "own": {
             "frontie": {
+              "min": 4.5,
               "help": {
                 "up": "Higher FDR: harder acceleration, lower top speed.",
                 "down": "Lower FDR: higher top speed, softer acceleration.",
@@ -3526,6 +3593,7 @@
               }
             },
             "mtc": {
+              "min": 4.5,
               "help": {
                 "up": "Higher FDR: harder acceleration, lower top speed.",
                 "down": "Lower FDR: higher top speed, softer acceleration.",

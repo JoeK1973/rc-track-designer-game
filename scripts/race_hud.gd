@@ -28,6 +28,7 @@ var _total: Label
 var _times := {}
 var _speed: Label
 var _fuel: VBoxContainer
+var _fuel_name: Label # "Fuel", or "Battery" for an electric car
 var _fuel_text: Label
 var _fuel_back: ColorRect
 var _fuel_bar: ColorRect
@@ -127,7 +128,8 @@ func _build_laps() -> void:
 	_fuel.add_child(UiStyle.rule())
 	var row := HBoxContainer.new()
 	_fuel.add_child(row)
-	_label(row, "Fuel", 20, UiStyle.DIM, UiStyle.FONT_SEMIBOLD).size_flags_horizontal = SIZE_EXPAND_FILL
+	_fuel_name = _label(row, "Fuel", 20, UiStyle.DIM, UiStyle.FONT_SEMIBOLD)
+	_fuel_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_fuel_text = _label(row, "", 20)
 	_fuel_back = ColorRect.new()
 	_fuel_back.color = Color(1, 1, 1, 0.12)
@@ -189,15 +191,22 @@ func _build_sectors() -> void:
 	_flash = _label(line, "", 38)
 
 
-## f: Fuel.state(), or null for a car that isn't using any.
-func _show_fuel(f) -> void:
+## fuel: Fuel.state(), or null for a car that isn't using any; battery: Battery.state(), the same.
+func _show_fuel(fuel, battery) -> void:
+	var f = fuel if fuel != null else battery
 	_fuel.visible = f != null
 	if f == null:
 		return
-	_fuel_text.text = fuel_text(f)
+	_fuel_name.text = "Fuel" if fuel != null else "Battery"
+	_fuel_text.text = fuel_text(f) if fuel != null else battery_text(f)
 	_fuel_text.add_theme_color_override("font_color", BAD if f.low else UiStyle.TEXT)
 	_fuel_bar.color = BAD if f.low else (Color(0.95, 0.7, 0.2) if f.part <= 0.25 else Color(0.5, 0.86, 0.6))
 	_fuel_bar.anchor_right = f.part
+
+
+## "8.06 V · 245 mAh": its volts now, and what's been used.
+static func battery_text(b: Dictionary) -> String:
+	return "%.2f V · %d mAh" % [b.volts, floori(b.used)]
 
 
 ## "12 min · 24 laps", or in seconds at the end.
@@ -326,11 +335,11 @@ func _build_places() -> void:
 ##  their last column is, if not laps);
 ##  and if there are any: ready: [{name, ready (null: can't say), you}], the
 ##  next race's drivers, shown instead; prompt, under the clock; camera, the
-##  one in use while watching; sectors, Sectors.state(); fuel, Fuel.state()}
+##  one in use while watching; sectors, Sectors.state(); fuel, Fuel.state(); battery, Battery.state()}
 func show_state(s: Dictionary) -> void:
 	_laps_panel.visible = s.driving
 	_show_sectors(s.get("sectors") if s.driving else null)
-	_show_fuel(s.get("fuel"))
+	_show_fuel(s.get("fuel"), s.get("battery"))
 	_laps.text = str(s.laps) if s.timing else "–"
 	_total.text = "/ %d" % s.total if s.total != null else ""
 	_times.Lap.text = s.lap + ("" if s.valid else "  cut")

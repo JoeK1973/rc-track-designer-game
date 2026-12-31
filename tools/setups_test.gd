@@ -81,7 +81,7 @@ func _run() -> void:
 	sheet.saved = [old, old_spool]
 	sheet.set_setups(all)
 	sheet.show_class("club")
-	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible and sheet._class.text == "Club (3450kV)", "a touring car's sheet has both diffs, and says its class")
+	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible and sheet._class.text == "Club (21.5T)", "a touring car's sheet has both diffs, and says its class")
 	sheet.show_class("frontie")
 	_check(not sheet._rows.frontAxle.visible and not sheet._rows.rearDiffOil.visible and sheet._rows.frontDiffOil.visible, "the frontie's has only the front diff's oil")
 	_check(sheet.changed_count(sheet.cls) == 0, "at its baseline, whatever the others have")
@@ -101,6 +101,7 @@ func _run() -> void:
 	_check(sheet.changed_count(sheet.cls) == 1, "one change from the baseline")
 	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(sheet.setup)), "mtc").motor == "17.5T", "it's saved with the setup")
 	var other := CarSetup.for_class(sheet.setup, "frontie")
+	_check(other.motorTiming == 45.0, "the Frontie's timing is fixed at 45°")
 	_check(other.motor == "21.5T" and CarSetup.derive(other).fwd.maxSpeedFactor == 1.0, "no other class gets one")
 	_check(CarSetup.for_class({"motor": "3.5T", "motorTiming": "lots"}, "mtc").motor == "21.5T" and CarSetup.for_class({"motorTiming": 200}, "mtc").motorTiming == 60.0, "nor a motor or timing that isn't allowed")
 	sheet._step(fields.motor, "", -1)

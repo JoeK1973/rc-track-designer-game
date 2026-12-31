@@ -276,6 +276,8 @@ static func _standard(car: String) -> Feel:
 	var f := Feel.new()
 	if car in ["fwd", "mtc"]:
 		f.share_front = 1.2
+	if car in ["tc", "fwd"]:
+		f.drag = 0.0055 # a touring car shell: about 0.021 m2 from the front, with a drag coefficient near 0.43
 	if car == "tc":
 		f.spool = 0.1
 		f.down_front = 1.0

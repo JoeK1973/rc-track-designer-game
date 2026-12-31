@@ -165,8 +165,9 @@ func _init() -> void:
 	_check(CarFeel.from_older({"grip": 110.0}, "tc", 1) == {"grip": 110.0}, "a touring car's gets the newer car's brakes")
 
 	# The Pro 17.5T is a Club car with these on Test mode's sliders, and nobody else's.
-	var pro: Dictionary = CarFeel.PRO.merged({"top_speed": 130.0, "acceleration": 200.0})
-	_check(_same(_drive("pro", standard, 1500)[0], _drive("club", CarSetup.derive(base, {"tc": pro}), 1500)[0]), "the Pro 17.5T drives as the Club car did in Joe's report")
+	var motors := CarPhysics.SPEED_CLASSES
+	var pro: Dictionary = CarFeel.PRO.merged({"top_speed": 100.0 * motors.pro.maxSpeed / motors.club.maxSpeed, "acceleration": 100.0 * motors.pro.drive / motors.club.drive})
+	_check(_same(_drive("pro", standard, 1500)[0], _drive("club", CarSetup.derive(base, {"tc": pro}), 1500)[0]), "the Pro 17.5T handles as the Club car did in Joe's report, on its own motor")
 	_check(not _same(_drive("pro", standard)[0], _drive("club", standard)[0]) and CarPhysics.car_of("pro") == "tc" and CarFeel.STANDARD.max_steer == CarPhysics.MAX_STEER, "and Club is as it was")
 	_check(_same(_drive("club", CarSetup.derive(base, {"pro": {"grip": 60.0}}))[0], _drive("club", standard)[0])
 		and _same(_drive("pro", CarSetup.derive(base, {"tc": {"grip": 60.0}}))[0], _drive("pro", standard)[0]), "each has its own sliders")

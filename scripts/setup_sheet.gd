@@ -358,6 +358,8 @@ func _own(f: Dictionary) -> Dictionary:
 
 func _step(f: Dictionary, axle: String, delta: int) -> void:
 	f = _own(f)
+	if f.get("fixed", false): # (only shown: its rules leave no choice)
+		return
 	var current = _read(setup, f, axle)
 	var next
 	if f.has("options"):
@@ -374,8 +376,8 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 		return
 	if f.key in ["gearPinion", "gearSpur"]:
 		var makes := CarSetup.geared(next if f.key == "gearPinion" else setup.gearPinion, next if f.key == "gearSpur" else setup.gearSpur, cls)
-		if makes < CarSetup.FDRS[0] - CarSetup.FDR_CLOSE or makes > CarSetup.FDRS[1] + CarSetup.FDR_CLOSE:
-			_flash("Those gears would make it %.2f: the final drive ratio can be from 3.5 to 9" % makes)
+		if makes < CarSetup.least_fdr(cls) - CarSetup.FDR_CLOSE or makes > CarSetup.FDRS[1] + CarSetup.FDR_CLOSE:
+			_flash("Those gears would make it %.2f: the final drive ratio can be from %.1f to 9" % [makes, CarSetup.least_fdr(cls)])
 			return
 	_last = {"field": f, "axle": axle, "dir": "up" if _rank(f, next) > _rank(f, current) else "down"}
 	_selected = {"field": f, "axle": axle}
@@ -414,7 +416,7 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars, the 1:5 ones and the 1:12 ones: their own
+## ones: no rear diff or spool; only the MTC and Modified have a choice of motor; the formula cars, the 1:5 ones and the 1:12 ones: their own
 ## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary, which := cls) -> bool:
 	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
@@ -423,7 +425,7 @@ func _has(f: Dictionary, which := cls) -> bool:
 		return (f.get(CarSetup.PAN[which], false) and not f.key in CarSetup.TWELFTHS.get(CarSetup.same_as(which), {}).get("fixed", [])) or f.key in CarSetup.shared(which)
 	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false) or f.get("lmp12", false):
 		return false
-	return f.get("onlyClass", which) == which and f.get("onlyMotor", setups[which].motor) == setups[which].motor
+	return (not f.has("onlyClass") or which in f.onlyClass) and f.get("onlyMotor", setups[which].motor) == setups[which].motor
 
 
 func _show() -> void:
@@ -448,6 +450,9 @@ func _show() -> void:
 				var box: Node = _values["%s|%s" % [each[0].key, part]].get_parent()
 				box.get_child(0).text = "◀" if own.has("options") else "−"
 				box.get_child(2).text = "▶" if own.has("options") else "+"
+				for b: Button in [box.get_child(0), box.get_child(2)]:
+					b.disabled = own.get("fixed", false)
+					b.modulate.a = 0.0 if b.disabled else 1.0
 	var twelfth: bool = CarSetup.TWELFTHS.has(CarSetup.same_as(cls))
 	_show_figure(_rollout, twelfth, "%.1f", CarSetup.rollout_of, base)
 	_show_figure(_ratios.lmp12, twelfth, "%.2f", CarSetup.plain_ratio, base)

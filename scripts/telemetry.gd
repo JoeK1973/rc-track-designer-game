@@ -53,8 +53,8 @@ static func motor_rpm(car: CarPhysics.State, speed_class: String, s: CarSetup.De
 	var top := maxf(0.1, float(cls.maxSpeed) * s.maxSpeedFactor)
 	if s.petrol:
 		return CarPhysics.engine_revs(car.forwardSpeed, car.throttle, top, s.engage, car.spin)
-	var revs: float = CarSetup.motor_of(setup)[0] if speed_class == "mtc" else 1.0
-	return absf(car.forwardSpeed) / top * float(cls.kv) * CELL_VOLTS * revs * (1.0 - car.lock)
+	var revs: float = CarSetup.motor_of(setup)[0] if speed_class in ["mtc", "modified"] else 1.0
+	return absf(car.forwardSpeed) / top * float(cls.kv) * float(cls.get("volts", CELL_VOLTS)) * revs * (1.0 - car.lock)
 
 
 # --- Laps ----------------------------------------------------------------------------------
