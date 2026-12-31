@@ -2,8 +2,9 @@
 ## the reminders the player chose, and running out. main.gd feeds the throttle through
 ## it, and scripts/pits.gd says where it can be filled.
 ##
-## Fuel is counted in minutes at racing pace, so a 30 minute tank is one that lasts
-## about 30 minutes of racing: longer driven gently, and not so long flat out.
+## Fuel is counted in minutes of racing, and a tank lasts the time that was set however hard
+## it's raced (Joe, 31 Dec 2026: his 5 minutes had only lasted 4). It lasts longer driven
+## gently or stood ticking over, never less.
 extends RefCounted
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
@@ -14,6 +15,7 @@ const TANKS := [0, 30, 20, 15, 10, 5]
 ## average, measured from the computer's laps (tools/ai_laps.gd prints it).
 const IDLE_USE := 0.08
 const RACING := 0.2
+const EASY := 0.75 # driven less hard than this, against the computer's laps, it uses less
 const FILL := 10.0 # s, an empty tank to a full one, whatever its size
 const COUGH := 4.0 # s of fuel at which it starts to splutter
 const SMOOTH := 40.0 # s, about: what's left in minutes goes by how it's been driven lately
@@ -25,7 +27,8 @@ const REMINDERS := [["minutes:3", "voice"], ["minutes:1", "voice"], ["", "voice"
 
 var tank := 1800.0 # s at racing pace
 var left := 1800.0
-var use := 1.0 # what it's burning lately, against racing pace
+var use := 1.0 # what it's burning lately: 1 racing, less driven gently
+var _hard := 1.0 # how hard it's been driven lately, against the computer's laps
 var lap_uses: Array[float] = [] # the last few whole laps'
 var reminders: Array = REMINDERS
 
@@ -41,6 +44,7 @@ func _init(minutes := 30, reminds: Array = REMINDERS) -> void:
 	reminders = reminds
 
 
+## What a real engine would burn, against the computer's racing laps.
 static func burn_rate(throttle: float, revs: float) -> float:
 	return (IDLE_USE + (1.0 - IDLE_USE) * throttle * minf(revs / CarPhysics.TOP_REVS, 1.1)) / RACING
 
@@ -58,10 +62,10 @@ func feed(throttle: float, dt: float) -> float:
 func burn(throttle: float, revs: float, dt: float) -> void:
 	if left <= 0.0:
 		return
-	var rate := burn_rate(throttle, revs)
-	use += (rate - use) * (1.0 - exp(-dt / SMOOTH))
-	_burnt += minf(left, rate * dt)
-	left = maxf(0.0, left - rate * dt)
+	_hard += (burn_rate(throttle, revs) - _hard) * (1.0 - exp(-dt / SMOOTH))
+	use = minf(1.0, _hard / EASY)
+	_burnt += minf(left, use * dt)
+	left = maxf(0.0, left - use * dt)
 
 
 func fill(dt: float) -> void:

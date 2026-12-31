@@ -40,6 +40,18 @@ func _tank() -> void:
 		if not d.is_empty():
 			said.append([d.text, d.how, roundi(time)])
 	_check(absf(time - 1800.0) < 5.0, "at racing pace a 30 minute tank lasts %.1f minutes" % (time / 60.0))
+	var hard := Fuel.new(5, [])
+	time = 0.0
+	while not hard.out() and time < 1000.0:
+		hard.burn(1.0, CarPhysics.TOP_REVS, 0.05)
+		time += 0.05
+	_check(absf(time - 300.0) < 1.0, "driven flat out all the way, a 5 minute tank still lasts %.2f minutes" % (time / 60.0))
+	var gentle := Fuel.new(5, [])
+	time = 0.0
+	while not gentle.out() and time < 2000.0:
+		gentle.burn(0.1, CarPhysics.TOP_REVS * 0.4, 0.05)
+		time += 0.05
+	_check(time > 360.0, "and driven gently, longer: %.1f minutes" % (time / 60.0))
 	_check(said.size() == 2 and said[0][0] == "10 percent fuel left" and absi(said[0][2] - 1620) < 5 and said[1][0] == "1 minute of fuel left" and absi(said[1][2] - 1740) < 5,
 		"each reminder once, when it should be: %s" % [said])
 	_check(f.feed(1.0, DT) == 0.0, "empty, the throttle does nothing")
