@@ -229,6 +229,19 @@ func _run() -> void:
 		check("no crash mats at Crewe", m.mats_side() == "")
 		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
 		check("its rostrum is 8.5 m long, with room behind it for the pits", is_equal_approx(spot.span, 8.5) and m.real_margins()[side].gap > 8.0 and m.real_margins()[side].pitTables, spot)
+		# And the Stoke club's, with the pits at the end on the drivers' left.
+		m.track_length = 25.0 if side in ["top", "bottom"] else 16.0
+		m.track_width = 16.0 if side in ["top", "bottom"] else 25.0
+		m.set_hall(HallKind.STOKE)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("Stoke round trip", n.hall == "stoke" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "stoke", n.hall)
+		room = n.hall_bounds()
+		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the Stoke hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(40.0, 18.17) if side in ["top", "bottom"] else Vector2(18.17, 40.0)) < 0.02, ends)
+		check("no crash mats at Stoke", m.mats_side() == "")
+		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
+		var pits: Dictionary = m.real_margins()[HallKind.LEFT_OF[side]]
+		check("its rostrum is 6 m long, with the pits on the drivers' left", is_equal_approx(spot.span, 6.0) and pits.gap > 11.0 and pits.pitTables, [spot, pits])
 		# And the Ulster Model Car Club's, whose track all but fills it.
 		m.track_length = 27.0 if side in ["top", "bottom"] else 14.3
 		m.track_width = 14.3 if side in ["top", "bottom"] else 27.0
