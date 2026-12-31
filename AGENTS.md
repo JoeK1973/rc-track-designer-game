@@ -176,6 +176,8 @@ The game shares accounts, tracks, rooms and much of its physics with https://rc-
   `MTC_BASES` in `car_setup.gd` and `carSetup.ts`.
 - `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
 - Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.
+- The one exception: when any class drives differently, add one to `DRIVES` in `scripts/online/online_race.gd` and the website's
+  `components/drive/onlineRace.ts`. A room then takes only that version, so the game and the website have to go out together.
 - Saved setups, designs and replays from before a change must still load.
 
 ## Words on screen

@@ -286,14 +286,14 @@ func _run() -> void:
 	for i in 6:
 		await process_frame
 	check("a late one isn't moved twice", not moved.has("g3") and h.players.g3.at == 3, h.players)
-	h.connection.control.emit("g3", {"t": "hello", "name": "Olga", "livery": "blaze", "ready": false, "drives": 2.0})
+	h.connection.control.emit("g3", {"t": "hello", "name": "Olga", "livery": "blaze", "ready": false, "drives": float(OnlineRace.DRIVES)})
 	check("an older version can't follow", h.cant_change_track().contains("Olga") and b.call("change_track").disabled and words(pages.h).contains("Olga would be left behind"), words(pages.h))
 	h.remove_player("g3")
 	await create_timer(0.5).timeout
 	check("so not with them here", h.cant_change_track() == "", h.cant_change_track())
 
 	# Cars that drive differently can't share a room: an older guest, then an older host.
-	for hello in [{}, {"drives": 1.0}, {"drives": 3.0}]:
+	for hello in [{}, {"drives": OnlineRace.DRIVES - 1.0}, {"drives": OnlineRace.DRIVES + 1.0}]:
 		join("g4")
 		var were: int = h.players.size()
 		h.connection.control.emit("g4", {"t": "hello", "name": "Otto", "livery": "blaze", "ready": false}.merged(hello))
