@@ -4196,7 +4196,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	record_track = ""
 	record_best = INF
 	var info: Dictionary = CarPhysics.SPEED_CLASSES[speed_class]
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not info.get("trial", false) and not info.get("unposted", false):
+	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not info.get("trial", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line

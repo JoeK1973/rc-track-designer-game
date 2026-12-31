@@ -16,6 +16,7 @@
 ## cached in user://cache/ so they can still be driven offline.
 extends Node
 
+const CarPhysics = preload("res://scripts/car_physics.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const TrackSets = preload("res://scripts/designer/track_sets.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
@@ -456,7 +457,7 @@ func fetch_events() -> Dictionary:
 
 
 ## Everyone's lap records on a website track (every speed class), fastest
-## first: {records: [{trackId, speedClass, uid, name, time, setupName, from}], error}.
+## first (speedClass is its board: CarPhysics.board_of): {records: [{trackId, speedClass, uid, name, time, setupName, from}], error}.
 ## Filtered on trackId only (no composite index needed), sorted here.
 func fetch_lap_records(track_id: String) -> Dictionary:
 	var token := await _token()
@@ -486,7 +487,7 @@ func fetch_lap_records(track_id: String) -> Dictionary:
 func my_lap_record(track_id: String, speed_class: String) -> float:
 	if not is_signed_in():
 		return INF
-	var r: Dictionary = await firestore_get("lapRecords/%s_%s_%s" % [track_id, speed_class, uid])
+	var r: Dictionary = await firestore_get("lapRecords/%s_%s_%s" % [track_id, CarPhysics.board_of(speed_class), uid])
 	if r.code == 200 and r.data is Dictionary and (r.data.get("time") is float or r.data.get("time") is int):
 		return float(r.data.time)
 	return INF
@@ -494,8 +495,9 @@ func my_lap_record(track_id: String, speed_class: String) -> float:
 
 ## Saves a new personal best (the rules only accept a faster time).
 func save_lap_record(track_id: String, track_name: String, speed_class: String, time: float, driver: String, setup_name: String) -> int:
-	return await firestore_commit("lapRecords/%s_%s_%s" % [track_id, speed_class, uid], {
-		"trackId": track_id, "trackName": track_name.left(80), "speedClass": speed_class, "uid": uid,
+	var board := CarPhysics.board_of(speed_class)
+	return await firestore_commit("lapRecords/%s_%s_%s" % [track_id, board, uid], {
+		"trackId": track_id, "trackName": track_name.left(80), "speedClass": board, "uid": uid,
 		"name": driver.left(40), "time": time, "setupName": setup_name.left(60), "from": "game",
 	}, null, ["updatedAt"])
 
