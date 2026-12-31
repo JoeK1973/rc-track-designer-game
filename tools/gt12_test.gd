@@ -273,7 +273,7 @@ func _run() -> void:
 	_check(club.lmp12.lmpPinion == 24.0 and absf(_with("miniclub", {}).of("mini").maxSpeedFactor - 1.0) < 1e-6 and absf(_with("miniclub", {"lmpPinion": 22.0}).of("mini").maxSpeedFactor - 22.0 / 24.0) < 1e-6, "the Clubman has 2 teeth more")
 	club.lmp12.lmpPinion = sport.lmp12.lmpPinion
 	_check(sport == club and CarPhysics.car_of("miniclub") == "mini" and CarSetup.steering_angle("miniclub") == CarSetup.steering_angle("mini"), "and is otherwise the Sport's car, set up the same")
-	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.9 and CarPhysics.SPEED_CLASSES.miniclub.drive == CarPhysics.SPEED_CLASSES.mini.drive, "pulling away as it does, with less top speed")
+	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.9 and is_equal_approx(CarPhysics.SPEED_CLASSES.mini.drive / CarPhysics.SPEED_CLASSES.miniclub.drive, CarPhysics.MINI_PUNCH), "with a little less punch, and less top speed")
 	_check(CarPhysics.BENDS.miniclub == CarPhysics.BENDS.mini, "and it's the same in a bend")
 	_check(CarPhysics.SPEED_CLASSES.lmgt3.drive == CarPhysics.SPEED_CLASSES.mini.drive and CarPhysics.BENDS.lmgt3 == CarPhysics.BENDS.mini, "the LMGT3 has the Sport's motor, and pulls as it does")
 	_check(all["mini"].of("mini").downF < all["gt12"].of("gt12").downF and all["mini"].of("mini").downR < all["gt12"].of("gt12").downR, "their body presses down less than a GT's")

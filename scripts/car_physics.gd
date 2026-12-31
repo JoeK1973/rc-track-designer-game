@@ -52,6 +52,9 @@ const SPEED_PER_KV := 7.7 * WHEEL_PER_KV
 const RATED := 7.4 * 7.4
 const BELTS := 0.88 # the share of its power a car with belts and diffs gets to the wheels
 const GEARS := 0.95 # and one with only a pinion and a spur gear
+## How much harder the Mini Sport and the LMGT3 (the same motor) pull in a straight line than the Clubman: half way to all their
+## motor has, which made the Sport twitchy when slow (Jon's, 31 Dec 2026). In a bend they pull as it does (BENDS).
+const MINI_PUNCH := 1.1
 const SPEED_CLASSES := {
 	"beginner": {"label": "Beginner (25.5T)", "kv": 1600.0, "volts": 8.05, "maxSpeed": 1600.0 * 8.05 * WHEEL_PER_KV, "drive": 4.0 * 86.0 * BELTS * 8.05 / (RATED * 1.3 * 1600.0 * WHEEL_PER_KV), "steer": 0.88, "front": 0.92, "unposted": true},
 	"club": {"label": "Club (21.5T)", "kv": 2600.0, "volts": 7.9, "maxSpeed": 2600.0 * 7.9 * WHEEL_PER_KV, "drive": 4.0 * 166.0 * BELTS * 7.9 / (RATED * 1.3 * 2600.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "unposted": true},
@@ -87,12 +90,12 @@ const SPEED_CLASSES := {
 	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 3150.0, "volts": 3.95, "maxSpeed": 3150.0 * 3.95 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 4.0 * 213.0 * GEARS * 3.95 / (RATED * 0.8 * 3150.0 / 60.0 * PI * 0.0415 * 46.0 / 72.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 39/76 gears (Jon's, 30 Dec 2026), 69.3 mm a turn.
 	# It pulls as the Mini Sport does, with the same motor (Jon's, 31 Dec 2026).
-	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
+	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": MINI_PUNCH * 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
 	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns on
 	# two cells, on 32 pitch gears, 76.0 mm a turn (44 mm tyres), as most ran at the Mini Masters.
-	# It pulls away as the Clubman does, then goes on to more speed: with all its motor's pull (28 m/s²) it was
+	# It pulls away a little harder than the Clubman (MINI_PUNCH), then goes on to more speed: with all its motor's pull (28 m/s²) it was
 	# twitchy when slow and ran wide when quick, and the Clubman is how a Mini should drive (Jon's, 31 Dec 2026).
-	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": MINI_PUNCH * 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 	# The Clubman class: the same car with 30.5 turns, and 2 teeth more on the pinion (82.9 mm a turn). 1200 kv
 	# (Jon's, 30 Dec 2026): Hobbywing don't list one, and scaling theirs gives about 1340, but at the Mini Masters they were further
 	# behind the Sports than that makes them. More turns pull about a tenth less, so it makes 58 W.
