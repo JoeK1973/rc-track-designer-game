@@ -84,7 +84,7 @@ const SPEED_CLASSES := {
 	# The GT12: the LMP12's motor and cell in a heavier car, on any tyres, 65.2 mm a turn.
 	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 4100.0, "volts": 3.9, "maxSpeed": 4100.0 * 3.9 / 60.0 * PI * 0.0415 * 38.0 / 76.0, "drive": 4.0 * 297.0 * GEARS * 3.9 / (RATED * 0.96 * 4100.0 / 60.0 * PI * 0.0415 * 38.0 / 76.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
 	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 83.3 mm a turn.
-	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 3150.0, "volts": 3.95, "maxSpeed": 3150.0 * 3.95 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 4.0 * 213.0 * GEARS * 3.95 / (RATED * 0.86 * 3150.0 / 60.0 * PI * 0.0415 * 46.0 / 72.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
+	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 3150.0, "volts": 3.95, "maxSpeed": 3150.0 * 3.95 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 4.0 * 213.0 * GEARS * 3.95 / (RATED * 0.8 * 3150.0 / 60.0 * PI * 0.0415 * 46.0 / 72.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 39/76 gears (Jon's, 30 Dec 2026), 69.3 mm a turn.
 	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": 4.0 * 86.0 * GEARS * 8.15 / (RATED * 0.9 * 1600.0 / 60.0 * PI * 0.043 * 39.0 / 76.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
 	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns on
