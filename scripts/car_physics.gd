@@ -110,7 +110,7 @@ const BENDS := {
 	"gt12": [14.6, 13.39],
 	"gt12evo": [12.1, 12.29],
 	"lmgt3": [14.78, 14.68],
-	"mini": [13.47, 16.1],
+	"mini": [14.27, 16.1], # (as the LMGT3's: they have the same motor)
 	"miniclub": [11.13, 12.77],
 }
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none

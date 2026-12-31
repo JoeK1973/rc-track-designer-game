@@ -292,7 +292,7 @@ func _run() -> void:
 		for i in 250:
 			CarPhysics.step_car(e, 0.0, 0.0, 0.0, c, DT, open, from)
 		sheds[c] = 9.0 - e.forwardSpeed
-	_check(sheds.mini > 2.0 and sheds.mini > sheds.lmgt3 * 2.0, "off the power the Mini slows a lot without any drag brake (%.1f m/s in half a second)" % sheds.mini)
+	_check(sheds.mini > 2.0 and absf(sheds.lmgt3 / sheds.mini - 1.0) < 0.1, "off the power the Mini slows a lot without any drag brake (%.1f m/s in half a second), and the LMGT3 as much: they have the same motor" % sheds.mini)
 	# Catching the end of a board with its side: 3 cm of it is a nudge, square on stops it.
 	for c: String in ["lmp12"] + CARS:
 		var its := _with(c, {})
