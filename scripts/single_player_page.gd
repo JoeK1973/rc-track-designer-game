@@ -133,9 +133,9 @@ var _skill: PanelContainer
 var _minutes_row: HBoxContainer
 var _minutes: SpinBox
 var _fuel_row: HBoxContainer
+var _tank: Label
 var _battery_row: HBoxContainer
 var _battery: TextureButton
-var _tank: Label
 var _ghost_row: HBoxContainer
 var _ghost: TextureButton
 var _sum_track: PicCard
@@ -1293,6 +1293,8 @@ func _show_track() -> void:
 
 # --- The car's class -------------------------------------------------------------------
 
+## The motor's top speed on the gears the class starts with (km/h), whatever yours has now: it's for telling the classes
+## apart (Jon's, 31 Dec 2026). Air and tyres hold it to less than this on the track.
 static func _top_speed(c: String) -> int:
 	if not _tops.has(c):
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
@@ -1342,7 +1344,7 @@ func _big_tracks() -> String:
 	return ", ".join(names)
 
 
-## Refuelling is for the 1:5 cars, on tracks with a box to do it in.
+## Refuelling is for the 1:5 cars, on tracks with a box to do it in; battery usage is for the electric ones.
 func _show_tank() -> void:
 	_fuel_row.visible = _has_tank()
 	_battery_row.visible = not host_mode and Battery.has(speed_class())
