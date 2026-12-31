@@ -387,7 +387,7 @@ static func _standard(car: String) -> Feel:
 		f.inertia = 0.0049
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0076
-		f.drag = 0.012
+		f.drag = 0.007
 	if car == "mini": # shorter and narrower, under a tall shell
 		f.mass = 0.85
 		f.max_steer = 28.0 * PI / 180.0 # (Jon's Mardave Assassin)

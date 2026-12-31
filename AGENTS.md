@@ -119,6 +119,8 @@ Then:
 | Mini Clubman | 30.5T, 1200 (estimate), 2S | 24/40 | as the Sport | 1.24 m |
 
 The two Minis always handle the same (Jon): only their motors and gears differ, so a change to one's handling is a change to both.
+The LMGT3 has the Mini Sport's motor, so it pulls and slows as the Sport does. An LMP12 is only a little quicker than a GT12 or an LMGT3 on a
+straight: it makes its time on the infield, with more grip.
 No tyre under 39 mm. 43 mm is the most on anything but a Mini, and what a Mini runs at most where grip is high.
 
 ## Adding a track
