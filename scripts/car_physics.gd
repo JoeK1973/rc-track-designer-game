@@ -110,8 +110,8 @@ const BENDS := {
 	"frontie": [15.4, 13.11],
 	"mtc": [11.21, 11.31],
 	"lmp12": [17.3, 13.74],
-	"gt12": [14.6, 13.39],
-	"gt12evo": [12.1, 12.29],
+	"gt12": [10.5, 12.77], # (this and the Evo's are what turns them as the LMGT3 does, whose shell they have: Jon's, 31 Dec 2026)
+	"gt12evo": [9.6, 12.29],
 	"lmgt3": [11.13, 12.77], # (the Mini Sport's: they have the same motor)
 	"mini": [11.13, 12.77], # (the Clubman's, so it's the same in a bend)
 	"miniclub": [11.13, 12.77],

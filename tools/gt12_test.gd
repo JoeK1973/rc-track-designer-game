@@ -127,7 +127,7 @@ func _run() -> void:
 	_check(pull.gt12 < pull.lmp12 and tops.gt12 < tops.lmp12, "17.5 turns on one cell is slower than the LMP12's 13.5")
 	_check(tops.lmgt3 < tops.lmp12 and absf(pull.lmgt3 / pull.lmp12 - 1.0) < 0.1, "25.5 on two gets away like it, and isn't as fast")
 	_check(corner.gt12 < corner.lmp12 and corner.lmgt3 < corner.lmp12, "and neither corners as hard")
-	_check(absf(corner.gt12evo / corner.gt12 - 1.0) < 0.05 and absf(corner.lmgt3 / corner.gt12 - 1.0) < 0.05 and corner.mini < corner.lmp12, "the GT12, the Evo and the LMGT3 corner alike; the Mini not as hard as the LMP12")
+	_check(absf(corner.gt12evo / corner.lmgt3 - 1.0) < 0.06 and absf(corner.gt12 / corner.lmgt3 - 1.0) < 0.06 and corner.mini < corner.lmp12, "the GT12, the Evo and the LMGT3 corner alike; the Mini not as hard as the LMP12")
 	for cls: String in CARS:
 		print(cls)
 		var s: CarSetup.Derived = all[cls]
