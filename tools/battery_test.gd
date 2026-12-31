@@ -76,7 +76,7 @@ func _fade() -> void:
 			_check(wide[0] < wide[1], "heavier, it goes wider round a hairpin (%.2f m, and %.2f)" % wide)
 
 
-## How wide it goes (m): in at 8 m/s, a lift, full lock, and some power on the way out.
+## How wide it goes (m): in at 8 m/s, then full lock on a steady throttle. (Off it, weight higher up turns it in more.)
 func _hairpin(cls: String, setup) -> float:
 	var open = load("res://scripts/track_colliders.gd").new([], [])
 	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
@@ -87,6 +87,6 @@ func _hairpin(cls: String, setup) -> float:
 	for i in 1000:
 		if absf(c.heading) > PI:
 			break
-		CarPhysics.step_car(c, 0.0 if i < 75 else 0.4, 0.0, CarPhysics.slow_steer(cls, 1.0, c.forwardSpeed), cls, 0.002, open, setup)
+		CarPhysics.step_car(c, 0.6, 0.0, CarPhysics.slow_steer(cls, 1.0, c.forwardSpeed), cls, 0.002, open, setup)
 		wide = maxf(wide, absf(c.y - from))
 	return wide
