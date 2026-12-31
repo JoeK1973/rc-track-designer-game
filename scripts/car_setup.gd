@@ -972,15 +972,19 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 			out.of(car).steerLock = deg_to_rad(float(setup.steeringAngle)) / CarFeel.standard(car).max_steer
 			if absf(out.of(car).steerLock - 1.0) < 1e-6:
 				out.of(car).steerLock = 1.0
-	var extra := Battery.extra(str(setup.get("car", "")), float(setup.get("battery", 0.0)))
-	if extra != 0.0:
-		# A heavier battery: the same motor and brakes have more to move, or less for a lighter one. (It sits low and in the middle, so that's all.)
+	var cls := str(setup.get("car", ""))
+	if Battery.fades(cls):
 		for car: String in CarFeel.CARS:
 			var part := out.of(car)
 			var was: float = part.feel.mass
-			part.feel = CarFeel.make(tuned.get(car, {}).merged({"mass": was + extra}, true), car)
+			var by := Battery.carried(cls, float(setup.get("battery", 0.0)), was, part.h)
+			part.h += by[1]
+			if by[0] <= 0.0:
+				continue
+			# A heavier battery: the same motor and brakes have more to move, and the same tyres more to hold.
+			part.feel = CarFeel.make(tuned.get(car, {}).merged({"mass": was + by[0]}, true), car)
 			part.feel.tyres_for = was
-			var slower := was / (was + extra)
+			var slower: float = was / (was + by[0])
 			part.driveFactor *= slower
 			part.brakeDecel *= slower
 			part.dragDecel *= slower

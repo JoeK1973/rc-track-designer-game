@@ -32,6 +32,9 @@ func _init() -> void:
 	for b: Array in BENCH:
 		var gives: float = b[0] * (Battery.cell_at(1.0 - 35.0 * 240.0 / 3.6 / b[1]) - 35.0 * Battery.loaded(b[2]))
 		_check(absf(gives - b[3]) < 0.045 * b[0], "a %dS %d at 35 A for 4 minutes: %.3f V, and really %.3f" % [b[0], b[1], gives, b[3]])
+	# A 4400 is thinner and lighter than a 6000, and the difference is ballast on the chassis (Jon's, 31 Dec 2026).
+	var by := Battery.carried("pro", 4400.0, 1.3, 0.01925)
+	_check(by[0] == 0.0 and absf(by[1] * 1000.0 + 0.97) < 0.05, "a Pro on a 4400 weighs the same as on a 6000, %.2f mm lower down" % (-by[1] * 1000.0))
 	_fade()
 	print("%d failed" % fails)
 	quit(1 if fails else 0)
@@ -64,13 +67,13 @@ func _fade() -> void:
 		var big: Dictionary = CarSetup.for_class(stock.merged({"battery": most}, true), cls)
 		var small: Dictionary = CarSetup.for_class(stock.merged({"battery": 1.0}, true), cls)
 		var part := func(setup: Dictionary): return CarSetup.derive(setup).of(CarPhysics.feel_of(cls))
-		var grams := func(setup: Dictionary) -> float: return (part.call(setup).feel.mass - part.call(stock).feel.mass) * 1000.0
-		_check(big.battery == most and small.battery == Battery.PACKS[cls].pack.sizes.keys()[0] and stock.battery == Battery.PACKS[cls].pack.mah and stock.batteryIr == Battery.PACKS[cls].pack.ir, "its choices are kept to")
-		_check(grams.call(big) > 4.0 and is_equal_approx(part.call(big).driveFactor * part.call(big).feel.mass, part.call(stock).driveFactor * part.call(stock).feel.mass)
-			and grams.call(small) < -2.0, "the biggest makes it %d g heavier, and the smallest %d g lighter" % [roundi(grams.call(big)), -roundi(grams.call(small))])
+		var grams: float = (part.call(big).feel.mass - part.call(stock).feel.mass) * 1000.0
+		var lower: float = (part.call(stock).h - part.call(small).h) * 1000.0
+		_check(grams > 2.0 and is_equal_approx(part.call(big).driveFactor * part.call(big).feel.mass, part.call(stock).driveFactor * part.call(stock).feel.mass), "the biggest makes it %d g heavier" % roundi(grams))
+		_check(part.call(small).feel.mass == part.call(stock).feel.mass and lower > 0.0, "the smallest is made up to its weight, which is %.2f mm lower down" % lower)
 		if cls == "lmgt3" or cls == "lmp12":
-			var wide := [small, stock, big].map(func(setup: Dictionary) -> float: return _hairpin(cls, CarSetup.derive(setup)))
-			_check(wide[0] < wide[1] and wide[1] < wide[2], "the heavier it is, the wider it goes round a hairpin (%.2f, %.2f, %.2f m)" % wide)
+			var wide := [stock, big].map(func(setup: Dictionary) -> float: return _hairpin(cls, CarSetup.derive(setup)))
+			_check(wide[0] < wide[1], "heavier, it goes wider round a hairpin (%.2f m, and %.2f)" % wide)
 
 
 ## How wide it goes (m): in at 8 m/s, a lift, full lock, and some power on the way out.

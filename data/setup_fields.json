@@ -3588,8 +3588,8 @@
             }
           ],
           "help": {
-            "up": "Bigger: fades less over a race, but it's heavier, so slower to pull away, stop and turn.",
-            "down": "Smaller: a lighter car that's livelier, but it fades sooner.",
+            "up": "Bigger: fades less over a race, but the car's heavier and its weight's higher up, so it's slower to pull away, stop and turn.",
+            "down": "Smaller: fades sooner. The car's made up to its class's weight with ballast on the chassis, so its weight's lower down and it rolls less.",
             "note": "The weight always counts. The fade only happens with Battery Usage on."
           },
           "own": {

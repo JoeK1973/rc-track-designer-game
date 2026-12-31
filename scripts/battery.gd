@@ -5,11 +5,15 @@
 extends RefCounted
 
 ## The packs: shorties for every two cell car, and the 1S pan car size, all one shape (Jon's, 31 Dec 2026). mah: what a class
-## comes with; ir: its internal resistance (IRS). The sizes that can be fitted, and what they weigh (g), are in even steps, as an
+## comes with; ir: its internal resistance (IRS). The sizes that can be fitted, with what they weigh (g) and how thick they are (mm), are in even steps, as an
 ## average of the makes most used in the UK (Jon's: Gens Ace, Cayote, Intellect, Team EAM and Exalt, and ABM), from the makers'
 ## figures and the packs people have weighed for RC Discharger's leaderboard.
-const SHORTIES := {4000.0: 145.0, 4400.0: 160.0, 4800.0: 172.0, 5200.0: 195.0, 5600.0: 222.0, 6000.0: 225.0, 6400.0: 228.0}
-const PANS := {7600.0: 145.0, 8000.0: 148.0, 8400.0: 158.0, 8800.0: 162.0, 9200.0: 169.0}
+const SHORTIES := {4000.0: [145.0, 18.0], 4400.0: [160.0, 18.5], 4800.0: [172.0, 20.0], 5200.0: [195.0, 21.0], 5600.0: [222.0, 25.0], 6000.0: [225.0, 25.0], 6400.0: [228.0, 25.0]}
+const PANS := {7600.0: [145.0, 18.5], 8000.0: [148.0, 18.5], 8400.0: [158.0, 18.5], 8800.0: [162.0, 18.5], 9200.0: [169.0, 18.5]}
+## A car's made up to its class's weight, which is what it weighs on its own pack, with ballast on the chassis: so a lighter
+## pack doesn't make it lighter, but it has its weight lower down (Jon's, 31 Dec 2026).
+const FLOOR := 7.0 # mm: how high the top of the chassis is, that they sit on
+const BALLAST := 1.0 # mm above that: the middle of the lead
 const SHORTY := {"cells": 2, "ir": 1.6, "mah": 6000.0, "sizes": SHORTIES}
 const PAN := {"cells": 1, "ir": 1.3, "mah": 8000.0, "sizes": PANS}
 const LOW_SHORTY := {"cells": 2, "ir": 1.6, "mah": 4400.0, "sizes": SHORTIES}
@@ -92,12 +96,18 @@ static func _nearest(v, of: Array, usual: float) -> float:
 	return best
 
 
-## How much heavier a car is (kg) for its pack than with the one its class comes with: less than nothing for a lighter one.
-static func extra(cls: String, mah: float) -> float:
+## What its pack does to a car of that weight (kg) whose centre of mass is that high (m), against the one its class comes
+## with: [how much heavier it is (kg), how much higher that is (m)].
+static func carried(cls: String, mah: float, weight: float, height: float) -> Array:
 	if not fades(cls):
-		return 0.0
+		return [0.0, 0.0]
 	var pack: Dictionary = PACKS[cls].pack
-	return (pack.sizes[fitted(cls, mah, 0.0)[0]] - pack.sizes[pack.mah]) / 1000.0
+	var its: Array = pack.sizes[fitted(cls, mah, 0.0)[0]]
+	var usual: Array = pack.sizes[pack.mah]
+	var lead := maxf(0.0, usual[0] - its[0])
+	var more: float = its[0] + lead - usual[0]
+	var moved: float = its[0] * (FLOOR + its[1] / 2.0) + lead * (FLOOR + BALLAST) - usual[0] * (FLOOR + usual[1] / 2.0)
+	return [more / 1000.0, (weight * height + moved / 1e6) / (weight + more / 1000.0) - height]
 
 
 var mah := 0.0

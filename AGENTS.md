@@ -105,6 +105,8 @@ Then:
 - A change to a car's standard feel means its Test mode numbers in `car_feel.gd` change with it.
 - The feel is settled by someone driving it, not by the numbers. Joe's test drivers and Jon's club racing both count;
   when they disagree, say so and don't average them.
+- Cars are made up to their class's weight with ballast on the chassis (Jon). A smaller battery doesn't make one lighter:
+  it's thinner, and the lead lies flat, so the weight's lower down.
 - Hitting things: a glancing touch slides along, clipping a board's end is a nudge, square on stops the car.
 
 ### Real figures for the 1:12 cars
