@@ -5,16 +5,16 @@
 extends RefCounted
 
 ## The packs: shorties for every two cell car, and the 1S pan car size, all one shape (Jon's, 31 Dec 2026). mah: what a class
-## comes with. The sizes that can be fitted, and what they weigh (g), are in even steps, as an average of ABM's figures and the
-## packs people have weighed for RC Discharger's leaderboard.
-const SHORTIES := {4000.0: 145.0, 4400.0: 154.0, 4800.0: 180.0, 5200.0: 205.0, 5600.0: 220.0, 6000.0: 225.0, 6400.0: 230.0}
-const PANS := {7600.0: 140.0, 8000.0: 145.0, 8400.0: 150.0, 8800.0: 157.0, 9200.0: 169.0}
-const SHORTY := {"cells": 2, "mah": 6000.0, "sizes": SHORTIES}
-const PAN := {"cells": 1, "mah": 8000.0, "sizes": PANS}
-const LOW_SHORTY := {"cells": 2, "mah": 4400.0, "sizes": SHORTIES}
-## A cell's internal resistance (milliohms), as a charger reads it. ABM say 0.9 to 1.3; on the leaderboard the best are 0.8 to 1.2,
-## the middling 1.3 (1S) and 1.7 (2S), and the worst 4.
-const NEW_IR := 1.3
+## comes with; ir: its internal resistance (IRS). The sizes that can be fitted, and what they weigh (g), are in even steps, as an
+## average of the makes most used in the UK (Jon's: Gens Ace, Cayote, Intellect, Team EAM and Exalt, and ABM), from the makers'
+## figures and the packs people have weighed for RC Discharger's leaderboard.
+const SHORTIES := {4000.0: 145.0, 4400.0: 160.0, 4800.0: 172.0, 5200.0: 195.0, 5600.0: 222.0, 6000.0: 225.0, 6400.0: 228.0}
+const PANS := {7600.0: 145.0, 8000.0: 148.0, 8400.0: 158.0, 8800.0: 162.0, 9200.0: 169.0}
+const SHORTY := {"cells": 2, "ir": 1.6, "mah": 6000.0, "sizes": SHORTIES}
+const PAN := {"cells": 1, "ir": 1.3, "mah": 8000.0, "sizes": PANS}
+const LOW_SHORTY := {"cells": 2, "ir": 1.6, "mah": 4400.0, "sizes": SHORTIES}
+## A cell's internal resistance (milliohms), as a charger reads it. Makers say 0.9 to 1.3; on the leaderboard the best are 0.8 to 1.2,
+## the middling 1.4 (1S) and 1.7 (2S), and the worst 4.
 const IRS := [0.8, 1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 4.0, 5.0]
 ## Held under load it sags by twice that and a bit: fitted to 71 of the leaderboard's packs, all run at 35 A, whose volts after four
 ## minutes this gives to about 0.02 a cell (tools/battery_test.gd has some).
@@ -79,7 +79,7 @@ static func fades(cls: String) -> bool:
 static func fitted(cls: String, mah, ir) -> Array:
 	if not fades(cls):
 		return [0.0, 0.0]
-	return [_nearest(mah, PACKS[cls].pack.sizes.keys(), PACKS[cls].pack.mah), _nearest(ir, IRS, NEW_IR)]
+	return [_nearest(mah, PACKS[cls].pack.sizes.keys(), PACKS[cls].pack.mah), _nearest(ir, IRS, PACKS[cls].pack.ir)]
 
 
 static func _nearest(v, of: Array, usual: float) -> float:
@@ -101,7 +101,7 @@ static func extra(cls: String, mah: float) -> float:
 
 
 var mah := 0.0
-var ir := NEW_IR
+var ir := 0.0
 var _usual := 0.0 # volts at rest, half way through a race on the class's own pack
 
 
@@ -112,7 +112,7 @@ func _init(cls: String, size := 0.0, resists := 0.0) -> void:
 	_pack = _its.pack
 	var fit := fitted(cls, size, resists)
 	mah = fit[0] if fit[0] > 0.0 else float(_pack.mah)
-	ir = fit[1] if fit[1] > 0.0 else NEW_IR
+	ir = fit[1] if fit[1] > 0.0 else float(_pack.ir)
 	if fades(cls):
 		_usual = _cells_at(1.0 - float(_its.race) / 2.0 / float(_pack.mah))
 	volts = resting()
@@ -139,7 +139,7 @@ func share(throttle: float, turning: float) -> float:
 		return 1.0
 	var takes := _load(throttle, turning)
 	var now := maxf(EMPTY * int(_pack.cells) * 0.8, resting() - takes * _ohms(ir, part()))
-	return now / (_usual - takes * _ohms(NEW_IR, 1.0)) * lerpf(LIMP, 1.0, clampf(part() / CUT, 0.0, 1.0))
+	return now / (_usual - takes * _ohms(_pack.ir, 1.0)) * lerpf(LIMP, 1.0, clampf(part() / CUT, 0.0, 1.0))
 
 
 ## What the motor takes (A). turning: its speed, against the most it could do.

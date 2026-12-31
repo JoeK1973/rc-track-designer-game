@@ -65,9 +65,9 @@ func _fade() -> void:
 		var small: Dictionary = CarSetup.for_class(stock.merged({"battery": 1.0}, true), cls)
 		var part := func(setup: Dictionary): return CarSetup.derive(setup).of(CarPhysics.feel_of(cls))
 		var grams := func(setup: Dictionary) -> float: return (part.call(setup).feel.mass - part.call(stock).feel.mass) * 1000.0
-		_check(big.battery == most and small.battery == Battery.PACKS[cls].pack.sizes.keys()[0] and stock.battery == Battery.PACKS[cls].pack.mah and stock.batteryIr == 1.3, "its choices are kept to")
+		_check(big.battery == most and small.battery == Battery.PACKS[cls].pack.sizes.keys()[0] and stock.battery == Battery.PACKS[cls].pack.mah and stock.batteryIr == Battery.PACKS[cls].pack.ir, "its choices are kept to")
 		_check(grams.call(big) > 4.0 and is_equal_approx(part.call(big).driveFactor * part.call(big).feel.mass, part.call(stock).driveFactor * part.call(stock).feel.mass)
-			and grams.call(small) < -4.0, "the biggest makes it %d g heavier, and the smallest %d g lighter" % [roundi(grams.call(big)), -roundi(grams.call(small))])
+			and grams.call(small) < -2.0, "the biggest makes it %d g heavier, and the smallest %d g lighter" % [roundi(grams.call(big)), -roundi(grams.call(small))])
 		if cls == "lmgt3" or cls == "lmp12":
 			var wide := [small, stock, big].map(func(setup: Dictionary) -> float: return _hairpin(cls, CarSetup.derive(setup)))
 			_check(wide[0] < wide[1] and wide[1] < wide[2], "the heavier it is, the wider it goes round a hairpin (%.2f, %.2f, %.2f m)" % wide)
