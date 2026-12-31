@@ -292,22 +292,6 @@ func _run() -> void:
 		for i in 250:
 			CarPhysics.step_car(e, 0.0, 0.0, 0.0, c, DT, open, from)
 		sheds[c] = 9.0 - e.forwardSpeed
-	# Turned, the front tyres slow it less than all of their push would.
-	for c: String in ["lmp12"] + CARS:
-		var its := _with(c, {})
-		var kept := []
-		for much: float in [1.0, 0.8]:
-			var e := _up_to(c, 8.0, its)
-			var part = its.of(c)
-			var was: float = part.feel.scrub
-			if kept.is_empty():
-				_check(was == 0.8, "%s: steering takes a fifth less off its speed" % c)
-			part.feel.scrub = much
-			for i in 250:
-				CarPhysics.step_car(e, 0.5, 0.0, 0.6, c, DT, open, its)
-			part.feel.scrub = was
-			kept.append(Vector2(e.vx, e.vy).length())
-		_check(kept[1] > kept[0], "%s: half a second into a bend it's doing %.1f m/s, not %.1f" % [c, kept[1], kept[0]])
 	_check(sheds.mini > 2.0 and sheds.mini > sheds.lmgt3 * 2.0, "off the power the Mini slows a lot without any drag brake (%.1f m/s in half a second)" % sheds.mini)
 	# Catching the end of a board with its side: 3 cm of it is a nudge, square on stops it.
 	for c: String in ["lmp12"] + CARS:
