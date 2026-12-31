@@ -3,28 +3,29 @@
 ## averages over a race (CarPhysics.SPEED_CLASSES).
 extends RefCounted
 
-## cells; mah: a usual pack's; ohms: the pack's and its leads'; amps: what it takes on
-## average, racing (Jon's figures, 31 Dec 2026: LMGT3 700 mAh in 4 minutes; LMP12 and GT12 2500 to 3500 and Evo 1800
-## to 2500 in 8; touring cars 1800 to 2500 in 5; the rest worked out from their motors); most:
-## the most its motor takes; share: how much of flat out from a standstill a lap averages, worked
-## out for an 18 x 8 m track.
+## cells; mah: a usual pack's; ohms: the pack's and its leads'; flat_out: what the motor takes flat out from a
+## standstill (A), falling to half that at the most speed it could do. They come out at what Jon's cars use racing (31 Dec
+## 2026: LMGT3 700 mAh in 4 minutes; LMP12 and GT12 2500 to 3500 and Evo 1800 to 2500 in 8; touring cars 1800 to 2500 in
+## 5), with the throttle used as he uses it: in his own laps of Crewe an LMGT3 is flat out nearly all the way round, an
+## LMP12 or a GT12 about two thirds of it. The rest are worked out from their motors. (The computer's drivers are far
+## gentler: don't set them by those.)
 const TWO := {"cells": 2, "mah": 5000.0, "ohms": 0.011}
 const ONE := {"cells": 1, "mah": 8000.0, "ohms": 0.007}
 const PACKS := {
-	"beginner": {"pack": TWO, "amps": 13.1, "most": 30.0, "share": 0.23},
-	"club": {"pack": TWO, "amps": 19.7, "most": 45.0, "share": 0.18},
-	"pro": {"pack": TWO, "amps": 25.8, "most": 60.0, "share": 0.16},
-	"modified": {"pack": TWO, "amps": 30.0, "most": 120.0, "share": 0.1},
-	"frontie": {"pack": TWO, "amps": 24.5, "most": 55.0, "share": 0.16},
-	"mtc": {"pack": TWO, "amps": 15.8, "most": 45.0, "share": 0.15},
-	"f1": {"pack": TWO, "amps": 14.7, "most": 40.0, "share": 0.17},
-	"classic": {"pack": TWO, "amps": 14.0, "most": 45.0, "share": 0.2}, # (a guess: nobody's measured a brushed one)
-	"lmp12": {"pack": ONE, "amps": 22.5, "most": 45.0, "share": 0.22},
-	"gt12": {"pack": ONE, "amps": 22.5, "most": 45.0, "share": 0.22},
-	"gt12evo": {"pack": ONE, "amps": 16.1, "most": 35.0, "share": 0.28},
-	"lmgt3": {"pack": TWO, "amps": 10.5, "most": 30.0, "share": 0.2},
-	"mini": {"pack": TWO, "amps": 10.5, "most": 30.0, "share": 0.2},
-	"miniclub": {"pack": TWO, "amps": 8.5, "most": 25.0, "share": 0.2},
+	"beginner": {"pack": TWO, "flat_out": 19.0},
+	"club": {"pack": TWO, "flat_out": 35.0},
+	"pro": {"pack": TWO, "flat_out": 53.0},
+	"modified": {"pack": TWO, "flat_out": 100.0},
+	"frontie": {"pack": TWO, "flat_out": 47.0},
+	"mtc": {"pack": TWO, "flat_out": 28.0},
+	"f1": {"pack": TWO, "flat_out": 30.0},
+	"classic": {"pack": TWO, "flat_out": 27.0}, # (a guess: nobody's measured a brushed one)
+	"lmp12": {"pack": ONE, "flat_out": 46.0},
+	"gt12": {"pack": ONE, "flat_out": 46.0},
+	"gt12evo": {"pack": ONE, "flat_out": 27.0},
+	"lmgt3": {"pack": TWO, "flat_out": 14.0},
+	"mini": {"pack": TWO, "flat_out": 14.0},
+	"miniclub": {"pack": TWO, "flat_out": 11.5},
 }
 ## A LiPo cell's volts at rest, by how much is left in it.
 const CELL := [[0.0, 3.3], [0.05, 3.61], [0.1, 3.69], [0.2, 3.73], [0.3, 3.77], [0.4, 3.8], [0.5, 3.84], [0.6, 3.87],
@@ -54,7 +55,7 @@ func _init(cls: String) -> void:
 
 ## What the motor takes (A). turning: its speed, against the most it could do.
 func amps(throttle: float, turning: float) -> float:
-	return IDLE + minf(float(_its.most), float(_its.amps) / float(_its.share) * throttle * (1.0 - 0.5 * clampf(turning, 0.0, 1.0)))
+	return IDLE + float(_its.flat_out) * throttle * (1.0 - 0.5 * clampf(turning, 0.0, 1.0))
 
 
 func use(throttle: float, turning: float, dt: float) -> void:
