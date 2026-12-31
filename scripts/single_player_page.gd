@@ -53,7 +53,6 @@ var designs: Array = [] # from the track designer, and the open file's tracks
 var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false}
 ## Picking the track for an online room: Start becomes "Host room".
 var host_mode := false
-var drives := Callable() # what a class drives with (CarSetup.Derived), for its top speed
 ## ... for a race meeting: hosting opens straight into the meeting setup.
 var meeting := false
 ## ... for the room we're already hosting, which moves to it.
@@ -350,11 +349,19 @@ func _about_class(c: String) -> String:
 	return ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, _top_speed(c)]
 
 
-## The motor's top speed with the car's own gearing (km/h): as the car comes, until its setup's changed.
-## Air and tyres hold it to less than this on the track.
-func _top_speed(c: String) -> int:
-	var part: CarSetup.Derived = drives.call(c) if drives.is_valid() else CarSetup.derive(CarSetup.baseline(c)).of(CarPhysics.feel_of(c))
-	return roundi(float(CarPhysics.SPEED_CLASSES[c].maxSpeed) * part.maxSpeedFactor * 3.6)
+## The motor's top speed on the gears the class starts with (km/h), whatever yours has now: it's for telling the classes
+## apart (Jon's, 31 Dec 2026). Air and tyres hold it to less than this on the track.
+static func _top_speed(c: String) -> int:
+	if not _tops.has(c):
+		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
+		var top: float = float(info.maxSpeed) * CarSetup.derive(CarSetup.baseline(c)).of(CarPhysics.feel_of(c)).maxSpeedFactor
+		if info.has("most_revs"): # (its speed controller holds it to these)
+			top *= minf(1.0, float(info.most_revs) / (float(info.kv) * float(info.volts)))
+		_tops[c] = roundi(top * 3.6)
+	return _tops[c]
+
+
+static var _tops := {} # each class's, once it's worked out
 
 
 static func type_of(c: String) -> int:

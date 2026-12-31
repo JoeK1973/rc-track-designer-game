@@ -7,6 +7,7 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const CarFeel = preload("res://scripts/car_feel.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
+const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
 
 var failed := 0
 
@@ -123,6 +124,11 @@ func _run() -> void:
 	for each_class: String in CarSetup.GEARBOXES:
 		var b := CarSetup.baseline(each_class)
 		_check(absf(b.fdr - CarSetup.START_FDR[each_class]) <= 0.015 and b.gearSpur < 90.0 and absf(CarSetup.geared(b.gearPinion, b.gearSpur, each_class) - b.fdr) <= 0.005, "a new %s car's gears (%d/%d) make its ratio, %.2f" % [each_class, b.gearPinion, b.gearSpur, b.fdr])
+	# The class list says what each does on the gears it starts with.
+	var tops := {}
+	for each_class: String in CarPhysics.SPEED_CLASSES:
+		tops[each_class] = SinglePlayerPage._top_speed(each_class)
+	_check(tops.beginner < tops.club and tops.club < tops.pro and tops.pro < tops.modified, "the touring cars' top speeds go up class by class %s" % tops)
 	var older := CarSetup.for_class({"fdr": 4.2}, "club")
 	_check(absf(older.fdr - 4.2) <= 0.015 and absf(CarSetup.geared(older.gearPinion, older.gearSpur, "club") - older.fdr) <= 0.005, "a setup with only a ratio gets gears that make it (%d/%d)" % [older.gearPinion, older.gearSpur])
 	var back := CarSetup.for_class(JSON.parse_string(JSON.stringify(older)), "club")

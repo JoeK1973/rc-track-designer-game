@@ -440,7 +440,6 @@ func _ready() -> void:
 	client = FirebaseClient.new()
 	add_child(client)
 	menu.client = client
-	menu.drives = func(c: String) -> CarSetup.Derived: return _derived[c].of(CarPhysics.feel_of(c))
 	client.account_changed.connect(menu.refresh_account)
 	client.account_changed.connect(func() -> void:
 		if designer != null:
