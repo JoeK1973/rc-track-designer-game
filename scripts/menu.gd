@@ -197,6 +197,7 @@ func _ready() -> void:
 	_add_page(stack, "setup", sheet)
 	_single = SinglePlayerPage.new()
 	_single.request.connect(_on_single_request)
+	_single.sheet = sheet
 	_add_page(stack, "single", _single)
 	_layouts = LayoutsPage.new()
 	_layouts.request.connect(_on_layouts_request)
@@ -364,6 +365,8 @@ func _show_page(page_name: String) -> void:
 	# (nor can the keyboard get at the menu behind it)
 	_pages.home.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _welcome.visible else Control.FOCUS_BEHAVIOR_INHERITED
 	_update_panel_style()
+	if page_name == "single": # (the setup may have changed since)
+		_single.refresh()
 	if page_name == "layouts":
 		_layouts.refresh()
 	if page_name == "public_layouts":
@@ -409,8 +412,8 @@ func _go_single() -> void:
 	_single.host_mode = false
 	_single.changing = false
 	_single.meeting = false
-	_single.refresh()
 	go("single")
+	_single.open_at()
 
 
 ## The setup sheet, for a class.
@@ -647,8 +650,8 @@ func _on_public_layouts_request(what: String, arg) -> void:
 			_single.host_mode = false
 			_single.changing = false
 			_single.meeting = false
-			_single.show_public_layout(arg.layouts, arg.id)
 			go("single")
+			_single.show_public_layout(arg.layouts, arg.id)
 		"edit":
 			action.emit("layout", arg.merged({"from_page": true}))
 
@@ -794,10 +797,14 @@ func _on_single_request(what: String, arg) -> void:
 	match what:
 		"back":
 			back()
+		"home":
+			open("home")
 		"sign_in":
 			go("signin")
 		"setup":
 			_go_setup(_single.speed_class())
+		"shared_setups":
+			_go_shared_setups(_single.speed_class())
 		"lap_times":
 			_go_lap_times()
 		"leaderboard":
@@ -871,8 +878,8 @@ func _on_multi_request(what: String, arg) -> void:
 			_single.host_mode = true
 			_single.meeting = what == "host_meeting"
 			_single.changing = what == "change_track"
-			_single.refresh()
 			go("single")
+			_single.open_at()
 		"event":
 			_event.race = _multi.race
 			_event.saved = null
@@ -1064,6 +1071,8 @@ func refresh(s: Dictionary) -> void:
 	_pages.setup.can_share(replay_cloud.ready_to_use())
 	for b: Button in _pause_sharing:
 		b.visible = replay_cloud.ready_to_use()
+	_single.can_share = replay_cloud.ready_to_use()
+	_single.liveries = s.get("liveries", {})
 	_single.local_tracks = s.tracks
 	_single.designs = s.get("designs", [])
 	_lap_times.log_ = s.lap_log
