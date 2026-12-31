@@ -123,6 +123,12 @@ func _classes(host, guest, hp: EventPage, gp: EventPage) -> void:
 	host._abilities["g1"] = {"meeting": 2, "classes": ["pro"]}
 	hp.refresh()
 	check("it's there when everyone has it", _button(hp, "class_pro") != null)
+	host._abilities["g1"] = {"meeting": 2, "classes": ["pro", "hatch5", "tour5"]}
+	check("no petrol cars indoors", ["tc5", "hatch5", "tour5"].all(func(c) -> bool: return not host.class_choices().has(c)), host.class_choices())
+	var hall: Dictionary = host.track
+	host.track = {"name": "Cotswold", "outdoor": {"track": "cotswold"}}
+	check("but at their tracks, yes", ["tc5", "hatch5", "tour5"].all(func(c) -> bool: return host.class_choices().has(c)), host.class_choices())
+	host.track = hall
 	_button(hp, "class_pro").pressed.emit()
 	check("and can be raced", host.event.config.classes == ["club", "pro"], host.event.config.classes)
 	host._abilities["g2"] = {"meeting": 2, "classes": []}
