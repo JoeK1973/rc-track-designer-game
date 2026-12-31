@@ -368,6 +368,7 @@ class State:
 	var wheelSpin := 0.0
 	var impact := 0.0
 	var slip := 0.0
+	var charge := 1.0 # its battery's volts, against its class's usual ones (Battery.share)
 	var throttle := 0.0
 	var ax := 0.0
 	var ay := 0.0
@@ -980,7 +981,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var rear := axle_grip(load_rear, lat_transfer_r, mu_r, s.cornerR, camber_r * _phase_grip(s.gripR, on_power, off_power, brake * s.rearBrakeGrip), feel)
 
 	# Longitudinal forces -------------------------------------------------------
-	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor
+	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor * car.charge
 	var drive_front := 0.0
 	var drive_rear := 0.0
 	var front_spin := 1.0
@@ -992,12 +993,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			var turning := maxf(0.0, u) / max_speed * TOP_REVS
 			headroom = torque_at(turning) if turning > s.engage else torque_at(s.engage) * s.grab
 		elif cls.has("most_revs"):
-			headroom *= under_limit(cls, maxf(0.0, u) / max_speed)
-		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
+			headroom *= under_limit(cls, maxf(0.0, u) / max_speed * car.charge) # (its revs, whatever the volts)
+		var pull: float = throttle * float(cls.drive) * s.driveFactor * car.charge * m * headroom
 		if BENDS.has(speed_class):
 			# Turning: its wheels are turned, or it's leaning on its tyres.
 			var bends: Array = BENDS[speed_class]
-			var held: float = throttle * float(bends[0]) * s.driveFactor * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor))
+			var held: float = throttle * float(bends[0]) * s.driveFactor * car.charge * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor * car.charge))
 			var turning := maxf(_smooth(0.08, 0.3, absf(car.steer) / maxf(1e-6, steer_limit)),
 				_smooth(0.12, 0.4, absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
 			pull = lerpf(pull, minf(pull, held), turning)

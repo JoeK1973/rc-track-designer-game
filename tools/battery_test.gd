@@ -26,6 +26,7 @@ func _init() -> void:
 		_check(size[2].all(func(c: String) -> bool: return Battery.PACKS[c].pack.mah == size[0] and Battery.PACKS[c].pack.cells == size[1]), "%s have a %d mAh %dS" % [size[2], size[0], size[1]])
 	for cls: String in Battery.PACKS:
 		_check(CarPhysics.SPEED_CLASSES.has(cls) or cls == "modified" or cls == "frontie", "%s is a class" % cls)
+	_fade()
 	print("%d failed" % fails)
 	quit(1 if fails else 0)
 
@@ -33,3 +34,31 @@ func _init() -> void:
 func _check(ok: bool, what: String) -> void:
 	fails += 0 if ok else 1
 	print("ok    " if ok else "FAIL  ", what)
+
+
+## With battery usage on: what its volts do to the car.
+func _fade() -> void:
+	var CarSetup = load("res://scripts/car_setup.gd")
+	for cls: String in Battery.PACKS:
+		if not Battery.fades(cls):
+			_check(cls in ["f1", "classic"] and Battery.new(cls).share(1.0, 0.0) == 1.0 and not CarSetup.shared(cls).has("battery"), "%s only has the display" % cls)
+			continue
+		var race: float = Battery.PACKS[cls].race
+		var at := func(used: float, throttle := 1.0, turning := 0.3, size := 0.0, ir := 0.0) -> float:
+			var b := Battery.new(cls, size, ir)
+			b.used = minf(used, b.mah)
+			return b.share(throttle, turning)
+		var most: float = Battery.PACKS[cls].pack.sizes[-1]
+		_check(absf(at.call(race / 2.0) - 1.0) < 1e-6, "%s: half way through a race it's as it is without it" % cls)
+		_check(at.call(0.0) > 1.005 and at.call(0.0) < 1.07 and at.call(race) < 0.995 and at.call(race) > 0.93, "%s: it starts %.1f%% up and ends %.1f%% down" % [cls, at.call(0.0) * 100.0 - 100.0, 100.0 - at.call(race) * 100.0])
+		_check(at.call(race, 1.0, 0.3, most) > at.call(race), "a bigger pack fades less")
+		_check(at.call(0.0, 1.0, 0.0, 0.0, 10.0) < at.call(0.0, 1.0, 0.9, 0.0, 10.0), "a tired one loses most off the line")
+		_check(at.call(Battery.PACKS[cls].pack.mah * 0.95) < at.call(Battery.PACKS[cls].pack.mah * 0.8) - 0.03 and at.call(1e9) < 0.4, "and flat, it dumps")
+		var stock: Dictionary = CarSetup.baseline(cls)
+		var big: Dictionary = CarSetup.for_class(stock.merged({"battery": most}, true), cls)
+		var small: Dictionary = CarSetup.for_class(stock.merged({"battery": 1.0}, true), cls)
+		var part := func(setup: Dictionary): return CarSetup.derive(setup).of(CarPhysics.feel_of(cls))
+		var grams: float = (part.call(big).feel.mass - part.call(stock).feel.mass) * 1000.0
+		_check(big.battery == most and small.battery == Battery.PACKS[cls].pack.sizes[0] and stock.battery == Battery.PACKS[cls].pack.mah and stock.batteryIr == 1.0, "its choices are kept to")
+		_check(grams > 20.0 and is_equal_approx(part.call(big).driveFactor * part.call(big).feel.mass, part.call(stock).driveFactor * part.call(stock).feel.mass)
+			and part.call(small).feel.mass == part.call(stock).feel.mass, "the biggest is %d g more to pull, and the smallest saves nothing" % roundi(grams))

@@ -3545,6 +3545,218 @@
           }
         },
         {
+          "key": "battery",
+          "label": "Battery",
+          "unit": "mAh",
+          "axle": false,
+          "onlyClass": [
+            "beginner",
+            "club",
+            "pro",
+            "modified",
+            "frontie",
+            "mtc"
+          ],
+          "options": [
+            {
+              "value": 4400,
+              "label": "4400"
+            },
+            {
+              "value": 5000,
+              "label": "5000"
+            },
+            {
+              "value": 5600,
+              "label": "5600"
+            },
+            {
+              "value": 6000,
+              "label": "6000"
+            },
+            {
+              "value": 7000,
+              "label": "7000"
+            },
+            {
+              "value": 8000,
+              "label": "8000"
+            },
+            {
+              "value": 10000,
+              "label": "10000"
+            }
+          ],
+          "help": {
+            "up": "Bigger: fades less over a race, but it's heavier, so slower to pull away, stop and turn.",
+            "down": "Smaller: fades sooner. It doesn't save weight below the size the class starts with, as the car's made up to its minimum.",
+            "note": "The fade only happens with Battery Usage on."
+          },
+          "own": {
+            "lmp12": {
+              "options": [
+                {
+                  "value": 6000,
+                  "label": "6000"
+                },
+                {
+                  "value": 7000,
+                  "label": "7000"
+                },
+                {
+                  "value": 8000,
+                  "label": "8000"
+                },
+                {
+                  "value": 9000,
+                  "label": "9000"
+                },
+                {
+                  "value": 10000,
+                  "label": "10000"
+                }
+              ]
+            },
+            "gt12": {
+              "options": [
+                {
+                  "value": 6000,
+                  "label": "6000"
+                },
+                {
+                  "value": 7000,
+                  "label": "7000"
+                },
+                {
+                  "value": 8000,
+                  "label": "8000"
+                },
+                {
+                  "value": 9000,
+                  "label": "9000"
+                },
+                {
+                  "value": 10000,
+                  "label": "10000"
+                }
+              ]
+            },
+            "gt12evo": {
+              "options": [
+                {
+                  "value": 6000,
+                  "label": "6000"
+                },
+                {
+                  "value": 7000,
+                  "label": "7000"
+                },
+                {
+                  "value": 8000,
+                  "label": "8000"
+                },
+                {
+                  "value": 9000,
+                  "label": "9000"
+                },
+                {
+                  "value": 10000,
+                  "label": "10000"
+                }
+              ]
+            },
+            "lmgt3": {
+              "options": [
+                {
+                  "value": 3600,
+                  "label": "3600"
+                },
+                {
+                  "value": 4400,
+                  "label": "4400"
+                },
+                {
+                  "value": 5000,
+                  "label": "5000"
+                },
+                {
+                  "value": 6000,
+                  "label": "6000"
+                }
+              ]
+            },
+            "mini": {
+              "options": [
+                {
+                  "value": 3600,
+                  "label": "3600"
+                },
+                {
+                  "value": 4400,
+                  "label": "4400"
+                },
+                {
+                  "value": 5000,
+                  "label": "5000"
+                },
+                {
+                  "value": 6000,
+                  "label": "6000"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "key": "batteryIr",
+          "label": "Battery IR",
+          "unit": "mΩ/cell",
+          "axle": false,
+          "onlyClass": [
+            "beginner",
+            "club",
+            "pro",
+            "modified",
+            "frontie",
+            "mtc"
+          ],
+          "options": [
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            },
+            {
+              "value": 3,
+              "label": "3"
+            },
+            {
+              "value": 4,
+              "label": "4"
+            },
+            {
+              "value": 5,
+              "label": "5"
+            },
+            {
+              "value": 7,
+              "label": "7"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            }
+          ],
+          "help": {
+            "up": "Higher: an older, tired pack. Its volts sag when you pull away, so it loses punch first.",
+            "down": "Lower: a fresh pack that holds its volts under load, for the most punch.",
+            "note": "Internal resistance. A new race pack is about 1. It only counts with Battery Usage on."
+          }
+        },
+        {
           "key": "gearPinion",
           "label": "Pinion",
           "unit": "T",
@@ -4229,6 +4441,8 @@
     "mtcBase": 225,
     "motor": "21.5T",
     "motorTiming": 40,
+    "battery": 0,
+    "batteryIr": 0,
     "punch": 6,
     "brakeStrength": 85,
     "dragBrake": 18,

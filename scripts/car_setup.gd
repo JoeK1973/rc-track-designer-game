@@ -4,6 +4,7 @@
 extends RefCounted
 
 const CarFeel = preload("res://scripts/car_feel.gd")
+const Battery = preload("res://scripts/battery.gd")
 
 const DEFAULT_SETUP := {
 	"name": "Baseline Carpet",
@@ -50,6 +51,8 @@ const DEFAULT_SETUP := {
 	"mtcBase": 225.0, # the MTC's wheelbase (MTC_BASES)
 	"motor": "21.5T", # the MTC's (MOTORS), and Modified has its own (MODIFIED_MOTORS); other classes keep these two
 	"motorTiming": 40.0,
+	"battery": 0.0, # mAh, and milliohms a cell (0: the class's own pack, new, which for_class fills in)
+	"batteryIr": 0.0,
 	"punch": 6.0,
 	"brakeStrength": 85.0,
 	"dragBrake": 18.0,
@@ -463,7 +466,7 @@ const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "m
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
 ## cars and the 1:5 one).
-const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle"]
+const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle", "battery", "batteryIr"]
 const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12", "miniclub": "lmp12"}
 ## The 1:5 petrol cars (their classes' ids and their cars' are the same).
 const BIG := ["tc5", "hatch5", "tour5"]
@@ -552,9 +555,9 @@ static func twelfth_baseline(cls: String) -> Dictionary:
 	return out
 
 
-## The settings such a class shares with the rest (an engine has no speed controller).
+## The settings such a class shares with the rest (an engine has no speed controller, and the formula cars no choice of battery).
 static func shared(cls: String) -> Array:
-	return PAN_SHARED.filter(func(key: String) -> bool: return not cls in BIG or key != "punch")
+	return PAN_SHARED.filter(func(key: String) -> bool: return (not cls in BIG or key != "punch") and (Battery.fades(cls) or not key in ["battery", "batteryIr"]))
 
 
 ## The MTC's motors: revs and pull against the 21.5T at 40° (which the class's
@@ -726,6 +729,9 @@ static func for_class(value, cls: String) -> Dictionary:
 		s.motor = "5T" if cls == "modified" else DEFAULT_SETUP.motor
 	var own_timing: bool = cls == "mtc" and not MOTORS[s.motor].fixed and (s.motorTiming is float or s.motorTiming is int)
 	s.motorTiming = clampf(float(s.motorTiming), 0.0, 60.0) if own_timing else (FRONTIE_TIMING if cls == "frontie" else DEFAULT_SETUP.motorTiming)
+	var pack := Battery.fitted(cls, s.battery, s.batteryIr)
+	s.battery = pack[0]
+	s.batteryIr = pack[1]
 	# (setups from before it could be set have the car's usual angle)
 	if not (s.steeringAngle is float or s.steeringAngle is int) or not is_finite(float(s.steeringAngle)) or float(s.steeringAngle) <= 0.0:
 		s.steeringAngle = steering_angle(cls)
@@ -966,6 +972,17 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 			out.of(car).steerLock = deg_to_rad(float(setup.steeringAngle)) / CarFeel.standard(car).max_steer
 			if absf(out.of(car).steerLock - 1.0) < 1e-6:
 				out.of(car).steerLock = 1.0
+	var extra := Battery.extra(str(setup.get("car", "")), float(setup.get("battery", 0.0)))
+	if extra > 0.0:
+		# A bigger battery: the same motor and brakes have more to move. (It sits low and in the middle, so that's all.)
+		for car: String in CarFeel.CARS:
+			var part := out.of(car)
+			var was: float = part.feel.mass
+			part.feel = CarFeel.make(tuned.get(car, {}).merged({"mass": was + extra}, true), car)
+			var slower := was / (was + extra)
+			part.driveFactor *= slower
+			part.brakeDecel *= slower
+			part.dragDecel *= slower
 	return out
 
 
