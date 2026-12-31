@@ -30,6 +30,7 @@ const STARTS := {
 	"craigavon": [10, false, 0.0],
 	"brookland": [10, true, 0.0],
 	"wombwell": [10, false, 0.0],
+	"hongyu": [10, false, 0.0],
 	"trc_new": [10, false, 0.0],
 	"trc_old": [10, false, 0.0],
 	"homestead": [10, false, 14.0],
