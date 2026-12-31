@@ -69,6 +69,10 @@ var bindings: Dictionary = {}
 var state: Dictionary = {} # tracks, track_index, speed_class, camera_mode, cameras, in_vr
 
 var client # FirebaseClient, set by the main scene
+var drives := Callable(): # what a class drives with, for its top speed (set by the main scene)
+	set(value):
+		drives = value
+		_single.drives = value
 var _pages: Dictionary = {}
 var _nav: Array = [] # pages to go back to
 var _single: SinglePlayerPage
@@ -374,6 +378,8 @@ func _show_page(page_name: String) -> void:
 		share_replay.refresh()
 	if page_name == "shared_setups":
 		shared_setups.refresh()
+	if page_name == "single":
+		_single.show_classes() # (its gears might have been changed)
 	if page_name == "share_setup":
 		share_setup.refresh()
 	if page_name == "wizard" or page_name == "test":

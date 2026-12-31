@@ -29,23 +29,43 @@ const BIG_TRACKS := ["brookland", "cotswold", "craigavon", "crystal_palace", "me
 ## default 5.5:1 final drive and 64 mm tyres. A class's maxSpeed is the
 ## motor's no-load speed (the drive force falls to nothing there, like a
 ## motor's torque curve); the setup's FDR scales it (maxSpeedFactor).
-const SPEED_PER_KV := 7.7 / 5.5 / 60.0 * TAU * 0.032
+const WHEEL_PER_KV := 1.0 / 5.5 / 60.0 * TAU * 0.032 # and for each volt
+const SPEED_PER_KV := 7.7 * WHEEL_PER_KV
 ## drive: pull at a standstill per kg (m/s²) before grip limits it.
 ## steer: share of the steering lock the class gets; front: front tyre grip
-## (beginner cars run a gentler dual rate and a safer, understeery setup,
-## plus a 90% ESC throttle limit on top speed).
+## (beginner cars run a gentler dual rate and a safer, understeery setup).
+##
+## The motors are Hobbywing's, for every class they make one for (Jon's, 31 Dec 2026). kV and watts at their best:
+## where the rules let any motor of the class's turns be run, it has the V10 G4R: Pro 17.5T 3150 and 213,
+## Club and the MTC 21.5T 2600 and 166. Modified has the
+## V10 G3s (CarSetup.MODIFIED_MOTORS). The rest have the fixed-timing Justock G2.1: 17.5T 2450 and
+## 157, 21.5T 2050 and 115, 25.5T 1600 and 86. They're rated at 7.4 V, and make more or less by the square of the volts.
+## A motor's best is at half its top speed, so drive is 4 x watts x the share that gets to the wheels / (the car's
+## kg x maxSpeed), with a volt cancelled out.
+## volts: what the battery gives in a race, on average. A 1:12 LMGT3 on two cells takes about 700 mAh in 4 minutes on
+## an 18 x 8 m track (Jon's, 31 Dec 2026), which is 10.5 A, or 0.42 of the amps its motor's best is at. The F1 car and
+## the MTC take that share of theirs. Touring
+## cars take 1800 to 2500 mAh in 5 minutes, more with more grip: Pro has the middle of that (0.52 of its motor's amps), Beginner,
+## Club and the Frontie the same share of theirs, and Modified the most of it, as grip holds it back before its motor does.
+## The volts are the cells' at half of what a heat takes, less what's lost in the pack and leads (11 milliohms).
+## unposted: a class whose laps aren't put on the leaderboards while its new motor's tried out.
+const RATED := 7.4 * 7.4
+const BELTS := 0.88 # the share of its power a car with belts and diffs gets to the wheels
+const GEARS := 0.95 # and one with only a pinion and a spur gear
 const SPEED_CLASSES := {
-	"beginner": {"label": "Beginner (2300kV)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 0.9, "drive": 10.0, "steer": 0.88, "front": 0.92},
-	"club": {"label": "Club (3450kV)", "kv": 3450.0, "maxSpeed": 3450.0 * SPEED_PER_KV, "drive": 16.0, "steer": 1.0, "front": 1.0},
-	# A touring car on a 17.5 turn motor, with its own handling (CarFeel.PRO), to compare with Club.
-	"pro": {"label": "Pro 17.5T", "kv": 2300.0, "maxSpeed": 3450.0 * SPEED_PER_KV * 1.3, "drive": 32.0, "steer": 1.0, "front": 1.0, "feel": "pro"},
-	"modified": {"label": "Modified (5000kV)", "kv": 5000.0, "maxSpeed": 5000.0 * SPEED_PER_KV, "drive": 19.0, "steer": 1.0, "front": 1.0},
-	# The front-wheel drive "frontie": a 17.5 turn motor on taller gearing (4.1:1).
-	"frontie": {"label": "Frontie (17.5T)", "kv": 2300.0, "maxSpeed": 2300.0 * SPEED_PER_KV * 1.485, "drive": 12.6, "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd"},
-	# The MTC: a small front-wheel drive car, with a 21.5 turn motor (3.1:1).
-	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.5, "drive": 10.0, "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc"},
+	"beginner": {"label": "Beginner (25.5T)", "kv": 1600.0, "volts": 8.05, "maxSpeed": 1600.0 * 8.05 * WHEEL_PER_KV, "drive": 4.0 * 86.0 * BELTS * 8.05 / (RATED * 1.3 * 1600.0 * WHEEL_PER_KV), "steer": 0.88, "front": 0.92, "unposted": true},
+	"club": {"label": "Club (21.5T)", "kv": 2600.0, "volts": 7.9, "maxSpeed": 2600.0 * 7.9 * WHEEL_PER_KV, "drive": 4.0 * 166.0 * BELTS * 7.9 / (RATED * 1.3 * 2600.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "unposted": true},
+	# A touring car on a 17.5 turn motor, with its own handling (CarFeel.PRO), to compare with Club: what most clubs run as "17.5 blinky".
+	"pro": {"label": "Pro 17.5T", "kv": 3150.0, "volts": 7.75, "maxSpeed": 3150.0 * 7.75 * WHEEL_PER_KV, "drive": 4.0 * 213.0 * BELTS * 7.75 / (RATED * 1.3 * 3150.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "feel": "pro", "unposted": true},
+	# Any motor (CarSetup.MODIFIED_MOTORS): these are the 5T's numbers, which it starts with.
+	"modified": {"label": "Modified (Open)", "kv": 6500.0, "volts": 7.65, "maxSpeed": 6500.0 * 7.65 * WHEEL_PER_KV, "drive": 4.0 * 443.0 * BELTS * 7.65 / (RATED * 1.3 * 6500.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "unposted": true},
+	# The front-wheel drive "frontie": a 17.5 turn motor, which its speed controller holds to 17,500 rpm,
+	# as the BRCA's 2026 rules have it (15,000 before that, with any gears).
+	"frontie": {"label": "Frontie (17.5T)", "kv": 2450.0, "volts": 7.8, "maxSpeed": 2450.0 * 7.8 * WHEEL_PER_KV, "drive": 4.0 * 157.0 * BELTS * 7.8 / (RATED * 1.3 * 2450.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "fwd": true, "car": "fwd", "most_revs": 17500.0, "unposted": true},
+	# The MTC: a small front-wheel drive car on 54.6 mm tyres, with a 21.5 turn motor (4.9:1).
+	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 2600.0, "volts": 8.05, "maxSpeed": 2600.0 * 8.05 * WHEEL_PER_KV * 0.0273 / 0.032, "drive": 4.0 * 166.0 * BELTS * 8.05 / (RATED * 1.2 * 2600.0 * WHEEL_PER_KV * 0.0273 / 0.032), "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc", "unposted": true},
 	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
-	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.944, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
+	"f1": {"label": "F1 Modern (21.5T)", "kv": 2050.0, "volts": 8.05, "maxSpeed": 2050.0 * 8.05 * WHEEL_PER_KV * 1.62, "drive": 4.0 * 115.0 * GEARS * 8.05 / (RATED * 1.05 * 2050.0 * WHEEL_PER_KV * 1.62), "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1", "unposted": true},
 	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
 	"classic": {"label": "Formula Classic (21T brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.17875, "drive": 10.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1), 8% quicker and a
@@ -63,6 +83,12 @@ const IDLE_REVS := 3300.0
 ## What it pulls at some revs, against its best: a tuned pipe makes a two-stroke come
 ## alive around 10,000 and fall away quickly past 17,500.
 const TORQUE := [[0.0, 0.3], [6000.0, 0.5], [9000.0, 0.72], [11000.0, 0.9], [13500.0, 1.0], [15500.0, 0.97], [17500.0, 0.82], [19500.0, 0.45], [21000.0, 0.0]]
+
+
+## What a speed controller that holds the motor to so many revs lets through (0 to 1), at this share
+## of the motor's own top speed: it all goes in the last hundredth.
+static func under_limit(cls: Dictionary, share: float) -> float:
+	return clampf((float(cls.most_revs) / (float(cls.kv) * float(cls.volts)) - share) / 0.01, 0.0, 1.0)
 
 
 static func torque_at(revs: float) -> float:
@@ -892,6 +918,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# Below the revs it takes up at, the clutch slips, and the engine stays there.
 			var turning := maxf(0.0, u) / max_speed * TOP_REVS
 			headroom = torque_at(turning) if turning > s.engage else torque_at(s.engage) * s.grab
+		elif cls.has("most_revs"):
+			headroom *= under_limit(cls, maxf(0.0, u) / max_speed)
 		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
 		var demand := pull * (1.0 if fwd else feel.drive_front)
 		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)

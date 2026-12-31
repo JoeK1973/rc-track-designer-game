@@ -237,7 +237,8 @@ static func setup_of(got: Dictionary, cls: String) -> Dictionary:
 		for section in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:
 			_fields.append_array(section.fields)
 	var out := CarSetup.default_setup()
-	for field: Dictionary in _fields:
+	for each: Dictionary in _fields:
+		var field := CarSetup.field_for(each, cls)
 		for part in CarSetup.parts(field):
 			var from = got if part == "" else got.get(part)
 			if not (from is Dictionary) or not from.has(field.key):

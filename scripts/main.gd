@@ -16,6 +16,7 @@ const LaneLine = preload("res://scripts/lane_line.gd")
 const LapGates = preload("res://scripts/lap_gates.gd")
 const Sectors = preload("res://scripts/sectors.gd")
 const Fuel = preload("res://scripts/fuel.gd")
+const Battery = preload("res://scripts/battery.gd")
 const Pits = preload("res://scripts/pits.gd")
 const PitStop = preload("res://scripts/pit_stop.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
@@ -317,7 +318,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"tc5_livery": "apex", # and the 1:5 car's
 	"hatch5_livery": "tiger", # and the 1:5 four-wheel drive one's
 	"tour5_livery": "ss_wildfire", # and the 1:5 four-wheel drive touring car's, which says which body too
-	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0},
+	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false},
 	"fuel_reminders": Fuel.REMINDERS.duplicate(true)}
 
 # Session -----------------------------------------------------------------------
@@ -376,6 +377,7 @@ var gates := LapGates.new() # the mini-sectors a lap has to go through, once the
 var pits = null # this track's pit lane and refuelling box (Pits; null: none)
 var pit_box: Node3D # its paint and fuel can, there only when refuelling is on
 var fuel = null # your car's tank (Fuel; null: not refuelling)
+var battery = null # your electric car's (Battery; null: a new one next time it's driven, or it burns petrol)
 var test_input: Array = [] # (tools/fuel_test.gd drives with it: throttle, brake, steer)
 var fuel_stop := 0.0 # s it's stood in the box
 var fuel_filling := false
@@ -433,6 +435,7 @@ func _ready() -> void:
 	client = FirebaseClient.new()
 	add_child(client)
 	menu.client = client
+	menu.drives = func(c: String) -> CarSetup.Derived: return _derived[c].of(CarPhysics.feel_of(c))
 	client.account_changed.connect(menu.refresh_account)
 	client.account_changed.connect(func() -> void:
 		if designer != null:
@@ -2471,6 +2474,7 @@ func _reset_pressed() -> void:
 			_marshal()
 		return
 	_reset_car()
+	battery = null # (practice: a fresh one)
 	if fuel != null: # (practice: filled up too)
 		if online != null:
 			_room_tank(true)
@@ -2613,6 +2617,7 @@ func _process(delta: float) -> void:
 		_update_laps()
 		if fuel != null:
 			_step_fuel(input[0])
+		_step_battery(own)
 		if ghost_on and lap_start != null:
 			ghost.record(sim_time - lap_start, car.x, car.y, car.heading, car.steer)
 		if not ai_cars.is_empty():
@@ -3335,6 +3340,22 @@ func _race_clock() -> float:
 	return (RoomConnection.now_ms() - from) / 1000.0
 
 
+## What your car takes from its battery this step.
+func _step_battery(own: CarSetup.Derived) -> void:
+	if not Battery.has(speed_class) or _grid_hold:
+		return
+	if battery == null or battery.speed_class != speed_class:
+		battery = Battery.new(speed_class)
+	var part := own.of(CarPhysics.feel_of(speed_class))
+	battery.use(car.throttle, absf(car.forwardSpeed) / maxf(0.1, float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * part.maxSpeedFactor), PHYSICS_DT)
+
+
+## Whether there's a battery to show: an electric car's, with battery usage on (Single player's page; in a room it's as
+## it was left there, as it's only for show).
+func _battery_shown() -> bool:
+	return settings.single.battery and battery != null and battery.speed_class == speed_class
+
+
 # --- Refuelling the 1:5 cars (scripts/fuel.gd, scripts/pits.gd) -------------------------
 
 const FUEL_CARRY := PitStop.CARRY # s stood empty on the track before it's in the pits
@@ -3344,6 +3365,7 @@ var _grid_hold := false # (nothing's burnt while it's held for the start)
 ## A full tank that lasts that many minutes (0: no refuelling), if it's a car and track for it.
 ## number: your car's, and so its box. count: how many cars there are. driving: false to only watch.
 func _fresh_tank(minutes: int, number := 1, count := 1, driving := true) -> void:
+	battery = null
 	fuel_minutes = minutes if minutes > 0 and pits != null and speed_class in CarSetup.BIG else 0
 	fuel = Fuel.new(minutes, settings.fuel_reminders) if fuel_minutes > 0 and driving else null
 	fuel_stop = 0.0
@@ -3636,6 +3658,8 @@ func _update_hud() -> void:
 		var pit_words := _pit_text()
 		if pit_words != "" or toast_timer > 0.0:
 			vr_hud.text += "\n" + (pit_words if pit_words != "" else toast_label.text)
+	if _battery_shown():
+		vr_hud.text += "\nBattery %s" % RaceHud.battery_text(battery.state())
 	if gates.ok and settings.sectors:
 		vr_hud.text += _sectors_text()
 
@@ -3663,6 +3687,8 @@ func _hud_state(current) -> Dictionary:
 	if fuel != null:
 		out.fuel = fuel.state()
 		out.prompt = _pit_text()
+	if _battery_shown():
+		out.battery = battery.state()
 	if not built.has_start_line:
 		out.note = "No start line: no lap timing"
 	if session_mode == "online":
@@ -3866,8 +3892,8 @@ func _own_part() -> CarSetup.Derived:
 
 
 func _class_label() -> String:
-	# (the MTC's says which motor it has)
-	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor))
+	# (the MTC's and Modified's say which motor it has)
+	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor)).replace("Open", str(setup.motor))
 
 
 ## What every class drives with: its setup, held to the race meeting's rules.
@@ -3964,7 +3990,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	voice.quiet()
 	record_track = ""
 	record_best = INF
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in():
+	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not CarPhysics.SPEED_CLASSES[speed_class].get("unposted", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line

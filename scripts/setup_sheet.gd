@@ -256,6 +256,7 @@ static func _decimals(step: float) -> int:
 
 
 func _format(f: Dictionary, v) -> String:
+	f = _own(f)
 	if f.has("options"):
 		for o in f.options:
 			if _same(o.value, v):
@@ -283,7 +284,15 @@ func _rank(f: Dictionary, v) -> float:
 	return float(v)
 
 
+## A setting as this class's car has it.
+func _own(f: Dictionary) -> Dictionary:
+	return CarSetup.field_for(f, cls)
+
+
 func _step(f: Dictionary, axle: String, delta: int) -> void:
+	f = _own(f)
+	if f.get("fixed", false): # (only shown: its rules leave no choice)
+		return
 	var current = _read(setup, f, axle)
 	var next
 	if f.has("options"):
@@ -331,7 +340,7 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars and the 1:5 ones: their own
+## ones: no rear diff or spool; only the MTC and Modified have a choice of motor; the formula cars and the 1:5 ones: their own
 ## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary, which := cls) -> bool:
 	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
@@ -340,7 +349,7 @@ func _has(f: Dictionary, which := cls) -> bool:
 		return f.get(CarSetup.PAN[which], false) or f.key in CarSetup.shared(which)
 	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false):
 		return false
-	return f.get("onlyClass", which) == which and f.get("onlyMotor", setups[which].motor) == setups[which].motor
+	return (not f.has("onlyClass") or which in f.onlyClass) and f.get("onlyMotor", setups[which].motor) == setups[which].motor
 
 
 func _show() -> void:
@@ -357,6 +366,13 @@ func _show() -> void:
 				label.add_theme_color_override("font_color", NORMAL if _same(v, _read(base, f, axle)) else CHANGED)
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
+		if each[0].has("own"): # (one car's own can be fixed)
+			var fixed: bool = _own(each[0]).get("fixed", false)
+			for part: String in CarSetup.parts(each[0]):
+				var box: Node = _values["%s|%s" % [each[0].key, part]].get_parent()
+				for b: Button in [box.get_child(0), box.get_child(2)]:
+					b.disabled = fixed
+					b.modulate.a = 0.0 if fixed else 1.0
 	for part: Array in _heads:
 		for node: Control in part[0]:
 			node.visible = part[1].any(_has)
@@ -439,7 +455,7 @@ func _refresh_info() -> void:
 		return
 	_help_button.text = "Handling help"
 	if not _last.is_empty():
-		var lf: Dictionary = _last.field
+		var lf := _own(_last.field)
 		t += "[color=#ffb066]Effect of your last change[/color]\n[b]%s%s %s[/b]\n%s\n\n" % [
 			lf.label, (" (%s)" % _last.axle) if _last.axle in ["front", "rear"] else "", "▲" if _last.dir == "up" else "▼",
 			_effect(lf, _last.axle, _last.dir)]
@@ -447,7 +463,7 @@ func _refresh_info() -> void:
 	if sel.is_empty():
 		t += "[color=#a0a4aa]Point at a setting to see what it does. Make one change at a time and drive a few laps to feel the difference.[/color]"
 	else:
-		var f: Dictionary = sel.field
+		var f := _own(sel.field)
 		t += "[b]%s[/b]\n" % f.label
 		if f.get("axle", false):
 			t += "[b]Front ▲[/b] %s\n[b]Front ▼[/b] %s\n" % [_effect(f, "front", "up"), _effect(f, "front", "down")]

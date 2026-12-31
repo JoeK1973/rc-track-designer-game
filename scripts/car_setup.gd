@@ -45,7 +45,7 @@ const DEFAULT_SETUP := {
 	"tyre": "medium",
 	"trackGrip": "medium",
 	"fdr": 5.5,
-	"motor": "21.5T", # the MTC's (MOTORS); other classes keep these two
+	"motor": "21.5T", # the MTC's (MOTORS), and Modified has its own (MODIFIED_MOTORS); other classes keep these two
 	"motorTiming": 40.0,
 	"punch": 6.0,
 	"brakeStrength": 85.0,
@@ -222,6 +222,11 @@ const TOURING_BASELINE := {
 	"brakeStrength": 60.0,
 	"dragBrake": 0.0,
 }
+## What each starts geared at: Pro's and Club's are what Hobbywing's V10 G4R manual says for a small track (3.5 and
+## 3.0 for a big one), and the Frontie's is the lowest the BRCA let it have.
+const START_FDR := {"beginner": 3.5, "club": 3.5, "pro": 4.0, "modified": 7.5, "frontie": 4.5, "mtc": 4.9}
+## The lowest the rules let some have: the BRCA's for the Frontie, and a little under CWIC's 4.81 for the MTC (Jon's, 31 Dec 2026).
+const LEAST_FDR := {"frontie": 4.5, "mtc": 4.5}
 
 
 class PhaseGrip:
@@ -369,7 +374,10 @@ static func default_setup() -> Dictionary:
 
 ## The setup a class starts with, and goes back to with the sheet's Baseline button.
 static func baseline(cls: String) -> Dictionary:
-	var out := for_class(TOURING_BASELINE if cls in TOURING else null, cls)
+	var start = TOURING_BASELINE if cls in TOURING else null
+	if START_FDR.has(cls):
+		start = (TOURING_BASELINE if cls in TOURING else {}).merged({"fdr": START_FDR[cls]}, true)
+	var out := for_class(start, cls)
 	if cls in BIG:
 		out.name = "Baseline outdoor" # (it never sees carpet)
 	return out
@@ -410,17 +418,43 @@ static func shared(cls: String) -> Array:
 
 
 ## The MTC's motors: revs and pull against the 21.5T at 40° (which the class's
-## numbers in car_physics.gd are for). The 21.5T at its best timing is meant to
-## be very nearly as quick as the 17.5T, never quicker, as they share a class.
+## numbers in car_physics.gd are for), from Hobbywing's kV and watts for a V10 G4R 21.5T and the fixed Justock 17.5T (Jon's, 31 Dec 2026).
 ## Keep the same as MOTORS in the website's carSetup.ts.
 const MOTORS := {
 	"21.5T": {"revs": 1.0, "pull": 1.0, "fixed": false},
-	"17.5T": {"revs": 1.14, "pull": 0.93, "fixed": true},
+	"17.5T": {"revs": 2450.0 / 2600.0, "pull": 157.0 / 166.0 * 2600.0 / 2450.0, "fixed": true},
 }
+
+
+## What Modified can have: Hobbywing's V10 G3s, as revs and pull against the 5T that the class's numbers
+## are for (from their kV and watts). There's a 3.5T too, but it's only for one cell.
+const MODIFIED_MOTORS := {
+	"4.5T": {"revs": 7340.0 / 6500.0, "pull": 457.0 / 443.0 * 6500.0 / 7340.0, "fixed": true},
+	"5T": {"revs": 1.0, "pull": 1.0, "fixed": true},
+	"5.5T": {"revs": 5900.0 / 6500.0, "pull": 426.0 / 443.0 * 6500.0 / 5900.0, "fixed": true},
+	"6T": {"revs": 5500.0 / 6500.0, "pull": 415.0 / 443.0 * 6500.0 / 5500.0, "fixed": true},
+	"6.5T": {"revs": 5120.0 / 6500.0, "pull": 402.0 / 443.0 * 6500.0 / 5120.0, "fixed": true},
+	"7T": {"revs": 4800.0 / 6500.0, "pull": 364.0 / 443.0 * 6500.0 / 4800.0, "fixed": true},
+	"7.5T": {"revs": 4420.0 / 6500.0, "pull": 346.0 / 443.0 * 6500.0 / 4420.0, "fixed": true},
+	"8.5T": {"revs": 3970.0 / 6500.0, "pull": 298.0 / 443.0 * 6500.0 / 3970.0, "fixed": true},
+	"10.5T": {"revs": 4500.0 / 6500.0, "pull": 260.0 / 443.0 * 6500.0 / 4500.0, "fixed": true},
+}
+
+
+## The Frontie's motor, a Justock G2.1, has fixed timing: motor analysers put it between 41 and 46° (Jon's,
+## 31 Dec 2026). Its kV and watts are measured at that, so it's only for the sheet to show.
+const FRONTIE_TIMING := 45.0
+
+
+## The motors a class can choose from ({}: it has just the one).
+static func motors_for(cls: String) -> Dictionary:
+	return {"mtc": MOTORS, "modified": MODIFIED_MOTORS}.get(cls, {})
 
 
 ## [revs, pull]. Timing gives revs for pull, and past about 55° costs more than it gives.
 static func motor_of(setup: Dictionary) -> Array:
+	if MODIFIED_MOTORS.has(setup.motor):
+		return _motor(MODIFIED_MOTORS[setup.motor], 0.0)
 	return _motor(MOTORS.get(setup.motor, MOTORS["21.5T"]), float(setup.motorTiming))
 
 
@@ -446,10 +480,11 @@ static func for_class(value, cls: String) -> Dictionary:
 	if cls in FRONT_DRIVE:
 		s.frontAxle = "gearDiff"
 		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
-	if cls != "mtc" or not MOTORS.has(s.motor):
-		s.motor = DEFAULT_SETUP.motor
+	s.fdr = maxf(float(s.fdr), least_fdr(cls))
+	if not motors_for(cls).has(s.motor):
+		s.motor = "5T" if cls == "modified" else DEFAULT_SETUP.motor
 	var own_timing: bool = cls == "mtc" and not MOTORS[s.motor].fixed and (s.motorTiming is float or s.motorTiming is int)
-	s.motorTiming = clampf(float(s.motorTiming), 0.0, 60.0) if own_timing else DEFAULT_SETUP.motorTiming
+	s.motorTiming = clampf(float(s.motorTiming), 0.0, 60.0) if own_timing else (FRONTIE_TIMING if cls == "frontie" else DEFAULT_SETUP.motorTiming)
 	return s
 
 
@@ -464,6 +499,16 @@ static func held_to(setup: Dictionary, cls: String, limits: Dictionary) -> Dicti
 		setup = setup.duplicate(true)
 		setup.classic.tyreKind = limits.tyres
 	return setup
+
+
+## The lowest final drive ratio a class can have (the sheet goes from 3.5 to 9).
+static func least_fdr(cls: String) -> float:
+	return float(LEAST_FDR.get(cls, 3.5))
+
+
+## A setting (data/setup_fields.json) as that class's car has it: some have other choices (its "own" part).
+static func field_for(field: Dictionary, cls: String) -> Dictionary:
+	return field.merged(field.own[cls], true) if field.has("own") and field.own.has(cls) else field
 
 
 ## Every class at the baseline.
@@ -795,7 +840,7 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	out.cornerR = 100.0 * float(size.bite)
 	out.frontLock = front_lock
 	out.rearLock = rear_lock
-	var motor := motor_of(s) if car == "mtc" else [1.0, 1.0]
+	var motor := motor_of(s) if car == "mtc" or (car == "tc" and MODIFIED_MOTORS.has(s.motor)) else [1.0, 1.0]
 	out.maxSpeedFactor = speed_factor * motor[0]
 	out.driveFactor = motor[1] / speed_factor
 	out.punchRate = (2.0 + float(s.punch) * 1.6) * float(size.get("punch", 1.0))
