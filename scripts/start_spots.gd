@@ -80,7 +80,12 @@ static func queue_poses(field, built, count: int, big := false, abreast := 2) ->
 	var car_length := BIG_LENGTH if big else CAR_LENGTH
 	var rows := ceili(count / float(size))
 	var own: float = built.release_back
-	var back := lane_path(field, _line_centre(built), -fwd, maxf(own, 2.0) + 1.0 + rows * (car_length + ROW_GAP))
+	var from := _line_centre(built)
+	if not built.release_line.is_empty(): # (a line off the lap: back from there)
+		from = Vector2(built.release_line[0], built.release_line[1])
+		fwd = Vector2.from_angle(built.release_line[2])
+		own = 0.0
+	var back := lane_path(field, from, -fwd, maxf(own, 2.0) + 1.0 + rows * (car_length + ROW_GAP))
 	var length := (back.size() - 1) * STEP
 	# The release line: the track's own (a painted line), or where the lane
 	# comes out of the corner before the timing line, 1 to 2.5 m back.

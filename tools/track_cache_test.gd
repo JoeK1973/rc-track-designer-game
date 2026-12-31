@@ -61,8 +61,7 @@ func _run() -> void:
 	page.clear_online()
 	page.refresh()
 	_check(names.call().size() == 2 and page._status.text.contains("Checking"), "next time they show at once", [names.call(), page._status.text])
-	var bravo: int = range(page._shown.size()).filter(func(i) -> bool: return page._shown[i].name == "Bravo")[0]
-	page._list.select(bravo)
+	page._pick(page._shown.filter(func(t) -> bool: return t.name == "Bravo")[0])
 	client.reply = {"code": 200, "data": [doc("a", "Alpha", "2026-12-01T00:00:00Z"), doc("b", "Bravo 2", "2026-12-04T00:00:00Z", 24), doc("c", "Charlie", "2026-12-05T00:00:00Z")]}
 	client.answer.emit()
 	await process_frame
@@ -70,8 +69,7 @@ func _run() -> void:
 	_check(page._selected_track().name == "Bravo 2" and page._selected_track().trackLength == 24.0, "the one picked is still picked, as it is now", page._selected_track().name)
 
 	# Another time: the one you had last, not the newest.
-	page._list.select(0)
-	page._list.item_selected.emit(0)
+	page._pick(page._shown[0])
 	var had: String = page._selected_track().name
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(page.prefs))
 	page.queue_free()
@@ -84,8 +82,7 @@ func _run() -> void:
 	await process_frame
 	page.refresh()
 	_check(page._selected_track() != null and page._selected_track().name == had, "opened again, it's on the track you had", [had, page._selected_track()])
-	page._list.select(page._list.item_count - 1)
-	page._list.item_selected.emit(page._list.item_count - 1)
+	page._pick(page._shown[-1])
 	var now: String = page._selected_track().name
 	client.answer.emit()
 	await process_frame

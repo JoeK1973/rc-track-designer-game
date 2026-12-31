@@ -1,36 +1,39 @@
-## Single player: the chosen track up top (name, details and a map), then
-## three steps side by side (session, its options, car class) and Race.
-## "Change track" swaps the steps for the track browser (the outdoor tracks, your
-## designs on this computer, your website tracks or public tracks). A page of the in-app menu, so it works on
-## the desktop and on the VR panel.
+## Single player: four tabs, in the order you'd choose things in (Joe, 31 Dec 2026): the track, the car
+## (its type, class and livery), its setup, and the session. Next and Back step through them, a click on a tab
+## goes straight there, and the button that starts it is on them all: everything's remembered from last time.
+## Hosting an online room is the first two of them. A page of the in-app menu, so it works on the desktop and
+## on the VR panel, which can't grow: tools/single_fit_test.gd checks that it all fits.
 extends VBoxContainer
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 const AiDriver = preload("res://scripts/ai_driver.gd")
-const TrackMap = preload("res://scripts/track_map.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 const LayoutStore = preload("res://scripts/layout_store.gd")
 const TrackOrder = preload("res://scripts/track_order.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
+const SetupSheet = preload("res://scripts/setup_sheet.gd")
+const Liveries = preload("res://scripts/liveries.gd")
 const Pits = preload("res://scripts/pits.gd")
+const Cards = preload("res://scripts/cards.gd")
+const PicCard = preload("res://scripts/pic_card.gd")
 
 ## "start" ({track, mode, minutes, speed_class, ghost, ai, skill, race_laps, race_minutes (0: it's over laps),
 ## leaderboard (a website track: laps count for its lap records)}), "leaderboard" (track), "host" (the same, to host an
 ## online room), "change_track" (the same, for the room we're hosting), "prefs" (the choices, to remember), "open_file", "sign_in",
-## "setup", "back", "layout" ({track, mine}: make or change an outdoor layout).
+## "setup", "shared_setups", "lap_times", "back", "home", "layout" ({track, mine}: make or change an outdoor layout),
+## "car_livery" ({car, id}), "liveries" (the Livery Viewer).
 signal request(what: String, arg)
 
 const SOURCES := {"local": "Outdoor tracks", "layouts": "Layouts", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
 const DIM := Color(0.62, 0.64, 0.68)
-const FAINT := Color(0.5, 0.53, 0.58)
 const MOST_MINUTES := 60 # of timed practice
 ## How long a race can be: [laps, or 0], [0, or minutes].
 const LENGTHS := [[3, 0], [5, 0], [8, 0], [10, 0], [15, 0], [20, 0], [30, 0], [50, 0], [100, 0], [0, 5], [0, 10], [0, 15], [0, 20], [0, 30], [0, 45], [0, 60]]
 const TANKS := [0, 5, 10, 15, 20, 30] # minutes (0: no refuelling)
 const AI_COUNTS := [1, 2, 3, 4, 5]
-const MODES := [["open", "Open practice", "road"], ["timed", "Timed practice", "stopwatch"], ["race", "Race vs AI", "flag"]]
+const MODES := [["open", "Open practice", "road", "As long as you like"], ["timed", "Timed practice", "stopwatch", "Against the clock"], ["race", "Race", "flag", "Against the computer"]]
 ## The types of car: name, what it is, its classes (with more than one, a drop-down picks).
 const TYPES := [
 	["Touring car", "Four-wheel drive", ["beginner", "club", "pro", "modified"]],
@@ -40,22 +43,29 @@ const TYPES := [
 	["1:5 petrol", "8 outdoor tracks", ["tc5", "hatch5", "tour5"]],
 	["1:12 Pan car", "Rear-wheel drive", ["lmp12", "gt12", "gt12evo", "lmgt3", "mini", "miniclub"]],
 ]
-
-## The track's name, on one line if one of these gets it on (two if not), and the map beside it: narrow enough that
-## both buttons go on one row. (The page has to fit the headset's panel, which can't grow: tools/single_fit_test.gd.)
-const NAME_SIZES := [46, 42, 38, 34, 30]
-const MAP_WIDE := 350.0
+const TABS := ["Track", "Car", "Setup", "Session"]
+enum {TRACK, CAR, SETUP, SESSION}
+const ACROSS := 4 # track cards
+const AT_ONCE := 24 # made at a time, more as they're scrolled to
 
 var client # FirebaseClient
+var sheet: SetupSheet # the menu's: it has every class's setup, and the saved ones
 var local_tracks: Array = [] # the outdoor tracks
 var designs: Array = [] # from the track designer, and the open file's tracks
-var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0}
+var liveries := {} # each car's: its id -> the livery's
+var can_share := false: # setups
+	set(yes):
+		can_share = yes
+		if _shared != null:
+			_shared.visible = yes
+var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "track": ""}
 ## Picking the track for an online room: Start becomes "Host room".
 var host_mode := false
 ## ... for a race meeting: hosting opens straight into the meeting setup.
 var meeting := false
 ## ... for the room we're already hosting, which moves to it.
 var changing := false
+var tab := TRACK
 
 var _online := {"mine": null, "public": null} # fetched lists (null = not yet)
 ## Outdoor layouts, as tracks: your own (here and in your profile) and
@@ -64,44 +74,55 @@ var _layouts := {"mine": null, "public": null}
 var _layouts_public := false # which of the two is listed
 var _layouts_loading := ""
 var _layouts_error := ""
-var _pick_layout := "" # its id, as soon as it's listed
+var _picked = null # the track to drive, whichever list is showing
+var _picked_key := "" # "<list>/<which>" (_key)
+var _wanted := "" # the one to pick as soon as it's listed
+var _wanted_read := false # last time's has been looked for
 var _shown: Array = [] # tracks in the list, in order
+var _made := "" # what the cards were made for
 var _loading := ""
 var _status_text := ""
-var _browsing := false # the track browser is showing instead of the steps
+var _last_class := {} # the class last picked of a type (its place in TYPES)
+var _liveries_made := ""
+var _asking := -2 # the saved setup (-1: the baseline) to use once it's said that this one can go
 
 var _top: HBoxContainer # the header
-# Hero
-var _hero: HBoxContainer
-var _source_caption: Label
-var _name: Label
-var _details: Label
-var _map: Control
-var _change: Button
-var _edit_layout: Button
-# Browser
-var _browser: VBoxContainer
+var _leave: Button
+var _tab_buttons: Array[Button] = []
+var _pages: Array[Control] = []
+# Track
 var _sources: PanelContainer
 var _order: TrackOrder
-var _list: ItemList
 var _search: LineEdit
-var _status: Label
-var _sign_in: Button
 var _open_file: Button
 var _refresh: Button
+var _sign_in: Button
 var _which_layouts: PanelContainer
+var _scroll: ScrollContainer
+var _grid: GridContainer
+var _status: Label
+var _name: Label
+var _details: Label
+var _edit_layout: Button
 var _delete_layout: Button
-var _done: Button
-# Steps
-var _steps: HBoxContainer
-var _session_card: PanelContainer
-var _options_card: PanelContainer
-var _options_title: Label
+var _board: Button
+# Car
+var _type_cards: Array[PicCard] = []
+var _class_row: HBoxContainer
+var _livery_row: HBoxContainer
+var _livery_scroll: ScrollContainer
+# Setup
+var _setup_list: VBoxContainer
+var _setup_title: Label
+var _setup_rows: VBoxContainer
+var _setup_name: Label
+var _setup_note: Label
+var _ask: VBoxContainer
+var _ask_text: Label
+var _shared: Button
+# Session
 var _mode_buttons := {}
-var _type_buttons: Array[Button] = [] # one for each of TYPES
-var _class: OptionButton
-var _class_row: VBoxContainer
-var _last_class := {} # the class last picked of a type (its place in TYPES)
+var _options_title: Label
 var _laps_row: HBoxContainer
 var _length: OptionButton
 var _ai_row: HBoxContainer
@@ -109,115 +130,96 @@ var _ai_count: Label
 var _skill_row: HBoxContainer
 var _skill: PanelContainer
 var _minutes_row: HBoxContainer
+var _minutes: SpinBox
 var _fuel_row: HBoxContainer
 var _tank: Label
-var _minutes: SpinBox
 var _ghost_row: HBoxContainer
 var _ghost: TextureButton
+var _sum_track: PicCard
+var _sum_car: PicCard
+var _sum_title: Label
+var _sum_text: Label
 # Bottom
+var _back: Button
+var _next: Button
 var _start: Button
-var _board: Button
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 14)
-	_top = UiStyle.header(self, "Single player", "steering-wheel", func() -> void: request.emit("back", null))
-	_build_hero()
-	_build_browser()
-	_build_steps()
+	add_theme_constant_override("separation", 12)
+	_top = UiStyle.header(self, "Single player", "steering-wheel", func() -> void: request.emit("back" if host_mode else "home", null))
+	_leave = _top.get_child(-1)
+	_build_tabs()
+	_build_track()
+	_build_car()
+	_build_setup()
+	_build_session()
 	_build_bottom()
 	refresh()
 
 
-# --- The chosen track ------------------------------------------------------------------
+# --- Tabs ------------------------------------------------------------------------------
 
-func _build_hero() -> void:
-	var hero := HBoxContainer.new()
-	_hero = hero
-	hero.add_theme_constant_override("separation", 18)
-	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(hero)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 4)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hero.add_child(left)
-	_source_caption = UiStyle.section("Track", 15)
-	left.add_child(_source_caption)
-	_name = Label.new()
-	_name.add_theme_font_override("font", UiStyle.FONT_BOLD)
-	_name.add_theme_font_size_override("font_size", NAME_SIZES[0])
-	_name.add_theme_color_override("font_color", Color.WHITE)
-	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_name.max_lines_visible = 2
-	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	left.add_child(_name)
-	_details = _label("", 19, DIM)
-	left.add_child(_details)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 8)
-	left.add_child(gap)
-	var row := HFlowContainer.new() # (on to a second line rather than widen the page)
-	row.add_theme_constant_override("h_separation", 8)
-	row.add_theme_constant_override("v_separation", 8)
-	left.add_child(row)
-	_change = _button("Change track", _toggle_browser, row)
-	_change.icon = UiStyle.icon("list")
-	_edit_layout = _button("", _edit_layout_pressed, row)
-	_edit_layout.name = "edit_layout"
-	_edit_layout.icon = UiStyle.icon("route")
-	# The map, in a dark well.
-	var well := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.04, 0.045, 0.06, 0.85)
-	s.set_corner_radius_all(14)
-	s.set_border_width_all(1)
-	s.border_color = UiStyle.LINE
-	well.add_theme_stylebox_override("panel", s)
-	well.custom_minimum_size = Vector2(MAP_WIDE, 0)
-	hero.add_child(well)
-	_map = TrackMap.new()
-	_map.custom_minimum_size = Vector2(MAP_WIDE, 208)
-	well.add_child(_map)
+func _build_tabs() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	add_child(row)
+	for i in TABS.size():
+		var b := _choice("", "", func() -> void: go_tab(i))
+		b.custom_minimum_size = Vector2(0, 56)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_two_lines(b, "%d  %s" % [i + 1, TABS[i].to_upper()], "")
+		row.add_child(b)
+		_tab_buttons.append(b)
 
 
-func _toggle_browser() -> void:
-	_browsing = not _browsing
+## How many of the tabs there are to go through: a room's session is the host's to choose once it's open, and
+## the setup is yours there.
+func _tabs_used() -> int:
+	return 2 if host_mode else TABS.size()
+
+
+func go_tab(i: int) -> void:
+	tab = clampi(i, 0, _tabs_used() - 1)
+	_asking = -2
 	refresh()
-	if _browsing and _search.visible:
-		_search.grab_focus()
+	if tab == TRACK:
+		_show_picked()
 
 
-# --- Track browser ----------------------------------------------------------------------
+func _tab(gap := 10) -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", gap)
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(page)
+	_pages.append(page)
+	return page
 
-func _build_browser() -> void:
-	_browser = VBoxContainer.new()
-	_browser.add_theme_constant_override("separation", 10)
-	_browser.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(_browser)
+
+# --- 1 Track ---------------------------------------------------------------------------
+
+func _build_track() -> void:
+	var page := _tab()
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
-	_browser.add_child(top)
-	_sources = UiStyle.segmented(SOURCES.values(), func(i: int) -> void: _set_pref("source", SOURCES.keys()[i]))
+	page.add_child(top)
+	_sources = UiStyle.segmented(SOURCES.values(), func(i: int) -> void:
+		_scroll.scroll_vertical = 0
+		_set_pref("source", SOURCES.keys()[i]))
 	top.add_child(_sources)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
-	_done = UiStyle.primary(_button("Done", _toggle_browser, top), "player-play")
-	_done.icon = null
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 8)
-	_browser.add_child(tools)
+	page.add_child(tools)
 	_order = TrackOrder.new()
 	_order.setup("single")
-	_order.changed.connect(func() -> void: _fill_list(true))
+	_order.changed.connect(func() -> void:
+		_fill_list()
+		_scroll.scroll_vertical = 0)
 	tools.add_child(_order)
 	_which_layouts = UiStyle.segmented(["My layouts", "Public Layouts"], func(i: int) -> void:
 		_layouts_public = i == 1
 		refresh())
 	tools.add_child(_which_layouts)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search by track or creator"
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_t: String) -> void: _fill_list())
@@ -231,49 +233,404 @@ func _build_browser() -> void:
 	_refresh.icon = UiStyle.icon("refresh")
 	_sign_in = _button("Sign in…", func() -> void: request.emit("sign_in", null), tools)
 	_sign_in.icon = UiStyle.icon("login")
-	_list = ItemList.new()
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.custom_minimum_size = Vector2(0, 120)
-	_list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_list.item_selected.connect(func(_i: int) -> void:
-		_remember()
-		_show_track())
-	_list.item_activated.connect(func(_i: int) -> void:
-		_browsing = false
-		refresh())
-	_browser.add_child(_list)
 	_status = _label("", 17, DIM)
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var under := HBoxContainer.new()
-	_browser.add_child(under)
-	under.add_child(_status)
-	_delete_layout = _button("Delete", _delete_layout_pressed, under)
+	page.add_child(_status)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.custom_minimum_size = Vector2(0, 120)
+	_scroll.follow_focus = true
+	page.add_child(_scroll)
+	_grid = GridContainer.new()
+	_grid.columns = ACROSS
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 9)
+	_grid.add_theme_constant_override("v_separation", 9)
+	_grid.resized.connect(_shape_cards)
+	_scroll.add_child(_grid)
+	_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _more_cards())
+	_scroll.resized.connect(_more_cards)
+	# The one picked.
+	var strip := UiStyle.card(page, 10)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	strip.add_child(row)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", -2)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	_name = _line("", 26, Color.WHITE)
+	words.add_child(_name)
+	_details = _line("", 16, DIM, false)
+	words.add_child(_details)
+	_delete_layout = _button("Delete", _delete_layout_pressed, row)
+	_edit_layout = _button("", _edit_layout_pressed, row)
+	_edit_layout.name = "edit_layout"
+	_edit_layout.icon = UiStyle.icon("route")
+	_board = _button("Leaderboard", func() -> void:
+		if _picked != null:
+			request.emit("leaderboard", _picked), row)
+	_board.icon = UiStyle.icon("trophy")
+	for b: Button in [_delete_layout, _edit_layout, _board]:
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
-# --- Steps -----------------------------------------------------------------------------
+## Cards keep their shape on a wider panel.
+func _shape_cards() -> void:
+	var wide := (_grid.size.x - 9.0 * (ACROSS - 1)) / ACROSS
+	var high := maxf(106.0, roundf(wide * 0.6))
+	for c: Control in _grid.get_children():
+		if c.custom_minimum_size.y != high:
+			c.custom_minimum_size.y = high
 
-func _build_steps() -> void:
-	_steps = HBoxContainer.new()
-	_steps.add_theme_constant_override("separation", 12)
-	add_child(_steps)
 
-	# 1 Session
-	_session_card = _step_card(1, "Session")
-	var col: VBoxContainer = _session_card.get_meta("body")
+## The next of them, when the last ones made are nearly in sight.
+func _more_cards() -> void:
+	if not is_visible_in_tree():
+		return
+	while _grid.get_child_count() < _shown.size():
+		var have := _grid.get_child_count()
+		var high: float = (_grid.get_child(0).custom_minimum_size.y + 9.0) * ceilf(float(have) / ACROSS) if have > 0 else 0.0
+		if have > 0 and high > _scroll.scroll_vertical + _scroll.size.y + 400.0:
+			return
+		_make_cards(have + AT_ONCE)
+
+
+func _make_cards(up_to: int) -> void:
+	for i in range(_grid.get_child_count(), mini(up_to, _shown.size())):
+		var t: Dictionary = _shown[i]
+		var c := PicCard.new("track")
+		c.title = _track_name(t)
+		c.tooltip_text = c.title
+		c.picture = Cards.track_picture(t)
+		var metres := Cards.length_of(t)
+		c.sub = "%.1f m" % metres if metres > 0.0 else ("" if str(t.get("outdoor", "")) != "" else _size_text(t) + " m")
+		if c.picture == null:
+			c.set_map(t)
+		if (prefs.source == "public" or _listing_public()) and str(t.get("owner", "")) != "":
+			c.by = "by " + str(t.owner)
+		elif prefs.source == "layouts" and not _layouts_public and t.layout.public:
+			c.by = "shared"
+		elif t.get("official", false) and str(t.get("outdoor", "")) == "":
+			c.by = "★ official"
+		c.pressed.connect(func() -> void: _pick(t))
+		c.picked = _key(t) == _picked_key
+		_grid.add_child(c)
+	_shape_cards()
+
+
+func _listing_public() -> bool:
+	return prefs.source == "layouts" and _layouts_public
+
+
+## Scrolls to the track that's picked, if it's in the list.
+func _show_picked() -> void:
+	var at := _shown.find_custom(func(t) -> bool: return _key(t) == _picked_key)
+	if at < 0:
+		return
+	_make_cards(at + 1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if at < _grid.get_child_count():
+		_scroll.ensure_control_visible(_grid.get_child(at))
+
+
+# --- 2 Car -----------------------------------------------------------------------------
+
+func _build_car() -> void:
+	var page := _tab(7)
+	page.add_child(UiStyle.section("Type of car", 16))
+	var types := GridContainer.new()
+	types.columns = 3
+	types.add_theme_constant_override("h_separation", 9)
+	types.add_theme_constant_override("v_separation", 9)
+	types.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(types)
+	for i in TYPES.size():
+		var c := PicCard.new("car", Vector2(180, 116))
+		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.title = TYPES[i][0]
+		c.pressed.connect(func() -> void: _pick_type(i))
+		types.add_child(c)
+		_type_cards.append(c)
+	page.add_child(UiStyle.section("Class", 16))
+	_class_row = HBoxContainer.new()
+	_class_row.add_theme_constant_override("separation", 8)
+	page.add_child(_class_row)
+	var row := HBoxContainer.new()
+	page.add_child(row)
+	var l := UiStyle.section("Livery", 16)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var viewer := _button("Livery Viewer", func() -> void: request.emit("liveries", null), row)
+	viewer.name = "viewer"
+	viewer.icon = UiStyle.icon("brush")
+	viewer.add_theme_font_size_override("font_size", 17)
+	viewer.add_theme_constant_override("icon_max_width", 18)
+	_livery_scroll = ScrollContainer.new()
+	_livery_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_livery_scroll.follow_focus = true
+	_livery_scroll.custom_minimum_size = Vector2(0, 106)
+	page.add_child(_livery_scroll)
+	_livery_row = HBoxContainer.new()
+	_livery_row.add_theme_constant_override("separation", 8)
+	_livery_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_livery_scroll.add_child(_livery_row)
+
+
+func _show_car() -> void:
+	var now := speed_class()
+	var at := type_of(now)
+	for i in TYPES.size():
+		var c := _type_cards[i]
+		var classes: Array = TYPES[i][2]
+		var can := CarPhysics.suits_track(classes[0], _picked)
+		c.disabled = not can
+		c.sub = _about_type(i) if can else ("Not at this track" if str(_picked.get("outdoor", "")) != "" else "Outdoor tracks only")
+		c.tooltip_text = "" if can else "The 1:5 cars race at " + _big_tracks()
+		c.picked = i == at
+		c.picture = _car_picture(CarPhysics.car_of(now if i == at else _class_of_type(i)))
+		c.queue_redraw()
+	for b in _class_row.get_children():
+		_class_row.remove_child(b)
+		b.queue_free()
+	var many: bool = TYPES[at][2].size() > 4
+	for c: String in TYPES[at][2]:
+		var b := _choice("", "", func() -> void: _set_pref("speed_class", c))
+		b.custom_minimum_size = Vector2(0, 54)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.name = c
+		_two_lines(b, CarSetup.CLASSES[c], "Top %d km/h" % _top_speed(c), "", 17 if many else 19)
+		b.set_pressed_no_signal(c == now)
+		_class_row.add_child(b)
+	_show_liveries(CarPhysics.car_of(now))
+
+
+func _car_picture(car: String) -> Texture2D:
+	var its := Cards.car_picture(car, str(liveries.get(car, "")))
+	return its if its != null else Cards.car_picture(car, Liveries.plain(car))
+
+
+## The liveries for a car: the game's, then the player's own designs.
+func _show_liveries(car: String) -> void:
+	var own: Array = Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car))
+	var now := str(liveries.get(car, ""))
+	var made := car + str(own.map(func(c) -> String: return c.id))
+	if made != _liveries_made:
+		_liveries_made = made
+		for n in _livery_row.get_children():
+			_livery_row.remove_child(n)
+			n.queue_free()
+		var parts := Cards.liveries_of(car)
+		if not own.is_empty():
+			var mine := {}
+			for c in own:
+				mine[c.id] = str(c.name).get_slice(" / ", str(c.name).get_slice_count(" / ") - 1)
+			parts = parts + [["My designs", mine]]
+		for part: Array in parts:
+			if part[0] != "":
+				var l := _label(part[0], 15, UiStyle.ACCENT_TEXT)
+				l.add_theme_font_override("font", UiStyle.FONT_SEMIBOLD)
+				l.custom_minimum_size = Vector2(66, 0)
+				l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				_livery_row.add_child(l)
+			for id: String in part[1]:
+				var c := PicCard.new("livery", Vector2(118, 92))
+				c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+				c.set_meta("id", id)
+				c.title = part[1][id]
+				c.tooltip_text = c.title
+				c.picture = Cards.car_picture(car, id)
+				c.icon_name = "brush"
+				c.pressed.connect(func() -> void: request.emit("car_livery", {"car": car, "id": id}))
+				_livery_row.add_child(c)
+		_see_livery.call_deferred()
+	for c in _livery_row.get_children():
+		if c is PicCard:
+			c.picked = c.get_meta("id") == now
+
+
+func _see_livery() -> void:
+	await get_tree().process_frame
+	for c in _livery_row.get_children():
+		if c is PicCard and c.picked:
+			_livery_scroll.ensure_control_visible(c)
+
+
+# --- 3 Setup ---------------------------------------------------------------------------
+
+func _build_setup() -> void:
+	var page := _tab()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(row)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 0.85
+	row.add_child(left)
+	_setup_title = UiStyle.section("", 16)
+	left.add_child(_setup_title)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(scroll)
+	_setup_list = VBoxContainer.new()
+	_setup_list.add_theme_constant_override("separation", 8)
+	_setup_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_setup_list)
+	_shared = _button("Shared Setups…", func() -> void: request.emit("shared_setups", null), left)
+	_shared.icon = UiStyle.icon("users")
+	_shared.visible = can_share
+	var card := UiStyle.card(row, 14)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	col.add_child(UiStyle.section("On your car", 16))
+	_setup_name = _line("", 26, Color.WHITE)
+	col.add_child(_setup_name)
+	_setup_note = _label("", 16, DIM)
+	col.add_child(_setup_note)
+	var list := ScrollContainer.new()
+	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(list)
+	_setup_rows = VBoxContainer.new()
+	_setup_rows.add_theme_constant_override("separation", 2)
+	_setup_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(_setup_rows)
+	_ask = VBoxContainer.new()
+	_ask.add_theme_constant_override("separation", 8)
+	col.add_child(_ask)
+	_ask_text = _label("", 17, UiStyle.ACCENT_TEXT)
+	_ask.add_child(_ask_text)
+	var answers := HBoxContainer.new()
+	answers.add_theme_constant_override("separation", 8)
+	_ask.add_child(answers)
+	_button("Save it first", func() -> void:
+		var wanted: Dictionary = sheet.saved[_asking].duplicate(true) if _asking >= 0 else {}
+		sheet._save_current()
+		_put_on(sheet.saved.find_custom(func(s) -> bool: return s.name == wanted.name) if not wanted.is_empty() else -1), answers).name = "save"
+	_button("Swap anyway", func() -> void: _put_on(_asking), answers).name = "swap"
+	_button("Cancel", func() -> void:
+		_asking = -2
+		_show_setup(), answers).name = "cancel"
+	_button("Open the Setup Sheet", func() -> void: request.emit("setup", null), col).icon = UiStyle.icon("tool")
+
+
+func _show_setup() -> void:
+	if sheet == null or not sheet.is_node_ready():
+		return
+	var cls := speed_class()
+	if sheet.cls != cls:
+		sheet.show_class(cls)
+	_setup_title.text = ("Your %s setups" % CarSetup.CLASSES[cls]).to_upper()
+	for n in _setup_list.get_children():
+		_setup_list.remove_child(n)
+		n.queue_free()
+	var changed: int = sheet.changed_count(cls)
+	var saved: Array = sheet.saved_for(cls)
+	var on: Array = saved.filter(func(i: int) -> bool: return sheet.is_on_car(i, cls))
+	var now := str(sheet.setups[cls].name)
+	# (of two the same, the one it's called)
+	var at: int = -1 if changed == 0 and not on.any(func(i: int) -> bool: return sheet.saved[i].name == now) else (-2 if on.is_empty() else on[maxi(0, on.find_custom(func(i: int) -> bool: return sheet.saved[i].name == now))])
+	if at == -2:
+		_setup_row(now if now != "" else "Your setup", "Not saved yet · " + _changes(changed), true, func() -> void:
+			_asking = -2
+			_show_setup())
+	_setup_row(str(CarSetup.baseline(cls).name), "A good start on any track", at == -1, func() -> void: _choose_setup(-1))
+	for i: int in saved:
+		var n: int = sheet.changes_in(i, cls)
+		_setup_row(str(sheet.saved[i].name), "Saved · " + (_changes(n) if n > 0 else "the same as the baseline"), i == at, func() -> void: _choose_setup(i))
+	_setup_name.text = now if now != "" else "Your setup"
+	_setup_note.text = "The baseline: its main settings." if changed == 0 else "What's different from the baseline. Grey is the baseline's own."
+	for n in _setup_rows.get_children():
+		_setup_rows.remove_child(n)
+		n.queue_free()
+	for each: Array in sheet.in_short():
+		var row := HBoxContainer.new()
+		row.custom_minimum_size = Vector2(0, 30)
+		row.add_theme_constant_override("separation", 12)
+		var l := _line(each[0], 18, UiStyle.TEXT, false)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		if each[2] != "":
+			var was := _line(each[2], 17, DIM, false)
+			was.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+			row.add_child(was)
+		var v := _line(each[1], 19, UiStyle.ACCENT_TEXT)
+		v.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		v.custom_minimum_size = Vector2(48, 0)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(v)
+		_setup_rows.add_child(row)
+	_ask.visible = _asking != -2
+	if _ask.visible:
+		_ask_text.text = "The setup on your car isn't saved. Put \"%s\" on instead?" % (sheet.saved[_asking].name if _asking >= 0 else CarSetup.baseline(cls).name)
+
+
+static func _changes(n: int) -> String:
+	return "%d change%s" % [n, "" if n == 1 else "s"]
+
+
+func _setup_row(title: String, about: String, on: bool, press: Callable) -> void:
+	var b := _choice("", "", press)
+	b.custom_minimum_size = Vector2(0, 58)
+	_two_lines(b, title, about)
+	b.set_pressed_no_signal(on)
+	b.set_meta("title", title)
+	_setup_list.add_child(b)
+
+
+## i: its place in the saved ones, or -1 for the baseline.
+func _choose_setup(i: int) -> void:
+	if sheet.unsaved(speed_class()):
+		_asking = i
+		_show_setup()
+	else:
+		_put_on(i)
+
+
+func _put_on(i: int) -> void:
+	_asking = -2
+	sheet.put_on(i)
+	refresh()
+
+
+# --- 4 Session -------------------------------------------------------------------------
+
+func _build_session() -> void:
+	var page := _tab(12)
+	var modes := HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 9)
+	page.add_child(modes)
 	for m in MODES:
-		var b := _choice(m[1], m[2], func() -> void: _set_pref("mode", m[0]))
-		col.add_child(b)
+		var b := _choice("", "", func() -> void: _set_pref("mode", m[0]))
+		b.custom_minimum_size = Vector2(0, 78)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_two_lines(b, m[1], m[3], m[2])
+		modes.add_child(b)
 		_mode_buttons[m[0]] = b
-
-	# 2 Options for the session
-	_options_card = _step_card(2, "Race")
-	_options_title = _options_card.get_meta("title")
-	col = _options_card.get_meta("body")
+	var both := HBoxContainer.new()
+	both.add_theme_constant_override("separation", 12)
+	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(both)
+	var card := UiStyle.card(both, 14)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	card.add_child(col)
+	_options_title = UiStyle.section("", 17)
+	_options_title.add_theme_color_override("font_color", Color.WHITE)
+	_options_title.size_flags_vertical = Control.SIZE_FILL
+	col.add_child(_options_title)
 	_length = UiStyle.select(func(i: int) -> void:
 		if LENGTHS[i][0] > 0:
 			prefs.race_laps = LENGTHS[i][0]
-		_set_pref("race_minutes", LENGTHS[i][1]), 136)
+		_set_pref("race_minutes", LENGTHS[i][1]), 146)
 	for l in LENGTHS:
 		_length.add_item("%d laps" % l[0] if l[0] > 0 else "%d min" % l[1])
 	_laps_row = _option_row(col, "Length", _length)
@@ -284,7 +641,7 @@ func _build_steps() -> void:
 	for k in AiDriver.SKILLS:
 		labels.append(AiDriver.SKILLS[k].label)
 	_skill = UiStyle.segmented(labels, func(i: int) -> void: _set_pref("skill", AiDriver.SKILLS.keys()[i]))
-	_skill_row = _option_row(col, "AI", _skill)
+	_skill_row = _option_row(col, "Level", _skill)
 	# Typed in, or a minute at a time with the arrows.
 	_minutes = SpinBox.new()
 	_minutes.min_value = 1
@@ -311,86 +668,79 @@ func _build_steps() -> void:
 	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
 	_ghost_row = _option_row(col, "Ghost car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"
-
-	# 3 Car class
-	var cls := _step_card(3, "Car class")
-	col = cls.get_meta("body")
-	col.add_theme_constant_override("separation", 3)
-	for i in TYPES.size():
-		var b := _choice("", "", func() -> void: _pick_type(i))
-		b.custom_minimum_size.y = 37 # (all of them have to fit the menu)
-		var classes: Array = TYPES[i][2]
-		_two_lines(b, TYPES[i][0], _about_class(classes[0]) if classes.size() == 1 else "%s · %d classes" % [TYPES[i][1], classes.size()])
-		b.set_meta("about", _two_lines_sub(b).text)
-		col.add_child(b)
-		_type_buttons.append(b)
-	_class_row = VBoxContainer.new()
-	_class_row.add_theme_constant_override("separation", 2)
-	col.add_child(_class_row)
-	_class_row.add_child(UiStyle.section("Class", 15))
-	_class = UiStyle.select(func(i: int) -> void: _set_pref("speed_class", _class.get_item_metadata(i)), 0)
-	_class.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_class_row.add_child(_class)
-
-
-## "17.5T FWD · top 57 km/h"
-static func _about_class(c: String) -> String:
-	var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
-	var motor: String = str(info.label).get_slice("(", 1).trim_suffix(")") + (" FWD" if info.get("fwd", false) else "")
-	# (with two motors to choose from there's less room)
-	return ("%s · %d km/h" if motor.contains("/") else "%s · top %d km/h") % [motor, _top_speed(c)]
-
-
-static func _top_speed(c: String) -> int:
-	return roundi(float(CarPhysics.SPEED_CLASSES[c].maxSpeed) * 3.6)
-
-
-static func type_of(c: String) -> int:
-	return TYPES.find_custom(func(t) -> bool: return t[2].has(c))
-
-
-## A type of car: the class of it that was picked last, or the usual one.
-func _pick_type(i: int) -> void:
-	var classes: Array = TYPES[i][2]
-	_set_pref("speed_class", _last_class.get(i, "club" if classes.has("club") else classes[0]))
-
-
-## A numbered step card; its meta "body" is the column to fill, "title" the heading.
-func _step_card(n: int, title: String) -> PanelContainer:
-	var card := UiStyle.card(_steps, 14)
+	# What's been chosen.
+	card = UiStyle.card(both, 14)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.size_flags_stretch_ratio = 1.0
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
 	card.add_child(col)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	col.add_child(head)
-	var num := PanelContainer.new()
-	var ns := StyleBoxFlat.new()
-	ns.bg_color = UiStyle.ACCENT
-	ns.set_corner_radius_all(14)
-	ns.content_margin_left = 9
-	ns.content_margin_right = 9
-	num.add_theme_stylebox_override("panel", ns)
-	num.custom_minimum_size = Vector2(28, 28)
-	num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var nl := Label.new()
-	nl.text = str(n)
-	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	nl.add_theme_font_override("font", UiStyle.FONT_BOLD)
-	nl.add_theme_font_size_override("font_size", 18)
-	nl.add_theme_color_override("font_color", Color(0.1, 0.06, 0.02))
-	num.add_child(nl)
-	head.add_child(num)
-	var t := UiStyle.section(title, 17)
-	t.add_theme_color_override("font_color", Color.WHITE)
-	head.add_child(t)
-	card.set_meta("body", col)
-	card.set_meta("title", t)
-	return card
+	var ready := UiStyle.section("Ready to go", 17)
+	ready.add_theme_color_override("font_color", Color.WHITE)
+	ready.size_flags_vertical = Control.SIZE_FILL
+	col.add_child(ready)
+	_sum_track = PicCard.new("track", Vector2(200, 150))
+	_sum_track.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sum_track.pressed.connect(func() -> void: go_tab(TRACK))
+	col.add_child(_sum_track)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	_sum_car = PicCard.new("livery", Vector2(130, 96))
+	_sum_car.size_flags_horizontal = Control.SIZE_FILL
+	_sum_car.pressed.connect(func() -> void: go_tab(CAR))
+	row.add_child(_sum_car)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(words)
+	_sum_title = _line("", 21, Color.WHITE)
+	words.add_child(_sum_title)
+	_sum_text = _line("", 17, DIM, false)
+	words.add_child(_sum_text)
+	var times := _button("Lap times", func() -> void: request.emit("lap_times", null), col)
+	times.icon = UiStyle.icon("stopwatch")
 
+
+func _show_session() -> void:
+	for key in _mode_buttons:
+		_mode_buttons[key].set_pressed_no_signal(key == prefs.mode)
+	var racing: bool = prefs.mode == "race"
+	_options_title.text = ("Race" if racing else ("Timed practice" if prefs.mode == "timed" else "Practice")).to_upper()
+	_laps_row.visible = racing
+	_ai_row.visible = racing
+	_skill_row.visible = racing
+	_minutes_row.visible = prefs.mode == "timed"
+	_ghost_row.visible = not racing
+	_length.select(_length_at())
+	_ai_count.text = "%d car%s" % [int(prefs.ai), "" if int(prefs.ai) == 1 else "s"]
+	_minutes.set_value_no_signal(int(prefs.minutes))
+	_ghost.set_pressed_no_signal(bool(prefs.ghost))
+	UiStyle.segmented_select(_skill, AiDriver.SKILLS.keys().find(prefs.skill))
+	_show_tank()
+	var cls := speed_class()
+	var car := CarPhysics.car_of(cls)
+	if _picked != null:
+		_sum_track.title = _track_name(_picked)
+		_sum_track.picture = Cards.track_picture(_picked)
+		_sum_track.set_map(_picked if _sum_track.picture == null else null)
+		var metres := Cards.length_of(_picked)
+		_sum_track.sub = "%.1f m" % metres if metres > 0.0 else ""
+	_sum_track.queue_redraw()
+	_sum_car.picture = _car_picture(car)
+	_sum_car.title = Liveries.display_name(str(liveries.get(car, "")))
+	for part: Array in Cards.liveries_of(car):
+		_sum_car.title = part[1].get(liveries.get(car, ""), _sum_car.title)
+	_sum_car.queue_redraw()
+	_sum_title.text = _car_text(cls)
+	_sum_text.text = _setup_text(cls)
+
+
+func _length_at() -> int:
+	return maxi(0, LENGTHS.find([0, int(prefs.race_minutes)] if int(prefs.race_minutes) > 0 else [int(prefs.race_laps), 0]))
+
+
+# --- Pieces ----------------------------------------------------------------------------
 
 ## A full-width choice in a step card: dark, orange outline when chosen.
 func _choice(text: String, icon_name: String, on_press: Callable) -> Button:
@@ -425,36 +775,6 @@ func _choice(text: String, icon_name: String, on_press: Callable) -> Button:
 	b.add_theme_color_override("icon_hover_pressed_color", UiStyle.ACCENT_TEXT)
 	b.pressed.connect(on_press)
 	return b
-
-
-## A bold name over a small orange line, inside a _choice() with no text.
-func _two_lines_sub(b: Button) -> Label:
-	return b.find_children("*", "Label", true, false)[1]
-
-
-func _two_lines(b: Button, title: String, sub: String) -> void:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", -7)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 12
-	box.offset_right = -12
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(box)
-	var t := Label.new()
-	t.text = title
-	t.add_theme_font_override("font", UiStyle.FONT_BOLD)
-	t.add_theme_font_size_override("font_size", 18)
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(t)
-	var l := Label.new()
-	l.text = sub
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # (never out of the button)
-	l.add_theme_font_size_override("font_size", 13)
-	l.add_theme_constant_override("line_spacing", -5)
-	l.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(l)
 
 
 ## − value + in one well; on_step(-1 or 1). Its meta "value" is the Label.
@@ -511,29 +831,47 @@ func _option_row(col: VBoxContainer, title: String, control: Control) -> HBoxCon
 	return row
 
 
-# --- Bottom ------------------------------------------------------------------------------
+## A bold name over a small orange line, inside a _choice() with no text, and an icon beside them.
+func _two_lines(b: Button, title: String, sub: String, icon_name := "", size_ := 19) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 12 if size_ > 17 else 9
+	row.offset_right = -8 if size_ > 17 else -4
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	if icon_name != "":
+		var pic := TextureRect.new()
+		pic.texture = UiStyle.icon(icon_name)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(30, 30)
+		pic.modulate = UiStyle.ACCENT_TEXT
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pic)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", -5)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(box)
+	var t := _line(title, size_, Color.WHITE)
+	box.add_child(t)
+	var l := _line(sub, 15, UiStyle.ACCENT_TEXT, false)
+	box.add_child(l)
+	b.set_meta("sub", l)
 
-func _build_bottom() -> void:
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 8)
-	add_child(bottom)
-	var setup := _button("Setup Sheet", func() -> void: request.emit("setup", null), bottom)
-	setup.icon = UiStyle.icon("tool")
-	setup.custom_minimum_size = Vector2(0, 52)
-	_board = _button("Leaderboard", func() -> void:
-		if _selected_track() != null:
-			request.emit("leaderboard", _selected_track()), bottom)
-	_board.icon = UiStyle.icon("trophy")
-	_board.custom_minimum_size = Vector2(0, 52)
-	var times := _button("Lap times", func() -> void: request.emit("lap_times", null), bottom)
-	times.icon = UiStyle.icon("stopwatch")
-	times.custom_minimum_size = Vector2(0, 52)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(gap)
-	_start = UiStyle.primary(_button("Start", _start_pressed, bottom), "player-play")
-	_start.custom_minimum_size = Vector2(240, 58)
-	_start.add_theme_font_size_override("font_size", 26)
+
+## Text on one line, cut short if there isn't room.
+func _line(text: String, size_: int, colour: Color, bold := true) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", UiStyle.FONT_BOLD if bold else UiStyle.FONT_SEMIBOLD)
+	l.add_theme_font_size_override("font_size", size_)
+	l.add_theme_color_override("font_color", colour)
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
 
 
 func _label(text: String, size := 20, color := Color(0.92, 0.92, 0.92)) -> Label:
@@ -560,41 +898,50 @@ func _step_list(key: String, values: Array, dir: int) -> void:
 	_set_pref(key, values[clampi(i + dir, 0, values.size() - 1)])
 
 
-# --- State ---------------------------------------------------------------------------------
+# --- Bottom ----------------------------------------------------------------------------
+
+func _build_bottom() -> void:
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 8)
+	add_child(bottom)
+	_back = _button("Back", func() -> void: go_tab(tab - 1), bottom)
+	_back.icon = UiStyle.icon("arrow-left")
+	_back.custom_minimum_size = Vector2(0, 54)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(gap)
+	_next = _button("Next", func() -> void: go_tab(tab + 1), bottom)
+	_next.custom_minimum_size = Vector2(0, 54)
+	_start = UiStyle.primary(_button("Start", _start_pressed, bottom), "player-play")
+	_start.custom_minimum_size = Vector2(180, 54)
+	_start.add_theme_font_size_override("font_size", 26)
+
+
+# --- State -----------------------------------------------------------------------------
 
 ## Shows the current choices and track list (on open, and after sign-in).
 func refresh() -> void:
 	if not is_node_ready():
 		return
+	if not _wanted_read and str(prefs.get("track", "")) != "": # the one from last time
+		_wanted_read = true
+		_wanted = str(prefs.track)
+		var list := _wanted.get_slice("/", 0)
+		_layouts_public = list == "shared"
+		if SOURCES.has("layouts" if _layouts_public else list):
+			prefs.source = "layouts" if _layouts_public else list
+	tab = mini(tab, _tabs_used() - 1)
 	UiStyle.set_title(_top, ("Race meeting: pick the track" if meeting else ("Move the room: pick the track" if changing else "Host a room: pick the track")) if host_mode else "Single player")
+	_leave.text = "Back" if host_mode else "Main menu"
 	UiStyle.segmented_select(_sources, SOURCES.keys().find(prefs.source))
-	for key in _mode_buttons:
-		_mode_buttons[key].set_pressed_no_signal(key == prefs.mode)
-	var racing: bool = prefs.mode == "race"
-	_session_card.visible = not host_mode
-	_options_card.visible = not host_mode
-	_options_title.text = ("Race" if racing else ("Timed" if prefs.mode == "timed" else "Practice")).to_upper()
-	_laps_row.visible = racing
-	_ai_row.visible = racing
-	_skill_row.visible = racing
-	_minutes_row.visible = prefs.mode == "timed"
-	_ghost_row.visible = not racing
-	_length.select(maxi(0, LENGTHS.find([0, int(prefs.race_minutes)] if int(prefs.race_minutes) > 0 else [int(prefs.race_laps), 0])))
-	_ai_count.text = "%d car%s" % [int(prefs.ai), "" if int(prefs.ai) == 1 else "s"]
-	_minutes.set_value_no_signal(int(prefs.minutes))
-	_ghost.set_pressed_no_signal(bool(prefs.ghost))
-	UiStyle.segmented_select(_skill, AiDriver.SKILLS.keys().find(prefs.skill))
-	_start.text = ("Open the meeting" if meeting else ("Move the room here" if changing else "Host room")) if host_mode else ("Race" if racing else "Drive")
-	_start.icon = UiStyle.icon("flag" if host_mode and meeting else ("users" if host_mode else "player-play"))
+	_start.text = ("Open the meeting" if meeting else ("Move the room here" if changing else "Host room")) if host_mode else ("Race" if prefs.mode == "race" else "Drive")
+	_start.icon = UiStyle.icon("users" if host_mode and not meeting else ("flag" if host_mode or prefs.mode == "race" else "player-play"))
 	var online: bool = prefs.source in ["mine", "public"]
 	var signed_in: bool = client != null and client.is_signed_in()
 	var laid: bool = prefs.source == "layouts"
 	_which_layouts.visible = laid
 	UiStyle.segmented_select(_which_layouts, 1 if _layouts_public else 0)
-	_delete_layout.visible = laid and not _layouts_public
-	_search.placeholder_text = "Search" if laid else "Search by track or creator" # (less room there)
-	_delete_layout.text = "Delete"
-	_search.visible = online or laid
+	_search.placeholder_text = "Search by track or creator" if online else "Search"
 	_open_file.visible = prefs.source == "files"
 	_refresh.visible = (online or laid) and signed_in
 	_sign_in.visible = (online or laid) and not signed_in
@@ -605,11 +952,114 @@ func refresh() -> void:
 	_fill_list()
 
 
+## The tab that's open, and what the others say.
+func _show_tabs() -> void:
+	for i in TABS.size():
+		_pages[i].visible = i == tab
+		_tab_buttons[i].visible = i < _tabs_used()
+		_tab_buttons[i].set_pressed_no_signal(i == tab)
+	var cls := speed_class()
+	if type_of(prefs.speed_class) >= 0:
+		_last_class[type_of(prefs.speed_class)] = prefs.speed_class
+	var said := [_track_name(_picked) if _picked != null else "None yet", _car_text(cls), _setup_text(cls), _session_text()]
+	for i in TABS.size():
+		_tab_buttons[i].get_meta("sub").text = said[i]
+	_back.visible = tab > 0
+	_next.visible = tab < _tabs_used() - 1
+	if tab > 0:
+		_back.text = TABS[tab - 1]
+	if _next.visible:
+		_next.text = "Next: %s  ›" % TABS[tab + 1]
+	_start.disabled = _picked == null
+	match tab:
+		CAR:
+			_show_car()
+		SETUP:
+			_show_setup()
+		SESSION:
+			_show_session()
+
+
+func _car_text(cls: String) -> String:
+	return ("Touring · " if type_of(cls) == 0 else "") + str(CarSetup.CLASSES[cls])
+
+
+func _setup_text(cls: String) -> String:
+	var s := "" if sheet == null else str(sheet.setups[cls].name)
+	return s if s != "" else "Your setup"
+
+
+func _session_text() -> String:
+	match prefs.mode:
+		"race":
+			return "Race · " + _length.get_item_text(_length_at())
+		"timed":
+			return "Timed practice · %d min" % int(prefs.minutes)
+	return "Open practice"
+
+
 ## Forget fetched lists (after signing in or out).
 func clear_online() -> void:
 	_online = {"mine": null, "public": null}
 	_status_text = ""
 	layouts_changed()
+
+
+## The menu's page is opened afresh: from the first tab.
+func open_at(which := TRACK) -> void:
+	tab = which
+	_asking = -2
+	refresh()
+	if tab == TRACK:
+		_show_picked()
+
+
+# --- The track picked ------------------------------------------------------------------
+
+## Which one it is, for remembering it: "<list>/<which>".
+func _key(t: Dictionary) -> String:
+	if prefs.source == "layouts":
+		return ("shared/" if _layouts_public else "layouts/") + str(t.layout.id)
+	if prefs.source in ["mine", "public"] and str(t.get("id", "")) != "":
+		return "%s/%s" % [prefs.source, t.id]
+	return "%s/%s|%s" % [prefs.source, str(t.get("outdoor", "")).get_base_dir().get_file(), t.name]
+
+
+func _picked_list() -> String:
+	var list := _picked_key.get_slice("/", 0)
+	return "layouts" if list == "shared" else list
+
+
+func _pick(t: Dictionary) -> void:
+	_wanted = ""
+	_picked = t
+	_picked_key = _key(t)
+	_set_pref("track", _picked_key)
+
+
+## After a list's been read: the one wanted if it's there, and the one picked as it is now.
+func _settle(all: Array, finished: bool) -> void:
+	var found := false
+	for want in ([_wanted] if _wanted != "" else []) + [_picked_key]:
+		var at := all.find_custom(func(t) -> bool: return _key(t) == want)
+		if at >= 0:
+			_picked = all[at]
+			_picked_key = want
+			found = true
+			if want == _wanted:
+				_wanted = ""
+				prefs.track = want
+			break
+	var here: bool = _picked_key.get_slice("/", 0) == ("shared" if _listing_public() else prefs.source)
+	if finished and here and not found and _picked != null: # (it's been deleted)
+		_picked = null
+	if _picked == null and not local_tracks.is_empty(): # (whatever the order: what's picked for you doesn't depend on it)
+		_picked = local_tracks[0]
+		_picked_key = "local/%s|%s" % [str(_picked.get("outdoor", "")).get_base_dir().get_file(), _picked.name]
+
+
+func _selected_track():
+	return _picked
 
 
 # --- Layouts for the outdoor tracks -----------------------------------------------------
@@ -618,10 +1068,15 @@ func _layouts_key() -> String:
 	return "public" if _layouts_public else "mine"
 
 
-## One was saved: list yours again. (Everyone's too: it may be shared.)
+## One was saved or deleted: list yours again. (Everyone's too: it may be shared.)
 func layouts_changed() -> void:
 	_layouts = {"mine": null, "public": null}
 	_layouts_error = ""
+	if _picked_key.begins_with("layouts/") and _picked != null:
+		var id := _picked_key.trim_prefix("layouts/")
+		var here := _as_tracks(LayoutStore.list().filter(func(l) -> bool: return str(l.id) == id))
+		if not here.is_empty():
+			_picked = here[0]
 
 
 ## Yours are read from this computer at once, then from your profile; either
@@ -650,9 +1105,10 @@ func _fetch_layouts() -> void:
 ## Your saved layout, picked and ready to race (back from the editor).
 func show_layout(id: String) -> void:
 	_layouts_public = false
-	_browsing = false
 	_search.text = ""
-	_pick_layout = id
+	_wanted = "layouts/" + id
+	_wanted_read = true
+	tab = TRACK
 	_set_pref("source", "layouts")
 
 
@@ -661,9 +1117,10 @@ func show_public_layout(layouts: Array, id: String) -> void:
 	_layouts_public = true
 	_layouts.public = _as_tracks(layouts)
 	_layouts_error = ""
-	_browsing = false
 	_search.text = ""
-	_pick_layout = id
+	_wanted = "shared/" + id
+	_wanted_read = true
+	tab = CAR
 	_set_pref("source", "layouts")
 
 
@@ -676,9 +1133,8 @@ static func _as_tracks(layouts: Array) -> Array:
 
 
 func _edit_layout_pressed() -> void:
-	var t = _selected_track()
-	if t != null:
-		request.emit("layout", {"track": t, "mine": prefs.source == "layouts" and not _layouts_public})
+	if _picked != null:
+		request.emit("layout", {"track": _picked, "mine": _picked_key.begins_with("layouts/")})
 
 
 func _delete_layout_pressed() -> void:
@@ -692,6 +1148,7 @@ func _delete_layout_pressed() -> void:
 	_delete_layout.disabled = true
 	var gone: bool = await LayoutStore.delete(t.layout, client)
 	if gone:
+		_picked = null
 		_layouts.mine = _as_tracks(LayoutStore.list())
 		_layouts.public = null
 	refresh()
@@ -703,21 +1160,6 @@ func _set_pref(key: String, value) -> void:
 	prefs[key] = value
 	request.emit("prefs", prefs)
 	refresh()
-
-
-## Keeps which track is picked in this list, for next time (each list has its own).
-func _remember(t = _selected_track()) -> void:
-	if t == null or str(prefs.get("tracks", {}).get(prefs.source, "")) == _key(t):
-		return
-	prefs["tracks"] = prefs.get("tracks", {}).merged({prefs.source: _key(t)}, true)
-	request.emit("prefs", prefs)
-
-
-## What tells a track from the rest of its list, whatever it's renamed on the website.
-static func _key(t) -> String:
-	if t.get("layout") is Dictionary and str(t.layout.get("id", "")) != "":
-		return str(t.layout.id)
-	return str(t.id) if str(t.get("id", "")) != "" else "%s %s" % [t.get("outdoor", ""), t.name]
 
 
 ## Last time's list shows at once (it's kept on this computer), and what the website sends takes its place.
@@ -741,26 +1183,22 @@ func _fetch(which: String) -> void:
 		_online[which] = result.tracks
 	if prefs.source == which:
 		_status_text = result.error
-		_fill_list(false, true)
+		_fill_list()
 
 
-## from_top: show the start of the list, not the track picked (it's just been sorted).
-## still: leave it scrolled where it is (nobody pressed anything: new tracks have come).
-func _fill_list(from_top := false, still := false) -> void:
-	var previous = _selected_track()
-	_list.clear()
+func _fill_list() -> void:
 	_shown = []
+	var everything: Array = [] # (before the search)
+	var finished := true
 	var signed_in: bool = client != null and client.is_signed_in()
 	var text := ""
 	if prefs.source == "local":
-		_shown = local_tracks
+		everything = local_tracks
 		text = "Real outdoor circuits that come with the game. Only drivers with the game can join: the website doesn't have them." if host_mode else "Real outdoor circuits that come with the game."
 	elif prefs.source == "layouts":
 		var all = _layouts[_layouts_key()]
-		var q := _search.text.strip_edges().to_lower()
-		for t in (all if all != null else []):
-			if q == "" or str(t.name).to_lower().contains(q) or str(t.owner).to_lower().contains(q):
-				_shown.append(t)
+		everything = all if all != null else []
+		finished = all != null and _layouts_loading == ""
 		if _layouts_loading == _layouts_key():
 			text = "Loading…"
 		elif _layouts_public and not signed_in:
@@ -768,13 +1206,13 @@ func _fill_list(from_top := false, still := false) -> void:
 		elif _layouts_error != "":
 			text = _layouts_error
 		elif all != null and not all.is_empty():
-			text = "%d layout%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
+			text = "%d layout%s" % [all.size(), "" if all.size() == 1 else "s"]
 		else:
 			text = "Nobody has shared a layout yet." if _layouts_public else "None yet: under Outdoor tracks, pick one that offers Make a layout, such as Colchester."
 		if host_mode:
 			text += "   Only drivers with the game can join."
 	elif prefs.source == "files":
-		_shown = designs
+		everything = designs
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
 	elif not signed_in:
 		text = "Sign in with your RC Track Designer account (the website's) to drive your own tracks and everyone's public ones."
@@ -782,55 +1220,38 @@ func _fill_list(from_top := false, still := false) -> void:
 		text = "Loading…"
 	else:
 		var all = _online[prefs.source]
-		var q := _search.text.strip_edges().to_lower()
-		for t in (all if all != null else []):
-			if q == "" or str(t.name).to_lower().contains(q) or str(t.owner).to_lower().contains(q):
-				_shown.append(t)
+		everything = all if all != null else []
+		finished = all != null and _loading == ""
 		if all != null:
-			text = "%d track%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
+			text = "%d track%s" % [all.size(), "" if all.size() == 1 else "s"]
 			if all.is_empty():
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
 		if _loading == prefs.source:
 			text += "   Checking for new ones…"
 		elif _status_text != "":
 			text += "   " + _status_text
+	_settle(everything, finished)
+	var q := _search.text.strip_edges().to_lower()
+	_shown = everything.filter(func(t) -> bool: return q == "" or str(t.name).to_lower().contains(q) or str(t.get("owner", "")).to_lower().contains(q))
+	if q != "" and _shown.is_empty() and not everything.is_empty():
+		text = "Nothing called that here."
 	_order.offer_newest(prefs.source != "local")
-	var first = _shown[0] if not _shown.is_empty() else null # (whatever the order: what's picked for you doesn't depend on it)
 	_shown = _order.sorted(_shown, _track_name)
-	for t in _shown:
-		var line := "%s   %s m" % [_track_name(t), _size_text(t)]
-		if (prefs.source == "public" or prefs.source == "layouts" and _layouts_public) and str(t.get("owner", "")) != "":
-			line += "   by " + str(t.owner)
-		if t.get("official", false):
-			line += "   ★ official"
-		if prefs.source == "layouts" and not _layouts_public and t.layout.public:
-			line += "   shared"
-		_list.add_item(line)
 	_status.text = text
-	# Keep the selection (same track) or pick the first.
-	var pick := maxi(0, _shown.find(first))
-	for i in _shown.size():
-		if previous != null and (_shown[i] == previous or still and str(previous.get("id", "")) != "" and str(_shown[i].get("id", "")) == str(previous.id)):
-			pick = i # (or it's been changed on the website since)
-	# The one you picked from this list last, even if that was before the game was closed.
-	var last := str(prefs.get("tracks", {}).get(prefs.source, ""))
-	for i in _shown.size():
-		if last != "" and _key(_shown[i]) == last:
-			pick = i
-	if _pick_layout != "" and prefs.source == "layouts":
-		for i in _shown.size():
-			if str(_shown[i].layout.id) == _pick_layout:
-				pick = i
-				_remember(_shown[i])
-		if _layouts_loading == "" and not _shown.is_empty():
-			_pick_layout = ""
-	if not _shown.is_empty():
-		_list.select(pick)
-		if from_top:
-			_list.get_v_scroll_bar().value = 0.0
-		elif not still:
-			_list.ensure_current_is_visible()
+	_status.visible = prefs.source != "local" or host_mode or _shown.is_empty()
+	# Made again only when something in it's different: this is called for every choice.
+	var made := str([prefs.source, _layouts_public, _shown.map(func(t) -> Array: return [_key(t), t.name, t.get("owner", ""), hash(t.get("layout")), hash(t.get("pieces")) if prefs.source == "files" else t.get("updated", "")])])
+	if made != _made:
+		_made = made
+		for c in _grid.get_children():
+			_grid.remove_child(c)
+			c.queue_free()
+		_more_cards.call_deferred()
+	else:
+		for i in _grid.get_child_count():
+			_grid.get_child(i).picked = _key(_shown[i]) == _picked_key
 	_show_track()
+	_show_tabs()
 
 
 static func _track_name(t) -> String:
@@ -841,19 +1262,14 @@ static func _size_text(t) -> String:
 	return "%s × %s" % [str(snappedf(t.trackLength, 0.01)), str(snappedf(t.trackWidth, 0.01))]
 
 
-## The hero shows the selected track; the browser opens by itself when there
-## is nothing to pick yet.
+## What's said of the track picked, under the cards.
 func _show_track() -> void:
-	_show_classes()
-	_show_tank()
-	var t = _selected_track()
-	_source_caption.text = ("SELECTED TRACK · " + SOURCES[prefs.source]).to_upper()
+	var t = _picked
 	if t == null:
 		_name.text = "No track"
-		_details.text = "Pick one with Change track"
-		_map.set_track(null)
+		_details.text = "Pick one above"
 	else:
-		_name.text = _track_name(t).to_upper()
+		_name.text = _track_name(t)
 		var bits: PackedStringArray = []
 		if str(t.get("owner", "")) != "":
 			bits.append("by " + str(t.owner))
@@ -865,64 +1281,51 @@ func _show_track() -> void:
 			bits.append("%d %s" % [n, OutdoorLayout.piece(t.layout.track, n)])
 		elif str(t.get("outdoor", "")) != "":
 			bits.append("outdoor circuit")
+			if Cards.length_of(t) > 0.0:
+				bits.append("racing line %.1f m" % Cards.length_of(t))
 		else:
 			bits.append("%d pieces" % (t.pieces.size() if t.get("pieces") is Array else 0))
 		_details.text = " · ".join(bits)
-		_map.set_track(t)
-	_fit_name()
+	var mine := _picked_key.begins_with("layouts/")
 	_edit_layout.visible = OutdoorLayout.track_of(t) != "" and not host_mode
-	_edit_layout.text = "Make a layout" if t == null or not (t.get("layout") is Dictionary) else ("Copy it" if _layouts_public or prefs.source != "layouts" else "Change it")
+	_edit_layout.text = "Make a layout" if t == null or not (t.get("layout") is Dictionary) else ("Change it" if mine else "Copy it")
+	_delete_layout.visible = mine and prefs.source == "layouts" and not host_mode
 	_delete_layout.disabled = t == null
 	_delete_layout.text = "Delete"
-	var browse := _browsing or t == null
-	_browser.visible = browse
-	_map.custom_minimum_size.y = 130.0 if browse else 208.0 # (smaller, for more of the list)
-	_hero.size_flags_vertical = Control.SIZE_FILL if browse else Control.SIZE_EXPAND_FILL
-	_steps.visible = not browse
-	_done.visible = t != null
-	_change.text = "Use this track" if browse and t != null else "Change track"
-	_start.disabled = t == null
-	_board.visible = prefs.source in ["mine", "public"] and not host_mode
+	_board.visible = _picked_list() in ["mine", "public"] and not host_mode
 	_board.disabled = t == null or str(t.get("id", "")) == ""
 
 
-func _fit_name() -> void:
-	var room := 776.0 - 18.0 - MAP_WIDE
-	var fits: int = NAME_SIZES[-1]
-	for n: int in NAME_SIZES:
-		if UiStyle.FONT_BOLD.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x <= room - 4.0:
-			fits = n
-			break
-	_name.add_theme_font_size_override("font_size", fits)
+# --- The car's class -------------------------------------------------------------------
+
+static func _top_speed(c: String) -> int:
+	return roundi(float(CarPhysics.SPEED_CLASSES[c].maxSpeed) * 3.6)
+
+
+static func type_of(c: String) -> int:
+	return TYPES.find_custom(func(t) -> bool: return t[2].has(c))
+
+
+## The class of a type to have if it's picked: the one it had last, or the usual one.
+func _class_of_type(i: int) -> String:
+	var classes: Array = TYPES[i][2]
+	return _last_class.get(i, "club" if classes.has("club") else classes[0])
+
+
+func _pick_type(i: int) -> void:
+	_set_pref("speed_class", _class_of_type(i))
+
+
+## "4 classes", or a single class's motor.
+static func _about_type(i: int) -> String:
+	var classes: Array = TYPES[i][2]
+	return "%d classes" % classes.size() if classes.size() > 1 else str(CarPhysics.SPEED_CLASSES[classes[0]].label).get_slice("(", 1).trim_suffix(")")
 
 
 ## The class to drive on the track picked: the 1:5 cars only go to some, and are
 ## chosen again when the track's one of those.
 func speed_class() -> String:
-	return CarPhysics.class_on(prefs.speed_class, _selected_track())
-
-
-func _show_classes() -> void:
-	var t = _selected_track()
-	var now: String = prefs.speed_class if t == null else speed_class()
-	var at := type_of(now)
-	if type_of(prefs.speed_class) >= 0:
-		_last_class[type_of(prefs.speed_class)] = prefs.speed_class
-	for i in TYPES.size():
-		var b := _type_buttons[i]
-		var can: bool = t == null or CarPhysics.suits_track(TYPES[i][2][0], t)
-		b.disabled = not can
-		b.modulate.a = 1.0 if can else 0.45
-		_two_lines_sub(b).text = b.get_meta("about") if can else ("Not at this track" if str(t.get("outdoor", "")) != "" else "Outdoor tracks only")
-		b.tooltip_text = "" if can else "The 1:5 cars race at " + _big_tracks()
-		b.set_pressed_no_signal(i == at)
-	var classes: Array = TYPES[at][2] if at >= 0 else []
-	_class_row.visible = classes.size() > 1
-	_class.clear()
-	for c: String in classes:
-		_class.add_item("%s · %d km/h" % [str(CarPhysics.SPEED_CLASSES[c].label).get_slice(" (", 0), _top_speed(c)])
-		_class.set_item_metadata(_class.item_count - 1, c)
-	_class.select(classes.find(now))
+	return CarPhysics.class_on(prefs.speed_class, _picked)
 
 
 func _big_tracks() -> String:
@@ -935,26 +1338,22 @@ func _big_tracks() -> String:
 	return ", ".join(names)
 
 
-func _selected_track():
-	var sel := _list.get_selected_items() if _list != null else PackedInt32Array()
-	if sel.is_empty() or sel[0] >= _shown.size():
-		return null
-	return _shown[sel[0]]
-
-
 ## Refuelling is for the 1:5 cars, on tracks with a box to do it in.
 func _show_tank() -> void:
-	_fuel_row.visible = not host_mode and speed_class() in CarSetup.BIG and Pits.has(_selected_track())
+	_fuel_row.visible = _has_tank()
 	_tank.text = "Off" if int(prefs.fuel) == 0 else "%d min" % int(prefs.fuel)
 
 
+func _has_tank() -> bool:
+	return not host_mode and speed_class() in CarSetup.BIG and Pits.has(_picked)
+
+
 func _start_pressed() -> void:
-	var t = _selected_track()
+	var t = _picked
 	if t == null:
 		return
 	_minutes.apply() # a number typed but not entered yet
-	_remember(t)
 	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": speed_class(), "meeting": host_mode and meeting,
-		"leaderboard": prefs.source in ["mine", "public"] and str(t.get("id", "")) != "",
+		"leaderboard": _picked_list() in ["mine", "public"] and str(t.get("id", "")) != "",
 		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps), "race_minutes": int(prefs.race_minutes),
-		"fuel": int(prefs.fuel) if _fuel_row.visible else 0})
+		"fuel": int(prefs.fuel) if _has_tank() else 0})

@@ -86,6 +86,9 @@ class Built:
 	## Where qualifying cars line up, in metres back along the lane from the
 	## start line (a track's own release line); negative: found by StartSpots.
 	var release_back := -1.0
+	## The middle of that line and the way cars face at it, [x, y, heading], where it isn't
+	## on the lap itself (South Hants: behind the small island). Empty: it is.
+	var release_line: Array = []
 	## A track's own painted finals grid, pole first: [x, y, heading] each.
 	var grid_marks: Array = []
 	## That grid is past the start line, too far round for the side of the line to tell.
