@@ -95,6 +95,27 @@ const SPEED_CLASSES := {
 	# behind the Sports than that makes them. More turns pull about a tenth less, so it makes 58 W.
 	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1200.0, "volts": 8.15, "maxSpeed": 1200.0 * 8.15 / 60.0 * PI * 0.044 * 24.0 / 40.0, "drive": 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 }
+## What each pulls with while it's turning: [pull at a standstill (m/s²), top speed (m/s)], as "drive" and "maxSpeed" are, which
+## the setup's gears scale the same way. Hobbywing's motors pull up to four times what the cars' handling was settled with, and
+## held flat out round a bend that took all their driven tyres had, so they went straight on. This is the pull they had
+## then, so they steer as they did (Jon's, 31 Dec 2026); the motor's own comes in as they straighten up.
+const BENDS := {
+	"beginner": [13.67, 7.11],
+	"club": [21.86, 11.85],
+	"pro": [38.46, 17.51],
+	"modified": [12.17, 36.62],
+	"frontie": [15.4, 13.11],
+	"mtc": [11.21, 11.31],
+	"f1": [12.5, 16.42],
+	"lmp12": [17.3, 13.74],
+	"gt12": [14.6, 13.39],
+	"gt12evo": [12.1, 12.29],
+	"lmgt3": [14.78, 14.68],
+	"mini": [13.47, 16.1],
+	"miniclub": [11.13, 12.77],
+}
+const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
+
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4
 ## How much of a 1:12 car's steering a driver gets when it's slow (slow_steer).
@@ -974,6 +995,13 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		elif cls.has("most_revs"):
 			headroom *= under_limit(cls, maxf(0.0, u) / max_speed)
 		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
+		if BENDS.has(speed_class):
+			# Turning: its wheels are turned, or it's leaning on its tyres.
+			var bends: Array = BENDS[speed_class]
+			var held: float = throttle * float(bends[0]) * s.driveFactor * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor))
+			var turning := maxf(_smooth(0.08, 0.3, absf(car.steer) / maxf(1e-6, steer_limit)),
+				_smooth(0.12, 0.4, absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
+			pull = lerpf(pull, minf(pull, held), turning)
 		var demand := pull * (1.0 if fwd else feel.drive_front)
 		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
 		# A diff sends drive to the wheel with least grip; locking lets the
