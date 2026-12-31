@@ -263,12 +263,18 @@ func _ready() -> void:
 # --- A new player -----------------------------------------------------------------
 
 ## Its pop-ups, from this one on, over the main menu (see welcome.gd).
-func welcome(stage: int) -> void:
-	_welcome.show_stage(stage)
+## gears: the setups whose gears have been moved, for anyone who hasn't been told.
+func welcome(stage: int, gears := {}) -> void:
+	_welcome.gears = gears
+	_welcome.show_stage(Welcome.GEARS if stage == Welcome.DONE and not gears.is_empty() else stage)
 	_show_page(current_page())
 
 
 func _on_welcome_answered(stage: int, tour: bool) -> void:
+	if stage == Welcome.GEARS:
+		action.emit("gears_seen", null)
+		welcome(Welcome.DONE)
+		return
 	action.emit("welcome", stage + 1)
 	welcome(stage + 1)
 	if tour:

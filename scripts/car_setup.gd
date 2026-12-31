@@ -263,6 +263,8 @@ const TOURING_BASELINE := {
 	"brakeStrength": 60.0,
 	"dragBrake": 0.0,
 }
+## The final drive ratios they started at before the real motors: the touring cars' (5.5 until 26 Dec 2026), then the others'.
+const OLD_STARTS := [4.8, 5.5]
 ## What each starts geared at: Pro's and Club's are what Hobbywing's V10 G4R manual says for a small track (3.5 and
 ## 3.0 for a big one), and the Frontie's is the lowest the BRCA let it have.
 const START_FDR := {"beginner": 3.5, "club": 3.5, "pro": 4.0, "modified": 7.5, "frontie": 4.5, "mtc": 4.9}
@@ -429,6 +431,22 @@ const TRACK_GRIP := {"low": 0.84, "medium": 1.0, "high": 1.14}
 
 static func default_setup() -> Dictionary:
 	return DEFAULT_SETUP.duplicate(true)
+
+
+## What a setup made before the real motors has to change to: {} for nothing, or
+## {"from", "to"}, its final drive ratio then and now. A ratio that's still one
+## the game used to start with moves to the class's new one. Anyone's own stays,
+## unless it's below the least the class can have now.
+static func new_gears(value, cls: String) -> Dictionary:
+	if not START_FDR.has(cls) or not value is Dictionary or not (value.get("fdr") is float or value.get("fdr") is int):
+		return {}
+	var was := float(value.fdr)
+	for old: float in OLD_STARTS:
+		if absf(was - old) <= FDR_NEAR and (cls in TOURING or old == float(DEFAULT_SETUP.fdr)):
+			return {"from": old, "to": START_FDR[cls]}
+	if was < least_fdr(cls) - FDR_CLOSE:
+		return {"from": was, "to": least_fdr(cls)}
+	return {}
 
 
 ## The setup a class starts with, and goes back to with the sheet's Baseline button.
