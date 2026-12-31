@@ -95,7 +95,7 @@ func _classes(host, guest, hp: EventPage, gp: EventPage) -> void:
 	_button(hp, "class_classic").pressed.emit()
 	_button(hp, "tyres_classic_2").pressed.emit()
 	check("rubber only for the Classic", guest.limits("classic") == {"tyres": "rubber"})
-	check("the summary says so", _words(hp._foot).replace("\u00a0", " ").contains("Club + Frontie (FDR 4.5 or higher) + Formula Classic (rubber tyres only)"), _words(hp._foot))
+	check("the summary says so", _words(hp._foot).replace("\u00a0", " ").contains("Novice + Frontie (FDR 4.5 or higher) + Formula Classic (rubber tyres only)"), _words(hp._foot))
 	var limited := CarSetup.held_to(CarSetup.baseline("frontie"), "frontie", {"minFdr": 9})
 	check("a car is held to it", limited.fdr == 9.0 and CarSetup.baseline("frontie").fdr < 9.0)
 	check("its own FDR if that's higher", CarSetup.held_to(limited, "frontie", {"minFdr": 4.5}).fdr == 9.0)
@@ -119,7 +119,7 @@ func _classes(host, guest, hp: EventPage, gp: EventPage) -> void:
 	var can: Dictionary = host._abilities.duplicate(true)
 	host._abilities["g1"] = {"meeting": 2, "classes": []}
 	hp.refresh()
-	check("no Pro 17.5T with an older version in the room", not host.class_choices().has("pro") and _button(hp, "class_pro") == null)
+	check("no Club Racer with an older version in the room", not host.class_choices().has("pro") and _button(hp, "class_pro") == null)
 	host._abilities["g1"] = {"meeting": 2, "classes": ["pro"]}
 	hp.refresh()
 	check("it's there when everyone has it", _button(hp, "class_pro") != null)

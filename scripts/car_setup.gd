@@ -265,7 +265,7 @@ const TOURING_BASELINE := {
 }
 ## The final drive ratios they started at before the real motors: the touring cars' (5.5 until 26 Dec 2026), then the others'.
 const OLD_STARTS := [4.8, 5.5]
-## What each starts geared at: Pro's and Club's are what Hobbywing's V10 G4R manual says for a small track (3.5 and
+## What each starts geared at: Club Racer's and Novice's are what Hobbywing's V10 G4R manual says for a small track (3.5 and
 ## 3.0 for a big one), and the Frontie's is the lowest the BRCA let it have.
 const START_FDR := {"beginner": 3.5, "club": 3.5, "pro": 4.0, "modified": 7.5, "frontie": 4.5, "mtc": 4.9}
 
@@ -285,7 +285,7 @@ class Derived:
 	## The same setup on the two front-wheel drive cars, the frontie and the MTC
 	## (null on those themselves). of() picks a car's.
 	var fwd: Derived
-	var pro: Derived ## ... and on the Pro 17.5T, a touring car that handles its own way
+	var pro: Derived ## ... and on the Club Racer, a touring car that handles its own way
 	var mtc: Derived
 	var f1: Derived ## ... and on the F1 car, which drives its back wheels
 	var classic: Derived ## ... and on the Formula Classic, which does too
@@ -476,7 +476,7 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini Sport", "miniclub": "Mini Clubman"}
+const CLASSES := {"beginner": "Beginner", "club": "Novice", "pro": "Club Racer", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini Sport", "miniclub": "Mini Clubman"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula

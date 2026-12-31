@@ -82,7 +82,7 @@ func _run() -> void:
 	sheet.saved = [old, old_spool]
 	sheet.set_setups(all)
 	sheet.show_class("club")
-	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible and sheet._class.text == "Club (21.5T)", "a touring car's sheet has both diffs, and says its class")
+	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible and sheet._class.text == "Novice (21.5T)", "a touring car's sheet has both diffs, and says its class")
 	sheet.show_class("frontie")
 	_check(not sheet._rows.frontAxle.visible and not sheet._rows.rearDiffOil.visible and sheet._rows.frontDiffOil.visible, "the frontie's has only the front diff's oil")
 	_check(sheet.changed_count(sheet.cls) == 0, "at its baseline, whatever the others have")
@@ -223,7 +223,7 @@ func _run() -> void:
 		_check(_names(sheet) == ["Old spool"], "so it isn't offered for %s" % c)
 	sheet.setup.name = "Old one"
 	sheet._save_current()
-	_check(sheet.setup.name == "Old one (Club)" and sheet.saved.size() == 3 and sheet.saved[0].caster == 4.0, "saving doesn't replace another class's")
+	_check(sheet.setup.name == "Old one (Novice)" and sheet.saved.size() == 3 and sheet.saved[0].caster == 4.0, "saving doesn't replace another class's")
 	sheet._save_current()
 	_check(sheet.saved.size() == 3, "saving again replaces its own")
 	sheet.show_class("frontie")
@@ -231,15 +231,15 @@ func _run() -> void:
 	sheet._save_current()
 	_check(sheet.setup.name == "Old spool (Frontie)" and _names(sheet) == ["Old spool (Frontie)"], "the frontie can't replace one it can't have")
 	sheet.show_class("club")
-	_check(_names(sheet) == ["Old one (Club)", "Old spool"], "a touring car isn't offered the frontie's")
+	_check(_names(sheet) == ["Old one (Novice)", "Old spool"], "a touring car isn't offered the frontie's")
 	sheet._load_index(sheet._load.get_popup().get_item_id(0))
-	_check(last.s.name == "Old one (Club)" and last.s.car == "club" and last.s.caster == 7.0, "the right one loads")
+	_check(last.s.name == "Old one (Novice)" and last.s.car == "club" and last.s.caster == 7.0, "the right one loads")
 	sheet.setup.name = "Old one"
 	sheet._delete_current()
 	_check(sheet.saved.size() == 4, "another class's can't be deleted")
-	sheet.setup.name = "Old one (Club)"
+	sheet.setup.name = "Old one (Novice)"
 	sheet._delete_current()
-	_check(sheet.saved.size() == 3 and not _names(sheet).has("Old one (Club)"), "its own can, alone")
+	_check(sheet.saved.size() == 3 and not _names(sheet).has("Old one (Novice)"), "its own can, alone")
 	_check(SetupSheet.name_for([{"name": "A", "car": "club"}, {"name": "A (Frontie)", "car": "club"}], "A", "frontie") == "A (Frontie) 2", "a name is never another class's")
 	# It fits the menu (820 wide, 22 of margin each side), whatever its line says.
 	sheet.client = SignedIn.new()

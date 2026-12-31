@@ -76,8 +76,8 @@ func _run() -> void:
 	var main = await _start()
 	var s: Dictionary = main.setups
 	_check(_near(s.beginner.fdr, 3.5) and s.beginner.name == "Old one", "Beginner, never given gears (5.5): 3.5 now, the rest the same (%.2f)" % s.beginner.fdr)
-	_check(_near(s.pro.fdr, 4.0) and s.pro.punch == 6, "Pro on 29/85, the old 4.8: 4.0 now, its other settings kept (%.2f)" % s.pro.fdr)
-	_check(_near(s.club.fdr, 3.6) and _near(s.modified.fdr, 6.2), "gears somebody chose stay (Club %.2f, Modified %.2f)" % [s.club.fdr, s.modified.fdr])
+	_check(_near(s.pro.fdr, 4.0) and s.pro.punch == 6, "Club Racer on 29/85, the old 4.8: 4.0 now, its other settings kept (%.2f)" % s.pro.fdr)
+	_check(_near(s.club.fdr, 3.6) and _near(s.modified.fdr, 6.2), "gears somebody chose stay (Novice %.2f, Modified %.2f)" % [s.club.fdr, s.modified.fdr])
 	_check(_near(s.mtc.fdr, 4.8), "4.8 was never the MTC's start, so that was chosen too (%.2f)" % s.mtc.fdr)
 	_check(_near(s.frontie.fdr, 4.5), "a frontie below the least it can have goes up to it (%.2f)" % s.frontie.fdr)
 	_check(s.tc5.name == "Petrol" and not main.settings.gears_news.has("tc5"), "the petrol cars aren't touched")

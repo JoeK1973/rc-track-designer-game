@@ -37,7 +37,7 @@ const SPEED_PER_KV := 7.7 * WHEEL_PER_KV
 ##
 ## The motors are Hobbywing's, for every class they make one for (Jon's, 31 Dec 2026), but for the F1 Modern's, which is as it was: Mark's working on that car. kV and watts at their best:
 ## where the rules let any motor of the class's turns be run, it has the V10 G4R: LMP12 and GT12 13.5T 4100 and 297,
-## Pro and GT12 Evo 17.5T 3150 and 213, Club and the MTC 21.5T 2600 and 166. Modified has the
+## Club Racer and GT12 Evo 17.5T 3150 and 213, Novice and the MTC 21.5T 2600 and 166. Modified has the
 ## V10 G3s (CarSetup.MODIFIED_MOTORS). The rest have the fixed-timing Justock G2.1: 17.5T 2450 and
 ## 157, 21.5T 2050 and 115, 25.5T 1600 and 86. They're rated at 7.4 V, and make more or less by the square of the volts.
 ## A motor's best is at half its top speed, so drive is 4 x watts x the share that gets to the wheels / (the car's
@@ -45,19 +45,21 @@ const SPEED_PER_KV := 7.7 * WHEEL_PER_KV
 ## volts: what the battery gives in a race, on average. Jon's LMGT3 takes about 700 mAh from two cells in 4 minutes at
 ## BMCC, which is 10.5 A, or 0.42 of the amps its motor's best is at. The Minis and the MTC take that share of theirs.
 ## In 8 minutes an LMP12 or GT12 takes 2500 to 3500 mAh, and an Evo 1800 to 2500 (Jon's, 31 Dec 2026). Touring
-## cars take 1800 to 2500 mAh in 5 minutes, more with more grip: Pro has the middle of that (0.52 of its motor's amps), Beginner,
-## Club and the Frontie the same share of theirs, and Modified the most of it, as grip holds it back before its motor does.
+## cars take 1800 to 2500 mAh in 5 minutes, more with more grip: Club Racer has the middle of that (0.52 of its motor's amps), Beginner,
+## Novice and the Frontie the same share of theirs, and Modified the most of it, as grip holds it back before its motor does.
 ## The volts are the cells' at half of what a heat takes, less what's lost in the pack and leads (11 milliohms, or 7 for one cell).
 ## board: the name its lap records go by, where it isn't the class's own: it got a new motor, so it started a new
 ## leaderboard. The old one's times stay stored, unseen. The same as the website's; firestore.rules lists them all.
 const RATED := 7.4 * 7.4
 const BELTS := 0.88 # the share of its power a car with belts and diffs gets to the wheels
 const GEARS := 0.95 # and one with only a pinion and a spur gear
+## (Joe renamed two on 31 Dec 2026: "club" was Club and is Novice, "pro" was Pro 17.5T and is Club Racer. The ids stay,
+## as saved setups, replays and rooms go by them.)
 const SPEED_CLASSES := {
 	"beginner": {"label": "Beginner (25.5T)", "kv": 1600.0, "volts": 8.05, "maxSpeed": 1600.0 * 8.05 * WHEEL_PER_KV, "drive": 4.0 * 86.0 * BELTS * 8.05 / (RATED * 1.3 * 1600.0 * WHEEL_PER_KV), "steer": 0.88, "front": 0.92, "board": "beginner2"},
-	"club": {"label": "Club (21.5T)", "kv": 2600.0, "volts": 7.9, "maxSpeed": 2600.0 * 7.9 * WHEEL_PER_KV, "drive": 4.0 * 166.0 * BELTS * 7.9 / (RATED * 1.3 * 2600.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "board": "club2"},
-	# A touring car on a 17.5 turn motor, with its own handling (CarFeel.PRO), to compare with Club: what most clubs run as "17.5 blinky".
-	"pro": {"label": "Pro 17.5T", "kv": 3150.0, "volts": 7.75, "maxSpeed": 3150.0 * 7.75 * WHEEL_PER_KV, "drive": 4.0 * 213.0 * BELTS * 7.75 / (RATED * 1.3 * 3150.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "feel": "pro", "board": "pro2"},
+	"club": {"label": "Novice (21.5T)", "kv": 2600.0, "volts": 7.9, "maxSpeed": 2600.0 * 7.9 * WHEEL_PER_KV, "drive": 4.0 * 166.0 * BELTS * 7.9 / (RATED * 1.3 * 2600.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "board": "club2"},
+	# A touring car on a 17.5 turn motor, with its own handling (CarFeel.PRO), Joe's own: what most clubs run as "17.5 blinky".
+	"pro": {"label": "Club Racer (17.5T)", "kv": 3150.0, "volts": 7.75, "maxSpeed": 3150.0 * 7.75 * WHEEL_PER_KV, "drive": 4.0 * 213.0 * BELTS * 7.75 / (RATED * 1.3 * 3150.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "feel": "pro", "board": "pro2"},
 	# Any motor (CarSetup.MODIFIED_MOTORS): these are the 5T's numbers, which it starts with.
 	"modified": {"label": "Modified (Open)", "kv": 6500.0, "volts": 7.65, "maxSpeed": 6500.0 * 7.65 * WHEEL_PER_KV, "drive": 4.0 * 443.0 * BELTS * 7.65 / (RATED * 1.3 * 6500.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "board": "modified2"},
 	# The front-wheel drive "frontie": a 17.5 turn motor, which its speed controller holds to 17,500 rpm,
@@ -191,7 +193,7 @@ static func board_of(speed_class: String) -> String:
 	return SPEED_CLASSES.get(speed_class, {}).get("board", speed_class)
 
 
-## The class to drive there: the one asked for, or Club where it can't.
+## The class to drive there: the one asked for, or Novice where it can't.
 static func class_on(speed_class: String, track) -> String:
 	return speed_class if suits_track(speed_class, track) else "club"
 

@@ -8,7 +8,7 @@
 extends RefCounted
 
 const CARS := ["tc", "pro", "fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
-const CAR_NAMES := {"tc": "Touring car", "pro": "Pro 17.5T", "fwd": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
+const CAR_NAMES := {"tc": "Touring car", "pro": "Club Racer", "fwd": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
 
 const GROUPS := [
 	["Weight", "How heavy it is, where the weight sits, and how hard it is to turn, roll and pitch (inertia)"],
@@ -205,7 +205,7 @@ static func from_older(values, car: String, base: int) -> Dictionary:
 	return out
 
 
-## The Pro 17.5T: the touring car with Joe's own Test mode settings of 28 Dec 2026 (18.594 s
+## The Club Racer (once Pro 17.5T): the touring car with Joe's own Test mode settings of 28 Dec 2026 (18.594 s
 ## at Cotswold), as sliders on the standard one. His speed and pull are in the class's own
 ## numbers (CarPhysics.SPEED_CLASSES).
 const PRO := {

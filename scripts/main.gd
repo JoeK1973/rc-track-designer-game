@@ -192,7 +192,7 @@ var derived_test: CarSetup.Derived:
 	get:
 		return _derived_test[speed_class]
 var speed_class := "club"
-var picked_class := "club" # the player's choice: speed_class is Club instead where that can't go (CarPhysics.class_on)
+var picked_class := "club" # the player's choice: speed_class is Novice instead where that can't go (CarPhysics.class_on)
 var car: CarPhysics.State
 var sim_time := 0.0
 var accumulator := 0.0
