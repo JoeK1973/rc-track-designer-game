@@ -4,8 +4,6 @@ How Joe (`JoeK1973`, commits as JK) and Jon (`jonXmack`) work on this game, for 
 assistant helping us. Put together from the commits so far and what we've each asked for along the way.
 If something here is wrong or out of date, change it in the same branch as the work that showed it.
 
-Some things below (the 1:12 classes, `data/indoor_tracks/`) are on Jon's branches until they're merged.
-
 ## The one rule behind the rest
 
 **The game should be like the real thing, and the real thing wins.** We race these cars at these tracks. When
@@ -24,7 +22,7 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 - **Branches.** One piece of work, one branch, from an up-to-date `master`: `jm/<topic>` for Jon's, `<topic>` for
   Joe's. Keep unrelated work apart so each can be merged alone. `jm/all-work` only joins Jon's branches for playing;
   it's never the source of a pull request.
-- **Bring `master` in** by merging it into your branch before you ask for a review, then offer a test session (below).
+- **Bring `master` in** by merging it into your branch before you ask for a review, then test it (below).
 - **Pull requests** go to Joe, from one topic branch. Say what changes for a player, what it was checked against,
   and what's still an estimate.
 - **An assistant commits, pushes or raises a pull request only when asked to.** Jon pushes his own.
@@ -42,22 +40,14 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 
 Godot 4.8. Quit and reopen the editor after switching branches.
 
-**An assistant doesn't run headless tests while making changes.** That covers the test scripts, computer-driven laps and
-any other run of Godot without a window. Instead, once the changes are finished:
-
-1. Say what's changed, and that it hasn't been tested.
-2. Ask whether whoever asked for it would like a test session, naming what it would run and **about how many minutes**
-   it's likely to take.
-3. Run it only if they say yes. If they'd rather test it themselves, leave it to them.
-
-A yes covers that session, not the next change. The rest of this section is for when a session has been agreed, or
-you're running the tests yourself.
+**An assistant tests its own work, without asking first** (Joe, 31 Dec 2026), and says what it ran and what it couldn't. Never
+`designer_cloud_test` or `room_firestore_test`: they use the live database.
 
 ```
 godot --headless --fixed-fps 60 --path . --script res://tools/<name>_test.gd
 ```
 
-- Run the tests for what you touched. Write or update one with the change itself, even though it isn't run yet. Some say "Runs the game itself": give
+- Run the tests for what you touched. Write or update one with the change itself. Some say "Runs the game itself": give
   `config/name` in `project.godot` a name with "dev" in it first, and put it back afterwards.
 - `menu_fit_test` for anything on a menu; `setups_test` and `tester_test` for a setting or a car's numbers.
 - If a test fails, run it on `master` too before deciding whose fault it is, and say which failures were there already.
@@ -162,7 +152,8 @@ measuring only: they don't go in the game.
 
 - Outdoor tracks live in `tracks/<name>/` and in `BUILT_IN_OUTDOOR`, and need `tools/make_racing_lines.gd` run. Changing
   anything in `tracks/` makes players download it, so small shared things go elsewhere.
-- Indoor ones live in `data/indoor_tracks/`. Use the real hall if we have it (`HallKind`).
+- Indoor ones don't come with the game: they're public tracks in somebody's account (Joe, 31 Dec 2026). Use the real hall if we
+  have it (`HallKind`).
 
 Results used so far (rc-results.com listing numbers): Mini Masters Crewe 126321, Mini Masters Forest of Dean 128573, LMP Nationals
 Crewe 127896 and 128016, Schumacher GP at Tamworth 129318 (no track yet).
@@ -173,8 +164,8 @@ The game shares accounts, tracks, rooms and much of its physics with https://rc-
 
 - Where a comment says "keep the same as the website", change both or tell Joe. An assistant without the website's code
   says so and doesn't guess.
-- The 1:10 belt cars' and the F1 Modern's pinion and spur are only in the game so far. The website has the ratio alone, which
-  the game turns into the nearest gears (`GEARBOXES` and `F1_PINIONS` in `car_setup.gd`).
+- The 1:12 classes are only in the game so far. Gears, steering angle and the MTC's wheelbase are in both: `GEARBOXES`, `F1_PINIONS`,
+  `MTC_BASES` in `car_setup.gd` and `carSetup.ts`.
 - `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
 - Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.
 - Saved setups, designs and replays from before a change must still load.
