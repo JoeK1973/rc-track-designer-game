@@ -88,7 +88,7 @@ added together, from every lap that counted. The Lap times page and its files ha
   ↑ / ↓ change the camera, F follows the next car and Esc leaves.
 - **Track designer**: build a layout from track pieces, drive it straight away
   and export it as a PDF. Add marshal and spectator points round it to watch
-  races and replays from. Desktop only, not in VR.
+  races and replays from.
 - **Setup sheet**: change the car's setup, as you would at the track. Point at
   a setting to see what it does, or open **Handling help** to fix a problem.
 - **Liveries**: see the car up close and choose its paint.
@@ -123,7 +123,11 @@ SteamVR), then start the game: it opens in the headset. You can also switch
 with **Enter VR** and **Exit VR** in **Options**, which restart the game on the
 same track.
 
-Point a controller at the menu and pull the trigger to click. The left Y button
+The menus, the track designer and the Livery Viewer are on a big flat screen, like a
+monitor. The track appears round you when you drive or watch a replay, and the
+pause menu is there with you until you go back to the main menu.
+
+Point a controller at the menu and pull the trigger to click, or use the PC's mouse. The left Y button
 opens the menu while you drive. To drive with the VR controllers, turn it on in
 **Options → Controls**.
 

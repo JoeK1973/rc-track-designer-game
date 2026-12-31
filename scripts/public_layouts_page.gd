@@ -13,7 +13,6 @@ const AT_ONCE := 12 # cards; more with a button, so that hundreds don't cost any
 const COLUMNS := 3
 
 var client # FirebaseClient
-var can_copy := true # (the layout editor is on the monitor only)
 
 var _bases := {} # track name -> its menu entry
 var _found = null # layouts, the newest first (null: not asked for yet)
@@ -276,10 +275,9 @@ func _card(l: Dictionary) -> void:
 	col.add_child(row)
 	var race := _button("Race it", func() -> void: request.emit("race", {"layouts": _found, "id": l.id}), row)
 	race.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if can_copy:
-		var copy := _button("Copy it", func() -> void: request.emit("edit", {"track": track, "mine": false}), row)
-		copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		copy.tooltip_text = "Makes your own version to change in the layout editor. Theirs stays as it is."
+	var copy := _button("Copy it", func() -> void: request.emit("edit", {"track": track, "mine": false}), row)
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy.tooltip_text = "Makes your own version to change in the layout editor. Theirs stays as it is."
 
 
 func _line(text: String, font_size: int, color: Color, parent: Control) -> Label:
