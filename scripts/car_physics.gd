@@ -55,6 +55,9 @@ const BELTS := 0.88 # the share of its power a car with belts and diffs gets to 
 const GEARS := 0.95 # and one with only a pinion and a spur gear
 ## (Joe renamed two on 31 Dec 2026: "club" was Club and is Novice, "pro" was Pro 17.5T and is Club Racer. The ids stay,
 ## as saved setups, replays and rooms go by them.)
+## How much harder the Mini Sport and the LMGT3 (the same motor) pull in a straight line than the Clubman: half way to all their
+## motor has, which made the Sport twitchy when slow (Jon's, 31 Dec 2026). In a bend they pull as it does (BENDS).
+const MINI_PUNCH := 1.1
 const SPEED_CLASSES := {
 	"beginner": {"label": "Beginner (25.5T)", "kv": 1600.0, "volts": 8.05, "maxSpeed": 1600.0 * 8.05 * WHEEL_PER_KV, "drive": 4.0 * 86.0 * BELTS * 8.05 / (RATED * 1.3 * 1600.0 * WHEEL_PER_KV), "steer": 0.88, "front": 0.92, "board": "beginner2"},
 	"club": {"label": "Novice (21.5T)", "kv": 2600.0, "volts": 7.9, "maxSpeed": 2600.0 * 7.9 * WHEEL_PER_KV, "drive": 4.0 * 166.0 * BELTS * 7.9 / (RATED * 1.3 * 2600.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "board": "club2"},
@@ -89,10 +92,13 @@ const SPEED_CLASSES := {
 	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 83.3 mm a turn.
 	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 3150.0, "volts": 3.95, "maxSpeed": 3150.0 * 3.95 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 4.0 * 213.0 * GEARS * 3.95 / (RATED * 0.8 * 3150.0 / 60.0 * PI * 0.0415 * 46.0 / 72.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 39/76 gears (Jon's, 30 Dec 2026), 69.3 mm a turn.
-	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": 4.0 * 86.0 * GEARS * 8.15 / (RATED * 0.9 * 1600.0 / 60.0 * PI * 0.043 * 39.0 / 76.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
+	# It pulls as the Mini Sport does, with the same motor (Jon's, 31 Dec 2026).
+	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": MINI_PUNCH * 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
 	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns on
 	# two cells, on 32 pitch gears, 76.0 mm a turn (44 mm tyres), as most ran at the Mini Masters.
-	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": 4.0 * 86.0 * GEARS * 8.15 / (RATED * 0.85 * 1600.0 / 60.0 * PI * 0.044 * 22.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	# It pulls away a little harder than the Clubman (MINI_PUNCH), then goes on to more speed: with all its motor's pull (28 m/s²) it was
+	# twitchy when slow and ran wide when quick, and the Clubman is how a Mini should drive (Jon's, 31 Dec 2026).
+	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": MINI_PUNCH * 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 	# The Clubman class: the same car with 30.5 turns, and 2 teeth more on the pinion (82.9 mm a turn). 1200 kv
 	# (Jon's, 30 Dec 2026): Hobbywing don't list one, and scaling theirs gives about 1340, but at the Mini Masters they were further
 	# behind the Sports than that makes them. More turns pull about a tenth less, so it makes 58 W.
@@ -110,10 +116,10 @@ const BENDS := {
 	"frontie": [15.4, 13.11],
 	"mtc": [11.21 / 0.93, 11.31 / 0.95], # (for its 21.5T, CarSetup.MOTORS)
 	"lmp12": [17.3, 13.74],
-	"gt12": [14.6, 13.39],
-	"gt12evo": [12.1, 12.29],
-	"lmgt3": [14.78, 14.68],
-	"mini": [13.47, 16.1],
+	"gt12": [10.5, 12.77], # (this and the Evo's are what turns them as the LMGT3 does, whose shell they have: Jon's, 31 Dec 2026)
+	"gt12evo": [9.6, 12.29],
+	"lmgt3": [11.13, 12.77], # (the Mini Sport's: they have the same motor)
+	"mini": [11.13, 12.77], # (the Clubman's, so it's the same in a bend)
 	"miniclub": [11.13, 12.77],
 }
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
@@ -121,11 +127,11 @@ const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4
 ## How much of a 1:12 car's steering a driver gets when it's slow (slow_steer).
-const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.73} # (the Mini's shorter, and turns in tighter for it)
+const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.74} # (the Mini's shorter, and turns in tighter for it)
 ## At a crawl, what turns them as tightly as the real ones, outside edge to outside edge (Jon's, 29 Dec
 ## 2026): 1.2 m for the LMP12 and GTs (a Schumacher Eclipse 3 set to 30°), 1.24 m for the Mini (a
 ## Mardave Assassin set to 28°). Real wheels turn less than the angle they're set to.
-const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.7}
+const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.75} # (the Mini a little more than the real one's, a third of the way to the LMGT3: Jon's, 31 Dec 2026)
 ## And at speed: the LMP12 has the most grip and was twitchy with as much as the others (Jon's, 30 Dec 2026).
 const FAST_STEER := {"lmp12": 0.77, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.2} # (its wheels turn 28 degrees, not 30)
 ## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.
@@ -1143,10 +1149,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 
 	# Heading-frame forces at each axle: lateral at the roll centre,
 	# longitudinal at the anti-geometry height.
-	var scrubbed := fy_front * sd # what the turned front tyres' push takes off its speed
-	if scrubbed * _sign(u) > 0.0:
-		scrubbed *= feel.scrub
-	var body_fx_f := long_front * cd - scrubbed
+	var body_fx_f := long_front * cd - fy_front * sd
 	var body_fy_f := long_front * sd + fy_front * cd
 	if s.tuckBy > 0.0:
 		# Pushed sideways hard enough, a foam tyre's sidewall folds under and trips the car up.
