@@ -272,7 +272,7 @@ func _run() -> void:
 	_check(club.lmp12.lmpPinion == 24.0 and absf(_with("miniclub", {}).of("mini").maxSpeedFactor - 1.0) < 1e-6 and absf(_with("miniclub", {"lmpPinion": 22.0}).of("mini").maxSpeedFactor - 22.0 / 24.0) < 1e-6, "the Clubman has 2 teeth more")
 	club.lmp12.lmpPinion = sport.lmp12.lmpPinion
 	_check(sport == club and CarPhysics.car_of("miniclub") == "mini" and CarSetup.steering_angle("miniclub") == CarSetup.steering_angle("mini"), "and is otherwise the Sport's car, set up the same")
-	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.9 and CarPhysics.SPEED_CLASSES.miniclub.drive < CarPhysics.SPEED_CLASSES.mini.drive, "with less motor")
+	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.9 and CarPhysics.SPEED_CLASSES.miniclub.drive == CarPhysics.SPEED_CLASSES.mini.drive, "pulling away as it does, with less top speed")
 	_check(CarSetup.for_class({"car": "miniclub", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0, "lmpPinion": 23.0}}, "miniclub").lmp12 == CarSetup.for_class({"car": "mini", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0, "lmpPinion": 23.0}}, "mini").lmp12, "and by the same rules")
 	_check((["lmp12"] + CARS).all(func(c: String) -> bool:
 		var full := _with(c, {}).of(c)
