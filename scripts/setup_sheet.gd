@@ -494,6 +494,63 @@ func unsaved(which: String) -> bool:
 	return changed_count(which) > 0 and not saved.any(func(item) -> bool: return CarSetup.suits(item, which) and _apart(setups[which], CarSetup.for_class(item, which), which) == 0)
 
 
+## The main settings, as Single player lists them (each car has some of them).
+const MAIN := ["motor", "motorTiming", "firstGear", "secondGear", "gearPinion", "gearSpur", "fdr", "panPinion", "panSpur", "ratio", "pinion", "lmpPinion", "lmpSpur", "timing", "lmpTiming",
+	"frontAxle", "punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "diffPads", "diffFront", "diffRear",
+	"tyreKind", "frontTyre", "rearTyre", "lmpFrontTyre", "lmpRearTyre", "tyreFront", "tyreRear"]
+
+
+## What to say about the setup on a class's car: [[setting, value, the baseline's]] for all that's not the
+## baseline's, or if it is the baseline, its main settings ("" for the baseline's). The sheet has to be for that class.
+func in_short() -> Array:
+	var base := CarSetup.baseline(cls)
+	var changed_only := changed_count(cls) > 0
+	var out := []
+	for section in data.sections:
+		for f in section.fields:
+			if not _has(f) or (not changed_only and not f.key in MAIN):
+				continue
+			for axle in CarSetup.parts(f):
+				var v = _read(setup, f, axle)
+				var usual = _read(base, f, axle)
+				if changed_only and (_same(v, usual) or f.get("worked", false)):
+					continue
+				var own := _own(f)
+				var title: String = own.label + ("  " + own.unit if own.get("unit", "") != "" else "")
+				if axle in ["front", "rear"]:
+					title = axle.capitalize() + " " + title
+				elif title.get_slice("  ", 0) in ["Ride Height", "Droop", "Track Width", "Springs", "Shock Oil", "Shock Position", "Anti-Roll Bar", "Camber", "Toe", "Roll Centre Spacers"]: # (the other cars' say which end in their heading)
+					title = ("Front " if str(section.title).begins_with("Front") else "Rear ") + title
+				out.append([title, _format(f, v), _format(f, usual) if changed_only else "", MAIN.find(f.key)])
+	if not changed_only:
+		out.sort_custom(func(a, b) -> bool: return a[3] < b[3])
+	return out
+
+
+## The saved setups a class can have, as their places in saved.
+func saved_for(which: String) -> Array:
+	return range(saved.size()).filter(func(i: int) -> bool: return CarSetup.suits(saved[i], which))
+
+
+## Whether a saved one is what's on the car.
+func is_on_car(i: int, which: String) -> bool:
+	return _apart(setups[which], CarSetup.for_class(saved[i], which), which) == 0
+
+
+## How many settings of a saved one aren't the baseline's.
+func changes_in(i: int, which: String) -> int:
+	return _apart(CarSetup.for_class(saved[i], which), CarSetup.baseline(which), which)
+
+
+## Puts the baseline (-1) or a saved one on the car, for the sheet's class.
+func put_on(i: int) -> void:
+	if i >= 0:
+		_load_index(i)
+		return
+	_last = {}
+	_apply(CarSetup.baseline(cls))
+
+
 ## How many settings differ between two of a class's setups.
 func _apart(a: Dictionary, b: Dictionary, which: String) -> int:
 	var n := 0

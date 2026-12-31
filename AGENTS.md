@@ -87,6 +87,7 @@ Then:
 - Say in `tools/<car>/README.md` what was measured, what's from the rules and what's estimated.
 - Settings the rules don't allow don't go on its setup sheet. Ranges cover what people run, no further.
 - New ids go at the **end** of `CAR_IDS` and `LIVERY_IDS`: older versions count along them.
+- Every car and livery needs its picture in Single player: `tools/make_card_pictures.gd` (`single_fit_test` says if one's missing).
 - `"trial": true` keeps its laps off the leaderboards until its handling is settled and the website has the class.
 - Similar classes should differ only where the real ones do. The GT12, GT12 Evo and LMGT3 steer alike; change them together.
 
@@ -156,7 +157,8 @@ measuring only: they don't go in the game.
    the computer drivers; if one is, suspect that car. The gaps between classes matter as much as the times.
 5. Have someone who's driven there try it. Expect a round of corrections, and record them in the commit.
 
-- Outdoor tracks live in `tracks/<name>/` and in `BUILT_IN_OUTDOOR`, and need `tools/make_racing_lines.gd` run. Changing
+- Outdoor tracks live in `tracks/<name>/` and in `BUILT_IN_OUTDOOR`, and need `tools/make_racing_lines.gd` run, then
+  `tools/make_card_pictures.gd` for the picture and length on its card in Single player. Changing
   anything in `tracks/` makes players download it, so small shared things go elsewhere.
 - Indoor ones don't come with the game: they're public tracks in somebody's account (Joe, 31 Dec 2026). Use the real hall if we
   have it (`HallKind`).
