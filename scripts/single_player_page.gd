@@ -38,7 +38,13 @@ const TYPES := [
 	["MTC", "", ["mtc"]],
 	["Formula", "Rear-wheel drive", ["f1", "classic"]],
 	["1:5 petrol", "8 outdoor tracks", ["tc5", "hatch5", "tour5"]],
+	["1:12 Pan car", "Rear-wheel drive", ["lmp12", "gt12", "gt12evo", "lmgt3", "mini", "miniclub"]],
 ]
+
+## The track's name, on one line if one of these gets it on (two if not), and the map beside it: narrow enough that
+## both buttons go on one row. (The page has to fit the headset's panel, which can't grow: tools/single_fit_test.gd.)
+const NAME_SIZES := [46, 42, 38, 34, 30]
+const MAP_WIDE := 350.0
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
@@ -140,7 +146,7 @@ func _build_hero() -> void:
 	left.add_child(_source_caption)
 	_name = Label.new()
 	_name.add_theme_font_override("font", UiStyle.FONT_BOLD)
-	_name.add_theme_font_size_override("font_size", 46)
+	_name.add_theme_font_size_override("font_size", NAME_SIZES[0])
 	_name.add_theme_color_override("font_color", Color.WHITE)
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_name.max_lines_visible = 2
@@ -168,10 +174,10 @@ func _build_hero() -> void:
 	s.set_border_width_all(1)
 	s.border_color = UiStyle.LINE
 	well.add_theme_stylebox_override("panel", s)
-	well.custom_minimum_size = Vector2(390, 0)
+	well.custom_minimum_size = Vector2(MAP_WIDE, 0)
 	hero.add_child(well)
 	_map = TrackMap.new()
-	_map.custom_minimum_size = Vector2(390, 208)
+	_map.custom_minimum_size = Vector2(MAP_WIDE, 208)
 	well.add_child(_map)
 
 
@@ -299,7 +305,7 @@ func _build_steps() -> void:
 	var tank_box := _stepper(func(d: int) -> void: _step_list("fuel", TANKS, d))
 	_tank = tank_box.get_meta("value")
 	_fuel_row = _option_row(col, "Fuel tank", tank_box)
-	_fuel_row.tooltip_text = "How long a full tank lasts, about, at racing pace. Refuel by stopping in the box in the pit lane"
+	_fuel_row.tooltip_text = "How long a full tank lasts when you're racing (longer if you drive gently). Refuel by stopping in the box in the pit lane"
 	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
 	_ghost_row = _option_row(col, "Ghost car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"
@@ -307,10 +313,10 @@ func _build_steps() -> void:
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
 	col = cls.get_meta("body")
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 3)
 	for i in TYPES.size():
 		var b := _choice("", "", func() -> void: _pick_type(i))
-		b.custom_minimum_size.y = 42
+		b.custom_minimum_size.y = 37 # (all of them have to fit the menu)
 		var classes: Array = TYPES[i][2]
 		_two_lines(b, TYPES[i][0], _about_class(classes[0]) if classes.size() == 1 else "%s · %d classes" % [TYPES[i][1], classes.size()])
 		b.set_meta("about", _two_lines_sub(b).text)
@@ -442,7 +448,8 @@ func _two_lines(b: Button, title: String, sub: String) -> void:
 	var l := Label.new()
 	l.text = sub
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # (never out of the button)
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_constant_override("line_spacing", -5)
 	l.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)
@@ -508,7 +515,7 @@ func _build_bottom() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
 	add_child(bottom)
-	var setup := _button("Setup sheet", func() -> void: request.emit("setup", null), bottom)
+	var setup := _button("Setup Sheet", func() -> void: request.emit("setup", null), bottom)
 	setup.icon = UiStyle.icon("tool")
 	setup.custom_minimum_size = Vector2(0, 52)
 	_board = _button("Leaderboard", func() -> void:
@@ -864,6 +871,7 @@ func _show_track() -> void:
 			bits.append("%d pieces" % (t.pieces.size() if t.get("pieces") is Array else 0))
 		_details.text = " · ".join(bits)
 		_map.set_track(t)
+	_fit_name()
 	_edit_layout.visible = OutdoorLayout.track_of(t) != "" and not host_mode
 	_edit_layout.text = "Make a layout" if t == null or not (t.get("layout") is Dictionary) else ("Copy it" if _layouts_public or prefs.source != "layouts" else "Change it")
 	_delete_layout.disabled = t == null
@@ -874,10 +882,20 @@ func _show_track() -> void:
 	_hero.size_flags_vertical = Control.SIZE_FILL if browse else Control.SIZE_EXPAND_FILL
 	_steps.visible = not browse
 	_done.visible = t != null
-	_change.text = "Back to the race" if browse and t != null else "Change track"
+	_change.text = "Use this track" if browse and t != null else "Change track"
 	_start.disabled = t == null
 	_board.visible = prefs.source in ["mine", "public"] and not host_mode
 	_board.disabled = t == null or str(t.get("id", "")) == ""
+
+
+func _fit_name() -> void:
+	var room := 776.0 - 18.0 - MAP_WIDE
+	var fits: int = NAME_SIZES[-1]
+	for n: int in NAME_SIZES:
+		if UiStyle.FONT_BOLD.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x <= room - 4.0:
+			fits = n
+			break
+	_name.add_theme_font_size_override("font_size", fits)
 
 
 ## The class to drive on the track picked: the 1:5 cars only go to some, and are

@@ -24,9 +24,9 @@ var path := PATH
 var on := true
 var car := "tc"
 var tc_class := "club"
-var values := {"tc": {}, "pro": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {}, "tc5": {}, "hatch5": {}, "tour5": {}}
-var names := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": "", "hatch5": "", "tour5": ""}
-var notes := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": "", "hatch5": "", "tour5": ""}
+var values := {"tc": {}, "pro": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {}, "tc5": {}, "hatch5": {}, "tour5": {}, "lmp12": {}, "gt12": {}, "gt12evo": {}, "lmgt3": {}, "mini": {}}
+var names := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": "", "hatch5": "", "tour5": "", "lmp12": "", "gt12": "", "gt12evo": "", "lmgt3": "", "mini": ""}
+var notes := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": "", "hatch5": "", "tour5": "", "lmp12": "", "gt12": "", "gt12evo": "", "lmgt3": "", "mini": ""}
 var saved: Array = [] # {name, car, class, notes, values, setup}
 ## unlocked(), kept by the main scene so it needn't read the lock every frame.
 var unlocked_now := false
@@ -77,7 +77,7 @@ static func _car(v) -> String:
 
 
 static func _class_for(which: String, tc) -> String:
-	return "frontie" if which == "fwd" else (which if which in ["pro", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"] else _tc_class(tc))
+	return "frontie" if which == "fwd" else (which if which in ["pro", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"] else _tc_class(tc))
 
 
 static func _tc_class(v) -> String:
@@ -167,7 +167,7 @@ func use(e: Dictionary) -> Dictionary:
 	notes[car] = e.notes
 	on = true
 	store()
-	return CarSetup.for_class(with_changes(e.setup), speed_class())
+	return CarSetup.for_class(with_changes(e.setup, speed_class()), speed_class())
 
 
 static func clean_entry(e) -> Dictionary:
@@ -177,7 +177,7 @@ static func clean_entry(e) -> Dictionary:
 	var cls := _class_for(c, e.get("class"))
 	return {"base": CarFeel.BASE, "name": _line(e.get("name"), NAME_MAX), "car": c, "class": cls,
 		"notes": _line(e.get("notes"), NOTES_MAX), "values": CarFeel.clean(CarFeel.from_older(e.get("values"), c, _base(e)), c),
-		"setup": setup_changes(CarSetup.for_class(with_changes(_dict(e.get("setup"))), cls))}
+		"setup": setup_changes(CarSetup.for_class(with_changes(_dict(e.get("setup")), cls), cls))}
 
 
 static func _line(v, longest: int) -> String:
@@ -212,9 +212,10 @@ static func _plain(key: String):
 
 
 ## The baseline setup with those changes: only real settings, in range.
-static func with_changes(changed: Dictionary) -> Dictionary:
+static func with_changes(changed: Dictionary, cls := "") -> Dictionary:
 	var setup := CarSetup.default_setup()
-	for f in _setup_fields():
+	for each: Dictionary in _setup_fields():
+		var f := CarSetup.field_for(each, cls)
 		for axle: String in CarSetup.parts(f):
 			var v = changed.get((axle + "." if axle != "" else "") + str(f.key))
 			if v == null:
@@ -270,7 +271,7 @@ func report(setup: Dictionary, label: String, version: String, best := 0.0, trac
 	for key: String in e.setup.merged(start):
 		var now = e.setup.get(key, _plain(key))
 		if not start.has(key) or str(now) != str(start[key]):
-			out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").trim_prefix("classic.").trim_prefix("tc5.").trim_prefix("hatch5.").trim_prefix("tour5.").replace(".", " "), now])
+			out.append("- Setup sheet, %s: %s" % [key.trim_prefix("pan.").trim_prefix("classic.").trim_prefix("tc5.").trim_prefix("hatch5.").trim_prefix("tour5.").trim_prefix("lmp12.").replace(".", " "), now])
 	out.append("")
 	out.append("Game version %s. To load it: copy all of this, then Test mode > Paste." % version)
 	out.append(CODE + Marshalls.utf8_to_base64(JSON.stringify(e)) + CODE_END)

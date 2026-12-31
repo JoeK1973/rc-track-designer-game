@@ -40,7 +40,7 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 
 ## Asks the main scene to do something: "resume", "reset", "marshal",
 ## "restart", "main_menu", "start" (session dict), "prefs" (single player
-## choices), "open_file", "camera" (mode), "colour", "vr_scale", "msaa", "quality", "upscaling", "foveation", "vr_runtime", "fullscreen", "show_fps", "people", "sectors", "volume", "line_toggle", "line_style" (each with the new value, or null to step to the next), "bind_key" ([action, slot, keycode or 0]), "keys_default",
+## choices), "open_file", "camera" (mode), "colour", "vr_scale", "msaa", "quality", "upscaling", "foveation", "vr_runtime", "fullscreen", "show_fps", "people", "sectors", "sectors_at" ("left" or "right"), "hud_size" ("normal" or "small"), "help", "volume", "line_toggle", "line_style" (each with the new value, or null to step to the next), "bind_key" ([action, slot, keycode or 0]), "keys_default",
 ## "vr", "vr_drive", "recentre", "setup" (setup dictionary, after every change
 ## on the setup sheet), "quit"; online rooms: "online_host" (session dict),
 ## "online_join" (code), "online_leave",
@@ -52,8 +52,12 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 signal action(name: String, arg)
 ## The controller bindings were changed and saved.
 signal bindings_changed(bindings: Dictionary)
+## Another page is showing.
+signal page_shown
 
 const SIZE := Vector2(820, 790)
+## What it is on a monitor with room for it: the same text and buttons, with more in sight.
+const ROOMY := Vector2(984, 948)
 const STEPS := ["left", "right", "throttle", "brake", "reset", "camera", "test"]
 const STEP_TEXT := {
 	"wake": ["Wake the controller", "Switch the transmitter on, wiggle the steering a little and let it go back to centre.\n(The controller hasn't sent any readings yet.)", false],
@@ -379,6 +383,7 @@ func _show_page(page_name: String) -> void:
 	if page_name == "wizard" or page_name == "test":
 		# Controller buttons pressed during setup mustn't click a focused button.
 		get_viewport().gui_release_focus()
+	page_shown.emit()
 
 
 ## The desktop main menu sits straight on the picture; every other page
@@ -947,9 +952,9 @@ func _build_pause(p: VBoxContainer) -> void:
 	_camera_buttons = _row(p)
 	_section(p, "Car setup")
 	r = _row(p)
-	_button("Setup sheet…", func() -> void: _go_setup(str(state.get("speed_class", "club"))), r)
+	_button("Setup Sheet…", func() -> void: _go_setup(str(state.get("speed_class", "club"))), r)
 	_pause_sharing = [_button("Share setup…", func() -> void: _go_share_setup(str(state.get("speed_class", "club"))), r),
-		_button("Shared setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
+		_button("Shared Setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
 	_spacer(p)
 	r = _row(p)
 	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)

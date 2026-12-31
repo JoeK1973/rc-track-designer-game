@@ -11,12 +11,19 @@ on:
       version:
         type: string
         required: true
+      keep-days:
+        description: "How long to keep the build with the run"
+        type: number
+        default: 14
 
 permissions:
   contents: read
 
 env:
   GODOT_VERSION: "4.8"
+  # From the Godot release's SHA512-SUMS.txt: change these with the version.
+  GODOT_SHA512: "3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5"
+  TEMPLATES_SHA512: "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307"
   WEBRTC: "1.2.2-stable"
   WEBRTC_SHA256: "98e9446921740d995bd9ca1be48798dc3c2ceed51e044a25ce18b3cff11f56e5"
   APP: "RC Track Designer"
@@ -24,7 +31,7 @@ env:
 jobs:
   mac:
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -33,9 +40,11 @@ jobs:
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           cd "$RUNNER_TEMP"
           curl -sSfL --retry 3 -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
+          echo "$GODOT_SHA512  godot.zip" | shasum -a 512 -c
           unzip -q godot.zip -d godot
           echo "GODOT=$(find "$PWD/godot" -path '*/Contents/MacOS/*' -type f | head -1)" >> "$GITHUB_ENV"
           curl -sSfL --retry 3 -o t.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          echo "$TEMPLATES_SHA512  t.tpz" | shasum -a 512 -c
           dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$dest"
           unzip -q -j t.tpz 'templates/macos.zip' 'templates/version.txt' -d "$dest"
@@ -71,6 +80,7 @@ jobs:
       - name: Import assets
         run: |
           "$GODOT" --headless --path . --import || true
+          python3 tools/release/check_import.py
 
       # Which tracks each release had: players only download what's changed since theirs.
       - name: Get the release tags
@@ -91,7 +101,7 @@ jobs:
           path: build/mac
           compression-level: 0
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ inputs.keep-days }}
 
       # The zip as a player would unpack it, on this Mac's (pretend) graphics card.
       - name: Try it

@@ -147,6 +147,7 @@ static func normalise(data: Dictionary):
 		"rostrum": rostrum,
 		"rostrumHeight": RostrumStand.normalise(data.get("rostrumHeight")),
 		"hall": HallKind.normalise(data.get("hall")),
+		"hallTurned": data.get("hallTurned") == true, # (the drivers stand at the other side of it: HallBuilder.build)
 		"hallMargins": HallMargins.normalise(data.get("hallMargins")),
 		"hallBoards": HallBoards.normalise(data.get("hallBoards")),
 		"pitTables": PitTables.normalise(data.get("pitTables")),

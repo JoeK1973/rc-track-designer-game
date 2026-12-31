@@ -94,6 +94,7 @@ var stand := Vector2.ZERO # where your car's filled
 var mechanic: Array = [] # where yours stands: [x, y, facing]
 var long := 0.0 # m, the lane
 var kits: MultiMesh # the stands and cans, a box's each
+var paint: ShaderMaterial # the boxes': yours flashes red
 
 
 ## Null where there's nowhere to refuel, the lap goes the other way round, or a layout's
@@ -237,15 +238,15 @@ func build(terrain, drawn) -> Node3D:
 	node.name = "Pits"
 	var up := func(v: Vector2) -> Vector3:
 		return Vector3(v.x, terrain.height_at(v.x, v.y) + maxf(0.0, drawn.lift(v.x, v.y)) + LIFT, v.y)
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color(0.92, 0.7, 0.1)
-	paint.roughness = 0.8
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint = ShaderMaterial.new()
+	paint.shader = preload("res://assets/shaders/pit_paint.gdshader")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var long := gap - SPACE
 	var c := [Vector2(-long, -WIDE) / 2.0, Vector2(long, -WIDE) / 2.0, Vector2(long, WIDE) / 2.0, Vector2(-long, WIDE) / 2.0]
-	for spot in boxes:
+	for nth in boxes.size():
+		var spot: Array = boxes[nth]
+		st.set_uv(Vector2(nth + 1, 0.0)) # (whose it is, for the paint)
 		for k in 4:
 			var a: Vector2 = c[k]
 			var b: Vector2 = c[(k + 1) % 4]
@@ -263,6 +264,7 @@ func build(terrain, drawn) -> Node3D:
 					st.add_vertex(quad[m])
 	# The numbers, to be read from the mechanics' side: laid on the ground point by point.
 	for i in boxes.size():
+		st.set_uv(Vector2(i + 1, 1.0))
 		var word := TextMesh.new()
 		word.text = str(i + 1)
 		word.font = UiStyle.FONT_BOLD
@@ -274,7 +276,19 @@ func build(terrain, drawn) -> Node3D:
 		var right := -away.orthogonal()
 		for v in faces:
 			st.set_normal(Vector3.UP)
-			st.add_vertex(up.call(boxes[i][0] + right * v.x + away * v.y))
+			st.add_vertex(up.call(boxes[i][0] + right * v.x + away * v.y) + Vector3.UP * 0.003) # (over what fills yours)
+	# What fills yours, in small squares to lie on the ground (only yours is drawn).
+	for i in boxes.size():
+		st.set_uv(Vector2(i + 1, 2.0))
+		var size := Vector2(long, WIDE) - Vector2.ONE * LINE
+		var many := Vector2i(ceili(size.x / 0.1), ceili(size.y / 0.1))
+		for x in many.x:
+			for y in many.y:
+				var quad: Array = [Vector2(x, y), Vector2(x + 1, y), Vector2(x + 1, y + 1), Vector2(x, y + 1)].map(func(v: Vector2) -> Vector3:
+					return up.call(boxes[i][0] + (v / Vector2(many) * size - size / 2.0).rotated(boxes[i][1])))
+				for m in [0, 1, 2, 0, 2, 3]:
+					st.set_normal(Vector3.UP)
+					st.add_vertex(quad[m])
 	st.set_material(paint)
 	var lines := MeshInstance3D.new()
 	lines.mesh = st.commit()
@@ -314,6 +328,12 @@ func build(terrain, drawn) -> Node3D:
 	all.multimesh = kits
 	node.add_child(all)
 	return node
+
+
+## Your own box flashes red (0: nobody's does).
+func show_mine(n: int) -> void:
+	if paint != null:
+		paint.set_shader_parameter("mine", float(n))
 
 
 ## Stands for the first so many boxes.

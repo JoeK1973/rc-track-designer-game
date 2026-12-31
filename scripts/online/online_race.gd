@@ -59,7 +59,7 @@ signal track_changed(room_track: Dictionary)
 signal late_driver(called: String)
 
 ## The car byte: older versions know only the frontie, and draw the rest as touring cars.
-const CAR_IDS := ["tc", "fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]
+const CAR_IDS := ["tc", "fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
 ## (After the first five, the MTC's: older versions show those blue. Only ever add to
 ## the end, the same as LIVERIES in the website's carModel.ts.)
 const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange", "lime", "teal", "sky", "purple", "pink", "white",

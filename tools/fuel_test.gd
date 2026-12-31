@@ -40,6 +40,18 @@ func _tank() -> void:
 		if not d.is_empty():
 			said.append([d.text, d.how, roundi(time)])
 	_check(absf(time - 1800.0) < 5.0, "at racing pace a 30 minute tank lasts %.1f minutes" % (time / 60.0))
+	var hard := Fuel.new(5, [])
+	time = 0.0
+	while not hard.out() and time < 1000.0:
+		hard.burn(1.0, CarPhysics.TOP_REVS, 0.05)
+		time += 0.05
+	_check(absf(time - 300.0) < 1.0, "driven flat out all the way, a 5 minute tank still lasts %.2f minutes" % (time / 60.0))
+	var gentle := Fuel.new(5, [])
+	time = 0.0
+	while not gentle.out() and time < 2000.0:
+		gentle.burn(0.1, CarPhysics.TOP_REVS * 0.4, 0.05)
+		time += 0.05
+	_check(time > 360.0, "and driven gently, longer: %.1f minutes" % (time / 60.0))
 	_check(said.size() == 2 and said[0][0] == "10 percent fuel left" and absi(said[0][2] - 1620) < 5 and said[1][0] == "1 minute of fuel left" and absi(said[1][2] - 1740) < 5,
 		"each reminder once, when it should be: %s" % [said])
 	_check(f.feed(1.0, DT) == 0.0, "empty, the throttle does nothing")
@@ -121,6 +133,12 @@ func _run() -> void:
 		_check(main.fuel == null and not main.pit_box.visible, "nor a 1:5 car with refuelling off")
 	main._start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": "tc5", "fuel": 5}, false)
 	_check(main.fuel != null and main.fuel.full() and main.pit_box.visible, "with it on, a full tank and the boxes painted")
+	_check(main.pits.paint.get_shader_parameter("mine") == float(main.pits.number), "your own box, number %d, is the one that flashes red" % main.pits.number)
+	main._fresh_tank(5, 4, 6)
+	_check(main.pits.paint.get_shader_parameter("mine") == 4.0, "and so it is with another number")
+	main._fresh_tank(5, 4, 6, false)
+	_check(main.pits.paint.get_shader_parameter("mine") == 0.0, "but nobody's when only watching")
+	main._fresh_tank(5)
 	while main.gates.at.is_empty():
 		await process_frame
 	var pits = main.pits

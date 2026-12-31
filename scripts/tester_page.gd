@@ -212,7 +212,7 @@ func _build_open() -> void:
 	_drive = UiStyle.primary(_button("Drive", r, func() -> void:
 		_store_now()
 		request.emit("drive", tester.speed_class())), "steering-wheel")
-	_button("Setup sheet…", r, func() -> void: request.emit("sheet", null))
+	_button("Setup Sheet…", r, func() -> void: request.emit("sheet", null))
 	_button("Copy report", r, func() -> void: request.emit("report", null))
 	_button("Paste", r, func() -> void:
 		var e := Tester.read_report(DisplayServer.clipboard_get())
