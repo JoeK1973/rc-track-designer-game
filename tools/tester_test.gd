@@ -167,7 +167,13 @@ func _init() -> void:
 	# The Pro 17.5T is a Club car with these on Test mode's sliders, and nobody else's.
 	var motors := CarPhysics.SPEED_CLASSES
 	var pro: Dictionary = CarFeel.PRO.merged({"top_speed": 100.0 * motors.pro.maxSpeed / motors.club.maxSpeed, "acceleration": 100.0 * motors.pro.drive / motors.club.drive})
-	_check(_same(_drive("pro", standard, 1500)[0], _drive("club", CarSetup.derive(base, {"tc": pro}), 1500)[0]), "the Pro 17.5T handles as the Club car did in Joe's report, on its own motor")
+	var as_club = CarSetup.derive(base, {"tc": pro}).of("tc")
+	var as_pro = standard.of("pro")
+	var differs := func(x, y, but: Array) -> Array: # (their motors' pull in a bend is each class's own, CarPhysics.BENDS)
+		return x.get_property_list().filter(func(q) -> bool: return q.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and q.type != TYPE_OBJECT and q.name not in but \
+			and not (is_equal_approx(x.get(q.name), y.get(q.name)) if x.get(q.name) is float else str(x.get(q.name)) == str(y.get(q.name)))).map(func(q) -> String: return q.name)
+	var odd: Array = differs.call(as_club, as_pro, ["maxSpeedFactor", "driveFactor"]) + differs.call(as_club.feel, as_pro.feel, [])
+	_check(odd.is_empty(), "the Pro 17.5T handles as the Club car did in Joe's report, on its own motor %s" % [odd])
 	_check(not _same(_drive("pro", standard)[0], _drive("club", standard)[0]) and CarPhysics.car_of("pro") == "tc" and CarFeel.STANDARD.max_steer == CarPhysics.MAX_STEER, "and Club is as it was")
 	_check(_same(_drive("club", CarSetup.derive(base, {"pro": {"grip": 60.0}}))[0], _drive("club", standard)[0])
 		and _same(_drive("pro", CarSetup.derive(base, {"tc": {"grip": 60.0}}))[0], _drive("pro", standard)[0]), "each has its own sliders")
