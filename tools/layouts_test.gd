@@ -369,7 +369,8 @@ func _browser() -> void:
 		page._list.select(page._row(i))
 		page._show_track()
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short Straight": true, "Brookland: Long Straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short Straight": true, "Brookland: Long Straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true,
+		"Aliso Viejo Raceway": false, "Homestead RC Raceway": false, "Hongyu GDC": false, "Huge RC Circuit": false, "Jordan Valley": false, "SCOR Raceway": false, "Slovakia Arena": false, "Takahashi RC Circuit": false, "Tin Shui Wai": false, "TRC: New Track": false, "TRC: Old Track": false, "Tunnel Approach": false, "Welkom RC Arena": false}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame

@@ -209,7 +209,9 @@ func _layouts() -> void:
 	s._delete_layout.text = "Delete"
 	await _shot("7-layouts")
 	s._set_pref("source", "local")
-	check("the outdoor tracks have no dates, so A to Z", _in_order(mine.call()), mine.call())
+	var here: Array = s._shown.filter(func(t) -> bool: return TrackLoader.country(t) == "").map(func(t) -> String: return t.name)
+	var abroad: Array = s._shown.filter(func(t) -> bool: return TrackLoader.country(t) != "").map(func(t) -> String: return t.name)
+	check("the outdoor tracks have no dates, so A to Z, the UK's first", mine.call() == here + abroad and _in_order(here) and _in_order(abroad), mine.call())
 
 
 func _designer() -> void:
