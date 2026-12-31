@@ -498,11 +498,12 @@ const TWELFTHS := {
 	# brakes, it does what the Mini's does (Jon's, 31 Dec 2026).
 	"lmgt3": {"setup": {"lmpTiming": 30.0, "lmpPinion": 39.0, "lmpSpur": 76.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0, "lmpRearBrake": 40.0, "lmpRearDrag": 10.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2, "coast": 25.0},
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
-	# bands and springs are all there is) and a fixed-timing motor.
+	# bands and springs are all there is) and a fixed-timing motor. Both classes of it handle the same: only their motors and gears
+	# differ. The lip on its nose and its big wing press it down about evenly, less than the sleeker GT shells do (Jon's, 31 Dec 2026).
 	"mini": {"setup": {"lmpTiming": 30.0, "lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
 		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 44.0, "lmpRearSize": 44.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 10.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.002, 0.0035], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
 		"sized": [46.0, 48.0]}, # (the tyres its handling was settled on: what smaller ones change is told from these),
 }
 

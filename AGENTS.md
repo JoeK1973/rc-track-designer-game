@@ -118,6 +118,7 @@ Then:
 | Mini Sport | 25.5T, 1650, 2S | 22/40 | 46 / 48; a regular Mini racer runs 41.5 to 44.5 | 1.24 m |
 | Mini Clubman | 30.5T, 1200 (estimate), 2S | 24/40 | as the Sport | 1.24 m |
 
+The two Minis always handle the same (Jon): only their motors and gears differ, so a change to one's handling is a change to both.
 No tyre under 39 mm. 43 mm is the most on anything but a Mini, and what a Mini runs at most where grip is high.
 
 ## Adding a track
