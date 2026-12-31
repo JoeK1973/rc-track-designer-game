@@ -22,6 +22,8 @@ func _init() -> void:
 			lowest = minf(lowest, b.volts)
 		_check(b.used > race[2] and b.used < race[3], "%s: %d mAh in %d minutes, down to %.2f V" % [cls, roundi(b.used), roundi(race[0]), lowest])
 		_check(lowest > 3.2 * int(Battery.PACKS[cls].pack.cells) and b.part() > 0.4, "and there's plenty left")
+	for size: Array in [[6000.0, 2, ["club", "frontie", "mtc"]], [8000.0, 1, ["lmp12", "gt12", "gt12evo"]], [4400.0, 2, ["lmgt3", "mini", "miniclub"]]]:
+		_check(size[2].all(func(c: String) -> bool: return Battery.PACKS[c].pack.mah == size[0] and Battery.PACKS[c].pack.cells == size[1]), "%s have a %d mAh %dS" % [size[2], size[0], size[1]])
 	for cls: String in Battery.PACKS:
 		_check(CarPhysics.SPEED_CLASSES.has(cls) or cls == "modified" or cls == "frontie", "%s is a class" % cls)
 	print("%d failed" % fails)
