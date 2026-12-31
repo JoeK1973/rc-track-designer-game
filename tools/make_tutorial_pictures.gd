@@ -185,10 +185,9 @@ func _driving() -> void:
 func _menus() -> void:
 	main._on_menu_action("main_menu", null)
 	menu._go_single()
-	await _panel("single_2", 300)
-	menu._single._toggle_browser()
-	await _panel("single_1", 410)
-	menu._single._toggle_browser()
+	await _panel("single_1", 150)
+	menu._single.go_tab(menu._single.SESSION)
+	await _panel("single_3", 90)
 	menu.open("home")
 	menu._go_setup("club")
 	var sheet = menu._pages.setup
@@ -267,13 +266,13 @@ func _making() -> void:
 	await _frames()
 	var cars := []
 	for c in ["tc", "fwd", "mtc", "f1"]:
-		main.speed_class = {"tc": "club", "fwd": "frontie", "mtc": "mtc", "f1": "f1"}[c]
+		main.picked_class = {"tc": "club", "fwd": "frontie", "mtc": "mtc", "f1": "f1"}[c]
 		main._open_livery_viewer()
 		cars.append(_part(await _shot(50), 560, 220, 980))
 		main.livery_viewer.closed.emit()
 		await _frames()
-	await _four(cars, ["Touring car", "Frontie", "MTC", "F1 Modern"], "single_3")
-	main.speed_class = "club"
+	await _four(cars, ["Touring car", "Frontie", "MTC", "F1 Modern"], "single_2")
+	main.picked_class = "club"
 
 
 func _online() -> void:

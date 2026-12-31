@@ -267,7 +267,7 @@ func _keep_open_marks() -> void:
 func _turn_round() -> void:
 	meta["start_line"] = OutdoorLayout.turned(meta.start_line)
 	var painted: Array = meta.get("grid", []) if meta.get("grid_ahead", false) else []
-	for key in ["grid", "grid_ahead", "release_back"]:
+	for key in ["grid", "grid_ahead", "release_back", "release_line"]:
 		meta.erase(key)
 	if not painted.is_empty():
 		painted = painted.map(func(g: Array) -> Array: return [g[0], g[1], wrapf(g[2] + PI, -PI, PI)])
@@ -349,6 +349,7 @@ func built() -> TrackGeometry.Built:
 	b.start_y = float(meta.start.pos[1])
 	b.start_heading = float(meta.start.heading)
 	b.release_back = float(meta.get("release_back", -1.0))
+	b.release_line = meta.get("release_line", [])
 	b.grid_marks = meta.get("grid", [])
 	b.grid_ahead = bool(meta.get("grid_ahead", false))
 	b.grid_behind = meta.has("grid_ahead") and not b.grid_ahead
