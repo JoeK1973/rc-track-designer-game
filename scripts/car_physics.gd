@@ -35,7 +35,7 @@ const SPEED_PER_KV := 7.7 * WHEEL_PER_KV
 ## steer: share of the steering lock the class gets; front: front tyre grip
 ## (beginner cars run a gentler dual rate and a safer, understeery setup).
 ##
-## The motors are Hobbywing's, for every class they make one for (Jon's, 31 Dec 2026). kV and watts at their best:
+## The motors are Hobbywing's, for every class they make one for (Jon's, 31 Dec 2026), but for the F1 Modern's, which is as it was: Mark's working on that car. kV and watts at their best:
 ## where the rules let any motor of the class's turns be run, it has the V10 G4R: LMP12 and GT12 13.5T 4100 and 297,
 ## Pro and GT12 Evo 17.5T 3150 and 213, Club and the MTC 21.5T 2600 and 166. Modified has the
 ## V10 G3s (CarSetup.MODIFIED_MOTORS). The rest have the fixed-timing Justock G2.1: 17.5T 2450 and
@@ -43,7 +43,7 @@ const SPEED_PER_KV := 7.7 * WHEEL_PER_KV
 ## A motor's best is at half its top speed, so drive is 4 x watts x the share that gets to the wheels / (the car's
 ## kg x maxSpeed), with a volt cancelled out.
 ## volts: what the battery gives in a race, on average. Jon's LMGT3 takes about 700 mAh from two cells in 4 minutes at
-## BMCC, which is 10.5 A, or 0.42 of the amps its motor's best is at. The Minis, the F1 car and the MTC take that share of theirs.
+## BMCC, which is 10.5 A, or 0.42 of the amps its motor's best is at. The Minis and the MTC take that share of theirs.
 ## In 8 minutes an LMP12 or GT12 takes 2500 to 3500 mAh, and an Evo 1800 to 2500 (Jon's, 31 Dec 2026). Touring
 ## cars take 1800 to 2500 mAh in 5 minutes, more with more grip: Pro has the middle of that (0.52 of its motor's amps), Beginner,
 ## Club and the Frontie the same share of theirs, and Modified the most of it, as grip holds it back before its motor does.
@@ -65,7 +65,7 @@ const SPEED_CLASSES := {
 	# The MTC: a small front-wheel drive car on 54.6 mm tyres, with a 21.5 turn motor (4.9:1).
 	"mtc": {"label": "MTC (21.5T/17.5T)", "kv": 2600.0, "volts": 8.05, "maxSpeed": 2600.0 * 8.05 * WHEEL_PER_KV * 0.0273 / 0.032, "drive": 4.0 * 166.0 * BELTS * 8.05 / (RATED * 1.2 * 2600.0 * WHEEL_PER_KV * 0.0273 / 0.032), "steer": 1.0, "front": 1.0, "fwd": true, "car": "mtc", "unposted": true},
 	# The F1 car: light, rear-wheel drive, with a 21.5 turn motor (2.9:1).
-	"f1": {"label": "F1 Modern (21.5T)", "kv": 2050.0, "volts": 8.05, "maxSpeed": 2050.0 * 8.05 * WHEEL_PER_KV * 1.62, "drive": 4.0 * 115.0 * GEARS * 8.05 / (RATED * 1.05 * 2050.0 * WHEEL_PER_KV * 1.62), "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1", "unposted": true},
+	"f1": {"label": "F1 Modern (21.5T)", "kv": 1800.0, "maxSpeed": 1800.0 * SPEED_PER_KV * 1.944, "drive": 12.5, "steer": 1.0, "front": 1.0, "rwd": true, "car": "f1"},
 	# The Formula Classic: rear-wheel drive, with a 21 turn brushed motor (4:1).
 	"classic": {"label": "Formula Classic (21T Brushed)", "kv": 2700.0, "maxSpeed": 2700.0 * SPEED_PER_KV * 1.17875, "drive": 10.8, "steer": 1.0, "front": 1.0, "rwd": true, "car": "classic"},
 	# The 1:5 touring car: rear-wheel drive, a 23 cc two-stroke at TOP_REVS (5.56:1), 8% quicker and a
@@ -106,7 +106,6 @@ const BENDS := {
 	"modified": [12.17, 36.62],
 	"frontie": [15.4, 13.11],
 	"mtc": [11.21, 11.31],
-	"f1": [12.5, 16.42],
 	"lmp12": [17.3, 13.74],
 	"gt12": [14.6, 13.39],
 	"gt12evo": [12.1, 12.29],
