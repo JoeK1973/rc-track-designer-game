@@ -335,7 +335,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"gt12evo_livery": "venom", # and the GT12 Evo's
 	"lmgt3_livery": "scarlet", # and the LMGT3's
 	"mini_livery": "sunburst", # and the Mini's
-	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0},
+	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "track": ""},
 	"fuel_reminders": Fuel.REMINDERS.duplicate(true)}
 
 # Session -----------------------------------------------------------------------
@@ -624,6 +624,10 @@ func _load_settings() -> void:
 				settings.single.speed_class = "club" # (one this version of the game hasn't got)
 			for k in ["minutes", "ai", "race_laps", "race_minutes", "fuel"]:
 				settings.single[k] = int(settings.single[k])
+			# (its lists open at the one with the track from last time in)
+			var list := str(settings.single.track).get_slice("/", 0).replace("shared", "layouts")
+			if list in ["local", "layouts", "files", "mine", "public"]:
+				settings.single.source = list
 			if not settings.single.fuel in Fuel.TANKS:
 				settings.single.fuel = 0
 		settings.fuel_reminders = Fuel.clean(data.get("fuel_reminders"))
@@ -1605,7 +1609,7 @@ func _menu_state() -> Dictionary:
 		"vr_size": _vr_size_text(),
 		"vr_drive": settings.vr_drive,
 		"setups": setups, "tutorial_seen": settings.tutorial_seen,
-		"prefs": settings.single,
+		"prefs": settings.single, "liveries": _liveries(),
 		"session_text": _session_text(),
 		"here": _here(),
 		"online": online != null,
@@ -1688,6 +1692,14 @@ func _place_vr_panel() -> void:
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
 const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery", "lmp12": "lmp12_livery", "gt12": "gt12_livery", "gt12evo": "gt12evo_livery", "lmgt3": "lmgt3_livery", "mini": "mini_livery"}
+
+
+## Every car's: its id -> the livery's.
+func _liveries() -> Dictionary:
+	var out := {}
+	for car_id: String in LIVERY_KEYS:
+		out[car_id] = settings[LIVERY_KEYS[car_id]]
+	return out
 
 
 func _my_livery() -> String:
@@ -1820,6 +1832,9 @@ func _on_menu_action(what: String, arg) -> void:
 		"auto_update":
 			settings.auto_update = bool(arg)
 			_save_settings()
+		"car_livery": # (from Single player: which car's, and the livery)
+			_on_menu_action(LIVERY_KEYS[arg.car], arg.id)
+			menu.refresh(_menu_state())
 		"liveries":
 			_open_livery_viewer()
 		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery", "lmp12_livery", "gt12_livery", "gt12evo_livery", "lmgt3_livery", "mini_livery":

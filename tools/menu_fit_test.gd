@@ -181,9 +181,9 @@ func _pages() -> void:
 	main._set_menu(true, "home")
 	menu._go_single()
 	await _look("single", menu)
-	menu._single._toggle_browser()
-	await _look("single tracks", menu)
-	menu._single._toggle_browser()
+	for i in range(1, 4):
+		menu._single.go_tab(i)
+		await _look("single tab %d" % (i + 1), menu)
 	main._set_menu(true, "home")
 	menu._go_setup("club")
 	await _look("setup", menu)

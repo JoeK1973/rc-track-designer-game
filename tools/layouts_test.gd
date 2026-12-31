@@ -366,8 +366,7 @@ func _browser() -> void:
 	page.request.connect(func(what: String, arg) -> void: asked.append([what, arg]))
 	var seen := {}
 	for i in page._shown.size():
-		page._list.select(i)
-		page._show_track()
+		page._pick(page._shown[i])
 		seen[page._shown[i].name] = page._edit_layout.visible
 	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short Straight": true, "Brookland: Long Straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true}, seen)
 	page.show_layout("test-online")
@@ -495,7 +494,7 @@ func _public_page() -> void:
 	for i in 4:
 		await process_frame
 	var picked = single._selected_track()
-	check("it's picked in Single player, ready to start", picked != null and picked.layout.id == "p10" and not single._start.disabled and single._steps.visible)
+	check("it's picked in Single player, ready to start", picked != null and picked.layout.id == "p10" and not single._start.disabled and single.tab == single.CAR)
 	check("without asking for them again", acc.asked == ["public"], acc.asked)
 	single.queue_free()
 	(buttons[1] as Button).pressed.emit()
