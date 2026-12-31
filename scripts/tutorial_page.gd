@@ -57,7 +57,7 @@ const SECTIONS := [
 	{"id": "graphics", "title": "Graphics and VR", "note": "Smooth running, and driving in a headset", "icon": "cardboards",
 		"try": ["Open Options", "options"], "steps": [
 		["Look and speed", "If the game isn't smooth, turn Detail down first, in Options under Graphics. On a monitor, Upscaling helps too. The FPS counter shows how fast it's running."],
-		["In a headset", "Start your headset's PC link, then press Enter VR in Options, under Graphics. Point a controller at the menu to use it. Recentre view, on the pause menu, puts you back in your place. The designer and the Layout editor are for the monitor."]]},
+		["In a headset", "Start your headset's PC link, then press Enter VR in Options, under Graphics. Point a controller at the menu to use it. Recentre view, on the pause menu, puts you back in your place. Menus and the designer are on a flat screen; the track appears round you when you drive."]]},
 ]
 const PICTURE := Vector2(776, 360)
 

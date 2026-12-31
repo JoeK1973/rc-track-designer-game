@@ -232,16 +232,16 @@ func _drop_down() -> void:
 	list.hide()
 
 
-## The headset's panel is its own size, whatever the window's.
+## The headset's flat screen is its own size, whatever the window's (see vr_menu_test.gd).
 func _headset() -> void:
-	main._set_menu(true, "home")
 	main.in_vr = true
-	main._host_menu()
+	main._set_menu(true, "home")
 	await _frames()
-	_check(main.vr_viewport.size == Vector2i(menu.SIZE) and menu.get_global_rect() == Rect2(Vector2.ZERO, menu.SIZE)
-		and (main.vr_panel.mesh as QuadMesh).size.is_equal_approx(menu.SIZE / 1000.0), "in the headset the menu is full size")
-	main.in_vr = false
+	_check(main.vr_viewport.size == main.FLAT_SIZE and menu.get_viewport() == main.vr_viewport and menu.get_global_transform().get_scale().is_equal_approx(Vector2.ONE)
+		and Rect2(Vector2.ZERO, main.FLAT_SIZE).encloses(menu.get_global_rect()), "in the headset the menu is full size")
+	main.in_vr = false # (as _apply_vr does it)
 	main._host_menu()
+	main._set_menu(true, "home")
 	await _look("back on the monitor", menu)
 	# Resized while it's open.
 	var was := root.size
