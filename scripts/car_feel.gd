@@ -375,13 +375,13 @@ static func _standard(car: String) -> Feel:
 		f.inertia = 0.0053
 		f.roll_inertia = 0.0022
 		f.pitch_inertia = 0.0081
-		f.drag = 0.012
+		f.drag = 0.007 # (low and sleek: the LMP12 only pulls away a little on a straight, and wins in the corners. Jon's, 31 Dec 2026)
 	if car == "gt12evo": # lighter
 		f.mass = 0.8
 		f.inertia = 0.0045
 		f.roll_inertia = 0.0019
 		f.pitch_inertia = 0.0069
-		f.drag = 0.012
+		f.drag = 0.007
 	if car == "lmgt3": # the same, with two cells to carry
 		f.mass = 0.9
 		f.inertia = 0.0049

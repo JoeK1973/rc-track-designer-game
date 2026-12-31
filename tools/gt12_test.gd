@@ -123,6 +123,7 @@ func _run() -> void:
 		corner[cls] = _bend(cls, 6.0, 0.8, 1.0, 0.0, all[cls])[2]
 	_check(pull.values().min() > 7.0, "they take off hard: %.1f m/s or more after a second" % pull.values().min())
 	print("      top %s m/s, after 1 s %s, cornering %s g" % [tops, pull, corner])
+	_check(tops.gt12 / tops.lmp12 > 0.94 and tops.gt12 / tops.lmp12 < 0.99, "the LMP12 only pulls away from a GT12 a little on a straight")
 	_check(pull.gt12 < pull.lmp12 and tops.gt12 < tops.lmp12, "17.5 turns on one cell is slower than the LMP12's 13.5")
 	_check(tops.lmgt3 < tops.lmp12 and absf(pull.lmgt3 / pull.lmp12 - 1.0) < 0.1, "25.5 on two gets away like it, and isn't as fast")
 	_check(corner.gt12 < corner.lmp12 and corner.lmgt3 < corner.lmp12, "and neither corners as hard")
