@@ -3,7 +3,7 @@
 One car, two classes, to Mini Masters' rules (https://rcvision.co.uk/mini-masters-rules): 175 mm between the
 axles, 161 mm wide at most, 840 g at least, a solid axle, 32 pitch gears (24/40 at most) and no dampers.
 
-- **Mini Sport** (`mini`): 25.5 turns on two cells, 1650 kv (Surpass's V3 table), 22/40 gears, 76.0 mm a turn.
+- **Mini Sport** (`mini`): 25.5 turns on two cells, 1600 kv and 86 W (Hobbywing's), 22/40 gears, 76.0 mm a turn.
 - **Mini Clubman** (`miniclub`): 30.5 turns, 1200 kv, 24/40. Surpass's table stops at 25.5 turns; scaling it gives about 1350,
   but the real Clubmans were further behind the Sports than that makes them. An estimate until we have a rated figure.
 

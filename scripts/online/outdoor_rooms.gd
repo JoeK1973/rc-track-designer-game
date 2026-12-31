@@ -21,7 +21,7 @@ const StartMarks = preload("res://scripts/start_marks.gd")
 const TrackLoader = preload("res://scripts/track_loader.gd")
 ## Add one when a change to the scripts makes outdoor tracks drive differently
 ## for others (how hills are read, say), as the tracks' own files don't show it.
-const RULES := 3 # (2: the frontie, F1 car and Formula Classic, 28 Dec 2026; 3: the 1:5, the same day)
+const RULES := 4 # (2: the frontie, F1 car and Formula Classic, 28 Dec 2026; 3: the 1:5, the same day; 4: the electric cars' new motors, 31 Dec 2026)
 ## With the versions in a hello: this copy can race a layout in reverse.
 const REVERSE := "reverse"
 
