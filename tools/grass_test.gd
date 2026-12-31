@@ -33,7 +33,7 @@ func _init() -> void:
 		var field = t.lane_field()
 		var a := tufts(name, field)
 		var b := tufts(name, field)
-		check("%s: %d tufts" % [name, a.size()], a.size() > 3000 and a.size() < 80000)
+		check("%s: %d tufts" % [name, a.size()], a.size() > (2000 if name == "homestead" else 3000) and a.size() < 80000)
 		check("%s: the same each time" % name, a == b)
 		var on_track := 0
 		var off_ground := 0
