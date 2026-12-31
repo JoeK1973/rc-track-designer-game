@@ -3559,12 +3559,20 @@
           ],
           "options": [
             {
+              "value": 4000,
+              "label": "4000"
+            },
+            {
               "value": 4400,
               "label": "4400"
             },
             {
               "value": 4800,
               "label": "4800"
+            },
+            {
+              "value": 5200,
+              "label": "5200"
             },
             {
               "value": 5600,
@@ -3577,35 +3585,27 @@
             {
               "value": 6400,
               "label": "6400"
-            },
-            {
-              "value": 7200,
-              "label": "7200"
-            },
-            {
-              "value": 8500,
-              "label": "8500"
-            },
-            {
-              "value": 10000,
-              "label": "10000"
             }
           ],
           "help": {
             "up": "Bigger: fades less over a race, but it's heavier, so slower to pull away, stop and turn.",
-            "down": "Smaller: fades sooner. It doesn't save weight below the size the class starts with, as the car's made up to its minimum.",
-            "note": "The fade only happens with Battery Usage on."
+            "down": "Smaller: a lighter car that's livelier, but it fades sooner.",
+            "note": "The weight always counts. The fade only happens with Battery Usage on."
           },
           "own": {
             "lmp12": {
               "options": [
                 {
-                  "value": 7500,
-                  "label": "7500"
+                  "value": 7600,
+                  "label": "7600"
                 },
                 {
                   "value": 8000,
                   "label": "8000"
+                },
+                {
+                  "value": 8400,
+                  "label": "8400"
                 },
                 {
                   "value": 8800,
@@ -3620,12 +3620,16 @@
             "gt12": {
               "options": [
                 {
-                  "value": 7500,
-                  "label": "7500"
+                  "value": 7600,
+                  "label": "7600"
                 },
                 {
                   "value": 8000,
                   "label": "8000"
+                },
+                {
+                  "value": 8400,
+                  "label": "8400"
                 },
                 {
                   "value": 8800,
@@ -3640,12 +3644,16 @@
             "gt12evo": {
               "options": [
                 {
-                  "value": 7500,
-                  "label": "7500"
+                  "value": 7600,
+                  "label": "7600"
                 },
                 {
                   "value": 8000,
                   "label": "8000"
+                },
+                {
+                  "value": 8400,
+                  "label": "8400"
                 },
                 {
                   "value": 8800,
@@ -3654,38 +3662,6 @@
                 {
                   "value": 9200,
                   "label": "9200"
-                }
-              ]
-            },
-            "lmgt3": {
-              "options": [
-                {
-                  "value": 4400,
-                  "label": "4400"
-                },
-                {
-                  "value": 4800,
-                  "label": "4800"
-                },
-                {
-                  "value": 6000,
-                  "label": "6000"
-                }
-              ]
-            },
-            "mini": {
-              "options": [
-                {
-                  "value": 4400,
-                  "label": "4400"
-                },
-                {
-                  "value": 4800,
-                  "label": "4800"
-                },
-                {
-                  "value": 6000,
-                  "label": "6000"
                 }
               ]
             }

@@ -575,7 +575,7 @@ static func _mu_at(mu0: float, fz: float, nominal: float, feel: CarFeel.Feel) ->
 
 ## Grip of one axle with a given total load and lateral load transfer.
 static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel: float, camber_factor: float, feel: CarFeel.Feel) -> AxleGrip:
-	var nominal := (feel.mass * G) / 4.0
+	var nominal := ((feel.tyres_for if feel.tyres_for > 0.0 else feel.mass) * G) / 4.0 # (loaded past it a tyre grips less for its load)
 	var outer := load / 2.0 + absf(transfer)
 	var inner := load / 2.0 - absf(transfer)
 	if inner < 0.0:

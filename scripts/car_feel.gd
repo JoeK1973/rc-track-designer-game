@@ -221,6 +221,7 @@ const PRO := {
 ## go into CarSetup.Derived). These are the standard touring car's.
 class Feel:
 	var mass := 1.3
+	var tyres_for := 0.0 # the weight (kg) its tyres' grip is for, if it carries more or less than that (0: its own)
 	var inertia := 0.012
 	var roll_inertia := 0.0043
 	var pitch_inertia := 0.0165

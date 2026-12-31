@@ -64,7 +64,26 @@ func _fade() -> void:
 		var big: Dictionary = CarSetup.for_class(stock.merged({"battery": most}, true), cls)
 		var small: Dictionary = CarSetup.for_class(stock.merged({"battery": 1.0}, true), cls)
 		var part := func(setup: Dictionary): return CarSetup.derive(setup).of(CarPhysics.feel_of(cls))
-		var grams: float = (part.call(big).feel.mass - part.call(stock).feel.mass) * 1000.0
+		var grams := func(setup: Dictionary) -> float: return (part.call(setup).feel.mass - part.call(stock).feel.mass) * 1000.0
 		_check(big.battery == most and small.battery == Battery.PACKS[cls].pack.sizes.keys()[0] and stock.battery == Battery.PACKS[cls].pack.mah and stock.batteryIr == 1.3, "its choices are kept to")
-		_check(grams > 20.0 and is_equal_approx(part.call(big).driveFactor * part.call(big).feel.mass, part.call(stock).driveFactor * part.call(stock).feel.mass)
-			and part.call(small).feel.mass == part.call(stock).feel.mass, "the biggest is %d g more to pull, and the smallest saves nothing" % roundi(grams))
+		_check(grams.call(big) > 4.0 and is_equal_approx(part.call(big).driveFactor * part.call(big).feel.mass, part.call(stock).driveFactor * part.call(stock).feel.mass)
+			and grams.call(small) < -4.0, "the biggest makes it %d g heavier, and the smallest %d g lighter" % [roundi(grams.call(big)), -roundi(grams.call(small))])
+		if cls == "lmgt3" or cls == "lmp12":
+			var wide := [small, stock, big].map(func(setup: Dictionary) -> float: return _hairpin(cls, CarSetup.derive(setup)))
+			_check(wide[0] < wide[1] and wide[1] < wide[2], "the heavier it is, the wider it goes round a hairpin (%.2f, %.2f, %.2f m)" % wide)
+
+
+## How wide it goes (m): in at 8 m/s, a lift, full lock, and some power on the way out.
+func _hairpin(cls: String, setup) -> float:
+	var open = load("res://scripts/track_colliders.gd").new([], [])
+	var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+	while c.forwardSpeed < 8.0:
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, 0.002, open, setup)
+	var from := c.y
+	var wide := 0.0
+	for i in 1000:
+		if absf(c.heading) > PI:
+			break
+		CarPhysics.step_car(c, 0.0 if i < 75 else 0.4, 0.0, CarPhysics.slow_steer(cls, 1.0, c.forwardSpeed), cls, 0.002, open, setup)
+		wide = maxf(wide, absf(c.y - from))
+	return wide

@@ -4,11 +4,14 @@
 ## little stronger and ends a little weaker (Joe's and Jon's, 31 Dec 2026).
 extends RefCounted
 
-## The packs. cells; mah: what a class comes with; sizes: what can be fitted, and its grams, from ABM's figures and the packs people
-## have weighed for RC Discharger's leaderboard (Jon's, 31 Dec 2026). (The 10000's is worked out from the 8500's.)
-const SHORTY := {"cells": 2, "mah": 6000.0, "sizes": {4400.0: 154.0, 4800.0: 187.0, 5600.0: 225.0, 6000.0: 225.0, 6400.0: 230.0, 7200.0: 255.0, 8500.0: 319.0, 10000.0: 375.0}}
-const PAN := {"cells": 1, "mah": 8000.0, "sizes": {7500.0: 153.0, 8000.0: 145.0, 8800.0: 154.0, 9200.0: 169.0}}
-const LOW_SHORTY := {"cells": 2, "mah": 4400.0, "sizes": {4400.0: 154.0, 4800.0: 180.0, 6000.0: 225.0}}
+## The packs: shorties for every two cell car, and the 1S pan car size, all one shape (Jon's, 31 Dec 2026). mah: what a class
+## comes with. The sizes that can be fitted, and what they weigh (g), are in even steps, as an average of ABM's figures and the
+## packs people have weighed for RC Discharger's leaderboard.
+const SHORTIES := {4000.0: 145.0, 4400.0: 154.0, 4800.0: 180.0, 5200.0: 205.0, 5600.0: 220.0, 6000.0: 225.0, 6400.0: 230.0}
+const PANS := {7600.0: 140.0, 8000.0: 145.0, 8400.0: 150.0, 8800.0: 157.0, 9200.0: 169.0}
+const SHORTY := {"cells": 2, "mah": 6000.0, "sizes": SHORTIES}
+const PAN := {"cells": 1, "mah": 8000.0, "sizes": PANS}
+const LOW_SHORTY := {"cells": 2, "mah": 4400.0, "sizes": SHORTIES}
 ## A cell's internal resistance (milliohms), as a charger reads it. ABM say 0.9 to 1.3; on the leaderboard the best are 0.8 to 1.2,
 ## the middling 1.3 (1S) and 1.7 (2S), and the worst 4.
 const NEW_IR := 1.3
@@ -89,14 +92,12 @@ static func _nearest(v, of: Array, usual: float) -> float:
 	return best
 
 
-## How much heavier a car is for a bigger pack (kg). A smaller one saves nothing: it's made up to its class's weight.
+## How much heavier a car is (kg) for its pack than with the one its class comes with: less than nothing for a lighter one.
 static func extra(cls: String, mah: float) -> float:
 	if not fades(cls):
 		return 0.0
 	var pack: Dictionary = PACKS[cls].pack
-	if fitted(cls, mah, 0.0)[0] <= pack.mah:
-		return 0.0
-	return maxf(0.0, pack.sizes[fitted(cls, mah, 0.0)[0]] - pack.sizes[pack.mah]) / 1000.0
+	return (pack.sizes[fitted(cls, mah, 0.0)[0]] - pack.sizes[pack.mah]) / 1000.0
 
 
 var mah := 0.0

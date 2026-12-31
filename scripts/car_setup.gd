@@ -973,12 +973,13 @@ static func derive(setup: Dictionary, tuned := {}) -> Derived:
 			if absf(out.of(car).steerLock - 1.0) < 1e-6:
 				out.of(car).steerLock = 1.0
 	var extra := Battery.extra(str(setup.get("car", "")), float(setup.get("battery", 0.0)))
-	if extra > 0.0:
-		# A bigger battery: the same motor and brakes have more to move. (It sits low and in the middle, so that's all.)
+	if extra != 0.0:
+		# A heavier battery: the same motor and brakes have more to move, or less for a lighter one. (It sits low and in the middle, so that's all.)
 		for car: String in CarFeel.CARS:
 			var part := out.of(car)
 			var was: float = part.feel.mass
 			part.feel = CarFeel.make(tuned.get(car, {}).merged({"mass": was + extra}, true), car)
+			part.feel.tyres_for = was
 			var slower := was / (was + extra)
 			part.driveFactor *= slower
 			part.brakeDecel *= slower
