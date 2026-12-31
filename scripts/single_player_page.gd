@@ -305,7 +305,7 @@ func _build_steps() -> void:
 	var tank_box := _stepper(func(d: int) -> void: _step_list("fuel", TANKS, d))
 	_tank = tank_box.get_meta("value")
 	_fuel_row = _option_row(col, "Fuel tank", tank_box)
-	_fuel_row.tooltip_text = "How long a full tank lasts, about, at racing pace. Refuel by stopping in the box in the pit lane"
+	_fuel_row.tooltip_text = "How long a full tank lasts when you're racing (longer if you drive gently). Refuel by stopping in the box in the pit lane"
 	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
 	_ghost_row = _option_row(col, "Ghost car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"
