@@ -395,7 +395,7 @@ static func _standard(car: String) -> Feel:
 		f.inertia = 0.004
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0062
-		f.drag = 0.013
+		f.drag = 0.02 # (a short, upright box: with the LMGT3's motor and taller gears it's still slower on a straight. Jon's, 31 Dec 2026)
 	return f
 
 

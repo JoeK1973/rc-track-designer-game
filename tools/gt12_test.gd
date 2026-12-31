@@ -275,6 +275,15 @@ func _run() -> void:
 	_check(sport == club and CarPhysics.car_of("miniclub") == "mini" and CarSetup.steering_angle("miniclub") == CarSetup.steering_angle("mini"), "and is otherwise the Sport's car, set up the same")
 	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.9 and is_equal_approx(CarPhysics.SPEED_CLASSES.mini.drive / CarPhysics.SPEED_CLASSES.miniclub.drive, CarPhysics.MINI_PUNCH), "with a little less punch, and less top speed")
 	_check(CarPhysics.BENDS.miniclub == CarPhysics.BENDS.mini, "and it's the same in a bend")
+	var straight := {} # seconds for 18 m from 5 m/s, flat out
+	for c: String in ["lmp12", "lmgt3", "mini", "miniclub"]:
+		var it := _up_to(c, 5.0, _with(c, {}))
+		var from := it.x
+		straight[c] = 0.0
+		while it.x - from < 18.0 and straight[c] < 5.0:
+			CarPhysics.step_car(it, 1.0, 0.0, 0.0, c, DT, open, _with(c, {}))
+			straight[c] += DT
+	_check(straight.lmp12 < straight.lmgt3 and straight.lmgt3 < straight.mini and straight.mini < straight.miniclub, "down a straight: the LMP12, the LMGT3, the Mini Sport, then the Clubman %s" % straight)
 	_check(CarPhysics.SPEED_CLASSES.lmgt3.drive == CarPhysics.SPEED_CLASSES.mini.drive and CarPhysics.BENDS.lmgt3 == CarPhysics.BENDS.mini, "the LMGT3 has the Sport's motor, and pulls as it does")
 	_check(all["mini"].of("mini").downF < all["gt12"].of("gt12").downF and all["mini"].of("mini").downR < all["gt12"].of("gt12").downR, "their body presses down less than a GT's")
 	_check(CarSetup.for_class({"car": "miniclub", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0, "lmpPinion": 23.0}}, "miniclub").lmp12 == CarSetup.for_class({"car": "mini", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0, "lmpPinion": 23.0}}, "mini").lmp12, "and by the same rules")
