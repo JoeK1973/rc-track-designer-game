@@ -69,6 +69,28 @@ func _run() -> void:
 	_check(names.call().size() == 3 and names.call().has("Charlie") and not page._status.text.contains("Checking"), "and the new ones take their place", [names.call(), page._status.text])
 	_check(page._selected_track().name == "Bravo 2" and page._selected_track().trackLength == 24.0, "the one picked is still picked, as it is now", page._selected_track().name)
 
+	# Another time: the one you had last, not the newest.
+	page._list.select(0)
+	page._list.item_selected.emit(0)
+	var had: String = page._selected_track().name
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(page.prefs))
+	page.queue_free()
+	await process_frame
+	page = SinglePlayerPage.new()
+	page.client = client
+	page.prefs = kept
+	names = func() -> Array: return page._shown.map(func(t) -> String: return t.name)
+	root.add_child(page)
+	await process_frame
+	page.refresh()
+	_check(page._selected_track() != null and page._selected_track().name == had, "opened again, it's on the track you had", [had, page._selected_track()])
+	page._list.select(page._list.item_count - 1)
+	page._list.item_selected.emit(page._list.item_count - 1)
+	var now: String = page._selected_track().name
+	client.answer.emit()
+	await process_frame
+	_check(now != had and page._selected_track().name == now, "and stays on the next one you pick when the list's updated", [had, now])
+
 	# No connection.
 	page.clear_online()
 	page.refresh()

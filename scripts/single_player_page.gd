@@ -235,7 +235,9 @@ func _build_browser() -> void:
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.custom_minimum_size = Vector2(0, 120)
 	_list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_list.item_selected.connect(func(_i: int) -> void: _show_track())
+	_list.item_selected.connect(func(_i: int) -> void:
+		_remember()
+		_show_track())
 	_list.item_activated.connect(func(_i: int) -> void:
 		_browsing = false
 		refresh())
@@ -703,6 +705,21 @@ func _set_pref(key: String, value) -> void:
 	refresh()
 
 
+## Keeps which track is picked in this list, for next time (each list has its own).
+func _remember(t = _selected_track()) -> void:
+	if t == null or str(prefs.get("tracks", {}).get(prefs.source, "")) == _key(t):
+		return
+	prefs["tracks"] = prefs.get("tracks", {}).merged({prefs.source: _key(t)}, true)
+	request.emit("prefs", prefs)
+
+
+## What tells a track from the rest of its list, whatever it's renamed on the website.
+static func _key(t) -> String:
+	if t.get("layout") is Dictionary and str(t.layout.get("id", "")) != "":
+		return str(t.layout.id)
+	return str(t.id) if str(t.get("id", "")) != "" else "%s %s" % [t.get("outdoor", ""), t.name]
+
+
 ## Last time's list shows at once (it's kept on this computer), and what the website sends takes its place.
 func _fetch(which: String) -> void:
 	if client == null or not client.is_signed_in():
@@ -795,10 +812,16 @@ func _fill_list(from_top := false, still := false) -> void:
 	for i in _shown.size():
 		if previous != null and (_shown[i] == previous or still and str(previous.get("id", "")) != "" and str(_shown[i].get("id", "")) == str(previous.id)):
 			pick = i # (or it's been changed on the website since)
+	# The one you picked from this list last, even if that was before the game was closed.
+	var last := str(prefs.get("tracks", {}).get(prefs.source, ""))
+	for i in _shown.size():
+		if last != "" and _key(_shown[i]) == last:
+			pick = i
 	if _pick_layout != "" and prefs.source == "layouts":
 		for i in _shown.size():
 			if str(_shown[i].layout.id) == _pick_layout:
 				pick = i
+				_remember(_shown[i])
 		if _layouts_loading == "" and not _shown.is_empty():
 			_pick_layout = ""
 	if not _shown.is_empty():
@@ -930,6 +953,7 @@ func _start_pressed() -> void:
 	if t == null:
 		return
 	_minutes.apply() # a number typed but not entered yet
+	_remember(t)
 	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": speed_class(), "meeting": host_mode and meeting,
 		"leaderboard": prefs.source in ["mine", "public"] and str(t.get("id", "")) != "",
 		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps), "race_minutes": int(prefs.race_minutes),

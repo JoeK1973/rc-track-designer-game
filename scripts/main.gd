@@ -607,6 +607,8 @@ func _load_settings() -> void:
 			for k in settings.single:
 				if data.single.has(k) and typeof(data.single[k]) == typeof(settings.single[k]) or (settings.single[k] is int and data.single.get(k) is float):
 					settings.single[k] = data.single[k]
+			if data.single.get("tracks") is Dictionary: # (the one picked last in each list)
+				settings.single["tracks"] = data.single.tracks
 			if not CarPhysics.SPEED_CLASSES.has(settings.single.speed_class):
 				settings.single.speed_class = "club" # (one this version of the game hasn't got)
 			for k in ["minutes", "ai", "race_laps", "race_minutes", "fuel"]:
