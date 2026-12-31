@@ -167,7 +167,6 @@ var dust = null # CarDust: what the cars throw up (outdoor tracks)
 var marks = null # TyreMarks: the marks they leave
 var scuffs = null # BarrierScuffs: and on the barriers
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
-var indoor_tracks: Array = [] # and the indoor ones
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
 var rostrum_deck := RostrumStand.STANDARD
 ## Extra eye height on an outdoor rostrum whose front board would otherwise
@@ -394,7 +393,7 @@ var fuel_empty := 0.0 # s it's stood on the track with none
 var fuel_landing := false # going down again: nobody was in the way
 var fuel_minutes := 0 # how long a full tank lasts here (0: no refuelling), whoever's driving
 var _room_tank_key := ""
-var _pits_shown := [false, 1]
+var _pits_shown := [false, 1, 0]
 var sectors := Sectors.new() # the lap in three: their times, and the best of them
 var _gates_made = null # [the built track, its gates], from the thread that traces the line
 var carpet_material: ShaderMaterial
@@ -474,7 +473,6 @@ func _ready() -> void:
 		picked_class = args["class"]
 		speed_class = picked_class
 	outdoor_tracks = TrackLoader.outdoor_tracks()
-	indoor_tracks = TrackLoader.indoor_tracks()
 	var path: String = args.get("track", "res://tracks/sample.json")
 	_open_track_file(path, int(args.get("index", "0")))
 	if args.has("camera") and args["camera"] in (VR_CAMERAS if in_vr else DESKTOP_CAMERAS):
@@ -1482,7 +1480,7 @@ func _menu_outdoor_tracks() -> Array:
 
 func _menu_state() -> Dictionary:
 	return {
-		"tracks": _menu_outdoor_tracks(), "indoor_tracks": indoor_tracks, "designs": _design_tracks() + tracks, "track_index": track_index, "speed_class": speed_class,
+		"tracks": _menu_outdoor_tracks(), "designs": _design_tracks() + tracks, "track_index": track_index, "speed_class": speed_class,
 		"camera_mode": camera_mode, "cameras": VR_CAMERAS if in_vr else DESKTOP_CAMERAS,
 		"camera_labels": CAMERA_LABELS, "in_vr": in_vr, "xr_ready": _xr_ready(),
 		"colour": COLOUR_LABELS[settings.colour],
@@ -3434,15 +3432,16 @@ func _fresh_tank(minutes: int, number := 1, count := 1, driving := true) -> void
 	fuel_landing = false
 	if pits != null:
 		pits.choose(number)
-	_show_pits(fuel_minutes > 0, count)
+	_show_pits(fuel_minutes > 0, count, pits.number if fuel != null else 0)
 
 
-## The boxes, and the stands and mechanics for so many cars.
-func _show_pits(on: bool, count: int) -> void:
-	_pits_shown = [on, count]
+## The boxes, and the stands and mechanics for so many cars. mine: your own box, which flashes red (0: none).
+func _show_pits(on: bool, count: int, mine := 0) -> void:
+	_pits_shown = [on, count, mine]
 	if pit_box != null and is_instance_valid(pit_box):
 		pit_box.visible = on
 		pits.show_kits(count)
+		pits.show_mine(mine)
 	if people != null and is_instance_valid(people):
 		var spots: Array = []
 		if on:
@@ -3580,7 +3579,7 @@ func _pit_text() -> String:
 		if fuel_done:
 			return "Go!"
 		if fuel.part() < 0.9 and Vector2(car.x, car.y).distance_to(pits.box) < 12.0 and (pits.box - Vector2(car.x, car.y)).dot(Vector2.from_angle(pits.heading)) > -0.5:
-			return "Stop in box %d" % pits.number
+			return "Stop in the red box, number %d" % pits.number
 	return ""
 
 
@@ -5734,7 +5733,7 @@ func _clear_replay() -> void:
 	for d in ai_cars:
 		if is_instance_valid(d.visual):
 			d.visual.visible = true
-	_show_pits(_pits_shown[0], _pits_shown[1])
+	_show_pits(_pits_shown[0], _pits_shown[1], _pits_shown[2])
 	cam_initialised = false
 	watch_at = 0
 

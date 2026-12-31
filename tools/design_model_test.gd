@@ -218,6 +218,11 @@ func _run() -> void:
 		m.set_hall(HallKind.CREWE)
 		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
 		check("Crewe round trip", n.hall == "crewe" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "crewe", n.hall)
+		m.hall_turned = true
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("which way round the drivers stand is kept", n.hall_turned and n.to_dict().get("hallTurned") == true)
+		m.set_hall(HallKind.CREWE)
+		check("and put back when the hall is changed", not m.hall_turned and not m.to_dict().has("hallTurned"))
 		room = n.hall_bounds()
 		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
 		check("the hall at Crewe is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(34.05, 24.45) if side in ["top", "bottom"] else Vector2(24.45, 34.05)) < 0.02, ends)

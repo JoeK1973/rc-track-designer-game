@@ -305,6 +305,9 @@ class Derived:
 	var wheel_back := 0.032 # the back ones, which are bigger on the F1 car
 	var tyre := 0.026
 	var tyre_back := 0.0 # its back ones, where they aren't as wide
+	## Whether its suspension stands on the back wheels at their own size (the 1:12 cars). The F1 Modern's
+	## stands on the front ones' size at both ends, here and on the website: Joe wants it left as it drives.
+	var backSized := false
 	var long := 1.0
 	var wide := 1.0
 	var ahead := 0.0
@@ -1218,6 +1221,7 @@ static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
 	out.sideArm = 0.045
 	out.wheel = float(own.lmpFrontSize) / 2000.0
 	out.wheel_back = float(own.lmpRearSize) / 2000.0
+	out.backSized = true
 	# Less foam flexes less: sharper, and it bites a little harder as it turns in.
 	var sized: Array = kind.get("sized", [base.lmpFrontSize, base.lmpRearSize])
 	var worn_f := float(sized[0]) - float(own.lmpFrontSize)

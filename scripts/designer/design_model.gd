@@ -40,6 +40,8 @@ var rostrum := "bottom"
 var rostrum_height := RostrumStand.STANDARD
 ## Which hall it stands in (HallKind).
 var hall := HallKind.CLUB
+## The drivers stand across it from where the club has them (HallBuilder.build): kept as it was saved, until the hall's changed.
+var hall_turned := false
 var _club_gaps: Array = [] # its gaps and rostrum height before set_hall
 ## The gaps between the track and the hall's walls (see HallMargins), or null
 ## for a track that has never had any set.
@@ -1274,6 +1276,7 @@ func set_hall(kind: String) -> void:
 		hall_margins = HallMargins.standard(rostrum)
 		rostrum_height = RostrumStand.STANDARD
 	hall = kind
+	hall_turned = false
 	touch()
 
 
@@ -1406,6 +1409,8 @@ func to_dict() -> Dictionary:
 	}
 	if hall != HallKind.CLUB:
 		out["hall"] = hall
+		if hall_turned:
+			out["hallTurned"] = true
 	if hall_margins != null:
 		out["hallMargins"] = hall_margins.duplicate(true)
 	if hall_boards != null:
@@ -1427,6 +1432,7 @@ func load_dict(d: Dictionary) -> void:
 		rostrum = "bottom"
 	rostrum_height = RostrumStand.normalise(d.get("rostrumHeight"))
 	hall = HallKind.normalise(d.get("hall"))
+	hall_turned = hall != HallKind.CLUB and d.get("hallTurned") == true
 	_club_gaps = []
 	hall_margins = HallMargins.normalise(d.get("hallMargins"))
 	hall_boards = HallBoards.normalise(d.get("hallBoards"))

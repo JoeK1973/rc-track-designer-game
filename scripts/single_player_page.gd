@@ -1,6 +1,6 @@
 ## Single player: the chosen track up top (name, details and a map), then
 ## three steps side by side (session, its options, car class) and Race.
-## "Change track" swaps the steps for the track browser (the outdoor and indoor tracks, your
+## "Change track" swaps the steps for the track browser (the outdoor tracks, your
 ## designs on this computer, your website tracks or public tracks). A page of the in-app menu, so it works on
 ## the desktop and on the VR panel.
 extends VBoxContainer
@@ -23,8 +23,7 @@ const Battery = preload("res://scripts/battery.gd")
 ## "setup", "back", "layout" ({track, mine}: make or change an outdoor layout).
 signal request(what: String, arg)
 
-const SOURCES := {"local": "Outdoor tracks", "indoor": "Indoor tracks", "layouts": "Layouts", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
-## (their tabs have shorter names: they'd be too wide for the panel)
+const SOURCES := {"local": "Outdoor tracks", "layouts": "Layouts", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
 const DIM := Color(0.62, 0.64, 0.68)
 const FAINT := Color(0.5, 0.53, 0.58)
 const MOST_MINUTES := 60 # of timed practice
@@ -43,9 +42,13 @@ const TYPES := [
 	["1:12 Pan car", "Rear-wheel drive", ["lmp12", "gt12", "gt12evo", "lmgt3", "mini", "miniclub"]],
 ]
 
+## The track's name, on one line if one of these gets it on (two if not), and the map beside it: narrow enough that
+## both buttons go on one row. (The page has to fit the headset's panel, which can't grow: tools/single_fit_test.gd.)
+const NAME_SIZES := [46, 42, 38, 34, 30]
+const MAP_WIDE := 350.0
+
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
-var indoor_tracks: Array = [] # the ones that come with the game
 var designs: Array = [] # from the track designer, and the open file's tracks
 var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false}
 ## Picking the track for an online room: Start becomes "Host room".
@@ -147,7 +150,7 @@ func _build_hero() -> void:
 	left.add_child(_source_caption)
 	_name = Label.new()
 	_name.add_theme_font_override("font", UiStyle.FONT_BOLD)
-	_name.add_theme_font_size_override("font_size", 46)
+	_name.add_theme_font_size_override("font_size", NAME_SIZES[0])
 	_name.add_theme_color_override("font_color", Color.WHITE)
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_name.max_lines_visible = 2
@@ -175,10 +178,10 @@ func _build_hero() -> void:
 	s.set_border_width_all(1)
 	s.border_color = UiStyle.LINE
 	well.add_theme_stylebox_override("panel", s)
-	well.custom_minimum_size = Vector2(390, 0)
+	well.custom_minimum_size = Vector2(MAP_WIDE, 0)
 	hero.add_child(well)
 	_map = TrackMap.new()
-	_map.custom_minimum_size = Vector2(390, 208)
+	_map.custom_minimum_size = Vector2(MAP_WIDE, 208)
 	well.add_child(_map)
 
 
@@ -199,7 +202,7 @@ func _build_browser() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	_browser.add_child(top)
-	_sources = UiStyle.segmented(["Outdoor", "Indoor", "Layouts", "My designs", "My tracks", "Public"], func(i: int) -> void: _set_pref("source", SOURCES.keys()[i]))
+	_sources = UiStyle.segmented(SOURCES.values(), func(i: int) -> void: _set_pref("source", SOURCES.keys()[i]))
 	top.add_child(_sources)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -306,7 +309,7 @@ func _build_steps() -> void:
 	var tank_box := _stepper(func(d: int) -> void: _step_list("fuel", TANKS, d))
 	_tank = tank_box.get_meta("value")
 	_fuel_row = _option_row(col, "Fuel tank", tank_box)
-	_fuel_row.tooltip_text = "How long a full tank lasts, about, at racing pace. Refuel by stopping in the box in the pit lane"
+	_fuel_row.tooltip_text = "How long a full tank lasts when you're racing (longer if you drive gently). Refuel by stopping in the box in the pit lane"
 	_battery = UiStyle.switch(func(on: bool) -> void: _set_pref("battery", on))
 	_battery_row = _option_row(col, "Battery usage", _battery)
 	_battery_row.tooltip_text = "Shows the battery's volts as you drive, and the mAh used. Every session starts on a full one, and so does Reset in practice"
@@ -739,9 +742,6 @@ func _fill_list(from_top := false) -> void:
 	if prefs.source == "local":
 		_shown = local_tracks
 		text = "Real outdoor circuits that come with the game. Only drivers with the game can join: the website doesn't have them." if host_mode else "Real outdoor circuits that come with the game."
-	elif prefs.source == "indoor":
-		_shown = indoor_tracks
-		text = "Real indoor tracks that come with the game, measured from photos."
 	elif prefs.source == "layouts":
 		var all = _layouts[_layouts_key()]
 		var q := _search.text.strip_edges().to_lower()
@@ -779,7 +779,7 @@ func _fill_list(from_top := false) -> void:
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
 		if _status_text != "":
 			text += "   " + _status_text
-	_order.offer_newest(not prefs.source in ["local", "indoor"])
+	_order.offer_newest(prefs.source != "local")
 	var first = _shown[0] if not _shown.is_empty() else null # (whatever the order: what's picked for you doesn't depend on it)
 	_shown = _order.sorted(_shown, _track_name)
 	for t in _shown:
@@ -848,6 +848,7 @@ func _show_track() -> void:
 			bits.append("%d pieces" % (t.pieces.size() if t.get("pieces") is Array else 0))
 		_details.text = " · ".join(bits)
 		_map.set_track(t)
+	_fit_name()
 	_edit_layout.visible = OutdoorLayout.track_of(t) != "" and not host_mode
 	_edit_layout.text = "Make a layout" if t == null or not (t.get("layout") is Dictionary) else ("Copy it" if _layouts_public or prefs.source != "layouts" else "Change it")
 	_delete_layout.disabled = t == null
@@ -862,6 +863,16 @@ func _show_track() -> void:
 	_start.disabled = t == null
 	_board.visible = prefs.source in ["mine", "public"] and not host_mode
 	_board.disabled = t == null or str(t.get("id", "")) == ""
+
+
+func _fit_name() -> void:
+	var room := 776.0 - 18.0 - MAP_WIDE
+	var fits: int = NAME_SIZES[-1]
+	for n: int in NAME_SIZES:
+		if UiStyle.FONT_BOLD.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x <= room - 4.0:
+			fits = n
+			break
+	_name.add_theme_font_size_override("font_size", fits)
 
 
 ## The class to drive on the track picked: the 1:5 cars only go to some, and are

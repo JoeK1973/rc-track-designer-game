@@ -854,7 +854,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		var bx := s.a if is_front else -s.b
 		var t := s.tf if is_front else s.tr
 		var by := -t / 2.0 if i % 2 == 0 else t / 2.0
-		var radius := s.wheel if is_front else s.wheel_back
+		var radius := s.wheel_back if s.backSized and not is_front else s.wheel
 		var bz := s.h - ride - radius + (s.rideF if is_front else s.rideR) + (s.droopF if is_front else s.droopR)
 		var ax := R[0] * bx + R[1] * by + R[2] * bz
 		var ay := R[3] * bx + R[4] * by + R[5] * bz

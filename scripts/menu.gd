@@ -1089,7 +1089,6 @@ func refresh(s: Dictionary) -> void:
 	for b: Button in _pause_sharing:
 		b.visible = replay_cloud.ready_to_use()
 	_single.local_tracks = s.tracks
-	_single.indoor_tracks = s.get("indoor_tracks", [])
 	_single.designs = s.get("designs", [])
 	_lap_times.log_ = s.lap_log
 	if s.has("prefs"):
