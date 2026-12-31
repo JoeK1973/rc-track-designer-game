@@ -133,6 +133,12 @@ func _run() -> void:
 		_check(main.fuel == null and not main.pit_box.visible, "nor a 1:5 car with refuelling off")
 	main._start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": "tc5", "fuel": 5}, false)
 	_check(main.fuel != null and main.fuel.full() and main.pit_box.visible, "with it on, a full tank and the boxes painted")
+	_check(main.pits.paint.get_shader_parameter("mine") == float(main.pits.number), "your own box, number %d, is the one that flashes red" % main.pits.number)
+	main._fresh_tank(5, 4, 6)
+	_check(main.pits.paint.get_shader_parameter("mine") == 4.0, "and so it is with another number")
+	main._fresh_tank(5, 4, 6, false)
+	_check(main.pits.paint.get_shader_parameter("mine") == 0.0, "but nobody's when only watching")
+	main._fresh_tank(5)
 	while main.gates.at.is_empty():
 		await process_frame
 	var pits = main.pits
