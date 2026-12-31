@@ -4,14 +4,14 @@
 ## little stronger and ends a little weaker (Joe's and Jon's, 31 Dec 2026).
 extends RefCounted
 
-## The packs (Jon's, from their makers' figures, 31 Dec 2026). cells; mah: what it holds; sizes: what else can be fitted.
-const SHORTY := {"cells": 2, "mah": 6000.0, "sizes": [4400.0, 5000.0, 5600.0, 6000.0, 7000.0, 8000.0, 10000.0]}
-const PAN := {"cells": 1, "mah": 8000.0, "sizes": [6000.0, 7000.0, 8000.0, 9000.0, 10000.0]}
-const LOW_SHORTY := {"cells": 2, "mah": 4400.0, "sizes": [3600.0, 4400.0, 5000.0, 6000.0]}
-const GRAMS := 0.01815 # a cell, for each mAh: 160 g for the 4400, 218 g for the 6000 and 145 g for the 1S 8000
-## What each cell resists (milliohms): a new race pack's about 1, and it climbs with age. The leads and plugs are 3 more (an estimate).
-const NEW_IR := 1.0
-const IRS := [1.0, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0]
+## The packs (ABM's, from their makers' figures: Jon's, 31 Dec 2026). cells; mah: what a class comes with; sizes: what can be
+## fitted, and its grams. ABM give the 4400 LCG, 4800 LCG, 6000, 8000 and 8800. The rest are worked out from those.
+const SHORTY := {"cells": 2, "mah": 6000.0, "sizes": {4400.0: 154.0, 4800.0: 180.0, 5600.0: 210.0, 6000.0: 225.0, 8000.0: 300.0, 10000.0: 375.0}}
+const PAN := {"cells": 1, "mah": 8000.0, "sizes": {6000.0: 109.0, 8000.0: 145.0, 8800.0: 154.0, 10000.0: 178.0}}
+const LOW_SHORTY := {"cells": 2, "mah": 4400.0, "sizes": {4400.0: 154.0, 4800.0: 180.0, 6000.0: 225.0}}
+## What each cell resists (milliohms): all of those say 0.9 to 1.3 new, and it climbs with age. The leads and plugs are 3 more (an estimate).
+const NEW_IR := 1.1
+const IRS := [0.9, 1.1, 1.3, 2.0, 3.0, 5.0, 7.0, 10.0]
 const LEADS := 0.003 # ohms
 const PEAK := 2.0 # what it takes off the line, against flat_out: that's what drags its volts down
 ## Nearly flat it "dumps": what's left of its volts (CELL) goes, each cell resists more, and then the speed controller cuts it back.
@@ -71,7 +71,7 @@ static func fades(cls: String) -> bool:
 static func fitted(cls: String, mah, ir) -> Array:
 	if not fades(cls):
 		return [0.0, 0.0]
-	return [_nearest(mah, PACKS[cls].pack.sizes, PACKS[cls].pack.mah), _nearest(ir, IRS, NEW_IR)]
+	return [_nearest(mah, PACKS[cls].pack.sizes.keys(), PACKS[cls].pack.mah), _nearest(ir, IRS, NEW_IR)]
 
 
 static func _nearest(v, of: Array, usual: float) -> float:
@@ -88,7 +88,8 @@ static func _nearest(v, of: Array, usual: float) -> float:
 static func extra(cls: String, mah: float) -> float:
 	if not fades(cls):
 		return 0.0
-	return maxf(0.0, fitted(cls, mah, 0.0)[0] - float(PACKS[cls].pack.mah)) * GRAMS * int(PACKS[cls].pack.cells) / 1000.0
+	var pack: Dictionary = PACKS[cls].pack
+	return maxf(0.0, pack.sizes[fitted(cls, mah, 0.0)[0]] - pack.sizes[pack.mah]) / 1000.0
 
 
 var mah := 0.0
