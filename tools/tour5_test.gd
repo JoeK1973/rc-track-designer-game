@@ -344,10 +344,10 @@ func _outdoors_only() -> void:
 			asked.append(arg.speed_class))
 	page.refresh()
 	for i in [0, 1, 0]:
-		page._list.select(page.row_of([circuit, hall][i])) # (the list is in order of name)
-		page._show_track()
+		page._pick([circuit, hall][i])
+		page.go_tab(page.CAR)
 		page._start_pressed()
-		_check(page._type_buttons[4].disabled == (i == 1) and page._type_buttons[0].button_pressed == (i == 1), "%s: %s" % ["indoors" if i else "outdoors", "it can't be picked" if i else "it's still picked"])
+		_check(page._type_cards[4].disabled == (i == 1) and page._type_cards[0].picked == (i == 1), "%s: %s" % ["indoors" if i else "outdoors", "it can't be picked" if i else "it's still picked"])
 	_check(asked == ["tour5", "club", "tour5"], "and that's what starts (%s)" % [asked])
 	page.queue_free()
 	var board = load("res://scripts/leaderboard_page.gd").new()

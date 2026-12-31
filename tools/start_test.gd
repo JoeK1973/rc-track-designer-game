@@ -48,6 +48,7 @@ const STARTS := {
 	"stannes": [10, false, 0.0],
 	"stalbans": [10, true, 2.0],
 	"southend": [10, 3, 28.5],
+	"shmcc": [10, false, 14.7],
 }
 
 var failed := 0
