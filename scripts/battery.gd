@@ -4,14 +4,19 @@
 ## little stronger and ends a little weaker (Joe's and Jon's, 31 Dec 2026).
 extends RefCounted
 
-## The packs (ABM's, from their makers' figures: Jon's, 31 Dec 2026). cells; mah: what a class comes with; sizes: what can be
-## fitted, and its grams. ABM give the 4400 LCG, 4800 LCG, 6000, 8000 and 8800. The rest are worked out from those.
-const SHORTY := {"cells": 2, "mah": 6000.0, "sizes": {4400.0: 154.0, 4800.0: 180.0, 5600.0: 210.0, 6000.0: 225.0, 8000.0: 300.0, 10000.0: 375.0}}
-const PAN := {"cells": 1, "mah": 8000.0, "sizes": {6000.0: 109.0, 8000.0: 145.0, 8800.0: 154.0, 10000.0: 178.0}}
+## The packs. cells; mah: what a class comes with; sizes: what can be fitted, and its grams, from ABM's figures and the packs people
+## have weighed for RC Discharger's leaderboard (Jon's, 31 Dec 2026). (The 10000's is worked out from the 8500's.)
+const SHORTY := {"cells": 2, "mah": 6000.0, "sizes": {4400.0: 154.0, 4800.0: 187.0, 5600.0: 225.0, 6000.0: 225.0, 6400.0: 230.0, 7200.0: 255.0, 8500.0: 319.0, 10000.0: 375.0}}
+const PAN := {"cells": 1, "mah": 8000.0, "sizes": {7500.0: 153.0, 8000.0: 145.0, 8800.0: 154.0, 9200.0: 169.0}}
 const LOW_SHORTY := {"cells": 2, "mah": 4400.0, "sizes": {4400.0: 154.0, 4800.0: 180.0, 6000.0: 225.0}}
-## What each cell resists (milliohms): all of those say 0.9 to 1.3 new, and it climbs with age. The leads and plugs are 3 more (an estimate).
-const NEW_IR := 1.1
-const IRS := [0.9, 1.1, 1.3, 2.0, 3.0, 5.0, 7.0, 10.0]
+## A cell's internal resistance (milliohms), as a charger reads it. ABM say 0.9 to 1.3; on the leaderboard the best are 0.8 to 1.2,
+## the middling 1.3 (1S) and 1.7 (2S), and the worst 4.
+const NEW_IR := 1.3
+const IRS := [0.8, 1.0, 1.3, 1.6, 2.0, 2.5, 3.0, 4.0, 5.0]
+## Held under load it sags by twice that and a bit: fitted to 71 of the leaderboard's packs, all run at 35 A, whose volts after four
+## minutes this gives to about 0.02 a cell (tools/battery_test.gd has some).
+const UNDER_LOAD := [2.0, 0.2]
+## The car's own leads, plugs and speed controller, which are on top of what the leaderboard measures (an estimate).
 const LEADS := 0.003 # ohms
 const PEAK := 2.0 # what it takes off the line, against flat_out: that's what drags its volts down
 ## Nearly flat it "dumps": what's left of its volts (CELL) goes, each cell resists more, and then the speed controller cuts it back.
@@ -45,7 +50,7 @@ const PACKS := {
 }
 ## A LiPo cell's volts at rest, by how much is left in it.
 const CELL := [[0.0, 3.3], [0.05, 3.61], [0.1, 3.69], [0.2, 3.73], [0.3, 3.77], [0.4, 3.8], [0.5, 3.84], [0.6, 3.87],
-	[0.7, 3.95], [0.8, 4.02], [0.9, 4.11], [0.95, 4.15], [1.0, 4.2]]
+	[0.7, 3.93], [0.8, 4.02], [0.9, 4.11], [0.95, 4.15], [1.0, 4.2]]
 const IDLE := 0.3 # A, the speed controller, receiver and servo
 const SMOOTH := 0.3 # s: the volts shown don't jump about faster than can be read
 const LOW := 0.1 # of a full one: time to stop
@@ -89,6 +94,8 @@ static func extra(cls: String, mah: float) -> float:
 	if not fades(cls):
 		return 0.0
 	var pack: Dictionary = PACKS[cls].pack
+	if fitted(cls, mah, 0.0)[0] <= pack.mah:
+		return 0.0
 	return maxf(0.0, pack.sizes[fitted(cls, mah, 0.0)[0]] - pack.sizes[pack.mah]) / 1000.0
 
 
@@ -110,9 +117,14 @@ func _init(cls: String, size := 0.0, resists := 0.0) -> void:
 	volts = resting()
 
 
+## What a cell of that internal resistance comes to under load (ohms).
+static func loaded(cell: float) -> float:
+	return (cell * UNDER_LOAD[0] + UNDER_LOAD[1]) / 1000.0
+
+
 ## Ohms, all told.
 func _ohms(cell: float, left: float) -> float:
-	return int(_pack.cells) * cell / 1000.0 * lerpf(DUMP_IR, 1.0, clampf(left / DUMPS, 0.0, 1.0)) + LEADS
+	return int(_pack.cells) * loaded(cell) * lerpf(DUMP_IR, 1.0, clampf(left / DUMPS, 0.0, 1.0)) + LEADS
 
 
 ## What it's dragged down by (A): most off the line.
@@ -150,10 +162,14 @@ func resting() -> float:
 
 
 func _cells_at(left: float) -> float:
+	return int(_pack.cells) * cell_at(left)
+
+
+static func cell_at(left: float) -> float:
 	for i in range(1, CELL.size()):
 		if left <= CELL[i][0]:
-			return int(_pack.cells) * lerpf(CELL[i - 1][1], CELL[i][1], (left - CELL[i - 1][0]) / (CELL[i][0] - CELL[i - 1][0]))
-	return int(_pack.cells) * 4.2
+			return lerpf(CELL[i - 1][1], CELL[i][1], (left - CELL[i - 1][0]) / (CELL[i][0] - CELL[i - 1][0]))
+	return 4.2
 
 
 ## For the display (race_hud.gd).

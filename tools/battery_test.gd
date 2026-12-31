@@ -6,6 +6,9 @@ const Battery = preload("res://scripts/battery.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 
 ## class: [minutes, how much of the time it's flat out, the least and most mAh]
+## Real packs, run at 35 A (RC Discharger's leaderboard, Dec 2026): [cells, mAh, milliohms a cell, volts after 240 s].
+const BENCH := [[2, 5600.0, 1.2, 7.583], [2, 5600.0, 1.38, 7.555], [2, 5700.0, 1.43, 7.523], [2, 6400.0, 1.69, 7.522], [2, 4800.0, 1.19, 7.501],
+	[2, 7200.0, 1.77, 7.544], [2, 7700.0, 2.37, 7.507], [1, 9200.0, 0.87, 3.911], [1, 8000.0, 0.86, 3.9], [1, 8800.0, 1.19, 3.857], [1, 8000.0, 1.5, 3.806], [1, 8400.0, 2.51, 3.733]]
 const RACES := {"lmgt3": [4.0, 0.95, 600.0, 800.0], "lmp12": [8.0, 0.65, 2500.0, 3500.0], "gt12": [8.0, 0.65, 2500.0, 3500.0],
 	"gt12evo": [8.0, 0.8, 1800.0, 2500.0], "club": [5.0, 0.75, 1500.0, 2500.0], "pro": [5.0, 0.65, 1800.0, 2500.0]}
 
@@ -26,6 +29,9 @@ func _init() -> void:
 		_check(size[2].all(func(c: String) -> bool: return Battery.PACKS[c].pack.mah == size[0] and Battery.PACKS[c].pack.cells == size[1]), "%s have a %d mAh %dS" % [size[2], size[0], size[1]])
 	for cls: String in Battery.PACKS:
 		_check(CarPhysics.SPEED_CLASSES.has(cls) or cls == "modified" or cls == "frontie", "%s is a class" % cls)
+	for b: Array in BENCH:
+		var gives: float = b[0] * (Battery.cell_at(1.0 - 35.0 * 240.0 / 3.6 / b[1]) - 35.0 * Battery.loaded(b[2]))
+		_check(absf(gives - b[3]) < 0.045 * b[0], "a %dS %d at 35 A for 4 minutes: %.3f V, and really %.3f" % [b[0], b[1], gives, b[3]])
 	_fade()
 	print("%d failed" % fails)
 	quit(1 if fails else 0)
@@ -59,6 +65,6 @@ func _fade() -> void:
 		var small: Dictionary = CarSetup.for_class(stock.merged({"battery": 1.0}, true), cls)
 		var part := func(setup: Dictionary): return CarSetup.derive(setup).of(CarPhysics.feel_of(cls))
 		var grams: float = (part.call(big).feel.mass - part.call(stock).feel.mass) * 1000.0
-		_check(big.battery == most and small.battery == Battery.PACKS[cls].pack.sizes.keys()[0] and stock.battery == Battery.PACKS[cls].pack.mah and stock.batteryIr == 1.1, "its choices are kept to")
+		_check(big.battery == most and small.battery == Battery.PACKS[cls].pack.sizes.keys()[0] and stock.battery == Battery.PACKS[cls].pack.mah and stock.batteryIr == 1.3, "its choices are kept to")
 		_check(grams > 20.0 and is_equal_approx(part.call(big).driveFactor * part.call(big).feel.mass, part.call(stock).driveFactor * part.call(stock).feel.mass)
 			and part.call(small).feel.mass == part.call(stock).feel.mass, "the biggest is %d g more to pull, and the smallest saves nothing" % roundi(grams))
