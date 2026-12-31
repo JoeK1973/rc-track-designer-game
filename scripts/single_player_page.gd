@@ -40,6 +40,11 @@ const TYPES := [
 	["1:5 petrol", "8 outdoor tracks", ["tc5", "hatch5", "tour5"]],
 ]
 
+## The track's name, on one line if one of these gets it on (two if not), and the map beside it: narrow enough that
+## both buttons go on one row. (The page has to fit the headset's panel, which can't grow: tools/single_fit_test.gd.)
+const NAME_SIZES := [46, 42, 38, 34, 30]
+const MAP_WIDE := 350.0
+
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
 var designs: Array = [] # from the track designer, and the open file's tracks
@@ -140,7 +145,7 @@ func _build_hero() -> void:
 	left.add_child(_source_caption)
 	_name = Label.new()
 	_name.add_theme_font_override("font", UiStyle.FONT_BOLD)
-	_name.add_theme_font_size_override("font_size", 46)
+	_name.add_theme_font_size_override("font_size", NAME_SIZES[0])
 	_name.add_theme_color_override("font_color", Color.WHITE)
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_name.max_lines_visible = 2
@@ -168,10 +173,10 @@ func _build_hero() -> void:
 	s.set_border_width_all(1)
 	s.border_color = UiStyle.LINE
 	well.add_theme_stylebox_override("panel", s)
-	well.custom_minimum_size = Vector2(390, 0)
+	well.custom_minimum_size = Vector2(MAP_WIDE, 0)
 	hero.add_child(well)
 	_map = TrackMap.new()
-	_map.custom_minimum_size = Vector2(390, 208)
+	_map.custom_minimum_size = Vector2(MAP_WIDE, 208)
 	well.add_child(_map)
 
 
@@ -826,6 +831,7 @@ func _show_track() -> void:
 			bits.append("%d pieces" % (t.pieces.size() if t.get("pieces") is Array else 0))
 		_details.text = " · ".join(bits)
 		_map.set_track(t)
+	_fit_name()
 	_edit_layout.visible = OutdoorLayout.track_of(t) != "" and not host_mode
 	_edit_layout.text = "Make a layout" if t == null or not (t.get("layout") is Dictionary) else ("Copy it" if _layouts_public or prefs.source != "layouts" else "Change it")
 	_delete_layout.disabled = t == null
@@ -840,6 +846,16 @@ func _show_track() -> void:
 	_start.disabled = t == null
 	_board.visible = prefs.source in ["mine", "public"] and not host_mode
 	_board.disabled = t == null or str(t.get("id", "")) == ""
+
+
+func _fit_name() -> void:
+	var room := 776.0 - 18.0 - MAP_WIDE
+	var fits: int = NAME_SIZES[-1]
+	for n: int in NAME_SIZES:
+		if UiStyle.FONT_BOLD.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x <= room - 4.0:
+			fits = n
+			break
+	_name.add_theme_font_size_override("font_size", fits)
 
 
 ## The class to drive on the track picked: the 1:5 cars only go to some, and are
