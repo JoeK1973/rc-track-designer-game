@@ -24,6 +24,7 @@ const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ash
 ## Where the ones outside the UK are, by folder. The track lists have them under
 ## International, with their country after their name. Add yours here if it isn't in the UK.
 const COUNTRIES := {
+	"hongyu": "China",
 	"homestead": "USA",
 	"takahashi": "Japan",
 	"trc_new": "Hong Kong",
