@@ -15,8 +15,8 @@ const Liveries = preload("res://scripts/liveries.gd")
 const WHEEL_TRACK := 0.082
 ## The formula cars' tyres as modelled (radius, m, front and rear). They're drawn at
 ## the real cars' sizes (CarSetup.CARS), as Joe gave them: 59 and 62 mm on the F1
-## car, 55 mm all round on the Formula Classic.
-const MODELLED := {"f1": [0.0305, 0.0323], "classic": [0.0295, 0.031]}
+## car, 55 mm all round on the Formula Classic. The Mini starts on 44 mm.
+const MODELLED := {"f1": [0.0305, 0.0323], "classic": [0.0295, 0.031], "mini": [0.023, 0.024]}
 ## The cars draw on a layer of their own (as well as being seen by every
 ## camera), so the tyre marks on the ground aren't drawn on them too.
 const LAYER := 1 << 19
@@ -62,7 +62,8 @@ var hi_detail := false
 ## kind (classic_car.glb, made by tools/classic/); "tc5", the big 1:5 touring car
 ## (tc5_car.glb, made by tools/tc5/); "hatch5", the 1:5 four-wheel drive hatchback
 ## (hatch5_car.glb, made by tools/hatch5/); or "tour5", the 1:5 four-wheel drive touring
-## car, whose livery says which body (tour5_<body>_car.glb, made by tools/tour5/).
+## car, whose livery says which body (tour5_<body>_car.glb, made by tools/tour5/); or the 1:12 pan cars, "lmp12", "gt12",
+## "gt12evo", "lmgt3" and "mini" (made by tools/lmp12/, tools/gt12/ and tools/mini/, with no detailed bodies yet, and no chassis for the Mini).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
 ## painted for that ("mtc_b"), or the 1:5 four-wheel drive touring car's that goes with
@@ -70,10 +71,14 @@ var car := "tc"
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
 const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car",
-	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car"}
-const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis"}
+	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "gt12evo_car", "lmgt3": "lmgt3_car", "mini": "mini_car"}
+const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis",
+	"lmp12": "lmp12_chassis", "gt12": "gt12_chassis", "gt12evo": "gt12evo_chassis", "lmgt3": "lmgt3_chassis"}
+## The 1:12 ones, and those with only the one body so far: no detailed one.
+const TWELFTHS := ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
+const STAND_INS := ["gt12", "gt12evo", "lmgt3", "mini"]
 const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5",
-	"tour5_sport": "tour5", "tour5_vee": "tour5"}
+	"tour5_sport": "tour5", "tour5_vee": "tour5", "lmp12": "lmp12", "gt12": "gt12", "gt12evo": "gt12evo", "lmgt3": "lmgt3", "mini": "mini"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -90,6 +95,7 @@ var _lift: Tween
 const LIFT := 0.16 # how far the shell rises before it's gone (m, on a 1:10 car)
 ## How big the 1:5 cars are against the others: their shadows, and the cameras that follow them.
 const BIG := 2.1
+const SMALL := 0.88 # and the 1:12 ones
 var wheelbase := 0.0 # its wheelbase as set (m): the wheels move, half of it each end (0: as the model is)
 var _body_material: StandardMaterial3D
 var _body_atlas := true # the converted body (atlas) rather than the Blender one
@@ -106,12 +112,24 @@ var spinners: Array[Node3D] = []
 
 ## Its size against a 1:10 car.
 static func size_of(id: String) -> float:
-	return BIG if id in CarSetup.BIG else 1.0
+	return BIG if id in CarSetup.BIG else (SMALL if id in TWELFTHS else 1.0)
 
 
-## A 1:5 car's wheelbase, from its setup sheet.
+## A 1:5 car's wheelbase or the MTC's, from its setup sheet.
 func set_wheelbase(m: float) -> void:
 	wheelbase = m
+	if car == "mtc" and pivots.size() == 4:
+		# Its shell and chassis are drawn longer or shorter too, so the arches stay over the wheels.
+		var usual := float(CarSetup.CARS.mtc.length)
+		var k := m / usual if absf(m - usual) < 0.02 else 1.0 # (another car's, until it's told its own)
+		for i in 4:
+			pivots[i].position.x = pivot_places[i].x * k
+		for part: Node3D in [_body] + _chassis:
+			if is_instance_valid(part) and part != _steer_link and not part.get_parent() in pivots:
+				part.scale.x = k
+		if is_instance_valid(_steer_link):
+			_steer_link.position.x = pivot_places[0].x * (k - 1.0)
+		return
 	if not car in CarSetup.BIG or m <= 0.0 or pivots.size() < 4:
 		return
 	var front := pivots[0].position.x
@@ -153,7 +171,7 @@ func _rebuild() -> void:
 
 ## The body model: the game's, or the detailed one.
 func _model(hi: bool) -> Node3D:
-	var model := Assets.scene("res://assets/models/%s%s.glb" % [MODELS[_shell], "_hi" if hi else ""])
+	var model := Assets.scene("res://assets/models/%s%s.glb" % [MODELS[_shell], "_hi" if hi and not _shell in STAND_INS else ""])
 	if car != "tc" and model != null:
 		# Its posts, clips and underside: black plastic that hardly shines (the
 		# import leaves the model's own setting for that out).
@@ -162,6 +180,8 @@ func _model(hi: bool) -> Node3D:
 				var sm := Assets.surface_material(mi, s) as StandardMaterial3D
 				if sm != null and sm.resource_name == "Underside":
 					sm.metallic_specular = 0.12
+				elif sm != null and sm.resource_name == "Foam" and car in TWELFTHS: # (dry black foam)
+					sm.metallic_specular = 0.08
 	return model
 
 
@@ -373,7 +393,7 @@ func _fit_chassis(model: Node3D) -> void:
 	_body_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if model == null:
 		return
-	var chassis_model := Assets.scene("res://assets/models/%s.glb" % CHASSIS[car])
+	var chassis_model := Assets.scene("res://assets/models/%s.glb" % CHASSIS[car]) if CHASSIS.has(car) else null
 	if chassis_model == null:
 		var under := model.find_child("Floor", true, false) as Node3D
 		if under != null:
@@ -508,6 +528,7 @@ func _show_body() -> void:
 ## How far behind the steering axis the track rods join the hubs (m).
 const STEER_ARM := 0.0287
 const STEER_ARM_BIG := 0.045 # (the 1:5 cars')
+const STEER_ARM_SMALL := 0.012 # (the 1:12 ones')
 
 
 ## Swaps between the game's body and the detailed one.
@@ -532,6 +553,7 @@ func set_detail(hi: bool) -> void:
 		_body = body
 		_parts.append(body)
 		_fit_chassis(model if hi else null)
+		set_wheelbase(wheelbase)
 		set_livery(_asked) # a custom design is sharper on the detailed body
 	model.free()
 
@@ -544,7 +566,7 @@ const MODEL_RIM_DIAMETER := 0.0472
 
 
 ## The touring body's surfaces no livery paints over.
-const UNPAINTED := ["Underside", "Glass", "Clip", "Bolt", "ClearWing", "Dark", "Nut"]
+const UNPAINTED := ["Underside", "Glass", "Clip", "Bolt", "ClearWing", "Dark", "Nut", "Lamp", "Tail"]
 
 
 func _real_rims(model: Node3D) -> void:
@@ -675,14 +697,14 @@ func pose_wheels(steer: float, wheel_spin: float, travel: Array = []) -> void:
 	if travel.size() == 4:
 		for i in pivots.size():
 			pivots[i].position.y = pivot_heights[i] + float(travel[TRAVEL_INDEX[i]])
-	var lock_ratio := minf(1.5, absf(steer) / CarPhysics.MAX_STEER) # (some cars steer further: CarFeel)
+	var lock_ratio := minf(1.7, absf(steer) / CarPhysics.MAX_STEER) # (some cars steer further: CarFeel)
 	var sgn := signf(steer)
 	var inner := sgn * lock_ratio * CarPhysics.MAX_STEER_INNER
 	var outer := sgn * lock_ratio * CarPhysics.MAX_STEER_OUTER
 	front_pivots[0].rotation.y = -(inner if steer > 0.0 else outer)
 	front_pivots[1].rotation.y = -(outer if steer > 0.0 else inner)
 	if _steer_link != null:
-		_steer_link.position.z = (STEER_ARM_BIG if car in CarSetup.BIG else STEER_ARM) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
+		_steer_link.position.z = (STEER_ARM_BIG if car in CarSetup.BIG else (STEER_ARM_SMALL if car in TWELFTHS else STEER_ARM)) * sin((front_pivots[0].rotation.y + front_pivots[1].rotation.y) / 2.0)
 	if _pod != null and pivots.size() == 4:
 		var right := pivots[2].position.y - pivot_places[2].y
 		var left := pivots[3].position.y - pivot_places[3].y

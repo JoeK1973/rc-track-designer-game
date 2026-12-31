@@ -27,6 +27,8 @@ signal others # see the ones other players have shared
 
 const DATA_PATH := "res://data/setup_fields.json"
 const SAVED_PATH := "user://saved_setups.json"
+## Settings shown as whole numbers, as the gears are: the punch, and each car's brakes and shocks.
+const WHOLE := ["punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "pistonHoles", "shockOil", "oilFront", "oilRear"]
 const CHANGED := Color(1.0, 0.68, 0.3)
 const NORMAL := Color(0.92, 0.92, 0.92)
 const DIM := Color(0.62, 0.64, 0.68)
@@ -58,6 +60,9 @@ var _hint: Label
 var _sharing := [] # the buttons for it
 var _info: RichTextLabel
 var _help_button: Button
+var _rollout: Label # the 1:12 cars', worked out from their gears and rear tyres
+var _own_rollouts := {} # and the formula cars': class -> Label
+var _ratios := {} # the same cars' final drive ratios, but the F1 Modern's, which is a setting's row
 var _last := {} # {field, axle, dir}
 var _selected := {} # {field, axle}
 var _show_help := false
@@ -70,7 +75,7 @@ func _ready() -> void:
 	saved = _load_saved()
 	add_theme_constant_override("separation", 8)
 
-	var top := UiStyle.header(self, "Setup sheet", "tool")
+	var top := UiStyle.header(self, "Setup Sheet", "tool")
 	_class = _label("", 22, UiStyle.ACCENT_TEXT)
 	top.add_child(_class)
 	UiStyle.primary(_button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -78,7 +83,7 @@ func _ready() -> void:
 	var tools := _row(self)
 	_name = LineEdit.new()
 	_name.max_length = 60
-	_name.placeholder_text = "Setup name"
+	_name.placeholder_text = "Setup Name"
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name.text_changed.connect(func(t: String) -> void:
 		setup.name = t
@@ -104,7 +109,7 @@ func _ready() -> void:
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var under := _row(self)
 	under.add_child(_hint)
-	for each: Array in [["Share…", share.emit, "Let other players use this setup"], ["Shared setups…", others.emit, "The ones other players have shared"]]:
+	for each: Array in [["Share…", share.emit, "Let other players use this setup"], ["Shared Setups…", others.emit, "The ones other players have shared"]]:
 		var b := _button(each[0], each[1], under)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.tooltip_text = each[2]
@@ -137,7 +142,7 @@ func _ready() -> void:
 	_info.add_theme_font_size_override("normal_font_size", 17)
 	_info.add_theme_font_size_override("bold_font_size", 18)
 	aside.add_child(_info)
-	_help_button = _button("Handling help", func() -> void:
+	_help_button = _button("Handling Help", func() -> void:
 		_show_help = not _show_help
 		_refresh_info(), aside)
 	show_class(cls)
@@ -188,6 +193,7 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		heads.append(head)
 		var blank := Control.new()
 		blank.custom_minimum_size = Vector2(150, 0)
+		blank.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (as the labels under it)
 		head.add_child(blank)
 		for t in ["Front", "Rear"]:
 			var l := _label(t, 16, DIM)
@@ -200,10 +206,13 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 		var text: String = f.label + ("  " + f.unit if f.has("unit") else "")
 		var l := _label(text, 17)
 		l.custom_minimum_size = Vector2(150, 0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (on one line, if the panel's wide enough)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(l)
-		if f.get("axle", false):
+		if f.get("worked", false): # (only shown: other settings make it)
+			_values["%s|%s" % [f.key, CarSetup.parts(f)[0]]] = _figure(row)
+		elif f.get("axle", false):
 			_stepper(row, f, "front")
 			_stepper(row, f, "rear")
 		else:
@@ -212,7 +221,45 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 			_selected = {"field": f, "axle": _selected.get("axle", "front") if f.get("axle", false) else ""}
 			_refresh_info())
 		_rows[f.key] = row
-		_all_rows.append([f, row])
+		_all_rows.append([f, row, l])
+		if f.key == "ratio" and f.get("pan", false):
+			_own_rollouts.f1 = _build_rollout(table, "The pinion and the spur gear set it, on 62 mm rear tyres.")
+		elif f.key == "lmpSpur":
+			_ratios.lmp12 = _build_ratio(table)
+			_rollout = _build_rollout(table, "The pinion, the spur gear and the rear tyres set it.")
+		elif f.key == "pinion" and f.get("classic", false):
+			_ratios.classic = _build_ratio(table)
+			_own_rollouts.classic = _build_rollout(table, "The pinion sets it, on 55 mm rear tyres.")
+
+
+func _build_ratio(table: VBoxContainer) -> Label:
+	return _build_shown(table, "Final Drive Ratio", "How many times the motor turns for each turn of the back wheels: the spur gear's teeth over the pinion's.")
+
+
+## How far a car with no belts goes for each turn of its motor. It's only shown: its gears and rear tyres set it.
+func _build_rollout(table: VBoxContainer, why: String) -> Label:
+	return _build_shown(table, "Rollout  mm", "How far the car goes for each turn of the motor. " + why)
+
+
+## A row that's only shown.
+func _build_shown(table: VBoxContainer, title: String, tip: String) -> Label:
+	var row := _row(table)
+	row.tooltip_text = tip
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	var l := _label(title, 17)
+	l.custom_minimum_size = Vector2(150, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	return _figure(row)
+
+
+## A figure that's only shown, where a setting has its buttons.
+func _figure(row: HBoxContainer) -> Label:
+	var l := _label("", 17)
+	l.custom_minimum_size = Vector2(308, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	return l
 
 
 func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
@@ -223,7 +270,7 @@ func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	var minus := Button.new()
 	minus.text = "◀" if f.has("options") else "−"
 	minus.custom_minimum_size = Vector2(36, 0)
-	minus.pressed.connect(func() -> void: _step(f, axle, -1))
+	_steps(minus, f, axle, -1)
 	box.add_child(minus)
 	var value := _label("", 17)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -233,9 +280,25 @@ func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	var plus := Button.new()
 	plus.text = "▶" if f.has("options") else "+"
 	plus.custom_minimum_size = Vector2(36, 0)
-	plus.pressed.connect(func() -> void: _step(f, axle, 1))
+	_steps(plus, f, axle, 1)
 	box.add_child(plus)
 	_values["%s|%s" % [f.key, axle]] = value
+
+
+## A − or + button: a step a press, and where there are a lot of them, more while it's held.
+func _steps(b: Button, f: Dictionary, axle: String, dir: int) -> void:
+	if f.has("options") or not f.has("max") or (float(f.max) - float(f.min)) / float(f.get("step", 1.0)) < 39.0:
+		b.pressed.connect(func() -> void: _step(f, axle, dir))
+		return
+	var held := {"press": 0}
+	b.button_down.connect(func() -> void:
+		held.press += 1
+		var press: int = held.press
+		_step(f, axle, dir)
+		await get_tree().create_timer(0.4).timeout
+		while is_instance_valid(b) and b.is_inside_tree() and b.button_pressed and held.press == press:
+			_step(f, axle, dir)
+			await get_tree().create_timer(0.07).timeout)
 
 
 # --- Values -----------------------------------------------------------------------
@@ -256,6 +319,11 @@ static func _decimals(step: float) -> int:
 
 
 func _format(f: Dictionary, v) -> String:
+	f = _own(f)
+	if f.get("worked", false):
+		return "%.2f" % float(v)
+	if not f.has("options") and (f.get("unit", "") in ["T", "teeth"] or f.key in WHOLE): # (there's no half a tooth)
+		return str(roundi(float(v)))
 	if f.has("options"):
 		for o in f.options:
 			if _same(o.value, v):
@@ -283,7 +351,13 @@ func _rank(f: Dictionary, v) -> float:
 	return float(v)
 
 
+## A setting as this class's car has it.
+func _own(f: Dictionary) -> Dictionary:
+	return CarSetup.field_for(f, cls)
+
+
 func _step(f: Dictionary, axle: String, delta: int) -> void:
+	f = _own(f)
 	var current = _read(setup, f, axle)
 	var next
 	if f.has("options"):
@@ -298,6 +372,11 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 		next = float(String.num(v, _decimals(step)))
 	if _same(next, current):
 		return
+	if f.key in ["gearPinion", "gearSpur"]:
+		var makes := CarSetup.geared(next if f.key == "gearPinion" else setup.gearPinion, next if f.key == "gearSpur" else setup.gearSpur, cls)
+		if makes < CarSetup.FDRS[0] - CarSetup.FDR_CLOSE or makes > CarSetup.FDRS[1] + CarSetup.FDR_CLOSE:
+			_flash("Those gears would make it %.2f: the final drive ratio can be from 3.5 to 9" % makes)
+			return
 	_last = {"field": f, "axle": axle, "dir": "up" if _rank(f, next) > _rank(f, current) else "down"}
 	_selected = {"field": f, "axle": axle}
 	var s := setup.duplicate(true)
@@ -305,6 +384,10 @@ func _step(f: Dictionary, axle: String, delta: int) -> void:
 		s[axle][f.key] = next
 	else:
 		s[f.key] = next
+	if f.key in ["gearPinion", "gearSpur"]:
+		s.fdr = CarSetup.geared(s.gearPinion, s.gearSpur, cls)
+	elif f.key in ["panPinion", "panSpur"]:
+		s.pan.ratio = float(s.pan.panSpur) / float(s.pan.panPinion)
 	_apply(s)
 
 
@@ -331,14 +414,14 @@ func show_class(c: String) -> void:
 
 
 ## Whether this class's car has this setting, as it's set now (the front-wheel drive
-## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars and the 1:5 ones: their own
+## ones: no rear diff or spool; only the MTC has a choice of motor; the formula cars, the 1:5 ones and the 1:12 ones: their own
 ## settings and the few they share). Keep the same as hasField on the website.
 func _has(f: Dictionary, which := cls) -> bool:
 	if f.get("fourWheel", false) and which in CarSetup.FRONT_DRIVE:
 		return false
 	if which in CarSetup.PAN:
-		return f.get(CarSetup.PAN[which], false) or f.key in CarSetup.shared(which)
-	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false):
+		return (f.get(CarSetup.PAN[which], false) and not f.key in CarSetup.TWELFTHS.get(CarSetup.same_as(which), {}).get("fixed", [])) or f.key in CarSetup.shared(which)
+	if f.get("pan", false) or f.get("classic", false) or f.get("tc5", false) or f.get("hatch5", false) or f.get("tour5", false) or f.get("lmp12", false):
 		return false
 	return f.get("onlyClass", which) == which and f.get("onlyMotor", setups[which].motor) == setups[which].motor
 
@@ -354,9 +437,23 @@ func _show() -> void:
 				var label: Label = _values["%s|%s" % [f.key, axle]]
 				var v = _read(setup, f, axle)
 				label.text = _format(f, v)
-				label.add_theme_color_override("font_color", NORMAL if _same(v, _read(base, f, axle)) else CHANGED)
+				var plain: bool = absf(float(v) - float(_read(base, f, axle))) <= CarSetup.FDR_CLOSE if f.get("worked", false) else _same(v, _read(base, f, axle))
+				label.add_theme_color_override("font_color", NORMAL if plain else CHANGED)
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
+		var own := _own(each[0])
+		each[2].text = own.label + ("  " + own.unit if own.get("unit", "") != "" else "")
+		if each[0].has("own") and not own.get("worked", false): # (choices for one car can be a range for another)
+			for part: String in CarSetup.parts(each[0]):
+				var box: Node = _values["%s|%s" % [each[0].key, part]].get_parent()
+				box.get_child(0).text = "◀" if own.has("options") else "−"
+				box.get_child(2).text = "▶" if own.has("options") else "+"
+	var twelfth: bool = CarSetup.TWELFTHS.has(CarSetup.same_as(cls))
+	_show_figure(_rollout, twelfth, "%.1f", CarSetup.rollout_of, base)
+	_show_figure(_ratios.lmp12, twelfth, "%.2f", CarSetup.plain_ratio, base)
+	_show_figure(_ratios.classic, cls == "classic", "%.2f", CarSetup.plain_ratio, base)
+	for c: String in _own_rollouts:
+		_show_figure(_own_rollouts[c], c == cls, "%.1f", CarSetup.rollout_of, base)
 	for part: Array in _heads:
 		for node: Control in part[0]:
 			node.visible = part[1].any(_has)
@@ -365,6 +462,15 @@ func _show() -> void:
 	_refresh_tools()
 	_refresh_hint()
 	_refresh_info()
+
+
+## figure: what works it out, from a setup and its class.
+func _show_figure(label: Label, yes: bool, how: String, figure: Callable, base: Dictionary) -> void:
+	label.get_parent().visible = yes
+	if yes:
+		var now: float = figure.call(setup, cls)
+		label.text = how % now
+		label.add_theme_color_override("font_color", NORMAL if is_equal_approx(now, figure.call(base, cls)) else CHANGED)
 
 
 ## Is there anywhere to share setups?
@@ -388,7 +494,7 @@ func _apart(a: Dictionary, b: Dictionary, which: String) -> int:
 	var n := 0
 	for section in data.sections:
 		for f in section.fields:
-			for axle in (CarSetup.parts(f) if _has(f, which) else []):
+			for axle in (CarSetup.parts(f) if _has(f, which) and not f.get("worked", false) else []):
 				if not _same(_read(a, f, axle), _read(b, f, axle)):
 					n += 1
 	return n
@@ -398,6 +504,8 @@ func _refresh_hint() -> void:
 	var n := changed_count(cls)
 	var text := "Changes apply straight away. "
 	text += "This is the baseline setup." if n == 0 else "%d setting%s changed from baseline (orange)." % [n, "" if n == 1 else "s"]
+	if CarSetup.TWELFTHS.get(CarSetup.same_as(cls), {}).get("fixed", []).has("lmpRearTyre"):
+		text += "  Control tyres: %d shore." % int(setup.lmp12.lmpRearTyre)
 	if _signed_in():
 		text += "  Saved setups are kept in your account."
 	var rule: Dictionary = limits.get(cls, {})
@@ -405,7 +513,7 @@ func _refresh_hint() -> void:
 		var held := CarSetup.held_to(setup, cls, rule)
 		text = "This race meeting: %s. " % RaceEvent.limits_text(rule)
 		if held.fdr != setup.fdr:
-			text += "Your sheet says %.1f, so your car runs at %.1f." % [float(setup.fdr), float(held.fdr)]
+			text += "Your sheet says %.2f, so your car runs at %.2f." % [float(setup.fdr), float(held.fdr)]
 		elif held.classic.tyreKind != setup.classic.tyreKind:
 			text += "Your sheet says %s, so your car runs on %s." % [setup.classic.tyreKind, held.classic.tyreKind]
 		else:
@@ -423,11 +531,15 @@ func _effect(f: Dictionary, axle: String, dir: String) -> String:
 func _refresh_info() -> void:
 	var t := ""
 	if _show_help:
-		_help_button.text = "Back to setting help"
-		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help"}.get(cls, "handlingHelp")]:
+		_help_button.text = "Back to Setting Help"
+		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(CarSetup.same_as(cls), "handlingHelp")]:
 			t += "[b]%s[/b]\n" % item.problem
 			var i := 1
 			for fix: String in item.fixes:
+				if fix.contains("foams") and CarSetup.TWELFTHS.get(CarSetup.same_as(cls), {}).get("fixed", []).has("lmpRearTyre"):
+					continue # (control tyres)
+				if CarSetup.same_as(cls) == "mini" and ["oil", "diff", "Side springs screwed", "pod angle", "rear track"].any(func(w: String) -> bool: return fix.to_lower().contains(w.to_lower())) and not fix.contains("ingpin"):
+					continue # (its rules leave it none of these)
 				if cls in CarSetup.FRONT_DRIVE:
 					if fix.contains("rear diff"):
 						continue
@@ -437,9 +549,9 @@ func _refresh_info() -> void:
 			t += "\n"
 		_info.text = t
 		return
-	_help_button.text = "Handling help"
+	_help_button.text = "Handling Help"
 	if not _last.is_empty():
-		var lf: Dictionary = _last.field
+		var lf := _own(_last.field)
 		t += "[color=#ffb066]Effect of your last change[/color]\n[b]%s%s %s[/b]\n%s\n\n" % [
 			lf.label, (" (%s)" % _last.axle) if _last.axle in ["front", "rear"] else "", "▲" if _last.dir == "up" else "▼",
 			_effect(lf, _last.axle, _last.dir)]
@@ -447,7 +559,7 @@ func _refresh_info() -> void:
 	if sel.is_empty():
 		t += "[color=#a0a4aa]Point at a setting to see what it does. Make one change at a time and drive a few laps to feel the difference.[/color]"
 	else:
-		var f: Dictionary = sel.field
+		var f := _own(sel.field)
 		t += "[b]%s[/b]\n" % f.label
 		if f.get("axle", false):
 			t += "[b]Front ▲[/b] %s\n[b]Front ▼[/b] %s\n" % [_effect(f, "front", "up"), _effect(f, "front", "down")]
@@ -489,7 +601,7 @@ func _refresh_tools() -> void:
 			popup.add_item(str(saved[i].name), i)
 			exists = exists or str(saved[i].name) == str(setup.name)
 	_load.disabled = popup.item_count == 0
-	_load.text = "Load…" if popup.item_count > 0 else "No saved setups"
+	_load.text = "Load…" if popup.item_count > 0 else "No Saved Setups"
 	_delete.visible = exists
 
 

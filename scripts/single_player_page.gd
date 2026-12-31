@@ -1,6 +1,6 @@
 ## Single player: the chosen track up top (name, details and a map), then
 ## three steps side by side (session, its options, car class) and Race.
-## "Change track" swaps the steps for the track browser (the outdoor tracks, your
+## "Change track" swaps the steps for the track browser (the outdoor and indoor tracks, your
 ## designs on this computer, your website tracks or public tracks). A page of the in-app menu, so it works on
 ## the desktop and on the VR panel.
 extends VBoxContainer
@@ -22,7 +22,8 @@ const Pits = preload("res://scripts/pits.gd")
 ## "setup", "back", "layout" ({track, mine}: make or change an outdoor layout).
 signal request(what: String, arg)
 
-const SOURCES := {"local": "Outdoor tracks", "layouts": "Layouts", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
+const SOURCES := {"local": "Outdoor tracks", "indoor": "Indoor tracks", "layouts": "Layouts", "files": "My designs", "mine": "My tracks", "public": "Public tracks"}
+## (their tabs have shorter names: they'd be too wide for the panel)
 const DIM := Color(0.62, 0.64, 0.68)
 const FAINT := Color(0.5, 0.53, 0.58)
 const MOST_MINUTES := 60 # of timed practice
@@ -38,10 +39,12 @@ const TYPES := [
 	["MTC", "", ["mtc"]],
 	["Formula", "Rear-wheel drive", ["f1", "classic"]],
 	["1:5 petrol", "8 outdoor tracks", ["tc5", "hatch5", "tour5"]],
+	["1:12 Pan car", "Rear-wheel drive", ["lmp12", "gt12", "gt12evo", "lmgt3", "mini", "miniclub"]],
 ]
 
 var client # FirebaseClient
 var local_tracks: Array = [] # the outdoor tracks
+var indoor_tracks: Array = [] # the ones that come with the game
 var designs: Array = [] # from the track designer, and the open file's tracks
 var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0}
 ## Picking the track for an online room: Start becomes "Host room".
@@ -192,7 +195,7 @@ func _build_browser() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	_browser.add_child(top)
-	_sources = UiStyle.segmented(SOURCES.values(), func(i: int) -> void: _set_pref("source", SOURCES.keys()[i]))
+	_sources = UiStyle.segmented(["Outdoor", "Indoor", "Layouts", "My designs", "My tracks", "Public"], func(i: int) -> void: _set_pref("source", SOURCES.keys()[i]))
 	top.add_child(_sources)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -307,10 +310,10 @@ func _build_steps() -> void:
 	# 3 Car class
 	var cls := _step_card(3, "Car class")
 	col = cls.get_meta("body")
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 3)
 	for i in TYPES.size():
 		var b := _choice("", "", func() -> void: _pick_type(i))
-		b.custom_minimum_size.y = 42
+		b.custom_minimum_size.y = 37 # (all of them have to fit the menu)
 		var classes: Array = TYPES[i][2]
 		_two_lines(b, TYPES[i][0], _about_class(classes[0]) if classes.size() == 1 else "%s · %d classes" % [TYPES[i][1], classes.size()])
 		b.set_meta("about", _two_lines_sub(b).text)
@@ -442,7 +445,8 @@ func _two_lines(b: Button, title: String, sub: String) -> void:
 	var l := Label.new()
 	l.text = sub
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # (never out of the button)
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_constant_override("line_spacing", -5)
 	l.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(l)
@@ -508,7 +512,7 @@ func _build_bottom() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
 	add_child(bottom)
-	var setup := _button("Setup sheet", func() -> void: request.emit("setup", null), bottom)
+	var setup := _button("Setup Sheet", func() -> void: request.emit("setup", null), bottom)
 	setup.icon = UiStyle.icon("tool")
 	setup.custom_minimum_size = Vector2(0, 52)
 	_board = _button("Leaderboard", func() -> void:
@@ -720,6 +724,9 @@ func _fill_list(from_top := false) -> void:
 	if prefs.source == "local":
 		_shown = local_tracks
 		text = "Real outdoor circuits that come with the game. Only drivers with the game can join: the website doesn't have them." if host_mode else "Real outdoor circuits that come with the game."
+	elif prefs.source == "indoor":
+		_shown = indoor_tracks
+		text = "Real indoor tracks that come with the game, measured from photos."
 	elif prefs.source == "layouts":
 		var all = _layouts[_layouts_key()]
 		var q := _search.text.strip_edges().to_lower()
@@ -757,7 +764,7 @@ func _fill_list(from_top := false) -> void:
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
 		if _status_text != "":
 			text += "   " + _status_text
-	_order.offer_newest(prefs.source != "local")
+	_order.offer_newest(not prefs.source in ["local", "indoor"])
 	var first = _shown[0] if not _shown.is_empty() else null # (whatever the order: what's picked for you doesn't depend on it)
 	_shown = _order.sorted(_shown, _track_name)
 	for t in _shown:
@@ -836,7 +843,7 @@ func _show_track() -> void:
 	_hero.size_flags_vertical = Control.SIZE_FILL if browse else Control.SIZE_EXPAND_FILL
 	_steps.visible = not browse
 	_done.visible = t != null
-	_change.text = "Back to the race" if browse and t != null else "Change track"
+	_change.text = "Use this track" if browse and t != null else "Change track"
 	_start.disabled = t == null
 	_board.visible = prefs.source in ["mine", "public"] and not host_mode
 	_board.disabled = t == null or str(t.get("id", "")) == ""

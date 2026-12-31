@@ -19,6 +19,7 @@ config/description="Standalone desktop + OpenXR drive simulator for tracks from 
 run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://assets/ui/icon.png"
+config/macos_native_icon="res://assets/ui/icon.icns"
 config/windows_native_icon="res://assets/ui/icon.ico"
 
 [audio]

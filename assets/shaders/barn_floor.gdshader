@@ -15,6 +15,8 @@ uniform vec4 bare_b = vec4(0.0);
 
 // 1: those are carpet too (the Essex Winter Series hall).
 uniform float matt = 0.0;
+// 1: smooth vinyl instead of ribbed carpet (Crewe).
+uniform float vinyl = 0.0;
 
 uniform sampler2D ao_tex : hint_default_white, filter_linear, repeat_disable;
 uniform sampler2D lamp_tex : hint_default_white, filter_linear, repeat_disable;
@@ -40,14 +42,14 @@ void fragment() {
 	float fib = texture(fibre_tex, w / 0.33).r - mean;
 	float tufts = texture(fibre_tex, w.yx / 1.1 + vec2(0.3, 0.1)).r - mean;
 	float macro = texture(macro_noise, w / 4.5).r;
-	vec3 carpet = green * (1.0 + 1.9 * fib + 0.7 * tufts) * mix(0.86, 1.1, macro);
+	vec3 carpet = green * (1.0 + (1.9 * fib + 0.7 * tufts) * (1.0 - vinyl)) * mix(mix(0.86, 1.1, macro), 1.0, vinyl * 0.75);
 	float cloud = texture(macro_noise, w / 2.3 + 0.4).r;
 	float speck = texture(macro_noise, w / 0.5).r;
 	vec3 slab = concrete * (0.80 + 0.26 * cloud + 0.12 * (speck - 0.5));
 	slab = mix(slab, concrete * (1.0 + 0.9 * fib) * mix(0.93, 1.06, macro), matt);
 	ALBEDO = mix(carpet, slab, bare) * mix(1.0, texture(lamp_tex, hall).r, direct);
-	ROUGHNESS = mix(0.95, mix(0.24 + 0.14 * cloud, 0.95, matt), bare);
-	SPECULAR = mix(0.12, mix(0.5, 0.12, matt), bare);
+	ROUGHNESS = mix(mix(0.95, 0.42, vinyl), mix(0.24 + 0.14 * cloud, 0.95, matt), bare);
+	SPECULAR = mix(mix(0.12, 0.4, vinyl), mix(0.5, 0.12, matt), bare);
 	AO = texture(ao_tex, hall).r;
 	AO_LIGHT_AFFECT = 0.0;
 }

@@ -166,6 +166,7 @@ var dust = null # CarDust: what the cars throw up (outdoor tracks)
 var marks = null # TyreMarks: the marks they leave
 var scuffs = null # BarrierScuffs: and on the barriers
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
+var indoor_tracks: Array = [] # and the indoor ones
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
 var rostrum_deck := RostrumStand.STANDARD
 ## Extra eye height on an outdoor rostrum whose front board would otherwise
@@ -299,7 +300,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true, "sectors": true, "zoom": {},
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "zoom": {},
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -317,6 +318,11 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"tc5_livery": "apex", # and the 1:5 car's
 	"hatch5_livery": "tiger", # and the 1:5 four-wheel drive one's
 	"tour5_livery": "ss_wildfire", # and the 1:5 four-wheel drive touring car's, which says which body too
+	"lmp12_livery": "blaze", # and the LMP12's
+	"gt12_livery": "blaze", # and the GT12's
+	"gt12evo_livery": "venom", # and the GT12 Evo's
+	"lmgt3_livery": "scarlet", # and the LMGT3's
+	"mini_livery": "sunburst", # and the Mini's
 	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0},
 	"fuel_reminders": Fuel.REMINDERS.duplicate(true)}
 
@@ -465,6 +471,7 @@ func _ready() -> void:
 		picked_class = args["class"]
 		speed_class = picked_class
 	outdoor_tracks = TrackLoader.outdoor_tracks()
+	indoor_tracks = TrackLoader.indoor_tracks()
 	var path: String = args.get("track", "res://tracks/sample.json")
 	_open_track_file(path, int(args.get("index", "0")))
 	if args.has("camera") and args["camera"] in (VR_CAMERAS if in_vr else DESKTOP_CAMERAS):
@@ -621,6 +628,13 @@ func _load_settings() -> void:
 			settings.show_fps = data.show_fps
 		if data.get("sectors") is bool:
 			settings.sectors = data.sectors
+		if data.get("sectors_at") in ["left", "right"]:
+			settings.sectors_at = data.sectors_at
+		if data.get("hud_size") in ["normal", "small"]:
+			settings.hud_size = data.hud_size
+		if data.get("help") is bool:
+			settings.help = data.help
+			help_shown = data.help
 		if data.get("people") is bool:
 			settings.people = data.people
 		if data.get("vr_scale") is float:
@@ -665,7 +679,7 @@ func _load_settings() -> void:
 			settings.livery = data.livery
 			if data.livery in Liveries.STOCK: # (it used to be both cars')
 				settings.frontie_livery = data.livery
-		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5"]:
+		for car_id: String in ["fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]:
 			var lk: String = LIVERY_KEYS[car_id]
 			if data.get(lk) is String and Liveries.fits(data[lk], car_id):
 				settings[lk] = data[lk]
@@ -1140,7 +1154,6 @@ func _build_scene_graph() -> void:
 	toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toast_label.offset_top = 60
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.add_theme_font_size_override("font_size", 32)
 	toast_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	toast_label.add_theme_constant_override("outline_size", 8)
 	layer.add_child(toast_label)
@@ -1150,11 +1163,32 @@ func _build_scene_graph() -> void:
 	help_label.offset_top = -120
 	help_label.offset_bottom = -10
 	help_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	help_label.add_theme_font_size_override("font_size", 15)
 	help_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	help_label.add_theme_constant_override("outline_size", 5)
 	_update_help_text()
 	layer.add_child(help_label)
+	_size_hud_text()
+
+
+## Options → Graphics → Text size, for what isn't on the race display itself.
+func _size_hud_text() -> void:
+	var k: float = RaceHud.SMALL if settings.hud_size == "small" else 1.0
+	toast_label.add_theme_font_size_override("font_size", roundi(32 * k))
+	help_label.add_theme_font_size_override("font_size", roundi(15 * k))
+
+
+## The list of keys at the bottom of the screen: kept for next time.
+func _show_help(on: bool) -> void:
+	help_shown = on
+	settings.help = on
+	_save_settings()
+
+
+## How the race display's laid out, before it's shown.
+func _lay_race_hud() -> void:
+	race_hud.right_drop = 30.0 if fps_label.visible else 0.0
+	race_hud.small = settings.hud_size == "small"
+	race_hud.sectors_right = settings.sectors_at == "right"
 
 
 func _update_help_text() -> void:
@@ -1312,6 +1346,7 @@ func _build_menu() -> void:
 	menu.bindings_changed.connect(func(b: Dictionary) -> void: bindings = b)
 	menu.resized.connect(_fit_vr_panel)
 	menu.resized.connect(_fit_desktop_menu)
+	menu.page_shown.connect(_fit_desktop_menu)
 	# Both hosts are built; the menu moves between them when switching VR on/off.
 	# VR: drawn into a texture shown on a panel; the controller's laser clicks it.
 	vr_viewport = SubViewport.new()
@@ -1402,9 +1437,19 @@ func _fit_vr_panel() -> void:
 		(vr_panel.mesh as QuadMesh).size = Vector2(px) / 1000.0
 
 
-## On the monitor the menu shrinks to fit a window that's too small for it.
+## On the monitor the menu's panel is as big as the window has room for, from Menu.SIZE to
+## Menu.ROOMY, and the whole of it shrinks to fit a window that's smaller than that.
 func _fit_desktop_menu() -> void:
-	if not in_vr and menu_centre != null:
+	if menu_centre == null:
+		return
+	const EDGE := 24.0 # (clear of the window, both sides together)
+	var panel: Vector2 = Menu.SIZE
+	if not in_vr:
+		panel = (get_viewport().get_visible_rect().size - Vector2(EDGE, EDGE)).clamp(Menu.SIZE, Menu.ROOMY).floor()
+	if not menu.custom_minimum_size.is_equal_approx(panel):
+		menu.custom_minimum_size = panel
+		menu.size = panel
+	if not in_vr:
 		FitWindow.fit(menu_centre, Menu.SIZE.max(menu.get_combined_minimum_size()))
 
 
@@ -1434,7 +1479,7 @@ func _menu_outdoor_tracks() -> Array:
 
 func _menu_state() -> Dictionary:
 	return {
-		"tracks": _menu_outdoor_tracks(), "designs": _design_tracks() + tracks, "track_index": track_index, "speed_class": speed_class,
+		"tracks": _menu_outdoor_tracks(), "indoor_tracks": indoor_tracks, "designs": _design_tracks() + tracks, "track_index": track_index, "speed_class": speed_class,
 		"camera_mode": camera_mode, "cameras": VR_CAMERAS if in_vr else DESKTOP_CAMERAS,
 		"camera_labels": CAMERA_LABELS, "in_vr": in_vr, "xr_ready": _xr_ready(),
 		"colour": COLOUR_LABELS[settings.colour],
@@ -1447,6 +1492,7 @@ func _menu_state() -> Dictionary:
 		"show_fps": settings.show_fps,
 		"people": settings.people,
 		"sectors": settings.sectors,
+		"sectors_at": settings.sectors_at, "hud_size": settings.hud_size, "help": help_shown,
 		"triple": settings.triple, "triple_bezel": float(settings.triple_bezel),
 		"triple_angle": float(settings.triple_angle), "triple_fov": float(settings.triple_fov),
 		"triple_rostrum": settings.triple_rostrum,
@@ -1544,7 +1590,7 @@ func _place_vr_panel() -> void:
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
 ## until it closes.
 ## The livery of the car you're driving: each of them has its own.
-const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery"}
+const LIVERY_KEYS := {"tc": "livery", "fwd": "frontie_livery", "mtc": "mtc_livery", "f1": "f1_livery", "classic": "classic_livery", "tc5": "tc5_livery", "hatch5": "hatch5_livery", "tour5": "tour5_livery", "lmp12": "lmp12_livery", "gt12": "gt12_livery", "gt12evo": "gt12evo_livery", "lmgt3": "lmgt3_livery", "mini": "mini_livery"}
 
 
 func _my_livery() -> String:
@@ -1657,6 +1703,14 @@ func _on_menu_action(what: String, arg) -> void:
 			settings.sectors = bool(arg) if arg != null else not settings.sectors
 			_save_settings()
 			menu.refresh(_menu_state())
+		"sectors_at", "hud_size":
+			settings[what] = str(arg)
+			_size_hud_text()
+			_save_settings()
+			menu.refresh(_menu_state())
+		"help":
+			_show_help(bool(arg) if arg != null else not help_shown)
+			menu.refresh(_menu_state())
 		"people":
 			settings.people = bool(arg) if arg != null else not settings.people
 			_save_settings()
@@ -1672,7 +1726,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_save_settings()
 		"liveries":
 			_open_livery_viewer()
-		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery":
+		"livery", "frontie_livery", "mtc_livery", "f1_livery", "classic_livery", "tc5_livery", "hatch5_livery", "tour5_livery", "lmp12_livery", "gt12_livery", "gt12evo_livery", "lmgt3_livery", "mini_livery":
 			settings[what] = str(arg)
 			if car_visual != null:
 				car_visual.set_livery(_my_livery())
@@ -2044,7 +2098,7 @@ func _build_world(track: Dictionary) -> void:
 	field_thread.start(_build_field_and_line.bind(built, track_length, track_width, Rect2(0, 0, track_length, track_width)))
 
 	var builder := HallBuilder.new()
-	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck, HallKind.normalise(track.get("hall")))
+	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck, HallKind.normalise(track.get("hall")), track.get("hallTurned") == true)
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
 	marks = TyreMarks.new()
@@ -2499,6 +2553,8 @@ func _marshal() -> void:
 	if back != null:
 		pose = back
 		gates.cut = false
+	elif lap_start != null:
+		gates.put_at(Vector2(pose.x, pose.y))
 	car = _new_car(pose.x, pose.y, pose.heading)
 	trail.clear()
 	# Being put back on the track doesn't count as crossing the line.
@@ -2656,8 +2712,8 @@ func _process(delta: float) -> void:
 		car_visual.set_car(CarPhysics.car_of(speed_class))
 		if car_visual.asked_livery() != _my_livery():
 			car_visual.set_livery(_my_livery())
-		if speed_class in CarSetup.BIG and not is_equal_approx(car_visual.wheelbase, _own_part().L):
-			car_visual.set_wheelbase(_own_part().L)
+		if (speed_class in CarSetup.BIG or speed_class == "mtc") and not is_equal_approx(car_visual.wheelbase, _own_wheelbase()):
+			car_visual.set_wheelbase(_own_wheelbase())
 		car_visual.visible = not watching
 		# The body as the physics has it: pitch, roll, airborne, upside down.
 		var origin := CarPhysics.view_origin(car)
@@ -2801,7 +2857,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_save_settings()
 				_toast("Sound " + ("off" if float(settings.volume) <= 0.0 else "on"))
 			"help":
-				help_shown = not help_shown
+				_show_help(not help_shown)
 			"pause":
 				_menu_key()
 
@@ -2980,6 +3036,8 @@ func _read_input(dt: float) -> Array:
 	var right := _action_down("right")
 	var target := (1.0 if right else 0.0) - (1.0 if left else 0.0)
 	var rate := 7.0 if target == 0.0 else 4.0
+	if CarSetup.TWELFTHS.has(CarPhysics.car_of(speed_class)): # (at 11 m/s they'd be 2.7 m on before it got there)
+		rate = 12.0
 	keyboard_steer += clampf(target - keyboard_steer, -rate * dt, rate * dt)
 	var throttle := 1.0 if _action_down("throttle") else 0.0
 	var brake := 1.0 if _action_down("brake") else 0.0
@@ -3058,7 +3116,7 @@ func _read_input(dt: float) -> Array:
 				# Right stick forward/back also works as throttle/brake.
 				throttle = maxf(throttle, maxf(0.0, -stick_y))
 				brake = maxf(brake, maxf(0.0, stick_y))
-	return [throttle, brake, steer]
+	return [throttle, brake, CarPhysics.slow_steer(speed_class, steer, car.forwardSpeed)]
 
 
 # --- Cameras -------------------------------------------------------------------------
@@ -3618,7 +3676,7 @@ func _update_hud() -> void:
 		return
 	var current = null if lap_start == null else sim_time - lap_start
 	if race_hud.visible:
-		race_hud.right_drop = 30.0 if fps_label.visible else 0.0
+		_lay_race_hud()
 		race_hud.show_state(_hud_state(current))
 	toast_label.offset_top = maxf(60.0, race_hud.below_clock() + 8.0) if race_hud.visible else 60.0
 	var timing := "Lap %s   Last %s   Best %s   Laps %d%s" % [
@@ -3865,6 +3923,11 @@ func _own_part() -> CarSetup.Derived:
 	return _own_car().of(CarPhysics.feel_of(speed_class))
 
 
+## Your car's wheelbase as it's set (m).
+func _own_wheelbase() -> float:
+	return CarSetup.mtc_base(setup.get("mtcBase")) / 1000.0 if speed_class == "mtc" else _own_part().L
+
+
 func _class_label() -> String:
 	# (the MTC's says which motor it has)
 	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor))
@@ -3964,7 +4027,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	voice.quiet()
 	record_track = ""
 	record_best = INF
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in():
+	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not CarPhysics.SPEED_CLASSES[speed_class].get("trial", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line
@@ -4255,6 +4318,8 @@ static func _room_track(t: Dictionary) -> Dictionary:
 		out["laid"] = laid
 	if HallKind.normalise(t.get("hall")) != HallKind.CLUB: # (older versions draw the club hall round it)
 		out["hall"] = t.hall
+		if t.get("hallTurned") == true:
+			out["hallTurned"] = true
 	return out
 
 
@@ -5606,8 +5671,8 @@ func _start_replay(r: Dictionary, back: String) -> void:
 		visual.livery = str(c.livery)
 		visual.car = CarPhysics.car_of(str(r.speedClass))
 		world.add_child(visual)
-		if c.you and visual.car in CarSetup.BIG and str(r.speedClass) == speed_class:
-			visual.set_wheelbase(_own_part().L)
+		if c.you and (visual.car in CarSetup.BIG or visual.car == "mtc") and str(r.speedClass) == speed_class:
+			visual.set_wheelbase(_own_wheelbase())
 		if r.cars.size() > 1:
 			var tag := Label3D.new()
 			tag.text = str(c.name)
@@ -5898,7 +5963,7 @@ func _show_replay_hud() -> void:
 	var time := _clock_text(-since) if since < 0.0 else _elapsed_text(since)
 	var speed := Replay.speed(replay, index, replay_t) * 3.6
 	if race_hud.visible:
-		race_hud.right_drop = 30.0 if fps_label.visible else 0.0
+		_lay_race_hud()
 		race_hud.show_state({"what": "Replay · " + str(replay.what), "time": time, "note": note, "driving": true, "laps": p.laps,
 			"total": replay.laps if replay.laps > 0 else null, "lap": _format_time(lap), "last": _format_time(p.last if p.last > 0.0 else null),
 			"best": _format_time(p.best if p.best > 0.0 else null), "valid": true, "timing": built.has_start_line, "speed": speed,

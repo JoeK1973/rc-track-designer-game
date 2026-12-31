@@ -308,6 +308,16 @@ func back_to(p: Vector2):
 	return {"x": points[i].x, "y": points[i].y, "heading": _way(i).angle()}
 
 
+## The marshal's put the car down at p. If that's just past the next gate, it's been through it
+## (or it'd be one it had missed).
+func put_at(p: Vector2) -> void:
+	if not ok or cut or done >= at.size():
+		return
+	var i := at[done]
+	if (p - points[i]).dot(ways[done]) > -0.02 and p.distance_to(points[i]) < 0.6:
+		done += 1
+
+
 func _through(k: int, from: Vector2, to: Vector2) -> bool:
 	if _crossed(ends[k * 2], ends[k * 2 + 1], ways[k], from, to):
 		return true

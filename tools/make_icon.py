@@ -6,8 +6,9 @@ chequered flag, its orange stripe and the speed lines (assets/ui/logo.png).
 The shapes are the logo's own, measured from it. Its squares are too fine to
 see in a small icon, so the smaller the icon, the fewer it has.
 
-  assets/ui/icon.png   1024 px: config/icon (and the Mac's)
+  assets/ui/icon.png   1024 px: config/icon
   assets/ui/icon.ico   16 to 256 px: Windows
+  assets/ui/icon.icns  16 to 1024 px: the Mac's, smaller in its square (see icns)
   <website>/app/icon.svg, apple-icon.png and favicon.ico
   <website>/public/logo-mark.svg   at the top of its pages
 """
@@ -17,7 +18,7 @@ import os
 import struct
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 BACK = "#17181b"
@@ -108,6 +109,36 @@ def ico(path, sizes):
         f.write(b"".join(parts))
 
 
+def icns(path):
+    """The Mac draws an icon's file just as it is, so to be the size of the others on the Dock
+    it keeps Apple's margin: 824 of 1024 px, with a soft shadow below."""
+    parts = b""
+    # (the kinds with "retina" sizes, which Finder and the Dock choose between)
+    for kind, n in [("ic04", 16), ("ic11", 32), ("ic05", 32), ("ic12", 64), ("ic07", 128), ("ic13", 256), ("ic08", 256), ("ic14", 512), ("ic09", 512), ("ic10", 1024)]:
+        wide = round(n * 824 / 1024 / 2) * 2
+        tile, gap = picture(wide), (n - wide) // 2
+        whole = Image.new("RGBA", (n, n))
+        if n >= 128:
+            dark = Image.new("RGBA", (n, n))
+            dark.paste((0, 0, 0, 77), (gap, gap + round(n * 10 / 1024)), tile.getchannel("A").point(lambda v: v * 77 // 255))
+            whole = dark.filter(ImageFilter.GaussianBlur(n * 10 / 1024))
+        whole.alpha_composite(tile, (gap, gap))
+        if kind in ("ic04", "ic05"):
+            data = b"ARGB" + b"".join(packed(whole.getchannel(c).tobytes()) for c in "ARGB")
+        else:
+            f = io.BytesIO()
+            whole.save(f, "PNG", optimize=True)
+            data = f.getvalue()
+        parts += kind.encode() + struct.pack(">I", len(data) + 8) + data
+    with open(path, "wb") as f:
+        f.write(b"icns" + struct.pack(">I", len(parts) + 8) + parts)
+
+
+def packed(raw):
+    """One channel of an icns's smallest pictures, which aren't PNGs: runs of 1 to 128 bytes."""
+    return b"".join(bytes([len(raw[i:i + 128]) - 1]) + raw[i:i + 128] for i in range(0, len(raw), 128))
+
+
 def svg(path, size):
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">',
            '  <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="88">'
@@ -129,6 +160,7 @@ if __name__ == "__main__":
     ui = os.path.join(ROOT, "assets", "ui")
     picture(1024).save(os.path.join(ui, "icon.png"), optimize=True)
     ico(os.path.join(ui, "icon.ico"), [16, 20, 24, 32, 40, 48, 64, 128, 256])
+    icns(os.path.join(ui, "icon.icns"))
     if len(sys.argv) > 1:
         app = os.path.join(sys.argv[1], "app")
         svg(os.path.join(app, "icon.svg"), 32)  # (it's mostly seen in a browser's tab)

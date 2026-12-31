@@ -26,13 +26,13 @@ const SECTIONS := [
 		["Help on the way", "{pause} pauses: the setup sheet, lap times, views and Restart are all there. {line} shows the racing line, coloured for where to brake, coast and use the power. {help} hides or shows the list of keys."]]},
 	{"id": "single", "title": "Practice and racing", "note": "Single player: the track, the session and the car", "icon": "flag",
 		"try": ["Open Single player", "single"], "steps": [
-		["Pick a track", "Change track lists the real outdoor circuits, layouts made from them, and your own designs. Sign in and you also get your tracks from the website, and everyone's public ones."],
+		["Pick a track", "Change track lists the real outdoor circuits, real indoor tracks, layouts made from the outdoor ones, and your own designs. Sign in and you also get your tracks from the website, and everyone's public ones."],
 		["Pick a session", "Open practice goes on as long as you like. Timed practice runs for the minutes you set, then lets you finish your lap. Race vs AI puts you on the grid with up to five computer drivers. In practice, Ghost car lets you chase your own best lap."],
-		["Pick a car", "Pick the type of car, then its class. Beginner, Club, Pro 17.5T and Modified are four-wheel drive touring cars. Frontie and MTC are front-wheel drive. F1 Modern and Formula Classic are rear-wheel drive, and spin if you brake too hard. The three 1:5 cars are twice the size, with petrol engines and disc brakes, for eight of the outdoor tracks: 1:5 Touring is rear-wheel drive; 1:5 4WD Hatch and 1:5 4WD Touring are four-wheel drive."]]},
+		["Pick a car", "Pick the type of car, then its class. Beginner, Club, Pro 17.5T and Modified are four-wheel drive touring cars. Frontie and MTC are front-wheel drive. F1 Modern and Formula Classic are rear-wheel drive, and spin if you brake too hard. The three 1:5 cars are twice the size, with petrol engines and disc brakes, for eight of the outdoor tracks: 1:5 Touring is rear-wheel drive; 1:5 4WD Hatch and 1:5 4WD Touring are four-wheel drive. The 1:12 cars are small and light, on foam tyres."]]},
 	{"id": "setup", "title": "Setting up the car", "note": "The setup sheet, and what to change", "icon": "tool",
 		"try": ["Open the setup sheet", "setup"], "steps": [
 		["The setup sheet", "Each class has its own setup. Press − and + to change something: the car has it straight away, and the right-hand side says what your change does. Settings you've changed are orange."],
-		["When it won't handle", "Handling help lists what a car does wrong, with what to try for each, best first. Change one thing at a time. Save keeps a setup under its name, and Baseline puts everything back. Share lets other players use yours, and Shared setups has theirs."]]},
+		["When it won't handle", "Handling Help lists what a car does wrong, with what to try for each, best first. Change one thing at a time. Save keeps a setup under its name, and Baseline puts everything back. Share lets other players use yours, and Shared setups has theirs."]]},
 	{"id": "online", "title": "Racing online", "note": "Rooms with friends, and race meetings", "icon": "users",
 		"try": ["Open Multiplayer", "multi"], "steps": [
 		["Rooms", "Sign in, then host a room: pick a track, and a password if you only want friends in. Everyone else finds it in the list under Multiplayer and presses Join, at any time. In an indoor room they can use the website instead of the game. The race starts when everyone has pressed ready."],
@@ -191,6 +191,7 @@ func _build_view() -> void:
 	round_.set_corner_radius_all(12)
 	var mask := Panel.new()
 	mask.custom_minimum_size = PICTURE
+	mask.size_flags_horizontal = Control.SIZE_SHRINK_CENTER # (all of the picture, however wide the page)
 	mask.add_theme_stylebox_override("panel", round_)
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	_view.add_child(mask)

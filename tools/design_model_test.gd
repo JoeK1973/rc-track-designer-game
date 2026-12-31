@@ -212,6 +212,18 @@ func _run() -> void:
 		check("the Kettering hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(21.18, 14.75) if side in ["top", "bottom"] else Vector2(14.75, 21.18)) < 0.02, ends)
 		check("no crash mats at Kettering", m.mats_side() == "")
 		check("its rostrum is 6 m long and 30 cm high", is_equal_approx(TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall).span, 6.0) and is_equal_approx(m.rostrum_height, 0.3) and is_equal_approx(n.rostrum_height, 0.3), [m.rostrum_height, n.rostrum_height])
+		# And the sports hall at Crewe, with the pits behind the drivers.
+		m.track_length = 30.0 if side in ["top", "bottom"] else 14.0
+		m.track_width = 14.0 if side in ["top", "bottom"] else 30.0
+		m.set_hall(HallKind.CREWE)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("Crewe round trip", n.hall == "crewe" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "crewe", n.hall)
+		room = n.hall_bounds()
+		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the hall at Crewe is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(34.05, 24.45) if side in ["top", "bottom"] else Vector2(24.45, 34.05)) < 0.02, ends)
+		check("no crash mats at Crewe", m.mats_side() == "")
+		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
+		check("its rostrum is 8.5 m long, with room behind it for the pits", is_equal_approx(spot.span, 8.5) and m.real_margins()[side].gap > 8.0 and m.real_margins()[side].pitTables, spot)
 		# And the Ulster Model Car Club's, whose track all but fills it.
 		m.track_length = 27.0 if side in ["top", "bottom"] else 14.3
 		m.track_width = 14.3 if side in ["top", "bottom"] else 27.0
@@ -441,10 +453,12 @@ func _ride_checks() -> void:
 				c.vy = sin(way) * speed
 				c.wheelSpin = speed
 				var least := 1.0
+				var over := 0.0 # how far across it got: a car that spins once it's over can come back
 				for i in 750:
 					CarPhysics.step_car(c, 0.35, 0.0, 0.0, cls, 0.002, strip, setup)
 					least = minf(least, c.upright)
-				check("%s rides over at %s m/s, %d degrees" % [cls, speed, roundi(rad_to_deg(way))], c.x > 5.2 and least > 0.6 and c.upright > 0.98, [c.x, least, c.upright])
+					over = maxf(over, c.x)
+				check("%s rides over at %s m/s, %d degrees" % [cls, speed, roundi(rad_to_deg(way))], over > 5.2 and least > 0.6 and c.upright > 0.98, [over, least, c.upright])
 
 
 ## Low white straights, bot dots, and curves of them.

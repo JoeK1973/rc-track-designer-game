@@ -42,6 +42,9 @@ uniform float gable = 1000.0;
 uniform float cladding = 0.0;
 // How much the joints between painted blocks show (Kettering's: faintly).
 uniform float joints = 1.0;
+// Crewe's: painted up to this height, bare brick above; and the brick's own colour.
+uniform float dado = 0.0;
+uniform vec3 brick_tint = vec3(1.0);
 
 varying flat float wall_id;
 varying flat float wall_row;
@@ -125,9 +128,9 @@ void fragment() {
 	base *= 1.0 - 0.6 * hole * clamp(0.008 / fwidth(p.x), 0.0, 1.0);
 
 	vec3 mortar_colour = vec3(0.62, 0.55, 0.43) * (0.85 + 0.3 * grain);
-	vec3 albedo = mix(base, mortar_colour, mortar);
+	vec3 albedo = mix(base, mortar_colour, mortar) * brick_tint;
 	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar * joints);
-	albedo = mix(albedo, white, painted);
+	albedo = mix(albedo, white, max(painted, 1.0 - step(dado, p.y)));
 	float clad = cladding * step(0.5, tint.g);
 	float rib_w = max(fwidth(p.x), 1e-4) / 0.2;
 	float rib = max(joint(p.x / 0.2, rib_w, 0.09), joint(p.x / 0.2 + 0.32, rib_w, 0.05) * 0.5);

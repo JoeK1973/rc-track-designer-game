@@ -21,6 +21,17 @@ const FlexPiece = preload("res://scripts/flex_piece.gd")
 ## Outdoor tracks that come with the sim (their track.json files).
 const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json", "res://tracks/snetterton/track.json", "res://tracks/cotswold/track.json", "res://tracks/aldershot/track.json", "res://tracks/mendip/track.json", "res://tracks/wlrc/track.json", "res://tracks/adur/track.json", "res://tracks/stafford/track.json", "res://tracks/eastbourne/track.json", "res://tracks/ulster/track.json", "res://tracks/bedworth/track.json", "res://tracks/carlisle/track.json", "res://tracks/craigavon/track.json", "res://tracks/brookland/track.json", "res://tracks/wombwell/track.json", "res://tracks/stannes/track.json", "res://tracks/coastal/track.json", "res://tracks/stonehaven/track.json", "res://tracks/stalbans/track.json", "res://tracks/southend/track.json"]
 
+## Indoor tracks that come with the sim, measured from photos of the real ones. They're here,
+## not in tracks/, so nobody has to download the tracks again.
+const BUILT_IN_INDOOR := ["res://data/indoor_tracks/lmp_nationals_crewe.json", "res://data/indoor_tracks/mini_masters_crewe.json", "res://data/indoor_tracks/mini_masters_forest.json"]
+
+
+static func indoor_tracks() -> Array:
+	var out: Array = []
+	for path in BUILT_IN_INDOOR:
+		out.append_array(load_file(path))
+	return out
+
 
 ## The built-in outdoor tracks, as track entries (missing ones left out),
 ## each followed by its club's other layouts.
@@ -124,6 +135,7 @@ static func normalise(data: Dictionary):
 		"rostrum": rostrum,
 		"rostrumHeight": RostrumStand.normalise(data.get("rostrumHeight")),
 		"hall": HallKind.normalise(data.get("hall")),
+		"hallTurned": data.get("hallTurned") == true, # (the drivers stand at the other side of it: HallBuilder.build)
 		"hallMargins": HallMargins.normalise(data.get("hallMargins")),
 		"hallBoards": HallBoards.normalise(data.get("hallBoards")),
 		"pitTables": PitTables.normalise(data.get("pitTables")),

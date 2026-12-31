@@ -5,6 +5,7 @@ extends SceneTree
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
+const CarFeel = preload("res://scripts/car_feel.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
 
 var failed := 0
@@ -117,12 +118,53 @@ func _run() -> void:
 	sheet._step(caster, "", 1)
 	_check(last.s.car == "frontie" and last.s.caster == 5.0 and sheet.setups.club.caster == 7.0 and sheet.setups.beginner.caster == 4.0, "a change is for the class shown")
 
+	# The belt cars' gears make their final drive ratio (Jon's internal ratios, 30 Dec 2026).
+	for each_class: String in CarSetup.GEARBOXES:
+		var b := CarSetup.baseline(each_class)
+		_check(b.fdr == (4.8 if each_class in CarSetup.TOURING else 5.5) and b.gearSpur < 90.0 and absf(CarSetup.geared(b.gearPinion, b.gearSpur, each_class) - b.fdr) <= 0.005, "a new %s car's gears (%d/%d) make its ratio, %.2f" % [each_class, b.gearPinion, b.gearSpur, b.fdr])
+	var older := CarSetup.for_class({"fdr": 4.2}, "club")
+	_check(absf(older.fdr - 4.2) <= 0.015 and absf(CarSetup.geared(older.gearPinion, older.gearSpur, "club") - older.fdr) <= 0.005, "a setup with only a ratio gets gears that make it (%d/%d)" % [older.gearPinion, older.gearSpur])
+	var back := CarSetup.for_class(JSON.parse_string(JSON.stringify(older)), "club")
+	_check(back.gearPinion == older.gearPinion and back.gearSpur == older.gearSpur and is_equal_approx(back.fdr, older.fdr), "and they're saved with it")
+	var kept := sheet.setups.duplicate(true)
+	sheet.set_setups(CarSetup.baselines())
+	sheet.show_class("club")
+	_check(sheet._rows.gearPinion.visible and sheet._rows.fdr.visible and sheet._values["fdr|"].text == "4.80" and not sheet._rollout.get_parent().visible, "the sheet says a touring car's ratio, and no rollout")
+	_check(sheet._values["gearPinion|"].text == "29" and sheet._values["gearSpur|"].text == "85", "its gears are whole teeth")
+	_check(sheet._values["punch|"].text == "10" and sheet._values["brakeStrength|"].text == "60" and sheet._values["dragBrake|"].text == "0", "and its punch and brakes whole numbers")
+	_check(sheet._values["pistonHoles|front"].text == "4" and sheet._values["shockOil|front"].text == "450" and sheet._values["antiRollBar|front"].text == "1.2", "and its shocks, with the anti-roll bar's mm in its label")
+	sheet._step(fields.gearPinion, "", 1)
+	_check(sheet._values["fdr|"].text == "4.64" and is_equal_approx(last.s.fdr, 85.0 / 30.0 * 36.0 / 22.0) and sheet.changed_count("club") == 1, "a tooth more and it's lower (%s): one change" % sheet._values["fdr|"].text)
+	sheet._step(fields.gearPinion, "", -1)
+	_check(sheet.changed_count("club") == 0 and sheet._values["fdr|"].get_theme_color("font_color") == SetupSheet.NORMAL, "and back again")
+	for each_ratio: Array in [["lmp12", "1.95"], ["lmgt3", "1.95"], ["classic", "4.04"]]:
+		sheet.show_class(each_ratio[0])
+		var said: Label = sheet._ratios["classic" if each_ratio[0] == "classic" else "lmp12"]
+		_check(said.text == each_ratio[1] and said.get_parent().visible, "the %s says its ratio (%s)" % [each_ratio[0], said.text])
+	# The MTC's wheelbase.
+	for mm: float in CarSetup.MTC_BASES:
+		var long := CarSetup.derive(CarSetup.for_class({"mtcBase": mm}, "mtc")).mtc
+		_check(absf(long.L - mm / 1000.0) < 1e-6 and absf(long.a + long.b - long.L) < 1e-6, "an MTC can be %d mm" % mm)
+	_check(CarSetup.for_class({"mtcBase": 300}, "mtc").mtcBase == 237.0 and CarSetup.for_class({"mtcBase": 210}, "frontie").mtcBase == 225.0, "nothing else, and nor can another car")
+	sheet.show_class("mtc")
+	_check(sheet._rows.mtcBase.visible and sheet._values["fdr|"].text == "5.50", "the MTC's, on its own internal ratio")
+	for each_car: Array in [["f1", "72.1"], ["classic", "42.7"]]:
+		sheet.show_class(each_car[0])
+		_check(sheet._own_rollouts[each_car[0]].text == each_car[1] and sheet._own_rollouts[each_car[0]].get_parent().visible and not sheet._rows.fdr.visible, "the %s says its rollout (%s mm)" % [each_car[0], sheet._own_rollouts[each_car[0]].text])
+
+	sheet.set_setups(kept)
 	# The F1 car's own sheet.
 	sheet.show_class("f1")
+	_check(CarSetup.baseline("f1").pan == CarSetup.DEFAULT_SETUP.pan and sheet._rows.panPinion.visible and sheet._rows.ratio.visible and sheet._values["ratio|pan"].text == "2.70", "the F1 car has gears too, and says its ratio")
+	sheet._step(fields.panPinion, "pan", 1)
+	_check(is_equal_approx(last.s.pan.ratio, 81.0 / 31.0) and sheet._own_rollouts.f1.text == "74.5", "a tooth more: %s mm" % sheet._own_rollouts.f1.text)
+	sheet._step(fields.panPinion, "pan", -1)
+	var f1_older: Dictionary = CarSetup.for_class({"pan": {"ratio": 3.1}}, "f1").pan
+	_check(absf(f1_older.ratio - 3.1) <= 0.005 and absf(f1_older.panSpur / f1_older.panPinion - 3.1) <= 0.005, "a setup with only a ratio gets gears that make it")
 	_check(sheet._rows.centreSpring.visible and sheet._rows.sideSpring.visible and sheet._rows.trackGrip.visible and not sheet._rows.antiRollBar.visible and not sheet._rows.rearDiffOil.visible and not sheet._rows.fdr.visible, "the F1 car has its own settings, not a touring car's")
 	_check(sheet._heads[0][0][0].visible and not _touring_head(sheet).visible and sheet.changed_count(sheet.cls) == 0, "without empty headings, at its baseline")
 	sheet._step(fields.sideSpring, "pan", 1)
-	_check(last.s.car == "f1" and last.s.pan.sideSpring == 1.0 and sheet.setups.club.pan.sideSpring == 0.8 and sheet.changed_count(sheet.cls) == 1, "which change")
+	_check(last.s.car == "f1" and is_equal_approx(last.s.pan.sideSpring, 0.85) and sheet.setups.club.pan.sideSpring == 0.8 and sheet.changed_count(sheet.cls) == 1, "which change")
 	sheet._show_help = false
 	sheet._refresh_info()
 	_check(sheet._info.text.contains("Effect of your last change") and not sheet._info.text.contains("(pan)"), "saying what that does")
@@ -131,6 +173,21 @@ func _run() -> void:
 	_check(sheet._info.text.contains("locks up") and not sheet._info.text.contains("anti-roll"), "with advice of its own")
 	sheet._show_help = false
 	sheet.show_class("club")
+	var angles := []
+	for c: String in CarPhysics.SPEED_CLASSES:
+		var b := CarSetup.baseline(c)
+		var car: String = CarPhysics.feel_of(c)
+		var usual := CarSetup.derive(b).of(car)
+		var angle: float = b.steeringAngle
+		var more := b.duplicate(true)
+		more.steeringAngle = minf(35.0, angle + 5.0)
+		more = CarSetup.for_class(JSON.parse_string(JSON.stringify(more)), c)
+		var s := CarSetup.derive(more).of(car)
+		var before := b.duplicate(true)
+		before.erase("steeringAngle")
+		if not (absf(angle - rad_to_deg(CarFeel.standard(car).max_steer)) < 0.06 and usual.steerLock == 1.0 and absf(s.steerLock - more.steeringAngle / angle) < 0.01 and CarSetup.for_class(before, c).steeringAngle == angle):
+			angles.append([c, angle, usual.steerLock, s.steerLock])
+	_check(angles.is_empty(), "every class has a steering angle to set, which starts at its car's own %s" % [angles])
 	for c: String in CarPhysics.SPEED_CLASSES:
 		sheet.show_class(c)
 		_check(sheet._all_rows.all(func(r: Array) -> bool: return r[1].visible == sheet._has(r[0])), "%s's sheet has its own settings and nobody else's" % c)
@@ -187,6 +244,18 @@ func _run() -> void:
 	sheet._flash('Saved "%s"' % "Long name ".repeat(6))
 	await process_frame
 	_check(sheet.get_combined_minimum_size().x <= 776.0, "and with a long message")
+	# Its labels are in Title Case (AGENTS.md).
+	var small := RegEx.create_from_string("(^|[^A-Za-z'])(?!of\\b|to\\b|the\\b|and\\b|in\\b|on\\b|at\\b|mm\\b|c?St\\b)[a-z]")
+	var wrong: Array = []
+	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json"))
+	for section: Dictionary in written.sections:
+		var labels: Array = [section.title]
+		for each_field: Dictionary in section.fields:
+			for one: Dictionary in [each_field] + each_field.get("own", {}).values():
+				labels.append(one.get("label", ""))
+				labels.append_array(one.get("options", []).map(func(o: Dictionary) -> String: return str(o.label)))
+		wrong.append_array(labels.filter(func(l: String) -> bool: return small.search(l.replace("N/mm", "")) != null))
+	_check(wrong.is_empty(), "every label is in Title Case %s" % str(wrong))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SetupSheet.SAVED_PATH))
 	sheet.queue_free()
 	await process_frame
