@@ -500,9 +500,6 @@ func _public_page() -> void:
 	single.queue_free()
 	(buttons[1] as Button).pressed.emit()
 	check("copy it", asked[-1][0] == "edit" and asked[-1][1].track.layout.id == "p10" and not asked[-1][1].mine)
-	page.can_copy = false
-	page.refresh()
-	check("no copying in VR", page._grid.get_child(0).find_children("*", "Button", true, false).size() == 1)
 	acc.uid = ""
 	page.clear_online()
 	check("signed out: none, and a way to sign in", page._grid.get_child_count() == 0 and page._sign_in.visible and page._status.text.begins_with("Sign in"))

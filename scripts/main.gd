@@ -245,7 +245,9 @@ var autopilot := false
 var autopilot_driver = null # development aid (tests): an Ai.AiDriver driving our car
 var help_shown := true
 
-# Menu: an overlay on the desktop, a panel in front of the player in VR.
+# Menu: an overlay on the desktop. In VR the same thing on a big flat screen with nothing
+# round it (Joe, 31 Dec 2026), until you drive or watch a replay. From then until you're
+# back at the main menu, the pause menu and all it opens are a panel there at the track.
 var menu: Menu
 var menu_open := false
 var menu_centre: CenterContainer
@@ -255,10 +257,21 @@ var vr_panel: MeshInstance3D
 var vr_viewport: SubViewport
 var laser: MeshInstance3D
 var pointer_down := false
-var mouse_cursor: ColorRect # the desktop mouse's cursor on the VR panel
+var mouse_cursor: Polygon2D # the desktop mouse's cursor on the VR panel
 var mouse_px := Vector2(-1, -1)
+var laser_px := Vector2(-1, -1) # where the laser last met the panel
 var mouse_used_ms := -100000
 var place_panel := 0 # frames left to (re)place the VR panel
+var placed_scale := 0.0 # the rig's scale when it was placed (0: it isn't up)
+var placed_blind := false # ... before the headset had said where the player's head is
+var flat_now := false # the headset shows the flat screen, and only that
+var at_track := false # they've been put at the track, and haven't left it yet
+var flat_env: Environment # what's round it
+var flat_layers: Array[CanvasLayer] = [] # the menu, and the screens that cover it
+const FLAT_SIZE := Vector2i(1600, 900) # an ordinary window's
+const FLAT_LAYER := 1 << 18 # what's drawn with it (see VisualInstance3D.layers)
+const FLAT_AWAY := 2.0 # metres
+const FLAT_WIDE := 2.8
 var bindings: Dictionary = {}
 
 # Display settings, kept between runs (menu: Colours, VR resolution).
@@ -1104,6 +1117,7 @@ func _build_scene_graph() -> void:
 	vr_fps.no_depth_test = true
 	vr_fps.render_priority = 10
 	vr_fps.visible = false
+	vr_fps.layers = 1 | FLAT_LAYER
 	xr_cam.add_child(vr_fps)
 
 
@@ -1332,6 +1346,8 @@ func _recentre() -> void:
 	# the origin, the floor stays at the floor.
 	XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
 	cam_initialised = false
+	if menu_open and in_vr:
+		place_panel = 3
 
 
 # --- Menu ------------------------------------------------------------------------
@@ -1343,6 +1359,7 @@ func _build_menu() -> void:
 	menu.action.connect(_on_menu_action)
 	menu.bindings_changed.connect(func(b: Dictionary) -> void: bindings = b)
 	menu.resized.connect(_fit_vr_panel)
+	menu.page_shown.connect(func() -> void: _show_flat.call_deferred()) # (after the click that did it)
 	menu.resized.connect(_fit_desktop_menu)
 	menu.page_shown.connect(_fit_desktop_menu)
 	# Both hosts are built; the menu moves between them when switching VR on/off.
@@ -1350,6 +1367,7 @@ func _build_menu() -> void:
 	vr_viewport = SubViewport.new()
 	vr_viewport.size = Vector2i(Menu.SIZE)
 	vr_viewport.transparent_bg = true
+	vr_viewport.disable_3d = true
 	vr_viewport.gui_embed_subwindows = true
 	vr_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(vr_viewport)
@@ -1367,7 +1385,13 @@ func _build_menu() -> void:
 	mat.albedo_texture = vr_viewport.get_texture()
 	vr_panel.mesh.surface_set_material(0, mat)
 	vr_panel.visible = false
+	vr_panel.layers = FLAT_LAYER
 	origin.add_child(vr_panel)
+	flat_env = Environment.new()
+	flat_env.background_mode = Environment.BG_COLOR
+	flat_env.background_color = Color(0.012, 0.013, 0.016)
+	flat_env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	flat_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR # (the colours a monitor shows)
 	laser = MeshInstance3D.new()
 	var beam := BoxMesh.new()
 	beam.size = Vector3(0.003, 0.003, 1.0)
@@ -1380,20 +1404,29 @@ func _build_menu() -> void:
 	lmat.render_priority = 11
 	beam.material = lmat
 	laser.visible = false
+	laser.layers = FLAT_LAYER
 	origin.add_child(laser)
-	mouse_cursor = ColorRect.new()
+	mouse_cursor = Polygon2D.new()
+	mouse_cursor.polygon = PackedVector2Array([Vector2(0, 0), Vector2(0, 25), Vector2(6, 19.5), Vector2(10.5, 29), Vector2(14.5, 27), Vector2(10, 18), Vector2(18, 18)])
 	mouse_cursor.color = Color(1.0, 0.6, 0.2)
-	mouse_cursor.size = Vector2(14, 14)
-	mouse_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var edge := Line2D.new()
+	edge.points = mouse_cursor.polygon
+	edge.closed = true
+	edge.width = 2.0
+	edge.default_color = Color.BLACK
+	mouse_cursor.add_child(edge)
 	mouse_cursor.visible = false
-	mouse_cursor.z_index = 100
-	vr_viewport.add_child(mouse_cursor)
+	var over := CanvasLayer.new()
+	over.layer = 1100 # (over the dialogs and lists too, which are at 1024)
+	over.add_child(mouse_cursor)
+	vr_viewport.add_child(over)
 	# Point with the aim pose (along the controller), not the grip.
 	left_ctrl.pose = &"aim"
 	right_ctrl.pose = &"aim"
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
+	flat_layers.append(layer)
 	# Behind the desktop menu: in a session, the track, blurred; otherwise a picture.
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1418,7 +1451,7 @@ func _build_menu() -> void:
 	menu_centre = CenterContainer.new()
 	menu_centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_centre.visible = false
-	menu_centre.visibility_changed.connect(func() -> void: backdrop.visible = menu_centre.visible)
+	menu_centre.visibility_changed.connect(func() -> void: backdrop.visible = menu_centre.visible and not in_vr)
 	layer.add_child(menu_centre)
 	get_viewport().size_changed.connect(_fit_desktop_menu)
 	_host_menu()
@@ -1429,7 +1462,7 @@ func _build_menu() -> void:
 func _fit_vr_panel() -> void:
 	if vr_viewport == null:
 		return
-	var px := Vector2i(menu.size.ceil())
+	var px := FLAT_SIZE if flat_now else Vector2i(menu.size.ceil())
 	if vr_viewport.size != px:
 		vr_viewport.size = px
 		(vr_panel.mesh as QuadMesh).size = Vector2(px) / 1000.0
@@ -1442,29 +1475,88 @@ func _fit_desktop_menu() -> void:
 		return
 	const EDGE := 24.0 # (clear of the window, both sides together)
 	var panel: Vector2 = Menu.SIZE
-	if not in_vr:
-		panel = (get_viewport().get_visible_rect().size - Vector2(EDGE, EDGE)).clamp(Menu.SIZE, Menu.ROOMY).floor()
+	var centred := menu.get_parent() == menu_centre
+	if centred:
+		panel = (menu_centre.get_viewport_rect().size - Vector2(EDGE, EDGE)).clamp(Menu.SIZE, Menu.ROOMY).floor()
 	if not menu.custom_minimum_size.is_equal_approx(panel):
 		menu.custom_minimum_size = panel
 		menu.size = panel
-	if not in_vr:
+	if centred:
 		FitWindow.fit(menu_centre, Menu.SIZE.max(menu.get_combined_minimum_size()))
 
 
+## Should the headset show the flat screen? Not once they're at the track. (In a room that
+## isn't till they first press Drive, or a race starts: its page comes up before that.)
+func _wants_flat() -> bool:
+	return in_vr and menu_open and (designer_open or livery_viewer != null or not at_track)
+
+
+## The headset between the flat screen and the track (or neither, on the monitor).
+func _show_flat() -> void:
+	if menu == null or vr_panel == null:
+		return
+	if not menu_open:
+		at_track = true
+	elif session_mode == "none" and not _replaying():
+		at_track = false
+	var want := _wants_flat()
+	var was := flat_now
+	flat_now = want
+	# Nothing but the screen is drawn round the player.
+	xr_cam.cull_mask = FLAT_LAYER if want else 0xFFFFF
+	xr_cam.environment = flat_env if want else null
+	if not in_vr or not menu_open: # (the menu itself stays where it is till it's next wanted)
+		place_panel = 0
+		placed_scale = 0.0
+		return
+	if want == was and menu.get_parent() == (menu_centre if want else vr_viewport):
+		return
+	place_panel = 3
+	placed_scale = 0.0
+	_host_menu()
+
+
+## A screen that covers the menu: on the window, or the headset's flat screen.
+func _add_screen(layer: CanvasLayer, screen: Control, least: Vector2) -> void:
+	(vr_viewport if in_vr else self).add_child(layer)
+	layer.add_child(screen)
+	flat_layers.append(layer)
+	FitWindow.keep(screen, least)
+	screen.set_meta("least", least)
+
+
+## The menu and the screens that cover it go where they're to be seen.
+func _move_screens() -> void:
+	var home: Node = vr_viewport if in_vr else self
+	for layer in flat_layers:
+		if layer.get_parent() == home:
+			continue
+		layer.get_parent().remove_child(layer)
+		home.add_child(layer)
+		for screen in layer.get_children():
+			if screen.has_meta("least"):
+				FitWindow.keep(screen, screen.get_meta("least"))
+
+
 func _host_menu() -> void:
-	var host: Node = vr_viewport if in_vr else menu_centre
+	_move_screens()
+	var host: Node = vr_viewport if in_vr and not flat_now else menu_centre
 	if menu.get_parent() != host:
 		if menu.get_parent() != null:
 			menu.get_parent().remove_child(menu)
 		host.add_child(menu)
-	if in_vr:
+	if host == vr_viewport:
 		# It keeps the position the desktop's centring gave it; in the panel's
 		# texture it must sit at the top-left corner.
 		menu.position = Vector2.ZERO
 	vr_panel.visible = in_vr and menu_open
-	menu_centre.visible = not in_vr and menu_open
+	_show_menu_centre()
 	_fit_vr_panel()
 	_fit_desktop_menu()
+
+
+func _show_menu_centre() -> void:
+	menu_centre.visible = menu_open and (flat_now or not in_vr) and not designer_open and livery_viewer == null
 
 
 ## The built-in outdoor tracks not already in the loaded list.
@@ -1546,10 +1638,11 @@ func _set_menu(open: bool, page := "") -> void:
 	vr_panel.visible = open and in_vr
 	_apply_foveation()
 	laser.visible = false
-	if in_vr:
-		place_panel = 3 if open else 0 # the headset pose catches up with a rig change a frame late
+	_show_flat()
+	if in_vr and open and not flat_now: # (the flat screen stays where it is, like a monitor)
+		place_panel = 3 # the headset pose catches up with a rig change a frame late
 	vr_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if open and in_vr else SubViewport.UPDATE_DISABLED
-	menu_centre.visible = open and not in_vr and not designer_open
+	_show_menu_centre()
 	if not open:
 		pointer_down = false
 	# In VR the desktop mouse moves a cursor on the panel (captured so it
@@ -1559,12 +1652,13 @@ func _set_menu(open: bool, page := "") -> void:
 		mouse_cursor.visible = false
 
 
-## The picture behind the menu when there's no session, on the monitor. The track
+## The picture behind the menu when there's no session, and always on the headset's flat
+## screen, which has no track behind it. On the monitor the track
 ## behind it is drawn for the first moments (so its shaders are ready), then not.
 func _update_menu_picture(delta: float) -> void:
-	var on := menu_centre.visible and session_mode == "none" and online == null and not _replaying()
+	var on := menu_centre.visible and (in_vr or session_mode == "none" and online == null and not _replaying())
 	menu_picture.visible = on
-	if on:
+	if on and not in_vr:
 		_picture_for += delta
 		if _picture_for > 2.0:
 			get_viewport().disable_3d = true
@@ -1573,7 +1667,8 @@ func _update_menu_picture(delta: float) -> void:
 		get_viewport().disable_3d = livery_viewer != null or (triple != null and triple.active)
 
 
-## In front of the player at chest height, facing them (in origin space, so it
+## In front of the player, facing them: the panel at chest height, the flat screen further
+## off and larger, about at eye level (in origin space, so it
 ## follows the chase rig and scales with it). Done after the rig has moved.
 func _place_vr_panel() -> void:
 	var s := origin.world_scale
@@ -1581,8 +1676,12 @@ func _place_vr_panel() -> void:
 	var fwd := -cam.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
-	var pos := cam.origin + fwd * 1.0 * s + Vector3(0, -0.2 * s, 0)
-	vr_panel.transform = Transform3D(Basis.looking_at(-fwd, Vector3.UP, true).scaled(Vector3.ONE * s), pos)
+	var away := FLAT_AWAY if flat_now else 1.0
+	var pos := cam.origin + (fwd * away + Vector3(0, -0.1 if flat_now else -0.2, 0)) * s
+	var size := s * (FLAT_WIDE * 1000.0 / FLAT_SIZE.x if flat_now else 1.0)
+	vr_panel.transform = Transform3D(Basis.looking_at(-fwd, Vector3.UP, true).scaled(Vector3.ONE * size), pos)
+	placed_scale = s
+	placed_blind = cam.origin.y < 0.2 * s
 
 
 ## The Livery Viewer (main menu → Liveries) over everything, the menu hidden
@@ -1596,26 +1695,25 @@ func _my_livery() -> String:
 
 
 func _open_livery_viewer() -> void:
-	if livery_viewer != null or in_vr:
+	if livery_viewer != null:
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = 60
-	add_child(layer)
 	livery_viewer = LiveryViewer.new()
 	livery_viewer.car = CarPhysics.car_of(picked_class if session_mode == "none" else speed_class)
 	for car_id: String in LIVERY_KEYS:
 		livery_viewer.currents[car_id] = settings[LIVERY_KEYS[car_id]]
 	livery_viewer.chosen.connect(func(id: String, for_car: String) -> void: _on_menu_action(LIVERY_KEYS[for_car], id))
 	livery_viewer.closed.connect(func() -> void:
+		flat_layers.erase(layer)
 		layer.queue_free()
 		livery_viewer = null
 		get_viewport().disable_3d = triple != null and triple.active
-		menu_centre.visible = menu_open and not in_vr and not designer_open
+		_show_menu_centre()
 		menu.refresh(_menu_state()))
-	layer.add_child(livery_viewer)
-	FitWindow.keep(livery_viewer, LiveryViewer.LEAST)
+	_add_screen(layer, livery_viewer, LiveryViewer.LEAST)
 	menu_centre.visible = false
-	get_viewport().disable_3d = true # the viewer covers the hall: don't draw it
+	get_viewport().disable_3d = not in_vr # the viewer covers the hall: don't draw it
 
 
 func _on_menu_action(what: String, arg) -> void:
@@ -1870,9 +1968,6 @@ func _on_menu_action(what: String, arg) -> void:
 # --- Track designer ------------------------------------------------------------------------
 
 func _open_designer() -> void:
-	if in_vr:
-		_toast("The track designer is on the desktop: turn VR off in Options to use it.")
-		return
 	if designer == null:
 		designer = Designer.new()
 		var t: Theme = menu.theme.duplicate()
@@ -1882,15 +1977,14 @@ func _open_designer() -> void:
 		designer.request.connect(_on_designer_request)
 		var layer := CanvasLayer.new()
 		layer.layer = 6
-		add_child(layer)
-		layer.add_child(designer)
-		FitWindow.keep(designer, Designer.LEAST)
+		_add_screen(layer, designer, Designer.LEAST)
 	if session_mode != "none": # back from driving the layout
 		session_mode = "none"
 		_reset_car()
 	from_designer = false
 	designer_open = true
 	designer.visible = true
+	designer.show_dialogs_inside(in_vr)
 	_set_menu(true) # holds the car; the designer covers the screen
 
 
@@ -1914,9 +2008,6 @@ func _on_designer_request(what: String, arg) -> void:
 
 ## arg: {track, mine, from_page} to open, or null to go back to the one being worked on.
 func _open_layout_editor(arg) -> void:
-	if in_vr:
-		_toast("Layouts are made on the desktop: turn VR off in Options to use it.")
-		return
 	if layout_editor == null:
 		if arg == null:
 			return
@@ -1929,9 +2020,7 @@ func _open_layout_editor(arg) -> void:
 		layout_editor.request.connect(_on_layout_request)
 		var layer := CanvasLayer.new()
 		layer.layer = 6
-		add_child(layer)
-		layer.add_child(layout_editor)
-		FitWindow.keep(layout_editor, LayoutEditor.LEAST)
+		_add_screen(layer, layout_editor, LayoutEditor.LEAST)
 	if session_mode != "none": # back from driving it
 		session_mode = "none"
 		_reset_car()
@@ -1992,7 +2081,7 @@ func _update_vr_pointer() -> void:
 	var denom := dir.dot(normal)
 	var hit := false
 	var pixel := Vector2.ZERO
-	var length := 2.0 * origin.world_scale
+	var length := (FLAT_AWAY + 0.5 if flat_now else 2.0) * origin.world_scale
 	if absf(denom) > 1e-4:
 		var t := (panel.origin - from).dot(normal) / denom
 		if t > 0.0:
@@ -2008,10 +2097,13 @@ func _update_vr_pointer() -> void:
 	laser.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP).scaled(Vector3(s, s, length)), from + dir * length * 0.5)
 	if not hit or Time.get_ticks_msec() - mouse_used_ms < 1500:
 		return # the mouse was used just now: leave the cursor where it is
+	mouse_cursor.visible = false
 	var motion := InputEventMouseMotion.new()
 	motion.position = pixel
 	motion.global_position = pixel
 	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if pointer_down else 0
+	motion.relative = pixel - laser_px if laser_px.x >= 0.0 else Vector2.ZERO # (turning the car in the Livery Viewer)
+	laser_px = pixel
 	vr_viewport.push_input(motion)
 	var down := ctrl.get_float(&"trigger") > 0.6
 	if down != pointer_down:
@@ -2754,6 +2846,10 @@ func _update_view(dt: float, delta: float, brake: float) -> void:
 		if club_board_timer <= 0.0:
 			club_board_timer = 0.2
 			_update_club_board()
+	if place_panel == 0 and in_vr and menu_open and placed_scale > 0.0:
+		# The rig's size changed under it, or it was put up at floor level as the headset started.
+		if not is_equal_approx(placed_scale, origin.world_scale) or placed_blind and xr_cam.position.y >= 0.2 * origin.world_scale:
+			place_panel = 1
 	if place_panel > 0:
 		place_panel -= 1
 		_place_vr_panel()
@@ -2793,8 +2889,10 @@ func _input(event: InputEvent) -> void:
 		mouse_px = px / 2.0
 	mouse_used_ms = Time.get_ticks_msec()
 	if event is InputEventMouseMotion:
+		var before := mouse_px
 		mouse_px = (mouse_px + event.relative).clamp(Vector2.ZERO, px - Vector2.ONE)
 		var motion := InputEventMouseMotion.new()
+		motion.relative = mouse_px - before
 		motion.position = mouse_px
 		motion.global_position = mouse_px
 		motion.button_mask = event.button_mask
@@ -2805,7 +2903,7 @@ func _input(event: InputEvent) -> void:
 		click.global_position = mouse_px
 		vr_viewport.push_input(click)
 	mouse_cursor.visible = true
-	mouse_cursor.position = mouse_px - mouse_cursor.size / 2.0
+	mouse_cursor.position = mouse_px
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -2903,17 +3001,20 @@ func _next_track(step: int) -> void:
 
 
 func _open_dialog() -> void:
+	if file_dialog != null and file_dialog.get_parent() != (vr_viewport if in_vr else self):
+		file_dialog.queue_free() # (it was made for the other screen)
+		file_dialog = null
 	if file_dialog == null:
 		file_dialog = FileDialog.new()
 		file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 		file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 		file_dialog.filters = PackedStringArray(["*.json ; Track JSON"])
-		file_dialog.use_native_dialog = true
+		file_dialog.use_native_dialog = not in_vr # (Windows' own would open on the monitor)
 		file_dialog.file_selected.connect(func(p: String) -> void:
 			_open_track_file(p, 0)
 			if menu_open:
 				menu.refresh(_menu_state()))
-		add_child(file_dialog)
+		(vr_viewport if in_vr else self).add_child(file_dialog)
 	file_dialog.popup_centered_ratio(0.6)
 
 

@@ -1,7 +1,7 @@
 ## The game's menus: main menu, single player, sign-in, options, the pause
 ## menu while driving, session results, the setup sheet and the controller
 ## setup wizard (port of components/drive/ControllerSetup.tsx). Shown on the
-## desktop as an overlay and in VR on a panel in front of the player.
+## desktop as an overlay and in VR on a flat screen in front of the player.
 extends PanelContainer
 
 const ControllerConfig = preload("res://scripts/controller_config.gd")
@@ -98,10 +98,6 @@ var _pause_restart: Button
 var _pause_main: Button
 var _pause_room: Button
 var _pause_designer: Button
-var _designer_button: Button
-var _liveries_button: Button
-var _designer_sub: Label
-var _layouts_button: Button
 var _layouts: LayoutsPage
 var _public_layouts: PublicLayoutsPage
 var _public_button: Button
@@ -386,13 +382,11 @@ func _show_page(page_name: String) -> void:
 	page_shown.emit()
 
 
-## The desktop main menu sits straight on the picture; every other page
-## (and everything in VR, where the panel floats in the hall) is a dark panel.
+## The main menu sits straight on the picture; every other page is a dark panel.
 func _update_panel_style() -> void:
 	if _panel_dark == null:
 		return
-	var clear: bool = current_page() == "home" and not state.get("in_vr", false)
-	add_theme_stylebox_override("panel", _panel_clear if clear else _panel_dark)
+	add_theme_stylebox_override("panel", _panel_clear if current_page() == "home" else _panel_dark)
 
 
 func current_page() -> String:
@@ -495,14 +489,13 @@ func _build_home(p: VBoxContainer) -> void:
 	p.add_child(tiles)
 	_tile(tiles, "Single player", "Open or timed practice", "steering-wheel", "tile_single", _go_single)
 	_tile(tiles, "Multiplayer", "Rooms and race meetings", "users", "tile_multi", func() -> void: go("multi"))
-	_designer_button = _tile(tiles, "Track designer", "Build your club's layout", "route", "tile_designer",
+	_tile(tiles, "Track designer", "Build your club's layout", "route", "tile_designer",
 		func() -> void: action.emit("designer", null))
-	_designer_sub = _designer_button.get_meta("sub")
-	_layouts_button = _tile(tiles, "Layout editor", "Change outdoor tracks", "road", "tile_layouts",
+	_tile(tiles, "Layout editor", "Change outdoor tracks", "road", "tile_layouts",
 		func() -> void: go("layouts"))
 	_home_tiles = tiles.get_children()
 	_gap(p, 20)
-	# What players have shared: in VR as well, so they aren't tiles.
+	# What players have shared.
 	var upper := HBoxContainer.new()
 	upper.add_theme_constant_override("separation", 19)
 	upper.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -535,8 +528,6 @@ func _build_home(p: VBoxContainer) -> void:
 		var b := _button(item[0].to_upper(), item[2], row)
 		b.icon = Assets.texture("res://assets/ui/icons/%s.svg" % item[1])
 		b.custom_minimum_size = Vector2(142, 54)
-		if item[0] == "Liveries":
-			_liveries_button = b # desktop only (hidden in VR)
 		_home_buttons.append(b)
 		b.add_theme_font_override("font", FONT_BOLD)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -594,21 +585,19 @@ func _build_home(p: VBoxContainer) -> void:
 	test.add_theme_color_override("font_color", DIM)
 
 
-## On the desktop the main menu has a fourth tile, and no panel round it, so
-## it can be wider than the other pages.
-func _fit_home(in_vr: bool) -> void:
-	_layouts_button.visible = not in_vr
-	var wide := 0.0 if in_vr else 110.0
+## The main menu has no panel round it, so it can be wider than the other pages.
+func _fit_home() -> void:
+	var wide := 110.0
 	_pages.home.offset_left = -wide
 	_pages.home.offset_right = wide
 	for t: Button in _home_tiles:
-		t.custom_minimum_size.x = 246 if in_vr else 232
+		t.custom_minimum_size.x = 232
 	_setups_button.visible = replay_cloud.ready_to_use()
-	var across := 615 if in_vr else 785 # (what the two of them have)
+	var across := 785 # (what the two of them have)
 	for b: Button in [_public_button, _setups_button]:
 		b.custom_minimum_size = Vector2((across - 19) / 2.0 if _setups_button.visible else float(across), 54)
 	for b: Button in _home_buttons:
-		b.custom_minimum_size.x = 142 if in_vr else 181
+		b.custom_minimum_size.x = 181
 
 
 func _on_layouts_request(what: String, arg) -> void:
@@ -1066,14 +1055,7 @@ func refresh(s: Dictionary) -> void:
 	_pause_main.text = "Leave room" if online else "Main menu"
 	_pause_designer.visible = s.get("from_designer", false)
 	_pause_designer.text = "Back to the layout" if s.get("from_layouts", false) else "Back to designer"
-	_designer_button.disabled = s.in_vr
-	_liveries_button.visible = not s.in_vr
-	_designer_sub.text = "Desktop only" if s.in_vr else "Build your club's layout"
-	_designer_button.get_meta("update").call()
-	_fit_home(s.in_vr)
-	if _public_layouts.can_copy == bool(s.in_vr):
-		_public_layouts.can_copy = not s.in_vr
-		_public_layouts.refresh()
+	_fit_home()
 	_update_panel_style()
 	_options.refresh(s)
 	_tutorial.refresh(s)
