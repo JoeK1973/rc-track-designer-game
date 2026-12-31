@@ -3462,8 +3462,8 @@
             }
           ],
           "help": {
-            "up": "17.5T: a little more power and top speed, with its timing fixed at 45°.",
-            "down": "21.5T: pulls well from low speed, and you set its timing yourself.",
+            "up": "17.5T: quicker out of corners, with its timing fixed at 45°. Good on tight tracks.",
+            "down": "21.5T: faster down a long straight with plenty of timing, which you set yourself.",
             "note": "Both race in the same class. Suit the final drive ratio to the motor and the track."
           },
           "own": {

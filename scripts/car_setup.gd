@@ -557,12 +557,19 @@ static func shared(cls: String) -> Array:
 	return PAN_SHARED.filter(func(key: String) -> bool: return not cls in BIG or key != "punch")
 
 
+## What timing alone does, for the cars with one motor and open timing.
+const TIMED := {"revs": 1.0, "pull": 1.0, "fixed": false}
+
+
 ## The MTC's motors: revs and pull against the 21.5T at 40° (which the class's
-## numbers in car_physics.gd are for), from Hobbywing's kV and watts for a V10 G4R 21.5T and the fixed Justock 17.5T (Jon's, 31 Dec 2026).
+## numbers in car_physics.gd are for). They share a class, so each has to be worth choosing (Joe, 31 Dec 2026): the 17.5T
+## is quicker out of corners, the 21.5T on full timing faster down a long straight. So these aren't Hobbywing's figures, by
+## which the 21.5T won everywhere: they were set by timing launches and laps, each motor on its best gears. The 17.5T leads for
+## about 25 m out of a slow corner.
 ## Keep the same as MOTORS in the website's carSetup.ts.
 const MOTORS := {
-	"21.5T": {"revs": 1.0, "pull": 1.0, "fixed": false},
-	"17.5T": {"revs": 2450.0 / 2600.0, "pull": 157.0 / 166.0 * 2600.0 / 2450.0, "fixed": true},
+	"21.5T": {"revs": 0.95, "pull": 0.93, "fixed": false},
+	"17.5T": {"revs": 1.0, "pull": 1.15, "fixed": true},
 }
 
 
@@ -1383,7 +1390,7 @@ static func _derive_pan_car(setup: Dictionary, s: Dictionary, d: Dictionary, car
 	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	var speed_factor := float(d.ratio) / float(s.ratio)
 	# (against the timing it starts with, which its motor's kV is for: some are fixed at 30°)
-	var motor := _motor(MOTORS["21.5T"], float(DEFAULT_SETUP.motorTiming) + float(s.timing) - float(d.timing))
+	var motor := _motor(TIMED, float(DEFAULT_SETUP.motorTiming) + float(s.timing) - float(d.timing))
 	out.maxSpeedFactor = speed_factor * float(motor[0])
 	out.driveFactor = float(motor[1]) / speed_factor
 	out.punchRate = (2.0 + float(setup.punch) * 1.6) * float(size.get("punch", 1.0))
