@@ -118,11 +118,11 @@ const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4
 ## How much of a 1:12 car's steering a driver gets when it's slow (slow_steer).
-const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.73} # (the Mini's shorter, and turns in tighter for it)
+const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.74} # (the Mini's shorter, and turns in tighter for it)
 ## At a crawl, what turns them as tightly as the real ones, outside edge to outside edge (Jon's, 29 Dec
 ## 2026): 1.2 m for the LMP12 and GTs (a Schumacher Eclipse 3 set to 30°), 1.24 m for the Mini (a
 ## Mardave Assassin set to 28°). Real wheels turn less than the angle they're set to.
-const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.7}
+const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.75} # (the Mini a little more than the real one's, a third of the way to the LMGT3: Jon's, 31 Dec 2026)
 ## And at speed: the LMP12 has the most grip and was twitchy with as much as the others (Jon's, 30 Dec 2026).
 const FAST_STEER := {"lmp12": 0.77, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.2} # (its wheels turn 28 degrees, not 30)
 ## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.

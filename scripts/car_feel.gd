@@ -39,7 +39,7 @@ const FIELDS := [
 		"up": "Calmer: it stops rotating sooner and is harder to spin.", "down": "Freer: it keeps rotating longer."},
 	{"key": "steer_lock", "group": 1, "label": "Steering lock", "unit": "°", "min": 12.0, "max": 32.0, "step": 0.5, "tc": 21.5, "pro": 25.0, "fwd": 25.0, "mtc": 21.5, "f1": 30.0, "classic": 29.0, "tc5": 24.0, "hatch5": 24.0, "tour5": 24.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 28.0,
 		"up": "Turns tighter at low speed.", "down": "Wider in slow corners."},
-	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "hatch5": 110.0, "tour5": 110.0, "lmp12": 120.0, "gt12": 120.0, "gt12evo": 120.0, "lmgt3": 120.0, "mini": 120.0,
+	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "hatch5": 110.0, "tour5": 110.0, "lmp12": 120.0, "gt12": 120.0, "gt12evo": 120.0, "lmgt3": 120.0, "mini": 145.0,
 		"up": "More steering allowed when going fast.", "down": "Less steering when going fast, so it's easier to hold straight."},
 	{"key": "servo_speed", "group": 1, "label": "Servo speed", "unit": "rad/s", "min": 2.0, "max": 40.0, "step": 0.5, "tc": 10.5, "pro": 10.5, "fwd": 30.0, "mtc": 10.5, "f1": 30.0, "classic": 30.0, "tc5": 8.0, "hatch5": 8.0, "tour5": 8.0, "lmp12": 10.5, "gt12": 10.5, "gt12evo": 10.5, "lmgt3": 10.5, "mini": 10.5,
 		"up": "The wheels follow your hand sooner.", "down": "The wheels lag behind your hand."},
@@ -391,6 +391,7 @@ static func _standard(car: String) -> Feel:
 	if car == "mini": # shorter and narrower, under a tall shell
 		f.mass = 0.85
 		f.max_steer = 28.0 * PI / 180.0 # (Jon's Mardave Assassin)
+		f.steer_fast = 1.45 # (it hadn't the angle at speed: this is a third of the way to how the LMGT3 turns there. Jon's, 31 Dec 2026)
 		f.inertia = 0.004
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0062
