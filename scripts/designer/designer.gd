@@ -819,6 +819,11 @@ func _build_area(work: HBoxContainer) -> void:
 	pick_scroll.add_child(_picking)
 
 
+## In the headset Windows' own file window would open on the monitor, out of sight.
+func show_dialogs_inside(inside: bool) -> void:
+	_file_dialog.use_native_dialog = not inside
+
+
 func _build_dialogs() -> void:
 	_confirm = ConfirmationDialog.new()
 	_confirm.title = "Unsaved changes"

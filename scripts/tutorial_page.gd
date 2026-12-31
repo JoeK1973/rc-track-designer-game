@@ -24,11 +24,11 @@ const SECTIONS := [
 		["Choose your view", "{camera} changes the view. Rostrum is where a real driver stands, and {stand_left} and {stand_right} walk you along it. Chase follows the car, Onboard rides in it, and Top looks straight down (on a monitor only). There, + and - or the mouse wheel zoom any view in and out."],
 		["Getting unstuck", "{marshal} calls a marshal, who puts the car back on the track near where it stopped. Cut a corner and the lap won't count, unless you call the marshal: you go back to where you left the track. {reset} takes it back to the start. In a race, both call the marshal."],
 		["Help on the way", "{pause} pauses: the setup sheet, lap times, views and Restart are all there. {line} shows the racing line, coloured for where to brake, coast and use the power. {help} hides or shows the list of keys."]]},
-	{"id": "single", "title": "Practice and racing", "note": "Single player: the track, the session and the car", "icon": "flag",
+	{"id": "single", "title": "Practice and racing", "note": "Single player: the track, the car, its setup and the session", "icon": "flag",
 		"try": ["Open Single player", "single"], "steps": [
-		["Pick a track", "Change track lists the real outdoor circuits, layouts made from them, and your own designs. Sign in and you also get your tracks from the website, and everyone's public ones."],
-		["Pick a session", "Open practice goes on as long as you like. Timed practice runs for the minutes you set, then lets you finish your lap. Race vs AI puts you on the grid with up to five computer drivers. In practice, Ghost car lets you chase your own best lap."],
-		["Pick a car", "Pick the type of car, then its class. Beginner, Club, Pro 17.5T and Modified are four-wheel drive touring cars. Frontie and MTC are front-wheel drive. F1 Modern and Formula Classic are rear-wheel drive, and spin if you brake too hard. The three 1:5 cars are twice the size, with petrol engines and disc brakes, for eight of the outdoor tracks. The 1:12 cars are small and light, on foam tyres."]]},
+		["Pick a track", "The first of its four tabs has the real outdoor circuits, layouts made from them, and your own designs. Sign in and you also get your tracks from the website, and everyone's public ones."],
+		["Pick a car", "Pick the type of car, then its class. Beginner, Club, Pro 17.5T and Modified are four-wheel drive touring cars. Frontie and MTC are front-wheel drive. F1 Modern and Formula Classic are rear-wheel drive, and spin if you brake too hard. The three 1:5 cars are twice the size, with petrol engines and disc brakes, for eight of the outdoor tracks. The 1:12 cars are small and light, on foam tyres. Its livery is there too. Your saved setups are on the next tab."],
+		["Pick a session", "Open practice goes on as long as you like. Timed practice runs for the minutes you set, then lets you finish your lap. Race puts you on the grid with up to five computer drivers. In practice, Ghost car lets you chase your own best lap."]]},
 	{"id": "setup", "title": "Setting up the car", "note": "The setup sheet, and what to change", "icon": "tool",
 		"try": ["Open the setup sheet", "setup"], "steps": [
 		["The setup sheet", "Each class has its own setup. Press − and + to change something: the car has it straight away, and the right-hand side says what your change does. Settings you've changed are orange."],
@@ -52,12 +52,12 @@ const SECTIONS := [
 	{"id": "replays", "title": "Replays and lap times", "note": "Watch yourself back, and keep your times", "icon": "player-play",
 		"try": ["Open Replays", "replays"], "steps": [
 		["Replays", "Your last 10 sessions are there by themselves. Save one and it stays until you delete it. You can watch from the rostrum or trackside, follow any car, and slow it right down."],
-		["Lap times", "Lap times, in Single player and on the pause menu, has every lap since you started the game, with your sector times, and can save them to a file. On tracks from the website, Leaderboard has everyone's best laps."],
+		["Lap times", "Lap times, on Single player's Session tab and on the pause menu, has every lap since you started the game, with your sector times, and can save them to a file. On tracks from the website, Leaderboard has everyone's best laps."],
 		["Traces", "On a monitor, press Traces while you watch one. The charts show your speed, throttle, brake, steering and more all the way round, against your best lap, and a list says which corners you gained or lost time in. Click a chart to jump there, and turn the mouse wheel to zoom."]]},
 	{"id": "graphics", "title": "Graphics and VR", "note": "Smooth running, and driving in a headset", "icon": "cardboards",
 		"try": ["Open Options", "options"], "steps": [
 		["Look and speed", "If the game isn't smooth, turn Detail down first, in Options under Graphics. On a monitor, Upscaling helps too. The FPS counter shows how fast it's running."],
-		["In a headset", "Start your headset's PC link, then press Enter VR in Options, under Graphics. Point a controller at the menu to use it. Recentre view, on the pause menu, puts you back in your place. The designer and the Layout editor are for the monitor."]]},
+		["In a headset", "Start your headset's PC link, then press Enter VR in Options, under Graphics. Point a controller at the menu to use it. Recentre view, on the pause menu, puts you back in your place. Menus and the designer are on a flat screen; the track appears round you when you drive."]]},
 ]
 const PICTURE := Vector2(776, 360)
 
