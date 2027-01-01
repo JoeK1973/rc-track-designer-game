@@ -47,6 +47,8 @@ Godot 4.8. Quit and reopen the editor after switching branches.
 godot --headless --fixed-fps 60 --path . --script res://tools/<name>_test.gd
 ```
 
+- `python3 tools/run_tests.py setups menu_fit` runs the ones you name, or all of them if you name none, and keeps them off your saved files. GitHub runs
+  it on every pull request. Failures that were there already are listed in it: take one out once it's put right.
 - Run the tests for what you touched. Write or update one with the change itself. Some say "Runs the game itself": give
   `config/name` in `project.godot` a name with "dev" in it first, and put it back afterwards.
 - `menu_fit_test` for anything on a menu; `setups_test` and `tester_test` for a setting or a car's numbers.
@@ -64,9 +66,9 @@ Write it as the file round it is written, and leave it easier to read than you f
 **Where it goes**
 
 - **`main.gd` only joins things up.** A new feature gets its own script, and `main.gd` makes it and calls it. Most branches change
-  `main.gd`, so every line there is one more to clash over.
-- **Look for it before you write it.** `UiStyle` has headers, cards, switches, rows, tabs and lists. A label, button or row that a
-  second page needs goes in there, not copied into the page.
+  `main.gd`, so every line there is one more to clash over. How it's to be split up: `docs/splitting-up-main.md`.
+- **Look for it before you write it.** `UiStyle` has labels, buttons, rows, headers, cards, switches and tabs. Anything that a second
+  page needs goes in there, not copied into the page.
 - **A car's or hall's differences are data, not `if`s.** Put a value in its table (`CARS`, `TWELFTHS`, `SPEED_CLASSES`) and read it
   everywhere. `cls in BIG` is fine. A list of class names in the middle of a function isn't: the next class gets forgotten.
 - One place for each number. If the website has it too, say so beside it.
