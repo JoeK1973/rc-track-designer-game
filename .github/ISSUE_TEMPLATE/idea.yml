@@ -1,6 +1,7 @@
 name: Idea
 description: Something to add or make better
 labels: ["idea"]
+projects: ["JoeK1973/1"]
 body:
   - type: textarea
     id: notice
