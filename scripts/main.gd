@@ -2799,6 +2799,12 @@ func _process(delta: float) -> void:
 			continue
 		var gas: float = input[0] if fuel == null else fuel.feed(input[0], PHYSICS_DT)
 		CarPhysics.step_car(car, gas, input[1], input[2], speed_class, PHYSICS_DT, colliders, own)
+		if not CarPhysics.is_sane(car) and own == derived: # (before the battery, the laps or the views take anything from it)
+			push_error("The car's sums ran away at %.2f, %.2f: put back where it was" % [prev_x, prev_y])
+			car = _new_car(prev_x, prev_y, prev_heading)
+			_marshal()
+			accumulator = 0.0
+			break
 		if CarPhysics.update_tipped(car, PHYSICS_DT):
 			_marshal()
 		sim_time += PHYSICS_DT

@@ -334,6 +334,8 @@ const TYRE_FOAM_K := 30000.0
 const TAIL_GAP := 0.028 # behind: in to the motor pod
 const PIPE_K := 250000.0 # the pipe, moving a few mm on its hook and loop
 const SOLID_K := 400000.0
+const MOST_PARTS := 40 # to work a knock out in. If it'd need more, everything's softer.
+const MOST_BOUNCE := 2.5 # m/s: a knock never gives a car more than it came with, or this (the springs giving back what they took)
 ## Lexan against PVC: sticking, and sliding (Jon's figures: lexan 0.2 to 0.45 and 0.2 to 0.4, PVC 0.4 to 0.5 and 0.23). Foam tyres grip more.
 const PIPE_STICK := 0.35
 const PIPE_SLIDE := 0.22
@@ -1319,6 +1321,11 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	car.wheelSpin += (car.forwardSpeed / s.wheel_back) * dt
 
 
+## Whether it's still somewhere real. (If its sums ever run away they can't come back by themselves.)
+static func is_sane(car: State) -> bool:
+	return is_finite(car.x + car.y + car.z + car.vx + car.vy + car.vz + car.wx + car.wy + car.yawRate + car.qw + car.heading + car.forwardSpeed)
+
+
 static func _integrate_orientation(car: State, dt: float) -> void:
 	var wx := car.wx
 	var wy := car.wy
@@ -1526,6 +1533,7 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 	var fastest := 0.0
 	var pens := PackedFloat64Array()
 	var turns: Array = [] # how each turns it, pushed 1 N s off and along
+	var stiff := 0.0 # all of them together, as hard as they might get, for each kg they move
 	for t: Array in touching:
 		var into: float = -((vx + wy * t[3] - yaw * t[2]) * t[4] + (vy + yaw * t[1] - wx * t[3]) * t[5])
 		fastest = maxf(fastest, into)
@@ -1536,9 +1544,16 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 		var a := _inv_inertia(car.feel, R, -t[3] * t[5], t[3] * t[4], t[1] * t[5] - t[2] * t[4])
 		var b := _inv_inertia(car.feel, R, -t[3] * t[4], -t[3] * t[5], t[1] * t[4] + t[2] * t[5])
 		turns.append([a[0], a[1], a[2], b[0], b[1], b[2]])
+		var far: float = float(t[6]) + maxf(0.0, into) * dt - float(t[7]) - float(t[8])
+		stiff += (SHELL_K + (float(t[9]) if far > 0.0 else 0.0) + (SOLID_K if far > BUMPER_SQUASH else 0.0)) \
+			* (1.0 / m + t[3] * (t[4] * a[1] - t[5] * a[0]) + (t[1] * t[5] - t[2] * t[4]) * a[2])
 	car.impact = maxf(car.impact, fastest)
-	var parts := clampi(ceili(fastest * 4.0), 2, 10)
+	# Small enough steps that what's pushing never overshoots: in a corner or a gap a lot of it pushes at once, and with
+	# steps too big for that each one throws the car further than the last, until it's gone.
+	var parts := mini(MOST_PARTS, maxi(clampi(ceili(fastest * 4.0), 2, 10), ceili(dt * sqrt(stiff))))
 	var h := dt / parts
+	var softer := minf(1.0, 1.0 / maxf(1e-9, stiff * h * h))
+	var had := _knock_energy(car.feel, m, vx, vy, wx, wy, yaw)
 	var dx := 0.0
 	var dy := 0.0
 	var turned := 0.0
@@ -1565,7 +1580,7 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 				behind = float(t[9]) * deep + SOLID_K * maxf(0.0, deep - BUMPER_SQUASH)
 			# Coming back out, they only give some of it back.
 			var out := clampf(0.5 - into / 0.08, 0.0, 1.0)
-			var j := (shell * lerpf(1.0, soft, out) + behind * lerpf(1.0, float(t[10]), out)) * h
+			var j := (shell * lerpf(1.0, soft, out) + behind * lerpf(1.0, float(t[10]), out)) * h * softer
 			# Rubbing along it (its tangent's (-ny, nx)).
 			var turn: Array = turns[i]
 			var vt := py * nx - px * ny
@@ -1581,6 +1596,18 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 		dx += (vx - car.vx) * h
 		dy += (vy - car.vy) * h
 		turned += (yaw - car.yawRate) * h
+	var has := _knock_energy(car.feel, m, vx, vy, wx, wy, yaw)
+	var most := maxf(had, 0.5 * m * MOST_BOUNCE * MOST_BOUNCE)
+	if has > most:
+		var less := sqrt(most / has)
+		vx *= less
+		vy *= less
+		wx *= less
+		wy *= less
+		yaw *= less
+		dx *= less
+		dy *= less
+		turned *= less
 	car.wx = 0.0
 	car.wy = 0.0
 	car.yawRate = turned
@@ -1592,6 +1619,11 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 	car.yawRate = yaw
 	car.x += dx
 	car.y += dy
+
+
+## How much energy it has, moving and turning (J), near enough.
+static func _knock_energy(feel: CarFeel.Feel, m: float, vx: float, vy: float, wx: float, wy: float, yaw: float) -> float:
+	return 0.5 * (m * (vx * vx + vy * vy) + feel.inertia * yaw * yaw + feel.pitch_inertia * (wx * wx + wy * wy))
 
 
 ## Whether that closest point is one of the barrier's ends.
