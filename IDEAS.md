@@ -43,7 +43,7 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
   Touring, Frontie and MTC need the gap to the bumper measured, and whether they bounce more or less than an LMGT3. The Minis and LMP12
   use estimated gaps until theirs are measured.
 - [ ] **Rubber tyres by hardness** (JM)  
-  Ultra Soft to Extra Hard, for 1:10 touring, MTC and 1:5. The Frontie has the BRCA's control slick, with no choice. Waiting to merge: `jm/rubber-tyres`.
+  Ultra Soft to Extra Hard, for 1:10 touring, Frontie, MTC and 1:5. The Frontie starts on Control, the BRCA's slick. Waiting to merge: `jm/rubber-tyres`.
 - [ ] **Tyre additive** (JM)  
   Research the types (SXT 3.0, Spider Blue, Spider Green and so on) and how soak time changes grip. Choose how many mm is covered, and
   whether it's the inside edge, the outside edge or the full tyre. It wears off as the race goes on.
