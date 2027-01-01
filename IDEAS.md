@@ -70,7 +70,10 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
 - [ ] **Team endurance racing** (JK)  
   A very big one. To decide: how drivers in a team hand the car over.
 - [ ] **Control tyres for race meetings** (JM)  
-  Let a meeting fix the tyre, such as 28 shore for CWIC or 36 for BRCA outdoor. For the future, not yet.
+  Let a meeting fix the tyre, such as 28 shore for CWIC. For the future, not yet. The BRCA's for 2027:
+  - Frontie: Ride TR09 belted slick, RI-36086BRCA27
+  - 17.5T and Modified touring: Contact 36D outdoor, JR-36RYBRCA27 (36 shore)
+  - Formula 1: Hudy DY803073 front and DY803083 rear
 
 ## Menus and display
 
