@@ -132,6 +132,11 @@ const BENDS_AIR := 0.015
 const BENDS_FROM := [0.08, 0.3, 0.12, 0.4]
 const BENDS_FROM_OWN := {"lmp12": [0.1, 0.8, 0.2, 0.9], "gt12": [0.1, 0.8, 0.2, 0.9], "gt12evo": [0.1, 0.8, 0.2, 0.9], "lmgt3": [0.1, 0.8, 0.2, 0.9],
 	"mini": [0.1, 0.7, 0.15, 0.7], "miniclub": [0.1, 0.7, 0.15, 0.7]}
+## And how long the front-wheel drive cars take to let it back in as the driver straightens up (s): it came back in a tenth of a second,
+## like a turbo cutting in (a player's, 1 Jan 2027). They turn as they did: their front tyres drive and steer, so with any more pull in
+## the bend itself they'd run straight on. (The touring cars have the same jump, which is Joe's to settle.)
+const BENDS_BACK := {"mtc": 0.4, "frontie": 0.4}
+const BENDS_IN := 0.1 # and it's held back over this long as they turn in
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
@@ -391,6 +396,7 @@ class State:
 	## Collision spheres in the body frame: x, y, z (down), radius.
 	var sph := PackedFloat64Array()
 	var steer := 0.0
+	var turned := 0.0 # how much of its motor's pull is held back for a bend (BENDS_BACK's cars)
 	var steer_most := MAX_STEER # as far as the front wheels go at this speed (the outdoor computer drivers read it)
 	var forwardSpeed := 0.0
 	var wheelSpin := 0.0
@@ -1061,14 +1067,17 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			if touring:
 				held = maxf(0.0, held - throttle * maxf(0.0, BENDS_AIR - feel.drag) * u * absf(u))
 			var counts: Array = BENDS_FROM_OWN.get(speed_class, BENDS_FROM)
-			# (In a 1:12, as the driver lets the steering go the power's back with it, not once the car's finished turning: Jon's, 1 Jan 2027.)
+			# (In a 1:12, the MTC and the Frontie, as the driver lets the steering go the power's back with it, not once the car's finished turning: Jon's, 1 Jan 2027.)
 			var wheels := absf(car.steer) / maxf(1e-6, steer_limit)
 			var held_at := wheels
-			var twelfth := CarSetup.TWELFTHS.has(car_of(speed_class))
-			if twelfth:
+			var lets_go := CarSetup.TWELFTHS.has(car_of(speed_class)) or BENDS_BACK.has(speed_class)
+			if lets_go:
 				held_at = minf(wheels, absf(steer_in)) if steer_in * car.steer >= 0.0 else 0.0
 			var turning := maxf(_smooth(counts[0], counts[1], held_at),
-				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)) * (_smooth(0.02, 0.2, held_at) if twelfth else 1.0))
+				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)) * (_smooth(0.02, 0.2, held_at) if lets_go else 1.0))
+			if BENDS_BACK.has(speed_class):
+				car.turned = move_toward(car.turned, turning, dt / (BENDS_IN if turning > car.turned else float(BENDS_BACK[speed_class])))
+				turning = car.turned
 			pull = lerpf(pull, minf(pull, held), turning)
 		var ahead := 1.0 if fwd else feel.drive_front
 		if touring:
