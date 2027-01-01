@@ -1294,29 +1294,7 @@
           "help": {
             "up": "Takes up later, at about 13,500 rpm, where the engine pulls hardest: a hard launch, for high grip.",
             "down": "Takes up sooner, at about 10,000 rpm: gentler and easier to control, for low grip.",
-            "note": "The springs hold the clutch's shoes in until the engine turns fast enough to throw them out."
-          }
-        },
-        {
-          "key": "clutchShoes",
-          "label": "Clutch Shoes",
-          "axle": false,
-          "hatch5": true,
-          "tour5": true,
-          "options": [
-            {
-              "value": "mixed",
-              "label": "3 Mixed"
-            },
-            {
-              "value": "aluminium",
-              "label": "1 Mixed, 2 Aluminium"
-            }
-          ],
-          "help": {
-            "up": "More bite: the drive arrives at once.",
-            "down": "Smoother: the drive builds up more gently.",
-            "note": "All three shoes of mixed material, or one mixed and two aluminium."
+            "note": "Two plain shoes on springs. As they bite they drag the engine down for a moment, then it picks up."
           }
         }
       ]
@@ -1326,10 +1304,14 @@
       "fields": [
         {
           "key": "diffPads",
-          "label": "Diff Pads",
+          "label": "Diff Setting",
           "axle": false,
           "tc5": true,
           "options": [
+            {
+              "value": "rain",
+              "label": "Rain"
+            },
             {
               "value": "wet",
               "label": "Wet"
@@ -1341,16 +1323,12 @@
             {
               "value": "medium",
               "label": "Medium Grip"
-            },
-            {
-              "value": "high",
-              "label": "High Grip"
             }
           ],
           "help": {
-            "up": "Towards high grip: tighter. Both back wheels drive together out of corners, and it's steadier, but it pushes wide more.",
-            "down": "Towards wet: more open. It turns more easily, but the inside wheel spins sooner on power.",
-            "note": "Different pads and discs inside the diff, from nearly open for the wet to tight for high grip."
+            "up": "Tighter: both back wheels drive together out of corners, and it's steadier, but it pushes wide more.",
+            "down": "More open: it turns more easily, but the inside wheel spins sooner on power.",
+            "note": "Rain, Wet and Low Grip use the gentler A bell with different discs. Medium Grip uses the B bell, which locks the most."
           }
         },
         {
@@ -1362,9 +1340,30 @@
           "max": 3,
           "step": 1,
           "help": {
-            "up": "Steeper squeeze: the diff tightens up more as you press the throttle.",
-            "down": "Gentler: it stays freer. Ramp 1 is the one for the wet.",
-            "note": "The ramps turn the engine's pull into pressure on the pads."
+            "up": "The diff tightens up more as you press the throttle. Medium Grip on ramp 3 is the tightest, for very high grip.",
+            "down": "Gentler: it stays freer.",
+            "note": "Rain and Wet only use ramp 1."
+          }
+        },
+        {
+          "key": "diffFluid",
+          "label": "Diff Fluid",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": "standard",
+              "label": "Standard"
+            },
+            {
+              "value": "thick",
+              "label": "Thicker"
+            }
+          ],
+          "help": {
+            "up": "Drags a little more, on the power and off it: slightly tighter and steadier.",
+            "down": "Freer.",
+            "note": "The transmission fluid (ATF) inside the diff."
           }
         },
         {
@@ -1404,7 +1403,7 @@
       "fields": [
         {
           "key": "diffFront",
-          "label": "Front Diff Oil",
+          "label": "Front Diff",
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
@@ -1453,22 +1452,46 @@
             {
               "value": 100000,
               "label": "100,000"
+            },
+            {
+              "value": 200000,
+              "label": "200,000"
+            },
+            {
+              "value": 500000,
+              "label": "500,000"
+            },
+            {
+              "value": 1000000,
+              "label": "1,000,000"
+            },
+            {
+              "value": 2000000,
+              "label": "2,000,000"
+            },
+            {
+              "value": -1,
+              "label": "One-Way"
             }
           ],
           "help": {
             "up": "Thicker: pulls harder out of corners and holds its line on the power, with less steering as you turn in.",
             "down": "Thinner: turns in more, but the inside front wheel spins sooner on the power.",
-            "note": "A gear diff filled with silicone oil. The belt ties it to the back one, so the front and back wheels always share the drive."
+            "note": "Oil (cSt) in a gear diff, or a one-way: that drives both front wheels together on the power and lets them turn freely off it. It turns in harder, and only the back wheels feel the engine slow it."
           }
         },
         {
           "key": "diffRear",
-          "label": "Rear Diff Oil",
+          "label": "Rear Diff",
           "unit": "cSt",
           "axle": false,
           "hatch5": true,
           "tour5": true,
           "options": [
+            {
+              "value": 0,
+              "label": "Grease"
+            },
             {
               "value": 1000,
               "label": "1,000"
@@ -1516,7 +1539,8 @@
           ],
           "help": {
             "up": "Thicker: steadier off the throttle and on the brakes, and it pushes wide more.",
-            "down": "Thinner: turns more easily, and is looser as you lift off."
+            "down": "Thinner: turns more easily, and is looser as you lift off.",
+            "note": "Most run ordinary grease, which here holds about like 5,000 oil."
           }
         },
         {
@@ -1588,9 +1612,9 @@
           "unit": "cSt",
           "axle": false,
           "tc5": true,
-          "min": 200,
-          "max": 1000,
-          "step": 50,
+          "min": 1000,
+          "max": 8000,
+          "step": 500,
           "help": {
             "up": "Thicker: slower to lean and settle. For high grip.",
             "down": "Thinner: follows bumps better. For low grip."
@@ -1655,12 +1679,12 @@
           "unit": "°",
           "axle": false,
           "tc5": true,
-          "min": -4,
-          "max": 0,
+          "min": -2,
+          "max": 2,
           "step": 0.5,
           "help": {
-            "up": "Towards 0: the tyre sits flatter for braking, with less grip in corners.",
-            "down": "More negative: more front grip in corners, up to a point."
+            "up": "Towards positive: less front grip in corners, so it turns less.",
+            "down": "More negative: more front grip in corners."
           }
         },
         {
@@ -1757,9 +1781,9 @@
           "axle": false,
           "hatch5": true,
           "tour5": true,
-          "min": 200,
-          "max": 1000,
-          "step": 50,
+          "min": 1000,
+          "max": 8000,
+          "step": 500,
           "help": {
             "up": "Thicker: slower to lean and settle. For high grip.",
             "down": "Thinner: follows bumps better. For low grip."
@@ -1827,12 +1851,12 @@
           "axle": false,
           "hatch5": true,
           "tour5": true,
-          "min": -4,
-          "max": 0,
+          "min": -2,
+          "max": 2,
           "step": 0.5,
           "help": {
-            "up": "Towards 0: the tyre sits flatter for braking, with less grip in corners.",
-            "down": "More negative: more front grip in corners, up to a point."
+            "up": "Towards positive: less front grip in corners, so it turns less.",
+            "down": "More negative: more front grip in corners."
           }
         },
         {
@@ -1933,9 +1957,9 @@
           "unit": "cSt",
           "axle": false,
           "tc5": true,
-          "min": 200,
-          "max": 1000,
-          "step": 50,
+          "min": 1000,
+          "max": 8000,
+          "step": 500,
           "help": {
             "up": "Thicker: slower to lean and settle. For high grip.",
             "down": "Thinner: more rear grip over bumps."
@@ -2088,9 +2112,9 @@
           "axle": false,
           "hatch5": true,
           "tour5": true,
-          "min": 200,
-          "max": 1000,
-          "step": 50,
+          "min": 1000,
+          "max": 8000,
+          "step": 500,
           "help": {
             "up": "Thicker: slower to lean and settle. For high grip.",
             "down": "Thinner: more rear grip over bumps."
@@ -2283,6 +2307,27 @@
           }
         },
         {
+          "key": "tread",
+          "label": "Tyre Type",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": "slick",
+              "label": "Slick"
+            },
+            {
+              "value": "semi",
+              "label": "Semi Slick"
+            }
+          ],
+          "help": {
+            "up": "Semi slicks: steadier, quicker to warm up, and better on a cold or dirty track. With a lot of grip they can grip roll.",
+            "down": "Slicks: more steering, but the back steps out more easily. They take about a lap to warm up, and a trip onto the grass spoils them for a lap.",
+            "note": "Both come in the same hardnesses."
+          }
+        },
+        {
           "key": "shoreFront",
           "label": "Front Tyre Hardness",
           "unit": "shore",
@@ -2304,16 +2349,12 @@
             {
               "value": 46,
               "label": "Medium (46)"
-            },
-            {
-              "value": 50,
-              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder front tyres: less steering, but it reacts sooner.",
             "down": "Softer front tyres: more steering, with a softer feel.",
-            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium for hot, abrasive tracks, where the softest go off."
           }
         },
         {
@@ -2338,16 +2379,12 @@
             {
               "value": 46,
               "label": "Medium (46)"
-            },
-            {
-              "value": 50,
-              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder rear tyres: the back slides sooner.",
             "down": "Softer rear tyres: more hold.",
-            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium for hot, abrasive tracks, where the softest go off."
           }
         },
         {
@@ -2428,6 +2465,28 @@
           }
         },
         {
+          "key": "tread",
+          "label": "Tyre Type",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "options": [
+            {
+              "value": "slick",
+              "label": "Slick"
+            },
+            {
+              "value": "semi",
+              "label": "Semi Slick"
+            }
+          ],
+          "help": {
+            "up": "Semi slicks: steadier, quicker to warm up, and better on a cold or dirty track. With a lot of grip they can grip roll.",
+            "down": "Slicks: more steering, but the back steps out more easily. They take about a lap to warm up, and a trip onto the grass spoils them for a lap.",
+            "note": "Both come in the same hardnesses."
+          }
+        },
+        {
           "key": "shoreFront",
           "label": "Front Tyre Hardness",
           "unit": "shore",
@@ -2450,16 +2509,12 @@
             {
               "value": 46,
               "label": "Medium (46)"
-            },
-            {
-              "value": 50,
-              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder front tyres: less steering, but it reacts sooner.",
             "down": "Softer front tyres: more steering, with a softer feel.",
-            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium for hot, abrasive tracks, where the softest go off."
           }
         },
         {
@@ -2485,16 +2540,12 @@
             {
               "value": 46,
               "label": "Medium (46)"
-            },
-            {
-              "value": 50,
-              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder rear tyres: the back slides sooner.",
             "down": "Softer rear tyres: more hold.",
-            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium for hot, abrasive tracks, where the softest go off."
           }
         }
       ]
@@ -4190,7 +4241,7 @@
       "fixes": [
         "Front toe-out",
         "Lower front ride height",
-        "Looser diff (pads towards wet, or a lower ramp)",
+        "Looser diff (towards Wet, or a lower ramp)",
         "Harder front springs",
         "Shorter wheelbase"
       ]
@@ -4202,7 +4253,7 @@
         "Softer front springs",
         "More negative front camber",
         "Thicker rear anti-roll bar",
-        "Looser diff pads"
+        "Looser diff setting"
       ]
     },
     {
@@ -4210,7 +4261,7 @@
       "fixes": [
         "Clutch setting to medium or low",
         "Three mixed clutch shoes",
-        "Tighter diff pads",
+        "Tighter diff setting",
         "Softer rear springs",
         "Thinner rear anti-roll bar",
         "More rear toe-in"
@@ -4219,7 +4270,7 @@
     {
       "problem": "The inside back wheel spins out of corners",
       "fixes": [
-        "Tighter diff pads",
+        "Tighter diff setting",
         "A higher diff ramp",
         "Thinner rear anti-roll bar",
         "Softer rear springs"
@@ -4248,6 +4299,7 @@
       "problem": "Won't turn in",
       "fixes": [
         "Thinner front diff oil",
+        "A one-way front diff",
         "Front toe-out",
         "Lower front ride height",
         "Harder front springs"
@@ -4309,8 +4361,7 @@
       "problem": "Slow out of corners",
       "fixes": [
         "Fewer teeth on the pinion",
-        "Clutch setting to high",
-        "Aluminium clutch shoes"
+        "Clutch setting to high"
       ]
     }
   ],
@@ -4511,8 +4562,8 @@
       "droopRear": 8,
       "springFront": 8,
       "springRear": 7.5,
-      "oilFront": 500,
-      "oilRear": 450,
+      "oilFront": 3000,
+      "oilRear": 3000,
       "shockFront": "middle",
       "shockRear": "middle",
       "barFront": 6,
@@ -4538,7 +4589,9 @@
       "shoreRear": 42,
       "shoreFrontFor": "medium",
       "shoreRearFor": "medium",
-      "wingAngle": "middle"
+      "wingAngle": "middle",
+      "tread": "slick",
+      "diffFluid": "standard"
     },
     "hatch5": {
       "longBase": 510,
@@ -4550,8 +4603,8 @@
       "droopRear": 8,
       "springFront": 8,
       "springRear": 7.5,
-      "oilFront": 500,
-      "oilRear": 450,
+      "oilFront": 3000,
+      "oilRear": 3000,
       "shockFront": "middle",
       "shockRear": "middle",
       "barFront": 5.5,
@@ -4565,9 +4618,8 @@
       "rollRear": 1,
       "firstGear": 24,
       "clutchSpring": "medium",
-      "clutchShoes": "mixed",
       "diffFront": 10000,
-      "diffRear": 5000,
+      "diffRear": 0,
       "discBrake": 60,
       "tyreFront": "medium",
       "tyreRear": "medium",
@@ -4575,7 +4627,8 @@
       "shoreRear": 42,
       "shoreFrontFor": "medium",
       "shoreRearFor": "medium",
-      "wingAngle": "middle"
+      "wingAngle": "middle",
+      "tread": "slick"
     },
     "tour5": {
       "longBase": 530,
@@ -4587,8 +4640,8 @@
       "droopRear": 8,
       "springFront": 8,
       "springRear": 7.5,
-      "oilFront": 500,
-      "oilRear": 450,
+      "oilFront": 3000,
+      "oilRear": 3000,
       "shockFront": "middle",
       "shockRear": "middle",
       "barFront": 5.5,
@@ -4602,9 +4655,8 @@
       "rollRear": 1,
       "firstGear": 24,
       "clutchSpring": "medium",
-      "clutchShoes": "mixed",
       "diffFront": 10000,
-      "diffRear": 5000,
+      "diffRear": 0,
       "discBrake": 60,
       "tyreFront": "medium",
       "tyreRear": "medium",
@@ -4612,7 +4664,8 @@
       "shoreRear": 42,
       "shoreFrontFor": "medium",
       "shoreRearFor": "medium",
-      "wingAngle": "middle"
+      "wingAngle": "middle",
+      "tread": "slick"
     },
     "lmp12": {
       "lmpFrontRide": 3.5,

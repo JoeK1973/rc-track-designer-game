@@ -142,13 +142,31 @@ func _run() -> void:
 	print("clutch, gears and diff")
 	var after := {}
 	for spring: String in ["low", "medium", "high"]:
-		for shoes: String in ["mixed", "aluminium"]:
-			c = CarPhysics.create_state(0.0, 0.0, 0.0)
-			var d := _with({"clutchSpring": spring, "clutchShoes": shoes, "trackGrip": "high"})
-			for i in 400:
-				CarPhysics.step_car(c, 1.0, 0.0, 0.0, "hatch5", DT, open, d)
-			after[spring + " " + shoes] = c.forwardSpeed
-	_check(after["low mixed"] < after["medium mixed"] and after["medium mixed"] < after["high mixed"] and after["medium mixed"] < after["medium aluminium"], "the clutch: harder launches from low to high, and with aluminium shoes %s" % after)
+		c = CarPhysics.create_state(0.0, 0.0, 0.0)
+		var d := _with({"clutchSpring": spring, "trackGrip": "high"})
+		for i in 400:
+			CarPhysics.step_car(c, 1.0, 0.0, 0.0, "hatch5", DT, open, d)
+		after[spring] = c.forwardSpeed
+	_check(after["low"] < after["medium"] and after["medium"] < after["high"], "the clutch: harder launches from low to high %s" % after)
+	c = CarPhysics.create_state(0.0, 0.0, 0.0)
+	var least := 1.0
+	var gained := []
+	for i in 900:
+		var was := c.forwardSpeed
+		CarPhysics.step_car(c, 1.0, 0.0, 0.0, "hatch5", DT, open, s)
+		least = minf(least, c.bog)
+		if i in [150, 800]:
+			gained.append((c.forwardSpeed - was) / DT)
+	_check(least < 0.75 and c.bog > 0.9 and gained[1] > gained[0] * 1.2, "it bogs as it pulls away, then picks up (revs down to %d%%; %.1f then %.1f m/s²)" % [roundi(least * 100.0), gained[0], gained[1]])
+	for i in 300:
+		CarPhysics.step_car(c, 0.0, 0.0, 0.0, "hatch5", DT, open, s)
+	_check(c.bog == 1.0 and c.dragged < 0.1, "ready to do it again after lifting off")
+	var oneway := _with({"diffFront": -1.0})
+	var on := [_bend("hatch5", 9.0, 0.5, 1.0, 0.0, _with({"diffFront": 2000000.0})), _bend("hatch5", 9.0, 0.5, 1.0, 0.0, oneway)]
+	var off := [_bend("hatch5", 9.0, 0.5, 0.0, 0.0, s), _bend("hatch5", 9.0, 0.5, 0.0, 0.0, oneway)]
+	_check(off[1][0] > off[0][0] + 0.01 and off[1][1] < 30.0, "a one-way front diff turns in more off the power (%+.1f%%, %+.1f%%; slides %d°)" % [off[0][0] * 100.0, off[1][0] * 100.0, roundi(off[1][1])])
+	_check(absf(on[1][0] - on[0][0]) < 0.02, "and on it, pulls like the thickest oil (%+.1f%%, %+.1f%%)" % [on[0][0] * 100.0, on[1][0] * 100.0])
+	_check(_with({"diffFront": 2000000.0}).hatch5.frontLock > _with({"diffFront": 100000.0}).hatch5.frontLock + 0.05 and f.rearLock == CarSetup.big_lock(5000.0), "front oil up to 2 million, and grease in the back")
 	_check(_with({"firstGear": 25}).hatch5.maxSpeedFactor > 1.03 and _with({"firstGear": 23}).hatch5.maxSpeedFactor < 0.97, "more teeth, a higher top speed")
 	for end: Array in [["diffFront", "frontLock"], ["diffRear", "rearLock"]]:
 		var locks := []
@@ -176,7 +194,7 @@ func _run() -> void:
 	_check(fitted.punch == CarSetup.DEFAULT_SETUP.punch and fitted.hatch5 == CarSetup.DEFAULT_SETUP.hatch5 and not CarSetup.suits(touring, "hatch5"), "an older setup loads with its own settings at their baseline")
 	touring.car = "hatch5"
 	touring.hatch5.diffRear = 1000.0
-	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(touring)), "hatch5").hatch5.diffRear == 1000.0 and CarSetup.suits(touring, "hatch5") and CarSetup.for_class(touring, "club").hatch5.diffRear == 5000.0, "its settings are saved, for it alone")
+	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(touring)), "hatch5").hatch5.diffRear == 1000.0 and CarSetup.suits(touring, "hatch5") and CarSetup.for_class(touring, "club").hatch5.diffRear == 0.0, "its settings are saved, for it alone")
 	# Every setting goes to the ends of its range without upsetting the car.
 	var fields: Array = []
 	for section: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:

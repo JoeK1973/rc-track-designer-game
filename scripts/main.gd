@@ -3626,7 +3626,7 @@ func _step_fuel(throttle: float) -> void:
 	var had: bool = not fuel.out()
 	var part := _own_part()
 	var top := float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * part.maxSpeedFactor
-	fuel.burn(car.throttle, CarPhysics.engine_revs(car.forwardSpeed, car.throttle, top, part.engage, car.spin), PHYSICS_DT)
+	fuel.burn(car.throttle, CarPhysics.engine_revs(car.forwardSpeed, car.throttle, top, part.engage, car.spin, car.bog), PHYSICS_DT)
 	if had and fuel.out():
 		_fuel_says("Out of fuel", "voice")
 	var speed := Vector2(car.vx, car.vy).length()
@@ -4084,7 +4084,7 @@ func _own_car() -> CarSetup.Derived:
 ## The petrol engine's turns a second, for the sound (0: an electric car).
 func _engine(c: CarPhysics.State, top_speed: float) -> float:
 	var part := _own_part()
-	return CarPhysics.engine_revs(c.forwardSpeed, c.throttle, top_speed, part.engage, c.spin) / 60.0 if part.petrol else 0.0
+	return CarPhysics.engine_revs(c.forwardSpeed, c.throttle, top_speed, part.engage, c.spin, c.bog) / 60.0 if part.petrol else 0.0
 
 
 func _own_part() -> CarSetup.Derived:

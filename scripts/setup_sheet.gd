@@ -346,6 +346,8 @@ func _rank(f: Dictionary, v) -> float:
 				return 2.0 if v == "soft" else (1.0 if v == "medium" else 0.0)
 			"shoreFront": # (the control tyre's among the others, not before them)
 				return CarSetup.hardness(CarSetup.rubber_of(cls), float(v))
+			"diffRear": # (the grease among the oils)
+				return CarSetup.big_lock(float(v))
 		for i in f.options.size():
 			if _same(f.options[i].value, v):
 				return float(i)
@@ -498,8 +500,8 @@ func unsaved(which: String) -> bool:
 
 ## The main settings, as Single player lists them (each car has some of them).
 const MAIN := ["motor", "motorTiming", "firstGear", "secondGear", "gearPinion", "gearSpur", "fdr", "panPinion", "panSpur", "ratio", "pinion", "lmpPinion", "lmpSpur", "timing", "lmpTiming",
-	"frontAxle", "punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "diffPads", "diffFront", "diffRear",
-	"tyreKind", "frontTyre", "rearTyre", "lmpFrontTyre", "lmpRearTyre", "shoreFront", "shoreRear"]
+	"frontAxle", "punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "diffPads", "diffRamp", "diffFront", "diffRear",
+	"tyreKind", "frontTyre", "rearTyre", "lmpFrontTyre", "lmpRearTyre", "tread", "shoreFront", "shoreRear"]
 
 
 ## What to say about the setup on a class's car: [[setting, value, the baseline's]] for all that's not the

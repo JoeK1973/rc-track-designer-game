@@ -91,11 +91,11 @@ func _run() -> void:
 	for c: String in CarSetup.BIG:
 		var usual: Dictionary = CarSetup.baseline(c)[c]
 		var was: Dictionary = CarSetup.for_class({c: {"tyreFront": "hard", "tyreRear": "soft"}}, c)[c]
-		_check(usual.shoreFront == 42.0 and usual.shoreRear == 42.0 and was.shoreFront == 50.0 and was.shoreRear == 36.0, "the %s's are its own" % c)
+		_check(usual.shoreFront == 42.0 and usual.shoreRear == 42.0 and was.shoreFront == 46.0 and was.shoreRear == 36.0, "the %s's are its own" % c)
 	for kind: String in CarSetup.RUBBER:
 		var it: Dictionary = CarSetup.RUBBER[kind]
 		_check([0, 1].all(func(end: int) -> bool: return ["low", "medium", "high"].all(func(g: String) -> bool: return CarSetup.rubber_grip(kind, end, it.usual[end], g) == 1.0) and CarSetup.rubber_bite(kind, end, it.usual[end]) == 1.0), "what a %s starts on changes nothing" % kind)
-		_check(CarSetup.rubber_grip(kind, 0, it.soft[0], "medium") > 1.03 and absf(CarSetup.rubber_grip(kind, 0, it.hard[0], "medium") - 0.94) < 0.02, "soft and hard grip about as they did")
+		_check(CarSetup.rubber_grip(kind, 0, it.soft[0], "medium") > 1.03 and absf(CarSetup.rubber_grip(kind, 0, it.hard[0], "medium") - (0.963 if kind == "big" else 0.94)) < 0.02, "soft and hard grip about as they did")
 		var best := {}
 		for g: String in ["low", "medium", "high"]:
 			best[g] = it.soft[0] if kind == "frontie" else it.shores[0]

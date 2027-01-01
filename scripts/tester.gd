@@ -221,6 +221,9 @@ static func with_changes(changed: Dictionary, cls := "") -> Dictionary:
 		for key: String in ["tyreFront", "tyreRear"]:
 			if str(changed.get(car + "." + key)) in CarSetup.TYRE_GRIP:
 				setup[car][key] = changed[car + "." + key]
+	changed = changed.duplicate()
+	for car: String in CarSetup.BIG:
+		CarSetup.modern_big(changed, car, car + ".")
 	for each: Dictionary in _setup_fields():
 		var f := CarSetup.field_for(each, cls)
 		for axle: String in CarSetup.parts(f):
