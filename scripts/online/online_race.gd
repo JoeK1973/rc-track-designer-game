@@ -70,7 +70,8 @@ const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange"
 	"apex", "regatta", "hornet", "graphite", "heritage",
 	"rally", "wasp", "tiger", "candy", "ivy",
 	"ss_wildfire", "ss_glacier", "ss_copper", "ss_jade", "ss_crimson", "ss_solar",
-	"vn_venom", "vn_riptide", "vn_magma", "vn_orchid", "vn_gunmetal", "vn_racer"]
+	"vn_venom", "vn_riptide", "vn_magma", "vn_orchid", "vn_gunmetal", "vn_racer",
+	"gc_blaze", "gc_venom", "gc_scarlet", "gc_sunburst", "gc_silver"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 const COUNTDOWN_MS := 4000.0
 ## Host: the session browser hears of changes at most this often, and that
@@ -1022,7 +1023,7 @@ func _seat_computers(ids: Array, which := "tc") -> void:
 	var paints: Array = [] # (the plain blue ones last: that's what most people have)
 	for part in Liveries.stock_for(which):
 		paints.append_array(part[1].keys())
-	paints = Liveries.rivals(which) if which == "tour5" else paints.filter(func(p) -> bool: return p != "blaze") + ["blaze"]
+	paints = Liveries.rivals(which) if not Liveries.rivals(which).is_empty() else paints.filter(func(p) -> bool: return p != "blaze") + ["blaze"]
 	for id: String in ids:
 		players[id] = {"id": id, "name": RaceEvent.entry_name(event, id), "livery": paints[(int(id.substr(2)) - 1) % paints.size()], "car": which, "index": connection.assign_index(id),
 			"ready": null, "out": false, "at": room_track_no, "ai": true}

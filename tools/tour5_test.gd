@@ -254,7 +254,7 @@ func _run() -> void:
 	car.set_car("tour5")
 	car.set_livery("scarlet")
 	_check(car.livery == "ss_wildfire" and car._shell == "tour5_sport", "another car's livery isn't for it: it has its plain one")
-	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("hatch5") == 6 and OnlineRace.CAR_IDS.find("tour5") == 7 and OnlineRace.LIVERY_IDS.find("speckle") == 27 and OnlineRace.LIVERY_IDS.find("ember") == 32 and OnlineRace.LIVERY_IDS.find("apex") == 37 and OnlineRace.LIVERY_IDS.find("rally") == 42 and OnlineRace.LIVERY_IDS.find("ss_wildfire") == 47 and OnlineRace.LIVERY_IDS.find("vn_venom") == 53 and OnlineRace.LIVERY_IDS.size() == 59, "the older cars and liveries keep their places online")
+	_check(OnlineRace.CAR_IDS.find("tc5") == 5 and OnlineRace.CAR_IDS.find("hatch5") == 6 and OnlineRace.CAR_IDS.find("tour5") == 7 and OnlineRace.LIVERY_IDS.find("speckle") == 27 and OnlineRace.LIVERY_IDS.find("ember") == 32 and OnlineRace.LIVERY_IDS.find("apex") == 37 and OnlineRace.LIVERY_IDS.find("rally") == 42 and OnlineRace.LIVERY_IDS.find("ss_wildfire") == 47 and OnlineRace.LIVERY_IDS.find("vn_venom") == 53 and OnlineRace.LIVERY_IDS.find("gc_blaze") == 59, "the older cars and liveries keep their places online")
 	for other: String in ["tc", "fwd", "mtc", "f1", "classic", "tc5", "hatch5"]:
 		_check(not Liveries.fits("ss_glacier", other) and not Liveries.fits(Liveries.plain(other), "tour5"), "%s: neither wears the other's" % other)
 	for mine: String in ["ss_wildfire", "ss_jade", "custom:nothing.png", ""]:

@@ -1,6 +1,6 @@
 # The GT12, GT12 Evo and LMGT3
 
-Four more 1:12 cars, like the LMP12 (`tools/lmp12/README.md`), sharing one body:
+Four more 1:12 cars, like the LMP12 (`tools/lmp12/README.md`), each with a choice of bodies:
 
 - **GT12 (13.5T 1S):** 13.5 turns on one cell, any tyres, 950 g at least. Its gearing, 38/76 for 65.2 mm a turn, is an estimate.
 - **GT12 Evo (17.5T 1S):** 17.5 turns on one cell, control tyres (38 shore), 800 g at least. Its gearing, 46/72 for 83.3 mm
@@ -18,9 +18,18 @@ and LMGT3's tyres, and the LMGT3's timing), which aren't on its setup sheet.
 
 **Sizes:** to the BRCA's 2026 rules: the GT12 165 mm over its wheels and wing on 26 mm tyres, the Evo 172 mm on 26 mm, both over 80 mm at the roof. The BRCA leaves the LMGT3's to the club: 172 mm, 26 mm tyres in front and 39 behind.
 
-**Body:** the GTF, Phat Bodies' shell, with the owner's permission (Jon's, 1 Jan 2027). All three run it. `python tools/gt12/gtf.py`
-makes it from `gtf_shell.npz`, the real shell's shape measured from photos of one with a ruler in them, to about half a
-millimetre. A bare shell springs out at the bottom, so each is drawn in to its class's width. Its creases are softer than
-the real one's. `stand_in.py` paints them, with the LMP12's colours. No car maker's names or badges go on it.
+**Bodies:** each car has two to pick from, and more are coming.
+
+- **GTF:** Phat Bodies' shell, with the owner's permission (Jon's, 1 Jan 2027). `python tools/gt12/gtf.py` makes it from
+  `gtf_shell.npz`, the real shell's shape measured from photos of one with a ruler in them, to about half a millimetre. A bare
+  shell springs out at the bottom, so each is drawn in to its class's width. Its creases are softer than the real one's. No car
+  maker's names or badges go on it.
+- **Coupe:** our own, about 350 mm long with its wing, in the proportions 1:12 GT shells share, a little different on each car.
+  `python tools/gt12/stand_in.py` makes them and paints both bodies, with the LMP12's wheels and colours. `shell.py` has the shape: a curve round the car at every
+  point along it, with the windows, lights, vents and wheel openings cut out.
+
+**Another body:** the livery says which body a car has, so each body has liveries of its own. Add it to `EXTRA_BODIES` in
+`liveries.gd`, its colours to `LIVERY_BASES` in `car_visual.gd` and to the END of `LIVERY_IDS` in `online_race.gd`, its model as
+`<car>_<body>_car.glb`, then make the cards again (`tools/make_card_pictures.gd`).
 
 Test: `tools/gt12_test.gd`.
