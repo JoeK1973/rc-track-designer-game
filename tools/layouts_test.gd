@@ -368,7 +368,7 @@ func _browser() -> void:
 	for i in page._shown.size():
 		page._pick(page._shown[i])
 		seen[page._shown[i].name] = page._edit_layout.visible
-	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short Straight": true, "Brookland: Long Straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true, "South Hants": false}, seen)
+	check("only the tracks with loose barriers offer it", seen == {"Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short Straight": true, "Brookland: Long Straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true, "South Hants": false, "Bedworth (Old)": false}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame

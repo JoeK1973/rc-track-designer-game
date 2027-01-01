@@ -290,9 +290,10 @@ func _remembered() -> void:
 	await _frames(4)
 	_check("130 public tracks: only the first are made", page._grid.get_child_count() in [24, 48], page._grid.get_child_count())
 	await _shot("1-public")
+	var made: int = page._grid.get_child_count() # (24, or 48 if the list before was left scrolled down)
 	page._scroll.scroll_vertical = 1100
 	await _frames(4)
-	_check("then more as they're scrolled to", page._grid.get_child_count() > 48 and page._grid.get_child_count() < 130, page._grid.get_child_count())
+	_check("then more as they're scrolled to", page._grid.get_child_count() > made and page._grid.get_child_count() < 130, page._grid.get_child_count())
 	page._search.text = "track 77"
 	page._fill_list()
 	await _frames(4)
