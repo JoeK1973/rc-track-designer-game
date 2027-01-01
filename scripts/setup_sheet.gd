@@ -36,6 +36,7 @@ const DIM := Color(0.62, 0.64, 0.68)
 var data: Dictionary
 var cls := "club"
 var setups := CarSetup.baselines()
+var _behind := false # the setups have changed since they were last shown
 var setup: Dictionary: # the one shown
 	get:
 		return setups[cls]
@@ -403,7 +404,14 @@ func _apply(s: Dictionary) -> void:
 func set_setups(all: Dictionary) -> void:
 	for c: String in CarSetup.CLASSES:
 		setups[c] = CarSetup.for_class(all[c], c)
-	_show()
+	_behind = not is_visible_in_tree()
+	if not _behind:
+		_show()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _behind and is_visible_in_tree():
+		_show()
 
 
 ## The class selected: the sheet is for that one.
@@ -431,6 +439,7 @@ func _has(f: Dictionary, which := cls) -> bool:
 func _show() -> void:
 	if not is_node_ready():
 		return
+	_behind = false
 	_class.text = CarPhysics.SPEED_CLASSES[cls].label
 	var base := CarSetup.baseline(cls)
 	for section in data.sections:
@@ -440,7 +449,9 @@ func _show() -> void:
 				var v = _read(setup, f, axle)
 				label.text = _format(f, v)
 				var plain: bool = absf(float(v) - float(_read(base, f, axle))) <= CarSetup.FDR_CLOSE if f.get("worked", false) else _same(v, _read(base, f, axle))
-				label.add_theme_color_override("font_color", NORMAL if plain else CHANGED)
+				var colour := NORMAL if plain else CHANGED
+				if label.get_theme_color("font_color") != colour: # (giving it one again takes as long as a new one)
+					label.add_theme_color_override("font_color", colour)
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
 		var own := _own(each[0])

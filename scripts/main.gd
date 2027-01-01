@@ -1957,8 +1957,7 @@ func _on_menu_action(what: String, arg) -> void:
 		"setup":
 			var c: String = arg.car if setups.has(arg.get("car")) else speed_class
 			setups[c] = CarSetup.for_class(arg, c)
-			_derive_setups()
-			_tester_changed()
+			_derive_setups(c)
 			_keep_setup(c)
 		"tester_changed":
 			_tester_changed()
@@ -4101,12 +4100,13 @@ func _class_label() -> String:
 	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor)).replace("Open", str(setup.motor))
 
 
-## What every class drives with: its setup, held to the race meeting's rules.
-func _derive_setups() -> void:
-	var held := {}
-	for c: String in setups:
-		held[c] = CarSetup.held_to(setups[c], c, online.limits(c) if online != null else {})
-	_derived = CarSetup.derive_all(held)
+## What a class drives with ("": every class), now its setup's changed: held to the race meeting's rules, and with Test
+## mode's numbers on it.
+func _derive_setups(only := "") -> void:
+	tester.unlocked_now = tester.unlocked()
+	for c: String in setups if only == "" else [only]:
+		_derived[c] = CarSetup.derive(CarSetup.held_to(setups[c], c, online.limits(c) if online != null else {}))
+		_derived_test[c] = CarSetup.derive(setups[c], tester.values)
 
 
 ## In a race meeting: the car is the one for the class we're racing next, and its
@@ -4117,7 +4117,6 @@ func _follow_meeting() -> void:
 		_held_key = limits
 		menu.set_limits(online.event.config.get("limits", {}) if limits != "" else {})
 		_derive_setups()
-		_tester_changed()
 	if online == null:
 		return
 	var cls: String = online.meeting_class()
