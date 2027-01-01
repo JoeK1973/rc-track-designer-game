@@ -824,6 +824,10 @@ static func _update_angles(car: State, R: PackedFloat64Array) -> void:
 ## of the steering a tyre can use, as the servo saver gives. So it draws a car
 ## in, and the driver has to hold it off.
 const GRASS_SNAG := 0.18
+## Grass holds a 1:5 car's big wheels this much as hard at a crawl, and fully from this speed (m/s): it slows them, but they can
+## drive off it (Joe, 1 Jan 2027: the 2WD couldn't move at all). Estimates.
+const GRASS_CRAWL := 0.28
+const GRASS_FULL := 8.0
 const GRASS_TUG := 0.115
 
 
@@ -867,9 +871,11 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	if s.petrol:
 		# Its tyres: cold to start with, warmed by working, and dirty after the grass.
 		var going := absf(car.forwardSpeed)
+		var on_grass := grass_drag > 0.0
+		grass_drag *= lerpf(GRASS_CRAWL, 1.0, minf(1.0, going / GRASS_FULL))
 		car.warm += (1.0 - car.warm) * minf(1.5, sqrt(car.ax * car.ax + car.ay * car.ay) / 10.0) * dt / s.heats if going > 1.0 else 0.0
 		if going > 0.5:
-			car.dirty = minf(1.0, car.dirty + dt / 0.3) if grass_drag > 0.0 else maxf(0.0, car.dirty - going * dt / s.cleans)
+			car.dirty = minf(1.0, car.dirty + dt / 0.3) if on_grass else maxf(0.0, car.dirty - going * dt / s.cleans)
 		var tyres := 1.0 - s.cold * (1.0 - car.warm) - s.dirt * car.dirty
 		mu *= tyres
 		mu_r *= tyres

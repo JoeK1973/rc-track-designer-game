@@ -146,6 +146,19 @@ func _run() -> void:
 	var shared: Dictionary = load("res://scripts/shared_replay.gd").setup_of({"name": "x", "tc5": {"oilFront": 250.0, "diffPads": "high", "shoreFront": 50.0}}, "tc5").tc5
 	_check(shared.oilFront == 1500.0 and shared.diffPads == "medium" and shared.diffRamp == 3.0 and shared.shoreFront == 46.0, "and an older shared setup")
 
+	print("grass")
+	var field := Ground.new()
+	field.grass = true
+	field.hold = 0.38 # (as a track's: GRASS_DRAG, GRASS_GRIP, GRASS_SPIN in outdoor_track.gd)
+	field.grip = 0.8 * 0.38
+	open.terrain = field
+	for id: String in ["tc5", "hatch5", "tour5"]:
+		var off := CarPhysics.create_state(0.0, 0.0, 0.0)
+		for i in 1000:
+			CarPhysics.step_car(off, 0.6, 0.0, 0.0, id, DT, open, CarSetup.derive(CarSetup.baseline(id)))
+		_check(off.forwardSpeed > 1.2 and off.forwardSpeed < 6.0, "%s drives off the grass, slowly (%.1f m/s after 2 s)" % [id, off.forwardSpeed])
+	open.terrain = null
+
 	print("holes, shims and weights")
 	var holes: Dictionary = CarSetup.for_class({"tc5": {"shockFront": "upright", "shockRear": "inclined", "rollFront": 3.0, "rollRear": 0.0, "ballastFront": 150.0, "ballastRear": 200.0, "barFront": 0.0, "barRear": 5.0, "casterFront": 7.0}}, "tc5")
 	var h: Dictionary = holes.tc5
@@ -163,6 +176,8 @@ func _run() -> void:
 	_check(right[1] < 10.0 and left[1] < 10.0, "one on one side doesn't upset it")
 	var diagram: Script = load("res://scripts/setup_diagram.gd")
 	var drawn: Array = CarSetup.DEFAULT_SETUP.tc5.keys().filter(func(k: String) -> bool: return not k.begins_with("tyre") and not k.ends_with("For"))
+	for id: String in ["hatch5", "tour5"]:
+		drawn.append_array(CarSetup.DEFAULT_SETUP[id].keys().filter(func(k: String) -> bool: return not k.begins_with("tyre") and not k.ends_with("For")))
 	_check(drawn.all(func(k: String) -> bool: return diagram.HOLES.has(k) or diagram.PARTS.has(k)), "the diagram shows them all %s" % [drawn.filter(func(k: String) -> bool: return not diagram.HOLES.has(k) and not diagram.PARTS.has(k))])
 
 	print("setup")
@@ -321,13 +336,15 @@ func _run() -> void:
 ## Grass everywhere, or nowhere.
 class Ground:
 	var grass := false
+	var hold := 0.1
+	var grip := 1.0
 	var thick := false
 	func height_at(_x: float, _y: float) -> float: return 0.0
 	func ground(_x: float, _y: float, _vx: float, _vy: float) -> PackedFloat64Array: return PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
-	func grip_at(_x: float, _y: float) -> float: return 1.0
+	func grip_at(_x: float, _y: float) -> float: return grip
 	func spin_grip_at(_x: float, _y: float) -> float: return 0.75
 	func front_grip_at(_x: float, _y: float) -> float: return 1.0
-	func drag_at(_x: float, _y: float) -> float: return 0.1 if grass else 0.0
+	func drag_at(_x: float, _y: float) -> float: return hold if grass else 0.0
 
 
 ## The most it corners at (g) at 9 m/s with its tyres like that, and how far it leans when it's thrown about.

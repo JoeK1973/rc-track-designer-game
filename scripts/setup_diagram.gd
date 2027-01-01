@@ -1,4 +1,4 @@
-## The 1:5 2WD's setup sheet, drawn: one front corner and one back one from behind, and the car from above, with the part being
+## The 1:5 cars' setup sheets, drawn: one front corner and one back one from behind, and the car from above, with the part being
 ## changed lit up, its holes numbered and the one in use filled in. Our own drawing, not to scale.
 extends Control
 
@@ -29,9 +29,17 @@ const PARTS := {
 	"toeFront": ["top", "front"], "casterFront": ["top", "shimC"], "shoreFront": ["top", "front"], "toeRear": ["top", "back"], "shoreRear": ["top", "back"], "tread": ["top", "tyres"],
 	"longBase": ["top", "base"], "wingAngle": ["top", "wing"], "firstGear": ["top", "gears"], "secondGear": ["top", "gears"], "clutchSpring": ["top", "clutch"], "clutchShoes": ["top", "clutch"],
 	"diffPads": ["top", "diff"], "diffRamp": ["top", "diff"], "diffFluid": ["top", "diff"], "discBrake": ["top", "discs"], "brakeBias": ["top", "discs"],
+	# (the 4WDs', which have fewer)
+	"shockFront": ["front", "shock"], "shockRear": ["rear", "shock"], "rollFront": ["front", "upper"], "rollRear": ["rear", "upper"],
+	"ballastFront": ["top", "A"], "ballastRear": ["top", "C"], "diffFront": ["top", "diffFront"], "diffRear": ["top", "diff"],
 	"weightA": ["top", "A"], "weightB": ["top", "B"], "weightC": ["top", "C"], "weightD": ["top", "D"], "weightE": ["top", "E"],
 }
 
+## Where a 4WD's parts are drawn, which the 2WD has settings for.
+const PLAIN := {"shockLowFront": 1, "shockLowRear": 1, "barHoleFront": 2, "barHoleRear": 2, "shimA": 4, "shimB": 6, "shimC": 6, "steerHole": 1, "spacerFront": 1,
+	"spacerRear": 1, "plateRear": 0, "linkRear": 1, "hubRear": "center", "weightB": 0, "weightD": 0, "weightE": 0}
+
+var belted := false # a 4WD
 var values := {} # the setup's part for this car
 var key := "" # the setting pointed at
 var _font := ThemeDB.fallback_font
@@ -43,7 +51,14 @@ func _init() -> void:
 
 
 func show_setting(now: Dictionary, which: String) -> void:
+	belted = now.has("diffFront")
 	values = now
+	if belted:
+		values = PLAIN.merged(now)
+		values.shockTopFront = {"upright": 1, "inclined": 3}.get(now.shockFront, 2)
+		values.shockTopRear = {"upright": 5, "inclined": 1}.get(now.shockRear, 3)
+		values.weightA = now.ballastFront
+		values.weightC = now.ballastRear
 	key = which
 	queue_redraw()
 
@@ -92,6 +107,8 @@ func _box(r: Rect2, color: Color, lit := false) -> void:
 ## A row of holes, the one in use filled; numbered when it's the setting pointed at.
 func _holes(which: String) -> void:
 	var it: Array = HOLES[which]
+	if belted and not which.begins_with("shockTop"):
+		return
 	var on := which == key
 	for i in it[1].size():
 		var used: bool = str(it[2][i]) == str(values[which]) or (it[2][i] is int and float(it[2][i]) == float(values[which]))
@@ -134,14 +151,16 @@ func _corner(front: bool) -> void:
 	_bar(Vector2(62, 139), Vector2(176, 134), 11, _shade("arm"))
 	_bar(Vector2(134, 128), Vector2(163, 126), 9, LINE)
 	var link := _hole("barHole" + end)
-	draw_polyline(PackedVector2Array([link, link + Vector2(0, -22), Vector2(56, 117), Vector2(10, 117)]), _shade("bar"), 3.0 if _part() == "bar" else 1.5, true)
+	draw_polyline(PackedVector2Array([link, link + Vector2(0, -22), Vector2(56, 117), Vector2(10, 117)]), FAINT if float(values["bar" + end]) == 0.0 and _part() != "bar" else _shade("bar"), 3.0 if _part() == "bar" else 1.5, true)
 	if _part() == "bar":
-		_text(Vector2(4, 111), "%s mm" % String.num(float(values["bar" + end]), 1), LIT)
+		_text(Vector2(4, 111), "%s mm" % String.num(float(values["bar" + end]), 1) if float(values["bar" + end]) > 0.0 else "None", LIT)
 	_box(Rect2(174, 58, 14, 88), LINE)
 	# The upper arm or link.
 	var inner := Vector2(60, 94) if front else _hole("linkRear")
 	var outer := Vector2(181, 64.0 - (float(values.shimA) if front else 0.0)) if front else _hole("hubRear")
-	_bar(inner, outer, 8, LINE)
+	_bar(inner, outer, 8, _shade("upper"))
+	if _part() == "upper":
+		_text(Vector2(112, 62), "+%s mm" % String.num(float(values["roll" + end]), 1), LIT)
 	if front:
 		var tall := 2.0 + float(values.shimA)
 		_box(Rect2(175, 66.0 - tall, 12, tall), _shade("shimA"), _part() == "shimA")
@@ -194,6 +213,12 @@ func _top() -> void:
 			_box(Rect2(at.x - 9, 100.0 + side * 56.0 - 1.5, 18, 3), _shade("discs"), part == "discs")
 	# The chassis.
 	draw_polyline(PackedVector2Array([Vector2(30, 84), Vector2(70, 84), Vector2(92, 70), Vector2(236, 70), Vector2(236, 130), Vector2(92, 130), Vector2(70, 116), Vector2(30, 116), Vector2(30, 84)]), LINE, 1.5, true)
+	if belted: # the belt, and the front diff
+		for y: float in [97.0, 103.0]:
+			draw_line(Vector2(62, y), Vector2(214, y), FAINT, 1.0)
+		_box(Rect2(62, 90, 18, 20), _shade("diffFront"), part == "diffFront")
+		if part == "diffFront":
+			_text(Vector2(42, 64), "Front Diff", LIT)
 	# The steering arm, and the front upper arm's two mounts.
 	_bar(Vector2(56, 47), Vector2(83, 47), 5, LINE)
 	_bar(Vector2(83, 47), Vector2(83, 80), 8, LINE)
@@ -216,13 +241,14 @@ func _top() -> void:
 			["C", [Rect2(140, 102, 26, 8), Rect2(140, 118, 26, 8)], Vector2(149, 110)], ["D", [Rect2(170, 54, 20, 13)], Vector2(176, 65)], ["E", [Rect2(170, 133, 20, 13)], Vector2(176, 144)]]:
 		var grams := int(values["weight" + w[0]])
 		var on: bool = part == w[0]
-		if w[0] == "A" and part in ["shimB", "shimC"]:
+		if w[0] == "A" and part in ["shimB", "shimC"] or belted and w[0] in ["B", "D", "E"]:
 			continue
 		for r: Rect2 in w[1]:
 			if grams > 0:
 				draw_rect(r, Color(LIT if on else LINE, 0.45))
 			draw_rect(r, LIT if on else FAINT, false, 1.5 if on else 1.0)
-		_text(w[2], w[0], LIT if on else LINE, 10)
+		if not belted:
+			_text(w[2], w[0], LIT if on else LINE, 10)
 		if on:
 			_text(Vector2(100, 99), "None" if grams == 0 else "%d g%s" % [grams, " in all" if w[1].size() == 2 else ""], LIT)
 	# The wing, and how long it is.

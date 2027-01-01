@@ -60,7 +60,7 @@ var _delete: Button
 var _hint: Label
 var _sharing := [] # the buttons for it
 var _info: RichTextLabel
-var _diagram: SetupDiagram # the 1:5 2WD's
+var _diagram: SetupDiagram # the 1:5 cars'
 var _help_button: Button
 var _rollout: Label # the 1:12 cars', worked out from their gears and rear tyres
 var _own_rollouts := {} # and the formula cars': class -> Label
@@ -600,10 +600,10 @@ func _effect(f: Dictionary, axle: String, dir: String) -> String:
 
 func _refresh_info() -> void:
 	var t := ""
-	_diagram.visible = cls == "tc5" and not _show_help
+	_diagram.visible = cls in CarSetup.BIG
 	if _diagram.visible:
 		var on: Dictionary = _selected if not _selected.is_empty() else _last
-		_diagram.show_setting(setup.tc5, on.field.key if not on.is_empty() else "")
+		_diagram.show_setting(setup[cls], on.field.key if not on.is_empty() else "")
 	if _show_help:
 		_help_button.text = "Back to Setting Help"
 		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(CarSetup.same_as(cls), "handlingHelp")]:

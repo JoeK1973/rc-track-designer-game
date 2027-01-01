@@ -30,7 +30,8 @@ What they make: `assets/models/tc5_car.glb` (also the website's `public/models/`
   the rear lower plate, the rear upper link's holes at each end, and weights A to E. Which there are, and the standard ones, come from the sheet. How much each does (`SHOCK_TOPS`, `SHOCK_LOWS`, `BAR_HOLES`, `WEIGHTS`, `roll_mm`) is an estimate.
   The standard ones change nothing, so the car drives as it did. Left out until we know what they do: the 0, 1 or 2 mm at the front lower ball joint, the rear hub's +1, +2, +3 spacer, the front arm's inside or outside ball joint,
   four holes by the front arm's mounts, and the shock pistons' holes.
-- `scripts/setup_diagram.gd` draws the car beside its setup sheet and lights up the part being changed: our own drawing, not to scale. A new setting needs its place in `HOLES` or `PARTS` there.
+- **Grass** slows all three 1:5 cars but lets go at a crawl (`GRASS_CRAWL`, `GRASS_FULL` in `car_physics.gd`; estimates): the 2WD couldn't get off it at all (Joe, 1 Jan 2027).
+- `scripts/setup_diagram.gd` draws the car beside its setup sheet and lights up the part being changed, the 4WDs' too: our own drawing, not to scale. A new setting needs its place in `HOLES` or `PARTS` there.
 - Older setups are brought up to date by `modern_big` in `car_setup.gd`.
 - Disc brakes on all four wheels, shared out by the bias. Either end can lock (`_locking`).
 - A crash of something this heavy could throw it about faster and faster, so `MOST_RUB`, `MOST_SPIN` and `MOST_CLIMB` limit that.
