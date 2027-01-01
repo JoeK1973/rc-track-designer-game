@@ -86,7 +86,7 @@ func _init() -> void:
 	var standard := CarSetup.derive(base)
 	var f := CarFeel.STANDARD
 	_check(f.mass == CarPhysics.MASS and f.inertia == CarPhysics.INERTIA and f.roll_inertia == CarPhysics.ROLL_INERTIA and f.pitch_inertia == CarPhysics.PITCH_INERTIA \
-		and f.max_steer == CarPhysics.MAX_STEER and f.shape == CarPhysics.SHAPE and f.load_sensitivity == CarPhysics.LOAD_SENSITIVITY and f.drag == 0.0055 \
+		and f.max_steer == CarPhysics.MAX_STEER and f.shape == CarPhysics.SHAPE and f.load_sensitivity == CarPhysics.LOAD_SENSITIVITY and f.drag == 0.0058 \
 		and f.rolling == CarPhysics.ROLLING and f.pitch_share == 1.0 - CarPhysics.GEOMETRIC_PITCH \
 		and CarFeel.STANDARD_FWD.share_front == CarPhysics.FWD_SHARE, "the sliders start from the numbers the website has too")
 
