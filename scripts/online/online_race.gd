@@ -71,7 +71,8 @@ const LIVERY_IDS := ["blaze", "venom", "silver", "scarlet", "sunburst", "orange"
 	"rally", "wasp", "tiger", "candy", "ivy",
 	"ss_wildfire", "ss_glacier", "ss_copper", "ss_jade", "ss_crimson", "ss_solar",
 	"vn_venom", "vn_riptide", "vn_magma", "vn_orchid", "vn_gunmetal", "vn_racer",
-	"gc_blaze", "gc_venom", "gc_scarlet", "gc_sunburst", "gc_silver"]
+	"gc_blaze", "gc_venom", "gc_scarlet", "gc_sunburst", "gc_silver",
+	"mh_blaze", "mh_venom", "mh_scarlet", "mh_sunburst", "mh_silver"]
 const SEND_INTERVAL_MS := 1000.0 / 30.0
 const COUNTDOWN_MS := 4000.0
 ## Host: the session browser hears of changes at most this often, and that

@@ -23,6 +23,14 @@ fronts of 40 shore roll it without glue, and 43s don't. It has 28° of steering,
   drivers keep a little power on to hold its speed (`feather`).
 - How hard it pulls and brakes are estimates.
 
-`stand_in.py` makes its body, a small hatchback of our own, 162 mm wide. It has no chassis of its own yet.
+**Bodies:** two to pick from, as the GTs have (`tools/gt12/README.md` says how to add more).
+
+- **Mad Mini Max:** Phat Bodies' shell, with the owner's permission (Jon's, 1 Jan 2027). `mad_mini_max_shape.py` has its shape, measured from
+  114 photos of a real one with a tape measure in them, to about half a millimetre, and `mad_mini_max.py` makes the model and its paint
+  (`python tools/mini/mad_mini_max.py`). A shell gives, so its back wings are pushed out 1.8 mm to cover tyres as wide as the rules allow. The real
+  one's stickers are left off, and no car maker's names or badges go on it. Its back lights are ours: a real one has them only as shapes.
+- **Hatch:** a small hatchback of our own, 162 mm wide, from `stand_in.py`.
+
+It has no chassis of its own yet.
 
 Test: `tools/gt12_test.gd`.

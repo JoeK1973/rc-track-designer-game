@@ -47,18 +47,21 @@ const TOUR5_OWN := {
 	"tour5_sport": {"ss_wildfire": "Wildfire", "ss_glacier": "Glacier", "ss_copper": "Copper", "ss_jade": "Jade", "ss_crimson": "Crimson", "ss_solar": "Solar"},
 	"tour5_vee": {"vn_venom": "Venom", "vn_riptide": "Riptide", "vn_magma": "Magma", "vn_orchid": "Orchid", "vn_gunmetal": "Gunmetal", "vn_racer": "Racer"},
 }
-## The 1:12 cars' other bodies. A car's first is its own id, in the plain colours (the GTF, for the GTs), and these are
-## "<car>_<body>", each with liveries of its own. They wear the same paint as the first (assets/textures/livery/<car>_<colour>.jpg),
+## The 1:12 cars' other bodies. A car's first is its own id, in the plain colours (the GTF for the GTs, the Mad Mini Max for the Minis), and these are
+## "<car>_<body>", each with liveries of its own. The Coupe wears the same paint as the first (CarVisual.PAINTS says whose),
 ## so their ids are "start" and the colour's.
 const EXTRA_BODIES := {
 	"coupe": {"name": "Coupe", "cars": ["gt12", "gt12evo", "lmgt3"], "start": "gc_",
 		"liveries": {"gc_blaze": "Blue blaze", "gc_venom": "Venom green", "gc_scarlet": "Scarlet", "gc_sunburst": "Sunburst", "gc_silver": "Silver"}},
+	"hatch": {"name": "Hatch", "cars": ["mini"], "start": "mh_",
+		"liveries": {"mh_blaze": "Blue blaze", "mh_venom": "Venom green", "mh_scarlet": "Scarlet", "mh_sunburst": "Sunburst", "mh_silver": "Silver"}},
 }
 ## The bodies a car can have, and what they're called in Single Player and the Livery Viewer.
-## (GTF is Phat Bodies' name for it, used with their permission.)
+## (GTF and Mad Mini Max are Phat Bodies' names for them, used with their permission.)
 const SHELLS := {"mtc": {"mtc": "Shell 1", "mtc_b": "Shell 2"},
 	"tour5": {"tour5_sport": "Sports saloon", "tour5_vee": "Sports coupé"},
-	"gt12": {"gt12": "GTF", "gt12_coupe": "Coupe"}, "gt12evo": {"gt12evo": "GTF", "gt12evo_coupe": "Coupe"}, "lmgt3": {"lmgt3": "GTF", "lmgt3_coupe": "Coupe"}}
+	"gt12": {"gt12": "GTF", "gt12_coupe": "Coupe"}, "gt12evo": {"gt12evo": "GTF", "gt12evo_coupe": "Coupe"}, "lmgt3": {"lmgt3": "GTF", "lmgt3_coupe": "Coupe"},
+	"mini": {"mini": "Mad Mini Max", "mini_hatch": "Hatch"}}
 const CUSTOM := "custom:"
 const TEMPLATE_DIR := "res://assets/livery_template/"
 const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted example.psd", "Painted example.png",

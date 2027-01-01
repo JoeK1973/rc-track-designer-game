@@ -48,7 +48,9 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	"ss_crimson": Color("#c70f22"), "ss_solar": Color("#ffd018"),
 	"vn_venom": Color("#d9f205"), "vn_riptide": Color("#19c3f0"), "vn_magma": Color("#ff8a12"), "vn_orchid": Color("#ff4fa3"), "vn_gunmetal": Color("#3c434b"), "vn_racer": Color("#0b4a2e"),
 	# The GTs' second body's (Liveries.EXTRA_BODIES).
-	"gc_blaze": Color("#1f56d1"), "gc_venom": Color("#2bbd3e"), "gc_scarlet": Color("#d91f26"), "gc_sunburst": Color("#ffc412"), "gc_silver": Color("#b4bac1")}
+	"gc_blaze": Color("#1f56d1"), "gc_venom": Color("#2bbd3e"), "gc_scarlet": Color("#d91f26"), "gc_sunburst": Color("#ffc412"), "gc_silver": Color("#b4bac1"),
+	# and the Minis'.
+	"mh_blaze": Color("#1f56d1"), "mh_venom": Color("#2bbd3e"), "mh_scarlet": Color("#d91f26"), "mh_sunburst": Color("#ffc412"), "mh_silver": Color("#b4bac1")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -68,21 +70,21 @@ var hi_detail := false
 ## "gt12evo", "lmgt3" and "mini" (made by tools/lmp12/, tools/gt12/ and tools/mini/, with no detailed bodies yet, and no chassis for the Mini).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
-## painted for that ("mtc_b"), or the 1:5 four-wheel drive touring car's or the GTs' that goes with
+## painted for that ("mtc_b"), or the 1:5 four-wheel drive touring car's, the GTs' or the Minis' that goes with
 ## its livery (Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
 const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car",
 	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "gt12evo_car", "lmgt3": "lmgt3_car", "mini": "mini_car",
-	"gt12_coupe": "gt12_coupe_car", "gt12evo_coupe": "gt12evo_coupe_car", "lmgt3_coupe": "lmgt3_coupe_car"}
+	"gt12_coupe": "gt12_coupe_car", "gt12evo_coupe": "gt12evo_coupe_car", "lmgt3_coupe": "lmgt3_coupe_car", "mini_hatch": "mini_hatch_car"}
 const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis",
 	"lmp12": "lmp12_chassis", "gt12": "gt12_chassis", "gt12evo": "gt12evo_chassis", "lmgt3": "lmgt3_chassis"}
 ## The 1:12 ones, and those with only the one body so far: no detailed one.
 const TWELFTHS := ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
-const STAND_INS := ["gt12", "gt12evo", "lmgt3", "mini", "gt12_coupe", "gt12evo_coupe", "lmgt3_coupe"]
+const STAND_INS := ["gt12", "gt12evo", "lmgt3", "mini", "gt12_coupe", "gt12evo_coupe", "lmgt3_coupe", "mini_hatch"]
 const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5",
 	"tour5_sport": "tour5", "tour5_vee": "tour5", "lmp12": "lmp12", "gt12": "gt12", "gt12evo": "gt12evo", "lmgt3": "lmgt3", "mini": "mini",
-	"gt12_coupe": "gt12", "gt12evo_coupe": "gt12evo", "lmgt3_coupe": "lmgt3"}
+	"gt12_coupe": "gt12", "gt12evo_coupe": "gt12evo", "lmgt3_coupe": "lmgt3", "mini_hatch": "mini_hatch"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
