@@ -16,6 +16,13 @@ and LMGT3's tyres, and the LMGT3's timing), which aren't on its setup sheet.
 
 **Steering:** the GT12, the Evo and the LMGT3 are meant to steer alike, as only their motors and tyres differ: `DIFF_GRIP` and `SOLID_GRIP`, and their `grip`, `yaw` and `tuck`, are set so that at the same speed, power and steering the three turn alike (the LMGT3's numbers differ to make up for its solid axle and wide rear tyres). Change them together.
 
+**Knocks** (every 1:12 car, the LMP12 and Minis too; Jon's, 1 Jan 2027): worked out layer by layer (`_give` in `car_physics.gd`), not from a set bounce. The shell
+slides 1.5 mm on its posts and bends across the gap, then the bumper squashes while the pipe shifts on its hook and loop. The gap is 12 mm
+in the middle of the nose and 7 at the bumper's ends: the GTF over Jon's LMGT3, its holes over the posts. The LMP12's 6 and the Mini's 10 are
+estimates, and so is every stiffness. Outside the bumper it's back to the arms, beside a wheel it's the tyre. Lexan slides on PVC at 0.22 and
+sticks at 0.35. What Jon says a real one does, which they're set by: an LMGT3 comes back about 5 cm from a square hit at speed, off the
+throttle; the pipe gives and springs back; and at a shallow angle a car's drawn in and runs along the pipe.
+
 **Sizes:** to the BRCA's 2026 rules: the GT12 165 mm over its wheels and wing on 26 mm tyres, the Evo 172 mm on 26 mm, both over 80 mm at the roof. The BRCA leaves the LMGT3's to the club: 172 mm, 26 mm tyres in front and 39 behind.
 
 **Bodies:** stand-ins of our own, about 350 mm long with their wings, in the proportions 1:12 GT shells share, which `python tools/gt12/stand_in.py` makes with the LMP12's wheels and paint. Their smooth shells are `shell.py`'s: a curve round the car at every point along it, with the windows, lights, vents and wheel openings cut out.

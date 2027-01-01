@@ -126,9 +126,9 @@ const FIELDS := [
 
 	{"key": "bounce_light", "group": 5, "label": "Bounce off barriers, light touch", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 80.0, "pro": 45.0, "fwd": 80.0, "mtc": 80.0, "f1": 80.0, "classic": 80.0, "tc5": 80.0, "hatch5": 80.0, "tour5": 80.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 30.0,
 		"up": "Springs away from a light touch.", "down": "A light touch just stops it."},
-	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 45.0, "pro": 45.0, "fwd": 45.0, "mtc": 45.0, "f1": 45.0, "classic": 45.0, "tc5": 45.0, "hatch5": 45.0, "tour5": 45.0, "lmp12": 20.0, "gt12": 20.0, "gt12evo": 20.0, "lmgt3": 20.0, "mini": 20.0,
+	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 45.0, "pro": 45.0, "fwd": 45.0, "mtc": 45.0, "f1": 45.0, "classic": 45.0, "tc5": 45.0, "hatch5": 45.0, "tour5": 45.0, "lmp12": 10.0, "gt12": 10.0, "gt12evo": 10.0, "lmgt3": 10.0, "mini": 10.0,
 		"up": "Thrown back further by a big hit.", "down": "A big hit stops it dead."},
-	{"key": "scrape", "group": 5, "label": "Barrier scraping", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 40.0, "gt12": 40.0, "gt12evo": 40.0, "lmgt3": 40.0, "mini": 40.0,
+	{"key": "scrape", "group": 5, "label": "Barrier scraping", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "Rubbing along a barrier slows it and pulls it round.", "down": "Slides along barriers."},
 	{"key": "roll_hit", "group": 5, "label": "Roll from a knock", "unit": "%", "min": 0.0, "max": 300.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 20.0, "gt12": 20.0, "gt12evo": 20.0, "lmgt3": 20.0, "mini": 20.0,
 		"up": "Knocks lean it over more.", "down": "Stays flat when it touches a barrier."},
@@ -243,6 +243,8 @@ class Feel:
 	var pitch_share := 0.6
 	var light_bounce := 0.8
 	var hard_bounce := 0.45
+	var layered := false ## knocks go through the shell, the gap behind it and then the bumper (CarPhysics._give); the two bounces are then how much speed the shell and what's behind it give back
+	var nose_gap := 0.012 # from the shell to the bumper, in the middle (m)
 	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
 	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
 	var clip_give := 0.0 ## how much the shell and tyres give where only its side catches the end of a barrier (CarPhysics.CLIP)
@@ -360,15 +362,17 @@ static func _standard(car: String) -> Feel:
 		f.max_steer = 30.0 * PI / 180.0 # (Jon's, 29 Dec 2026)
 		f.crawl = 1.5
 		# A thin lexan shell, floating on plastic posts and body clips, takes the sting out of a knock.
+		f.layered = true
 		f.light_bounce = 0.3
-		f.hard_bounce = 0.2
+		f.hard_bounce = 0.1
 		f.roll_hit = 0.2
 		f.shell_give = 0.5
 		f.clip_give = 1.0
-		f.scrape = 0.4
+		f.scrape = 1.0
 		f.steer_fast = 1.2
 		f.shape = 1.15 # (foam doesn't let go: full lock turns it as hard as it goes)
 	if car == "lmp12": # (the slipperiest body of them)
+		f.nose_gap = 0.006
 		f.drag = 0.003
 	if car == "gt12": # a taller body on it, and 950 g at least
 		f.mass = 0.96
@@ -390,6 +394,7 @@ static func _standard(car: String) -> Feel:
 		f.drag = 0.007
 	if car == "mini": # shorter and narrower, under a tall shell
 		f.mass = 0.85
+		f.nose_gap = 0.010 # (an estimate)
 		f.max_steer = 28.0 * PI / 180.0 # (Jon's Mardave Assassin)
 		f.steer_fast = 1.45 # (it hadn't the angle at speed: this is a third of the way to how the LMGT3 turns there. Jon's, 31 Dec 2026)
 		f.inertia = 0.004

@@ -39,6 +39,34 @@ func _up_to(cls: String, speed: float, s: CarSetup.Derived) -> CarPhysics.State:
 	return c
 
 
+## Square into a pipe at 2 m: how far back it comes, how fast, how deep it went and where it ended up.
+func _square(wall: TrackColliders, cls: String, v: float, s: CarSetup.Derived) -> Dictionary:
+	var c := CarPhysics.create_state(1.5, 0.0, 0.0)
+	CarPhysics.fit_size(c, s.of(cls))
+	var nose := 0.0
+	for i in c.sph.size() / 4:
+		nose = maxf(nose, c.sph[i * 4] + c.sph[i * 4 + 3])
+	c.x = 1.967 - nose - 0.01
+	c.vx = v
+	var near := -INF
+	var out := 0.0
+	for i in 1500:
+		CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, wall, s)
+		near = maxf(near, c.x)
+		out = minf(out, c.vx)
+	return {"back": near - c.x, "out": -out, "deep": near + nose - 1.967, "x": near}
+
+
+## Into a pipe along y = 0 at that angle, and half a second on.
+func _glance(pipe: TrackColliders, cls: String, degrees: float, v: float, throttle: float, s: CarSetup.Derived) -> CarPhysics.State:
+	var c := CarPhysics.create_state(0.0, -0.14 - 0.17 * sin(deg_to_rad(degrees)), deg_to_rad(degrees))
+	c.vx = v * cos(c.heading)
+	c.vy = v * sin(c.heading)
+	for i in 250:
+		CarPhysics.step_car(c, throttle, 0.0, 0.0, cls, DT, pipe, s)
+	return c
+
+
 ## Held at that speed in a bend, then the throttle and brake changed: [how much tighter
 ## (+) or wider (-) it goes, the biggest slide (degrees), and how hard it was cornering (g)].
 func _bend(cls: String, speed: float, steer: float, throttle: float, brake: float, s: CarSetup.Derived) -> Array:
@@ -255,7 +283,42 @@ func _run() -> void:
 		for i in 150:
 			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, pipe, s)
 			tips = maxf(tips, absf(c.roll))
-		_check(tips < 0.5 and Vector2(c.vx, c.vy).length() > 5.5, "a glancing touch at 9 m/s neither tips it nor stops it")
+		_check(tips < 0.5 and Vector2(c.vx, c.vy).length() > (4.2 if cls in ["lmgt3", "mini"] else 5.5), "a glancing touch at 9 m/s neither tips it nor stops it (%.1f m/s, %.0f degrees over)" % [Vector2(c.vx, c.vy).length(), rad_to_deg(tips)])
+	print("hitting things")
+	var wall := TrackColliders.new(PackedFloat64Array([2.0, -20.0, 2.0, 20.0, 0.033]), PackedFloat64Array())
+	var s3: CarSetup.Derived = all["lmgt3"]
+	var hits := {}
+	for v: float in [1.0, 3.0, 5.0, 8.0, 14.0]:
+		hits[v] = _square(wall, "lmgt3", v, s3)
+	_check(hits[5.0].back > 0.02 and hits[5.0].back < 0.08, "an LMGT3 comes about 5 cm back from a square hit at 5 m/s (%.0f cm)" % (hits[5.0].back * 100.0))
+	_check(hits[1.0].deep < hits[3.0].deep and hits[3.0].deep < hits[5.0].deep and hits[5.0].deep < hits[8.0].deep and hits[1.0].deep > 0.005 and hits[8.0].deep < 0.035, "the faster, the further the shell, the bumper and the pipe give (%.0f, %.0f, %.0f and %.0f mm)" % [hits[1.0].deep * 1000.0, hits[3.0].deep * 1000.0, hits[5.0].deep * 1000.0, hits[8.0].deep * 1000.0])
+	_check(hits[14.0].x < 1.967 and hits[14.0].deep < 0.05 and hits[14.0].out < 2.0, "and nothing's fast enough to get through (%.0f mm)" % (hits[14.0].deep * 1000.0))
+	var feel: CarFeel.Feel = s3.of("lmgt3").feel
+	var usual := feel.mass
+	feel.mass = usual * 1.3
+	var heavy := _square(wall, "lmgt3", 5.0, s3)
+	feel.mass = usual
+	_check(heavy.deep > hits[5.0].deep + 0.001, "a heavier car goes further in (%.1f mm, not %.1f)" % [heavy.deep * 1000.0, hits[5.0].deep * 1000.0])
+	for cls: String in ["lmp12"] + CARS:
+		for turn: float in [10.0, 20.0]:
+			var c := _glance(pipe, cls, turn, 6.0, 0.3, all[cls])
+			_check(absf(wrapf(c.heading, -PI, PI)) < deg_to_rad(6.0) and c.y < -0.1 and c.y > -0.16 and c.forwardSpeed > 4.0, "%s: meets a pipe at %d degrees and runs along it (%.0f degrees, %.1f m/s)" % [cls, turn, rad_to_deg(c.heading), c.forwardSpeed])
+	feel.scrape = 0.0
+	var slippery := _glance(pipe, "lmgt3", 10.0, 6.0, 0.0, s3).forwardSpeed
+	feel.scrape = 1.0
+	_check(_glance(pipe, "lmgt3", 10.0, 6.0, 0.0, s3).forwardSpeed < slippery - 0.3, "and the plastics rubbing slows it")
+	# Held flat out against a pipe, in a corner of two and against the end of one: it stays put, and the right side of them.
+	var bend := TrackColliders.new(PackedFloat64Array([2.0, -3.0, 2.0, 0.1, 0.033, 2.0, 0.1, -3.0, 0.1, 0.033]), PackedFloat64Array())
+	var end := TrackColliders.new(PackedFloat64Array([2.0, 0.0, 6.0, 0.0, 0.033]), PackedFloat64Array())
+	for it: Array in [["a pipe", wall, 0.0, 0.0], ["a corner", bend, -0.06, 0.0], ["a corner, aslant", bend, -0.4, 0.3], ["the end of a pipe", end, 0.0, 0.0], ["a brick wall", TrackColliders.new(PackedFloat64Array([2.0, -20.0, 2.0, 20.0, 0.04]), PackedFloat64Array()), 0.0, 0.2]]:
+		var c := CarPhysics.create_state(0.3, it[2], it[3])
+		c.vx = 4.0
+		var quickest := 0.0
+		for i in 1500:
+			CarPhysics.step_car(c, 1.0, 0.0, 0.0, "lmgt3", DT, it[1], s3)
+			if i > 1000:
+				quickest = maxf(quickest, Vector2(c.vx, c.vy).length())
+		_check(c.x < 2.0 and absf(c.z) < 0.03 and absf(c.roll) < 0.3 and (quickest < 2.0 or absf(wrapf(c.heading, -PI, PI)) > 1.3), "flat out into %s: it's stopped by it, or turns along it (%.2f m/s, %.0f degrees)" % [it[0], quickest, rad_to_deg(c.heading)])
 	print("traction roll")
 	_check(not _rolls("lmp12", "high", {"lmpFrontSize": 43.0}), "never the LMP12 on 35s, however big or grippy")
 	_check(_rolls("lmp12", "high", {"lmpFrontSize": 43.0, "lmpFrontTyre": 28.0}) and not _rolls("lmp12", "high", {"lmpFrontSize": 43.0, "lmpFrontTyre": 28.0, "lmpFrontGlue": "full"}), "it does on tall 28s, unless they're glued")
