@@ -43,10 +43,11 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
   Touring, Frontie and MTC need the gap to the bumper measured, and whether they bounce more or less than an LMGT3. The Minis and LMP12
   use estimated gaps until theirs are measured.
 - [ ] **Rubber tyres by hardness** (JM)  
-  Ultra Soft to Extra Hard, for 1:10 touring, Frontie, MTC and 1:5. Waiting to merge: `jm/rubber-tyres`.
-- [ ] **Tyre additive for foam tyres** (JM)  
+  Ultra Soft to Extra Hard, for 1:10 touring, MTC and 1:5. The Frontie has the BRCA's control slick, with no choice. Waiting to merge: `jm/rubber-tyres`.
+- [ ] **Tyre additive** (JM)  
   Research the types (SXT 3.0, Spider Blue, Spider Green and so on) and how soak time changes grip. Choose how many mm is covered, and
   whether it's the inside edge, the outside edge or the full tyre. It wears off as the race goes on.
+  For foam tyres first, but rubber ones use it too: the BRCA's 1:10 electric nationals supply a control additive, MR33 V3 Asphalt. Some clubs ban it.
 
 ## Weather and track conditions
 
@@ -54,7 +55,8 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
   Rain on or off. The racing line dries as cars circulate, so slicks can be quicker on the parts that have dried. Look at Gran Turismo,
   Forza, iRacing's Tempest, and Assetto Corsa's Pure, Sol and Active Rain Mod.
 - [ ] **Wet tyres** (JM)  
-  For 1:10 touring and Frontie (Shimizu make one) and 1:5 (such as GRP's XR1). Needs wet tracks first.
+  For 1:10 touring and Frontie, and 1:5 (such as GRP's XR1). The BRCA's 2026 4WD touring wet is the Shimizu D01J, and Aldershot uses it for
+  Frontie too. Needs wet tracks first.
 - [ ] **Temperature and seasons** (JM)  
   Grip goes up with heat, indoors too. A season choice, a temperature control, or both.
 - [ ] **Track rubbering in** (JM)  
@@ -87,7 +89,7 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
 - [ ] **New room version for the 1:12 changes** (JM)  
   `jm/crash-physics` and `jm/mini-clubman-kv` change how cars drive, so `DRIVES` goes up by one in the game and on the website, released together.
 - [ ] **Website: rubber tyres to match the game** (JM)  
-  It still has Soft, Medium and Hard. Until it changes, exporting its setup fields undoes the game's new ones.
+  It still has Soft, Medium and Hard, for the Frontie too. Until it changes, exporting its setup fields undoes the game's new ones.
 
 ## Code
 
