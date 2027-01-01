@@ -2283,51 +2283,71 @@
           }
         },
         {
-          "key": "tyreFront",
-          "label": "Front Tyres",
+          "key": "shoreFront",
+          "label": "Front Tyre Hardness",
+          "unit": "shore",
           "axle": false,
           "tc5": true,
           "options": [
             {
-              "value": "soft",
-              "label": "Soft"
+              "value": 36,
+              "label": "36"
             },
             {
-              "value": "medium",
-              "label": "Medium"
+              "value": 38,
+              "label": "38"
             },
             {
-              "value": "hard",
-              "label": "Hard"
+              "value": 42,
+              "label": "42"
+            },
+            {
+              "value": 46,
+              "label": "46"
+            },
+            {
+              "value": 50,
+              "label": "50"
             }
           ],
           "help": {
-            "up": "Harder compound: less steering, and calmer.",
-            "down": "Softer compound: more steering."
+            "up": "Harder front tyres: less steering, but it reacts sooner.",
+            "down": "Softer front tyres: more steering, with a softer feel.",
+            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
           }
         },
         {
-          "key": "tyreRear",
-          "label": "Rear Tyres",
+          "key": "shoreRear",
+          "label": "Rear Tyre Hardness",
+          "unit": "shore",
           "axle": false,
           "tc5": true,
           "options": [
             {
-              "value": "soft",
-              "label": "Soft"
+              "value": 36,
+              "label": "36"
             },
             {
-              "value": "medium",
-              "label": "Medium"
+              "value": 38,
+              "label": "38"
             },
             {
-              "value": "hard",
-              "label": "Hard"
+              "value": 42,
+              "label": "42"
+            },
+            {
+              "value": 46,
+              "label": "46"
+            },
+            {
+              "value": 50,
+              "label": "50"
             }
           ],
           "help": {
-            "up": "Harder compound: the back slides sooner.",
-            "down": "Softer compound: more rear grip."
+            "up": "Harder rear tyres: the back slides sooner.",
+            "down": "Softer rear tyres: more hold.",
+            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
           }
         },
         {
@@ -2408,53 +2428,73 @@
           }
         },
         {
-          "key": "tyreFront",
-          "label": "Front Tyres",
+          "key": "shoreFront",
+          "label": "Front Tyre Hardness",
+          "unit": "shore",
           "axle": false,
           "hatch5": true,
           "tour5": true,
           "options": [
             {
-              "value": "soft",
-              "label": "Soft"
+              "value": 36,
+              "label": "36"
             },
             {
-              "value": "medium",
-              "label": "Medium"
+              "value": 38,
+              "label": "38"
             },
             {
-              "value": "hard",
-              "label": "Hard"
+              "value": 42,
+              "label": "42"
+            },
+            {
+              "value": 46,
+              "label": "46"
+            },
+            {
+              "value": 50,
+              "label": "50"
             }
           ],
           "help": {
-            "up": "Harder compound: less steering, and calmer.",
-            "down": "Softer compound: more steering."
+            "up": "Harder front tyres: less steering, but it reacts sooner.",
+            "down": "Softer front tyres: more steering, with a softer feel.",
+            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
           }
         },
         {
-          "key": "tyreRear",
-          "label": "Rear Tyres",
+          "key": "shoreRear",
+          "label": "Rear Tyre Hardness",
+          "unit": "shore",
           "axle": false,
           "hatch5": true,
           "tour5": true,
           "options": [
             {
-              "value": "soft",
-              "label": "Soft"
+              "value": 36,
+              "label": "36"
             },
             {
-              "value": "medium",
-              "label": "Medium"
+              "value": 38,
+              "label": "38"
             },
             {
-              "value": "hard",
-              "label": "Hard"
+              "value": 42,
+              "label": "42"
+            },
+            {
+              "value": 46,
+              "label": "46"
+            },
+            {
+              "value": 50,
+              "label": "50"
             }
           ],
           "help": {
-            "up": "Harder compound: the back slides sooner.",
-            "down": "Softer compound: more rear grip."
+            "up": "Harder rear tyres: the back slides sooner.",
+            "down": "Softer rear tyres: more hold.",
+            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
           }
         }
       ]
@@ -3054,26 +3094,191 @@
           }
         },
         {
-          "key": "tyre",
-          "label": "Tyre Compound",
+          "key": "shoreFront",
+          "label": "Front Tyre Hardness",
+          "unit": "shore",
           "axle": false,
+          "onlyClass": [
+            "beginner",
+            "club",
+            "pro",
+            "modified",
+            "frontie",
+            "mtc"
+          ],
           "options": [
             {
-              "value": "soft",
-              "label": "Soft"
+              "value": 24,
+              "label": "24"
             },
             {
-              "value": "medium",
-              "label": "Medium"
+              "value": 28,
+              "label": "28"
             },
             {
-              "value": "hard",
-              "label": "Hard"
+              "value": 30,
+              "label": "30"
+            },
+            {
+              "value": 32,
+              "label": "32"
+            },
+            {
+              "value": 34,
+              "label": "34"
+            },
+            {
+              "value": 36,
+              "label": "36"
             }
           ],
           "help": {
-            "up": "Softer tyres: more grip.",
-            "down": "Harder tyres: less grip, more sliding."
+            "up": "Harder front tyres: less steering and pull, but it reacts sooner.",
+            "down": "Softer front tyres: more steering and pull, with a softer feel.",
+            "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+          },
+          "own": {
+            "beginner": {
+              "label": "Tyre Hardness",
+              "help": {
+                "up": "Harder tyres: less grip, but the car reacts sooner.",
+                "down": "Softer tyres: more grip, with a softer feel.",
+                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+              }
+            },
+            "club": {
+              "label": "Tyre Hardness",
+              "help": {
+                "up": "Harder tyres: less grip, but the car reacts sooner.",
+                "down": "Softer tyres: more grip, with a softer feel.",
+                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+              }
+            },
+            "pro": {
+              "label": "Tyre Hardness",
+              "help": {
+                "up": "Harder tyres: less grip, but the car reacts sooner.",
+                "down": "Softer tyres: more grip, with a softer feel.",
+                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+              }
+            },
+            "modified": {
+              "label": "Tyre Hardness",
+              "help": {
+                "up": "Harder tyres: less grip, but the car reacts sooner.",
+                "down": "Softer tyres: more grip, with a softer feel.",
+                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+              }
+            },
+            "mtc": {
+              "options": [
+                {
+                  "value": 24,
+                  "label": "24"
+                },
+                {
+                  "value": 28,
+                  "label": "28"
+                },
+                {
+                  "value": 30,
+                  "label": "30"
+                },
+                {
+                  "value": 32,
+                  "label": "32"
+                },
+                {
+                  "value": 36,
+                  "label": "36"
+                },
+                {
+                  "value": 40,
+                  "label": "40"
+                }
+              ],
+              "help": {
+                "up": "Harder front tyres: less steering and pull, but it reacts sooner.",
+                "down": "Softer front tyres: more steering and pull, with a softer feel.",
+                "note": "24 and 28 are for low grip, 30 for carpet all round, and 32 to 40 for high-grip carpet or hot tarmac, where the softest go off."
+              }
+            }
+          }
+        },
+        {
+          "key": "shoreRear",
+          "label": "Rear Tyre Hardness",
+          "unit": "shore",
+          "axle": false,
+          "onlyClass": [
+            "frontie",
+            "mtc"
+          ],
+          "options": [
+            {
+              "value": 24,
+              "label": "24"
+            },
+            {
+              "value": 28,
+              "label": "28"
+            },
+            {
+              "value": 30,
+              "label": "30"
+            },
+            {
+              "value": 32,
+              "label": "32"
+            },
+            {
+              "value": 34,
+              "label": "34"
+            },
+            {
+              "value": 36,
+              "label": "36"
+            }
+          ],
+          "help": {
+            "up": "Harder rear tyres: the back slides sooner, which helps it turn.",
+            "down": "Softer rear tyres: the back holds on as you lift.",
+            "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+          },
+          "own": {
+            "mtc": {
+              "options": [
+                {
+                  "value": 24,
+                  "label": "24"
+                },
+                {
+                  "value": 28,
+                  "label": "28"
+                },
+                {
+                  "value": 30,
+                  "label": "30"
+                },
+                {
+                  "value": 32,
+                  "label": "32"
+                },
+                {
+                  "value": 36,
+                  "label": "36"
+                },
+                {
+                  "value": 40,
+                  "label": "40"
+                }
+              ],
+              "help": {
+                "up": "Harder rear tyres: the back slides sooner, which helps it turn.",
+                "down": "Softer rear tyres: the back holds on as you lift.",
+                "note": "24 and 28 are for low grip, 30 for carpet all round, and 32 to 40 for high-grip carpet or hot tarmac, where the softest go off."
+              }
+            }
           }
         },
         {
@@ -4181,7 +4386,11 @@
     },
     {
       "problem": "Nervous on the straight",
-      "fixes": ["Less front toe-out", "Thicker kingpin oil", "More caster"]
+      "fixes": [
+        "Less front toe-out",
+        "Thicker kingpin oil",
+        "More caster"
+      ]
     }
   ],
   "defaultSetup": {
@@ -4222,6 +4431,9 @@
     "rearDiffOil": 2000,
     "frontWeight": 50,
     "tyre": "medium",
+    "shoreFront": 30,
+    "shoreRear": 30,
+    "shoreFor": "medium",
     "trackGrip": "medium",
     "fdr": 5.5,
     "gearPinion": 25,
@@ -4320,6 +4532,10 @@
       "brakeBias": 60,
       "tyreFront": "medium",
       "tyreRear": "medium",
+      "shoreFront": 42,
+      "shoreRear": 42,
+      "shoreFrontFor": "medium",
+      "shoreRearFor": "medium",
       "wingAngle": "middle"
     },
     "hatch5": {
@@ -4353,6 +4569,10 @@
       "discBrake": 60,
       "tyreFront": "medium",
       "tyreRear": "medium",
+      "shoreFront": 42,
+      "shoreRear": 42,
+      "shoreFrontFor": "medium",
+      "shoreRearFor": "medium",
       "wingAngle": "middle"
     },
     "tour5": {
@@ -4386,6 +4606,10 @@
       "discBrake": 60,
       "tyreFront": "medium",
       "tyreRear": "medium",
+      "shoreFront": 42,
+      "shoreRear": 42,
+      "shoreFrontFor": "medium",
+      "shoreRearFor": "medium",
       "wingAngle": "middle"
     },
     "lmp12": {

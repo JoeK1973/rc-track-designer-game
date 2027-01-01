@@ -342,7 +342,7 @@ func _rank(f: Dictionary, v) -> float:
 				return 2.0 if v == "upright" else (1.0 if v == "middle" else 0.0)
 			"frontAxle":
 				return 1.0 if v == "spool" else 0.0
-			"tyre", "frontTyre", "rearTyre", "frontFoam", "rearFoam":
+			"frontTyre", "rearTyre", "frontFoam", "rearFoam":
 				return 2.0 if v == "soft" else (1.0 if v == "medium" else 0.0)
 		for i in f.options.size():
 			if _same(f.options[i].value, v):
@@ -497,7 +497,7 @@ func unsaved(which: String) -> bool:
 ## The main settings, as Single player lists them (each car has some of them).
 const MAIN := ["motor", "motorTiming", "firstGear", "secondGear", "gearPinion", "gearSpur", "fdr", "panPinion", "panSpur", "ratio", "pinion", "lmpPinion", "lmpSpur", "timing", "lmpTiming",
 	"frontAxle", "punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "diffPads", "diffFront", "diffRear",
-	"tyreKind", "frontTyre", "rearTyre", "lmpFrontTyre", "lmpRearTyre", "tyreFront", "tyreRear"]
+	"tyreKind", "frontTyre", "rearTyre", "lmpFrontTyre", "lmpRearTyre", "shoreFront", "shoreRear"]
 
 
 ## What to say about the setup on a class's car: [[setting, value, the baseline's]] for all that's not the

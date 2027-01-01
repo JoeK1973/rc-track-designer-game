@@ -64,6 +64,37 @@ func _run() -> void:
 	_check(["frontie", "mtc", "f1"].all(func(c: String) -> bool: return CarSetup.baseline(c) == CarSetup.for_class({"fdr": CarSetup.START_FDR[c]} if CarSetup.START_FDR.has(c) else null, c)), "the other cars start as they did, on their own gears")
 	_check(each.club.caster == 7.0 and each.beginner.caster == 4.0 and each.modified.caster == 4.0 and each.frontie.fwd.caster == 4.0 and each.mtc.mtc.caster == 4.0, "each class drives with its own setup")
 
+	# The rubber tyres.
+	for c: String in ["club", "frontie", "mtc"]:
+		var usual := CarSetup.baseline(c)
+		_check(usual.shoreFront == 30.0 and usual.shoreRear == 30.0 and usual.tyre == "medium", "a %s starts on 30 shore" % c)
+		var was := CarSetup.for_class({"tyre": "soft"}, c)
+		_check(was.shoreFront == 24.0 and was.shoreRear == 24.0 and CarSetup.for_class(was, c) == was, "an old soft setup has the softest")
+		_check(CarSetup.for_class({"tyre": "hard"}, c).shoreFront == 36.0, "and a hard one 36")
+		was.tyre = "medium" # (as the website would)
+		_check(CarSetup.for_class(was, c).shoreFront == 30.0, "one changed where there are no shores has what it was changed to")
+		var odd := CarSetup.for_class({"shoreFront": 36, "shoreRear": 28}, c)
+		_check(odd.shoreFront == 36.0 and odd.shoreRear == (36.0 if c == "club" else 28.0), "only the front-wheel drive cars have another behind")
+	_check(CarSetup.for_class({"shoreFront": 40}, "mtc").shoreFront == 40.0 and CarSetup.for_class({"shoreFront": 40}, "frontie").shoreFront == 36.0, "only the MTC has a 40")
+	for c: String in CarSetup.BIG:
+		var usual: Dictionary = CarSetup.baseline(c)[c]
+		var was: Dictionary = CarSetup.for_class({c: {"tyreFront": "hard", "tyreRear": "soft"}}, c)[c]
+		_check(usual.shoreFront == 42.0 and usual.shoreRear == 42.0 and was.shoreFront == 50.0 and was.shoreRear == 36.0, "the %s's are its own" % c)
+	for kind: String in CarSetup.RUBBER:
+		var it: Dictionary = CarSetup.RUBBER[kind]
+		_check(["low", "medium", "high"].all(func(g: String) -> bool: return CarSetup.rubber_grip(kind, it.usual, g) == 1.0) and CarSetup.rubber_bite(kind, it.usual) == 1.0, "the usual %s tyre changes nothing" % kind)
+		_check(absf(CarSetup.rubber_grip(kind, it.soft, "medium") - 1.06) < 0.012 and absf(CarSetup.rubber_grip(kind, it.hard, "medium") - 0.93) < 0.012, "soft and hard grip as they did")
+		var best := {}
+		for g: String in ["low", "medium", "high"]:
+			best[g] = it.shores[0]
+			for shore: float in it.shores:
+				if CarSetup.rubber_grip(kind, shore, g) > CarSetup.rubber_grip(kind, best[g], g):
+					best[g] = shore
+		_check(best.low == it.shores[0] and best.high > it.shores[0], "the softest grips best with little grip, and goes off with a lot")
+	var softer := CarSetup.derive(CarSetup.for_class({"shoreFront": 24, "shoreRear": 30}, "mtc")).mtc
+	var plain := CarSetup.derive(CarSetup.baseline("mtc")).mtc
+	_check(softer.mu * softer.gripF.mid > plain.mu * plain.gripF.mid * 1.05 and absf(softer.mu * softer.gripR.mid - plain.mu * plain.gripR.mid) < 1e-4 and softer.cornerF < plain.cornerF and softer.cornerR == plain.cornerR, "a softer front changes only the front: more grip, less sharp")
+
 	# The sheet.
 	if FileAccess.file_exists(SetupSheet.SAVED_PATH) and not str(ProjectSettings.get_setting("application/config/name")).contains("dev"):
 		_check(false, "run this with a test config/name: it changes the saved setups")

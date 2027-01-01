@@ -181,7 +181,7 @@ func _run() -> void:
 	var fields: Array = []
 	for section: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:
 		fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("tour5", false)))
-	var keys: Array = CarSetup.DEFAULT_SETUP.tour5.keys()
+	var keys: Array = CarSetup.DEFAULT_SETUP.tour5.keys().filter(func(k: String) -> bool: return not k.begins_with("tyre") and not k.ends_with("For")) # (those are for older versions)
 	_check(fields.size() == keys.size() and fields.all(func(x: Dictionary) -> bool: return x.key in keys), "all %d are on its setup sheet" % fields.size())
 	var bad: Array[String] = []
 	for x: Dictionary in fields:
