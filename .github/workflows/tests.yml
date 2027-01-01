@@ -1,0 +1,62 @@
+# Runs the game's tests on every pull request, and on master once it's merged. What they are and what counts as passing: tools/run_tests.py.
+# The tests that use the live database, or need the online plug-in, aren't run here.
+name: Tests
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# A newer push to the same pull request takes over from the one before.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8"
+  # The same as in release.yml.
+  GODOT_SHA512: "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA512  godot.zip" | sha512sum -c
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          rm godot.zip
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+
+      # Godot's own copies of the models and pictures take a long time to make, so they're kept from run to run.
+      - uses: actions/cache@v6
+        with:
+          path: .godot
+          key: godot-tests-${{ env.GODOT_VERSION }}-${{ hashFiles('**/*.import', 'project.godot') }}
+          restore-keys: godot-tests-${{ env.GODOT_VERSION }}-
+
+      - name: Get the project ready
+        run: '"$GODOT" --headless --path . --import || true'
+
+      - name: Run the tests
+        run: python3 tools/run_tests.py --jobs 3 --logs "$RUNNER_TEMP/tests"
+
+      - name: Keep what they said
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests
+          path: ${{ runner.temp }}/tests
+          retention-days: 7

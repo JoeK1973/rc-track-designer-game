@@ -37,6 +37,7 @@ const DIM := Color(0.62, 0.64, 0.68)
 var data: Dictionary
 var cls := "club"
 var setups := CarSetup.baselines()
+var _behind := false # the setups have changed since they were last shown
 var setup: Dictionary: # the one shown
 	get:
 		return setups[cls]
@@ -78,11 +79,11 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 8)
 
 	var top := UiStyle.header(self, "Setup Sheet", "tool")
-	_class = _label("", 22, UiStyle.ACCENT_TEXT)
+	_class = UiStyle.label("", 22, UiStyle.ACCENT_TEXT)
 	top.add_child(_class)
-	UiStyle.primary(_button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiStyle.primary(UiStyle.button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
-	var tools := _row(self)
+	var tools := UiStyle.row(self)
 	_name = LineEdit.new()
 	_name.max_length = 60
 	_name.placeholder_text = "Setup Name"
@@ -92,27 +93,27 @@ func _ready() -> void:
 		changed.emit(setup)
 		_refresh_tools())
 	tools.add_child(_name)
-	_button("Save", _save_current, tools).icon = UiStyle.icon("device-floppy")
+	UiStyle.button("Save", _save_current, tools).icon = UiStyle.icon("device-floppy")
 	_load = MenuButton.new()
 	_load.text = "Load…"
 	_load.flat = false
 	_load.get_popup().id_pressed.connect(_load_index)
 	tools.add_child(_load)
-	_delete = _button("Delete", _delete_current, tools)
-	_button("Baseline", func() -> void:
+	_delete = UiStyle.button("Delete", _delete_current, tools)
+	UiStyle.button("Baseline", func() -> void:
 		_apply(CarSetup.baseline(cls))
 		_last = {}
 		_flash("Back to the baseline setup"), tools)
 
-	_hint = _label("", 17, DIM)
+	_hint = UiStyle.label("", 17, DIM)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # (on one line it pushed the sheet wider than the menu)
 	_hint.max_lines_visible = 2
 	_hint.custom_minimum_size = Vector2(0, 48)
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var under := _row(self)
+	var under := UiStyle.row(self)
 	under.add_child(_hint)
 	for each: Array in [["Share…", share.emit, "Let other players use this setup"], ["Shared Setups…", others.emit, "The ones other players have shared"]]:
-		var b := _button(each[0], each[1], under)
+		var b := UiStyle.button(each[0], each[1], under)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.tooltip_text = each[2]
 		_sharing.append(b)
@@ -146,7 +147,7 @@ func _ready() -> void:
 	_info.add_theme_font_size_override("normal_font_size", 17)
 	_info.add_theme_font_size_override("bold_font_size", 18)
 	aside.add_child(_info)
-	_help_button = _button("Handling Help", func() -> void:
+	_help_button = UiStyle.button("Handling Help", func() -> void:
 		_show_help = not _show_help
 		_refresh_info(), aside)
 	show_class(cls)
@@ -160,29 +161,6 @@ func _process(_delta: float) -> void:
 
 # --- Layout helpers ---------------------------------------------------------------
 
-func _label(text: String, size := 20, color := NORMAL) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	return l
-
-
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
-func _row(parent: Control) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	parent.add_child(r)
-	return r
-
-
 func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 	var title := UiStyle.section(section.title, 20)
 	title.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
@@ -193,22 +171,22 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 	for f in section.fields:
 		has_axle = has_axle or bool(f.get("axle", false))
 	if has_axle:
-		var head := _row(table)
+		var head := UiStyle.row(table)
 		heads.append(head)
 		var blank := Control.new()
 		blank.custom_minimum_size = Vector2(150, 0)
 		blank.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (as the labels under it)
 		head.add_child(blank)
 		for t in ["Front", "Rear"]:
-			var l := _label(t, 16, DIM)
+			var l := UiStyle.label(t, 16, DIM)
 			l.custom_minimum_size = Vector2(150, 0)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			head.add_child(l)
 	for f in section.fields:
-		var row := _row(table)
+		var row := UiStyle.row(table)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		var text: String = f.label + ("  " + f.unit if f.has("unit") else "")
-		var l := _label(text, 17)
+		var l := UiStyle.label(text, 17)
 		l.custom_minimum_size = Vector2(150, 0)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (on one line, if the panel's wide enough)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -247,10 +225,10 @@ func _build_rollout(table: VBoxContainer, why: String) -> Label:
 
 ## A row that's only shown.
 func _build_shown(table: VBoxContainer, title: String, tip: String) -> Label:
-	var row := _row(table)
+	var row := UiStyle.row(table)
 	row.tooltip_text = tip
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	var l := _label(title, 17)
+	var l := UiStyle.label(title, 17)
 	l.custom_minimum_size = Vector2(150, 0)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
@@ -259,7 +237,7 @@ func _build_shown(table: VBoxContainer, title: String, tip: String) -> Label:
 
 ## A figure that's only shown, where a setting has its buttons.
 func _figure(row: HBoxContainer) -> Label:
-	var l := _label("", 17)
+	var l := UiStyle.label("", 17)
 	l.custom_minimum_size = Vector2(308, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(l)
@@ -276,7 +254,7 @@ func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	minus.custom_minimum_size = Vector2(36, 0)
 	_steps(minus, f, axle, -1)
 	box.add_child(minus)
-	var value := _label("", 17)
+	var value := UiStyle.label("", 17)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	value.clip_text = true
@@ -411,7 +389,14 @@ func _apply(s: Dictionary) -> void:
 func set_setups(all: Dictionary) -> void:
 	for c: String in CarSetup.CLASSES:
 		setups[c] = CarSetup.for_class(all[c], c)
-	_show()
+	_behind = not is_visible_in_tree()
+	if not _behind:
+		_show()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _behind and is_visible_in_tree():
+		_show()
 
 
 ## The class selected: the sheet is for that one.
@@ -439,6 +424,7 @@ func _has(f: Dictionary, which := cls) -> bool:
 func _show() -> void:
 	if not is_node_ready():
 		return
+	_behind = false
 	_class.text = CarPhysics.SPEED_CLASSES[cls].label
 	var base := CarSetup.baseline(cls)
 	for section in data.sections:
@@ -448,7 +434,9 @@ func _show() -> void:
 				var v = _read(setup, f, axle)
 				label.text = _format(f, v)
 				var plain: bool = absf(float(v) - float(_read(base, f, axle))) <= CarSetup.FDR_CLOSE if f.get("worked", false) else _same(v, _read(base, f, axle))
-				label.add_theme_color_override("font_color", NORMAL if plain else CHANGED)
+				var colour := NORMAL if plain else CHANGED
+				if label.get_theme_color("font_color") != colour: # (giving it one again takes as long as a new one)
+					label.add_theme_color_override("font_color", colour)
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
 		var own := _own(each[0])

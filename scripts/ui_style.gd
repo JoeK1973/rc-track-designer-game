@@ -12,6 +12,7 @@ const LINE := Color(1, 1, 1, 0.08)
 const DIM := Color(0.62, 0.65, 0.7)
 const TEXT := Color(0.92, 0.92, 0.94)
 const CARD := Color(0.105, 0.115, 0.14)
+const WORDS := Color(0.92, 0.92, 0.92)
 static var FONT_SEMIBOLD: Font = load("res://assets/fonts/Rajdhani-SemiBold.ttf")
 static var FONT_BOLD: Font = load("res://assets/fonts/Rajdhani-Bold.ttf")
 
@@ -152,6 +153,44 @@ static func make_theme() -> Theme:
 	t.set_stylebox("fill", "ProgressBar", fill)
 	t.set_stylebox("background", "ProgressBar", bg)
 	return t
+
+
+## Words on one line, in parent (null: to be put somewhere later).
+static func label(text: String, size := 20, colour := WORDS, parent: Control = null) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	if parent != null:
+		parent.add_child(l)
+	return l
+
+
+## Words that go on to more lines where there isn't the width.
+static func wrapped(text: String, size := 20, colour := WORDS, parent: Control = null) -> Label:
+	var l := label(text, size, colour, parent)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+## tall: as tall as the row it's in (or only as tall as its words, in the middle).
+static func button(text: String, on_press: Callable, parent: Control, tall := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	if not tall:
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(on_press)
+	parent.add_child(b)
+	return b
+
+
+## Things side by side, gap pixels apart (parent null: to be put somewhere later).
+static func row(parent: Control, gap := 8) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", gap)
+	if parent != null:
+		parent.add_child(r)
+	return r
 
 
 ## A page header: orange icon badge, bold upper-case title, then (optional)

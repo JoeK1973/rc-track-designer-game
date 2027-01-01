@@ -34,14 +34,14 @@ func _ready() -> void:
 	group.add_child(in_a_bit)
 	var lines := VBoxContainer.new()
 	in_a_bit.add_child(lines)
-	_title = _label(22, Color.WHITE, lines)
-	_about = _label(17, UiStyle.DIM, lines)
+	_title = UiStyle.wrapped("", 22, Color.WHITE, lines)
+	_about = UiStyle.wrapped("", 17, UiStyle.DIM, lines)
 	_setup = UiStyle.switch(func(_on: bool) -> void: pass)
 	_setup_row = UiStyle.setting_row(group, "Include my car setup", "Anyone who watches it can save the setup as one of theirs.", _setup)
 	_names = UiStyle.switch(func(_on: bool) -> void: pass)
 	_names_row = UiStyle.setting_row(group, "Show the other drivers' names", "", _names)
-	_label(17, UiStyle.DIM, self).text = "Everyone who's signed in will be able to watch it and compare laps with it, with your name on it, and see the track it's on. You can delete it whenever you like, from Shared replays."
-	_status = _label(19, UiStyle.ACCENT_TEXT, self)
+	UiStyle.wrapped("", 17, UiStyle.DIM, self).text = "Everyone who's signed in will be able to watch it and compare laps with it, with your name on it, and see the track it's on. You can delete it whenever you like, from Shared replays."
+	_status = UiStyle.wrapped("", 19, UiStyle.ACCENT_TEXT, self)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	add_child(row)
@@ -58,15 +58,6 @@ func _ready() -> void:
 	_see.text = "See shared replays"
 	_see.pressed.connect(func() -> void: request.emit("shared", null))
 	row.add_child(_see)
-
-
-func _label(font_size: int, colour: Color, parent: Control) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", colour)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(l)
-	return l
 
 
 ## On opening: the replay to share.

@@ -30,6 +30,7 @@ var on_back: Callable
 var _tabs: HBoxContainer
 var _pages: Array = []
 var _state: Dictionary = {}
+var _behind := false # _state has changed since it was last shown
 
 # Graphics
 var _fullscreen: TextureButton
@@ -559,6 +560,21 @@ static func device_row(title: String, note: String, pill: String, kind: String) 
 
 func refresh(s: Dictionary) -> void:
 	_state = s
+	if s.has("bindings"):
+		bindings = s.bindings
+	_behind = not is_visible_in_tree()
+	if not _behind:
+		_show_state(s)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _behind and is_visible_in_tree():
+		_behind = false
+		_show_state(_state)
+
+
+## Everything on the page as it's set. It's a lot of controls, so only while they can be seen.
+func _show_state(s: Dictionary) -> void:
 	if not _key_rows_built and s.has("key_actions"):
 		_build_key_rows(s.key_actions)
 	_fullscreen.set_pressed_no_signal(s.get("fullscreen", false))
@@ -643,6 +659,4 @@ func refresh(s: Dictionary) -> void:
 	if _waiting.is_empty():
 		_refresh_keys()
 	_vr_drive.set_pressed_no_signal(s.get("vr_drive", false))
-	if s.has("bindings"):
-		bindings = s.bindings
 	_devices_key = ""

@@ -27,7 +27,7 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 14)
 	UiStyle.header(self, "Share your setup", "users", func() -> void: request.emit("back", null))
 	var group := UiStyle.group(self, "What you're sharing", "tool")
-	_about = _label(18, UiStyle.ACCENT_TEXT, self)
+	_about = UiStyle.wrapped("", 18, UiStyle.ACCENT_TEXT, self)
 	_about.reparent(_padded(group))
 	_name = _field("What to call it", 60)
 	UiStyle.setting_row(group, "Name", "Sharing one of the same name again replaces it.", _name)
@@ -37,8 +37,8 @@ func _ready() -> void:
 	UiStyle.setting_row(group, "Track", "The one it's good at.", _track)
 	_note = _field("Such as: for a hot, dusty track", 120)
 	UiStyle.setting_row(group, "A few words", "If you like.", _note)
-	_label(17, UiStyle.DIM, self).text = "Everyone who's signed in will be able to see it and use it, with your name on it. You can delete it whenever you like, from Shared setups."
-	_status = _label(19, UiStyle.ACCENT_TEXT, self)
+	UiStyle.wrapped("", 17, UiStyle.DIM, self).text = "Everyone who's signed in will be able to see it and use it, with your name on it. You can delete it whenever you like, from Shared setups."
+	_status = UiStyle.wrapped("", 19, UiStyle.ACCENT_TEXT, self)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	add_child(row)
@@ -68,21 +68,8 @@ func _field(hint: String, most: int) -> LineEdit:
 	return e
 
 
-func _label(font_size: int, colour: Color, parent: Control) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", colour)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(l)
-	return l
-
-
 func _button(text: String, what: String, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(func() -> void: request.emit(what, null))
-	parent.add_child(b)
-	return b
+	return UiStyle.button(text, func() -> void: request.emit(what, null), parent)
 
 
 ## On opening: a class's setup, as it is on the sheet. here: {id, title} of the track being driven, or {}.
