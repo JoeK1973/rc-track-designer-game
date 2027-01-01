@@ -47,9 +47,18 @@ const TOUR5_OWN := {
 	"tour5_sport": {"ss_wildfire": "Wildfire", "ss_glacier": "Glacier", "ss_copper": "Copper", "ss_jade": "Jade", "ss_crimson": "Crimson", "ss_solar": "Solar"},
 	"tour5_vee": {"vn_venom": "Venom", "vn_riptide": "Riptide", "vn_magma": "Magma", "vn_orchid": "Orchid", "vn_gunmetal": "Gunmetal", "vn_racer": "Racer"},
 }
-## The bodies a car can have, and what the Livery Viewer calls them.
+## The 1:12 cars' other bodies. A car's first is its own id, in the plain colours (the GTF, for the GTs), and these are
+## "<car>_<body>", each with liveries of its own. They wear the same paint as the first (assets/textures/livery/<car>_<colour>.jpg),
+## so their ids are "start" and the colour's.
+const EXTRA_BODIES := {
+	"coupe": {"name": "Coupe", "cars": ["gt12", "gt12evo", "lmgt3"], "start": "gc_",
+		"liveries": {"gc_blaze": "Blue blaze", "gc_venom": "Venom green", "gc_scarlet": "Scarlet", "gc_sunburst": "Sunburst", "gc_silver": "Silver"}},
+}
+## The bodies a car can have, and what they're called in Single Player and the Livery Viewer.
+## (GTF is Phat Bodies' name for it, used with their permission.)
 const SHELLS := {"mtc": {"mtc": "Shell 1", "mtc_b": "Shell 2"},
-	"tour5": {"tour5_sport": "Sports saloon", "tour5_vee": "Sports coupé"}}
+	"tour5": {"tour5_sport": "Sports saloon", "tour5_vee": "Sports coupé"},
+	"gt12": {"gt12": "GTF", "gt12_coupe": "Coupe"}, "gt12evo": {"gt12evo": "GTF", "gt12evo_coupe": "Coupe"}, "lmgt3": {"lmgt3": "GTF", "lmgt3_coupe": "Coupe"}}
 const CUSTOM := "custom:"
 const TEMPLATE_DIR := "res://assets/livery_template/"
 const TEMPLATE_FILES := ["Livery template.psd", "Livery template.png", "Painted example.psd", "Painted example.png",
@@ -98,7 +107,7 @@ static func folder() -> String:
 
 ## True if it comes with the game, for one of the cars or all of them.
 static func is_stock(id: String) -> bool:
-	return id in STOCK or MTC_COLOURS.has(id) or MTC_PAINT_JOBS.has(id) or MTC_B.has(id) or FWD_OWN.has(id) or F1_OWN.has(id) or CLASSIC_OWN.has(id) or TC5_OWN.has(id) or HATCH5_OWN.has(id) or tour5_body(id) != ""
+	return id in STOCK or MTC_COLOURS.has(id) or MTC_PAINT_JOBS.has(id) or MTC_B.has(id) or FWD_OWN.has(id) or F1_OWN.has(id) or CLASSIC_OWN.has(id) or TC5_OWN.has(id) or HATCH5_OWN.has(id) or tour5_body(id) != "" or extra_body(id) != ""
 
 
 ## Which of the 1:5 four-wheel drive touring car's bodies this livery is for ("" for any other car's).
@@ -109,14 +118,48 @@ static func tour5_body(id: String) -> String:
 	return ""
 
 
-## Which body a car has with this livery on: the car's own id, "mtc_b" or one of TOUR5_OWN's.
+## Which of EXTRA_BODIES this livery is for ("" for any other).
+static func extra_body(id: String) -> String:
+	for body: String in EXTRA_BODIES:
+		if EXTRA_BODIES[body].liveries.has(id):
+			return body
+	return ""
+
+
+## Which of EXTRA_BODIES a body (gt12_coupe, say) is ("" for any other).
+static func extra_of(body: String) -> String:
+	for extra: String in EXTRA_BODIES:
+		if EXTRA_BODIES[extra].cars.any(func(car: String) -> bool: return body == car + "_" + extra):
+			return extra
+	return ""
+
+
+## The name of a livery's paint: another body's without what its ids start with.
+static func paint_of(id: String) -> String:
+	var body := extra_body(id)
+	return id.trim_prefix(EXTRA_BODIES[body].start) if body != "" else id.trim_prefix("b_")
+
+
+## The body a car has to change to's livery: in the same paint if it comes in that, or its first.
+static func on_body(id: String, body: String) -> String:
+	var all: Array = []
+	for part: Array in stock_for(body):
+		all.append_array(part[1].keys())
+	for other: String in all:
+		if not is_custom(id) and paint_of(other) == paint_of(id):
+			return other
+	return all[0]
+
+
+## Which body a car has with this livery on: the car's own id, "mtc_b", one of TOUR5_OWN's or one of EXTRA_BODIES' ("gt12_coupe").
 static func body_for(id: String, car: String) -> String:
 	if car == "mtc" and (MTC_B.has(id) or (is_custom(id) and car_for(id) == "mtc_b")):
 		return "mtc_b"
 	if car == "tour5":
 		var body := car_for(id) if is_custom(id) else tour5_body(id)
 		return body if TOUR5_OWN.has(body) else TOUR5_OWN.keys()[0]
-	return car
+	var extra := extra_body(id)
+	return car + "_" + extra if extra != "" and car in EXTRA_BODIES[extra].cars else car
 
 
 ## The plain blue one, for each body (the 1:5 four-wheel drive touring car's have none: their first).
@@ -125,6 +168,8 @@ static func plain(body: String) -> String:
 		body = TOUR5_OWN.keys()[0]
 	if TOUR5_OWN.has(body):
 		return TOUR5_OWN[body].keys()[0]
+	if extra_of(body) != "":
+		return EXTRA_BODIES[extra_of(body)].start + "blaze"
 	return "b_blaze" if body == "mtc_b" else "blaze"
 
 
@@ -136,6 +181,8 @@ static func stock_for(car: String) -> Array:
 		return TOUR5_OWN.keys().map(func(body: String) -> Array: return [SHELLS.tour5[body], TOUR5_OWN[body]])
 	if car == "mtc_b":
 		return [["", MTC_B]]
+	if extra_of(car) != "":
+		return [["", EXTRA_BODIES[extra_of(car)].liveries]]
 	if car == "fwd":
 		return [["", STOCK_NAMES.merged(FWD_OWN)]]
 	if car == "f1":
@@ -164,16 +211,18 @@ static func car_for(id: String) -> String:
 ## The ones for a race's other cars, or [] where any will do: with several bodies, the
 ## next car always has another, and none has the player's until they've all been used.
 static func rivals(car: String, mine := "") -> Array:
-	if car != "tour5":
+	if car == "mtc" or not SHELLS.has(car):
 		return []
-	var bodies: Array = TOUR5_OWN.keys()
+	var bodies: Array = SHELLS[car].keys()
 	var own := body_for(mine, car)
 	bodies.erase(own)
 	bodies.append(own)
 	var out: Array = []
 	for i in 6:
 		for b in bodies.size():
-			var ids: Array = TOUR5_OWN[bodies[b]].keys()
+			var ids: Array = []
+			for part: Array in stock_for(bodies[b]):
+				ids.append_array(part[1].keys())
 			var id: String = ids[(i + b) % ids.size()]
 			if i < ids.size() and id != mine:
 				out.append(id)
@@ -196,6 +245,8 @@ static func fits(id: String, car: String) -> bool:
 		return car == "hatch5"
 	if car == "tour5" or tour5_body(id) != "":
 		return car == "tour5" and tour5_body(id) != ""
+	if extra_body(id) != "":
+		return car in EXTRA_BODIES[extra_body(id)].cars
 	return id in STOCK or (car == "mtc" and is_stock(id))
 
 
@@ -213,6 +264,8 @@ static func display_name(id: String) -> String:
 		return id.substr(CUSTOM.length()).get_basename().replace("/", " / ")
 	if tour5_body(id) != "":
 		return TOUR5_OWN[tour5_body(id)][id]
+	if extra_body(id) != "":
+		return EXTRA_BODIES[extra_body(id)].liveries[id]
 	return STOCK_NAMES.get(id, MTC_B.get(id, FWD_OWN.get(id, F1_OWN.get(id, CLASSIC_OWN.get(id, TC5_OWN.get(id, HATCH5_OWN.get(id, id)))))))
 
 

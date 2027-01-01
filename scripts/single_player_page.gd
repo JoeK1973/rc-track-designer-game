@@ -111,6 +111,9 @@ var _board: Button
 var _type_cards: Array[PicCard] = []
 var _class_row: HBoxContainer
 var _livery_row: HBoxContainer
+var _body_row: HBoxContainer # which body, for a car with more than one
+var _bodies_made := ""
+var _worn := {} # body -> the livery it last had on
 var _livery_scroll: ScrollContainer
 # Setup
 var _setup_list: VBoxContainer
@@ -365,6 +368,9 @@ func _build_car() -> void:
 	var l := UiStyle.section("Livery", 16)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
+	_body_row = HBoxContainer.new()
+	_body_row.add_theme_constant_override("separation", 8)
+	row.add_child(_body_row)
 	var viewer := _button("Livery Viewer", func() -> void: request.emit("liveries", null), row)
 	viewer.name = "viewer"
 	viewer.icon = UiStyle.icon("brush")
@@ -414,17 +420,62 @@ func _car_picture(car: String) -> Texture2D:
 	return its if its != null else Cards.car_picture(car, Liveries.plain(car))
 
 
-## The liveries for a car: the game's, then the player's own designs.
-func _show_liveries(car: String) -> void:
-	var own: Array = Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car))
+## Which body, for a car with more than one: two or three side by side, or a drop-down of more.
+func _show_bodies(car: String, body: String) -> void:
+	var bodies: Dictionary = Liveries.SHELLS.get(car, {})
+	_body_row.visible = bodies.size() > 1
+	if _bodies_made != car:
+		_bodies_made = car
+		for n in _body_row.get_children():
+			_body_row.remove_child(n)
+			n.queue_free()
+		if bodies.size() > 1:
+			var l := UiStyle.section("Body", 16)
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_body_row.add_child(l)
+			var pick := func(i: int) -> void: _pick_body(car, bodies.keys()[i])
+			var choice: Control
+			if bodies.size() <= 3:
+				choice = UiStyle.segmented(bodies.values(), pick)
+			else:
+				choice = UiStyle.select(pick, 200)
+				for id: String in bodies:
+					choice.add_item(bodies[id])
+			choice.name = "bodies"
+			_body_row.add_child(choice)
+	if bodies.size() > 1:
+		var choice := _body_row.get_node("bodies")
+		if choice is OptionButton:
+			choice.select(bodies.keys().find(body))
+		else:
+			UiStyle.segmented_select(choice, bodies.keys().find(body))
+
+
+## The livery says which body it is: what this one had on last, or the same colours.
+func _pick_body(car: String, body: String) -> void:
 	var now := str(liveries.get(car, ""))
-	var made := car + str(own.map(func(c) -> String: return c.id))
+	if Liveries.body_for(now, car) == body:
+		return
+	var id: String = _worn.get(body, Liveries.on_body(now, body))
+	if Liveries.is_custom(id) and not Liveries.exists(id):
+		id = Liveries.on_body(now, body)
+	request.emit("car_livery", {"car": car, "id": id})
+
+
+## The liveries for a car's body: the game's, then the player's own designs.
+func _show_liveries(car: String) -> void:
+	var now := str(liveries.get(car, ""))
+	var body := Liveries.body_for(now, car)
+	_worn[body] = now
+	_show_bodies(car, body)
+	var own: Array = Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car) and Liveries.body_for(c.id, car) == body)
+	var made := body + str(own.map(func(c) -> String: return c.id))
 	if made != _liveries_made:
 		_liveries_made = made
 		for n in _livery_row.get_children():
 			_livery_row.remove_child(n)
 			n.queue_free()
-		var parts := Cards.liveries_of(car)
+		var parts := Liveries.stock_for(body)
 		if not own.is_empty():
 			var mine := {}
 			for c in own:
@@ -738,6 +789,7 @@ func _show_session() -> void:
 	_sum_car.title = Liveries.display_name(str(liveries.get(car, "")))
 	for part: Array in Cards.liveries_of(car):
 		_sum_car.title = part[1].get(liveries.get(car, ""), _sum_car.title)
+	_sum_car.sub = str(Liveries.SHELLS.get(car, {}).get(Liveries.body_for(str(liveries.get(car, "")), car), ""))
 	_sum_car.queue_redraw()
 	_sum_title.text = _car_text(cls)
 	_sum_text.text = _setup_text(cls)

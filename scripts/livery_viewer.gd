@@ -276,7 +276,7 @@ func _set_body_off(off: bool) -> void:
 	_idle = 0.0
 
 
-## For a car with more than one body: two buttons, or a drop-down of more.
+## For a car with more than one body: two buttons, or a drop-down of more (as on Single Player's Car page).
 func _show_shells() -> void:
 	for n in _shells.get_children():
 		_shells.remove_child(n)

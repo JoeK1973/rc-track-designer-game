@@ -46,7 +46,9 @@ const LIVERY_BASES := {"blaze": Color("#1f56d1"), "venom": Color("#2bd13e"), "si
 	# The 1:5 four-wheel drive touring car's (Liveries.TOUR5_OWN).
 	"ss_wildfire": Color("#d8f500"), "ss_glacier": Color("#eef4f8"), "ss_copper": Color("#1b1d21"), "ss_jade": Color("#0c8a5c"),
 	"ss_crimson": Color("#c70f22"), "ss_solar": Color("#ffd018"),
-	"vn_venom": Color("#d9f205"), "vn_riptide": Color("#19c3f0"), "vn_magma": Color("#ff8a12"), "vn_orchid": Color("#ff4fa3"), "vn_gunmetal": Color("#3c434b"), "vn_racer": Color("#0b4a2e")}
+	"vn_venom": Color("#d9f205"), "vn_riptide": Color("#19c3f0"), "vn_magma": Color("#ff8a12"), "vn_orchid": Color("#ff4fa3"), "vn_gunmetal": Color("#3c434b"), "vn_racer": Color("#0b4a2e"),
+	# The GTs' second body's (Liveries.EXTRA_BODIES).
+	"gc_blaze": Color("#1f56d1"), "gc_venom": Color("#2bbd3e"), "gc_scarlet": Color("#d91f26"), "gc_sunburst": Color("#ffc412"), "gc_silver": Color("#b4bac1")}
 
 ## Set before adding to the scene, or later with set_livery(): a stock id or
 ## a custom livery's ("custom:<file>", scripts/liveries.gd).
@@ -66,19 +68,21 @@ var hi_detail := false
 ## "gt12evo", "lmgt3" and "mini" (made by tools/lmp12/, tools/gt12/ and tools/mini/, with no detailed bodies yet, and no chassis for the Mini).
 var car := "tc"
 ## The body it has: the car's, or the MTC's second shell when it wears a livery
-## painted for that ("mtc_b"), or the 1:5 four-wheel drive touring car's that goes with
+## painted for that ("mtc_b"), or the 1:5 four-wheel drive touring car's or the GTs' that goes with
 ## its livery (Liveries.body_for).
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
 const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car",
-	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "gt12evo_car", "lmgt3": "lmgt3_car", "mini": "mini_car"}
+	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "gt12evo_car", "lmgt3": "lmgt3_car", "mini": "mini_car",
+	"gt12_coupe": "gt12_coupe_car", "gt12evo_coupe": "gt12evo_coupe_car", "lmgt3_coupe": "lmgt3_coupe_car"}
 const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis",
 	"lmp12": "lmp12_chassis", "gt12": "gt12_chassis", "gt12evo": "gt12evo_chassis", "lmgt3": "lmgt3_chassis"}
 ## The 1:12 ones, and those with only the one body so far: no detailed one.
 const TWELFTHS := ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
-const STAND_INS := ["gt12", "gt12evo", "lmgt3", "mini"]
+const STAND_INS := ["gt12", "gt12evo", "lmgt3", "mini", "gt12_coupe", "gt12evo_coupe", "lmgt3_coupe"]
 const PAINTS := {"tc": "touring", "fwd": "frontie", "mtc": "mtc", "mtc_b": "frontie", "f1": "f1", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5",
-	"tour5_sport": "tour5", "tour5_vee": "tour5", "lmp12": "lmp12", "gt12": "gt12", "gt12evo": "gt12evo", "lmgt3": "lmgt3", "mini": "mini"}
+	"tour5_sport": "tour5", "tour5_vee": "tour5", "lmp12": "lmp12", "gt12": "gt12", "gt12evo": "gt12evo", "lmgt3": "lmgt3", "mini": "mini",
+	"gt12_coupe": "gt12", "gt12evo_coupe": "gt12evo", "lmgt3_coupe": "lmgt3"}
 var _asked := "blaze" # the livery asked for (a design may be for the other car)
 var _parts: Array[Node] = [] # everything _ready made
 var _body: Node3D
@@ -677,9 +681,9 @@ func set_livery(id: String) -> void:
 			return
 		livery = Liveries.plain(_shell)
 	if _touring:
-		var tex: Texture2D = Assets.texture("res://assets/textures/livery/%s.jpg" % ("mtc_b_splash" if livery == "b_splash" else "%s_%s" % [PAINTS[_shell], livery.trim_prefix("b_")]))
+		var tex: Texture2D = Assets.texture("res://assets/textures/livery/%s.jpg" % ("mtc_b_splash" if livery == "b_splash" else "%s_%s" % [PAINTS[_shell], Liveries.paint_of(livery)]))
 		_body_material.albedo_texture = tex if tex != null else _touring_blaze
-		_body_material.metallic = 0.55 if livery in ["silver", "b_silver"] else 0.05
+		_body_material.metallic = 0.55 if Liveries.paint_of(livery) == "silver" else 0.05
 		return
 	var file := ("body_atlas_%s.png" if _body_atlas else "body_livery_%s.png") % livery
 	var tex := Assets.texture("res://assets/textures/livery/" + file)
