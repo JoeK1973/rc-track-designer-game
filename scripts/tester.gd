@@ -194,7 +194,7 @@ static func _setup_fields() -> Array:
 	return out
 
 
-## What a setup changes from the baseline: {"front.spring": 2.8, "tyre": "soft"}.
+## What a setup changes from the baseline: {"front.spring": 2.8, "shoreFront": 28.0}.
 static func setup_changes(setup: Dictionary) -> Dictionary:
 	var out := {}
 	for f in _setup_fields():
@@ -214,6 +214,13 @@ static func _plain(key: String):
 ## The baseline setup with those changes: only real settings, in range.
 static func with_changes(changed: Dictionary, cls := "") -> Dictionary:
 	var setup := CarSetup.default_setup()
+	# (a report from before the rubber tyres had shores: for_class finds the ones it meant)
+	if str(changed.get("tyre")) in CarSetup.TYRE_GRIP:
+		setup.tyre = changed.tyre
+	for car: String in CarSetup.BIG:
+		for key: String in ["tyreFront", "tyreRear"]:
+			if str(changed.get(car + "." + key)) in CarSetup.TYRE_GRIP:
+				setup[car][key] = changed[car + "." + key]
 	for each: Dictionary in _setup_fields():
 		var f := CarSetup.field_for(each, cls)
 		for axle: String in CarSetup.parts(f):
