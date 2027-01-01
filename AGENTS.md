@@ -173,8 +173,8 @@ The game shares accounts, tracks, rooms and much of its physics with https://rc-
 - Where a comment says "keep the same as the website", change both or tell Joe. An assistant without the website's code
   says so and doesn't guess.
 - The 1:12 classes, and how hard the rubber tyres are (`RUBBER` in `car_setup.gd`), are only in the game so far. The website's soft,
-  medium and hard are kept in step with them (`_fit_tyre`). The Frontie has no tyre choice in the game: everyone
-  runs the BRCA's control slick (2026 rules). Gears, steering angle and the MTC's wheelbase are in both: `GEARBOXES`, `F1_PINIONS`,
+  medium and hard are kept in step with them (`_fit_tyre`). The Frontie starts on Control, the BRCA's
+  slick (2026 rules): its shore isn't published, so 31 is an estimate. Gears, steering angle and the MTC's wheelbase are in both: `GEARBOXES`, `F1_PINIONS`,
   `MTC_BASES` in `car_setup.gd` and `carSetup.ts`.
 - `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
 - Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.

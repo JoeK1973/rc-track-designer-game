@@ -344,6 +344,8 @@ func _rank(f: Dictionary, v) -> float:
 				return 1.0 if v == "spool" else 0.0
 			"frontTyre", "rearTyre", "frontFoam", "rearFoam":
 				return 2.0 if v == "soft" else (1.0 if v == "medium" else 0.0)
+			"shoreFront": # (the control tyre's among the others, not before them)
+				return CarSetup.hardness(CarSetup.rubber_of(cls), float(v))
 		for i in f.options.size():
 			if _same(f.options[i].value, v):
 				return float(i)

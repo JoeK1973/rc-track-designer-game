@@ -3103,6 +3103,7 @@
             "club",
             "pro",
             "modified",
+            "frontie",
             "mtc"
           ],
           "options": [
@@ -3200,6 +3201,44 @@
                 "up": "Harder front tyres: less steering and pull, but it reacts sooner.",
                 "down": "Softer front tyres: more steering and pull, with a softer feel.",
                 "note": "Most run harder tyres in front than behind, to keep the back settled. With a lot of grip, the softest get hot and go off."
+              }
+            },
+            "frontie": {
+              "label": "Tyre Hardness",
+              "options": [
+                {
+                  "value": 0,
+                  "label": "Control"
+                },
+                {
+                  "value": 24,
+                  "label": "Super Soft (24)"
+                },
+                {
+                  "value": 28,
+                  "label": "Soft (28)"
+                },
+                {
+                  "value": 30,
+                  "label": "Medium Soft (30)"
+                },
+                {
+                  "value": 32,
+                  "label": "Medium (32)"
+                },
+                {
+                  "value": 34,
+                  "label": "Medium Hard (34)"
+                },
+                {
+                  "value": 36,
+                  "label": "Hard (36)"
+                }
+              ],
+              "help": {
+                "up": "Harder tyres: less grip, but the car reacts sooner.",
+                "down": "Softer tyres: more grip, with a softer feel.",
+                "note": "Control is the tyre that the BRCA's 2026 rules and most clubs give everyone. The others are for tracks where you can choose. On high grip the softest get hot and go off."
               }
             }
           }
