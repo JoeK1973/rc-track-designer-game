@@ -104,6 +104,6 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
 ## Code
 
 - [ ] **Code audit** (JM)  
-  Recommend where the code can be tidied or made faster.
+  The report is written (1 January 2027). To decide: which of its recommendations to do.
 - [ ] **Coding rules in AGENTS.md** (JM)  
-  Clear instructions, so new code stays clean. Best done with the audit.
+  Written, waiting to merge: `jm/coding-rules`.
