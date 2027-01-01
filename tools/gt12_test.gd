@@ -299,6 +299,12 @@ func _run() -> void:
 	var heavy := _square(wall, "lmgt3", 5.0, s3)
 	feel.mass = usual
 	_check(heavy.deep > hits[5.0].deep + 0.001, "a heavier car goes further in (%.1f mm, not %.1f)" % [heavy.deep * 1000.0, hits[5.0].deep * 1000.0])
+	# The Mini's shell sits on its bumper, and that's hard: it goes in less, and stops shorter.
+	var mini := {}
+	for v: float in [1.0, 5.0]:
+		mini[v] = _square(wall, "mini", v, all["mini"])
+	_check(mini[1.0].deep > 0.001 and mini[1.0].deep < 0.004, "a Mini's shell only moves as far as the bumper lets it (%.1f mm at 1 m/s)" % (mini[1.0].deep * 1000.0))
+	_check(mini[5.0].deep < hits[5.0].deep * 0.6 and mini[5.0].back < hits[5.0].back and mini[5.0].x < 1.967, "and a hard hit stops it shorter than an LMGT3 (%.0f mm in, %.1f cm back)" % [mini[5.0].deep * 1000.0, mini[5.0].back * 100.0])
 	for cls: String in ["lmp12"] + CARS:
 		for turn: float in [10.0, 20.0]:
 			var c := _glance(pipe, cls, turn, 6.0, 0.3, all[cls])

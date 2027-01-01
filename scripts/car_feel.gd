@@ -244,7 +244,10 @@ class Feel:
 	var light_bounce := 0.8
 	var hard_bounce := 0.45
 	var layered := false ## knocks go through the shell, the gap behind it and then the bumper (CarPhysics._give); the two bounces are then how much speed the shell and what's behind it give back
-	var nose_gap := 0.012 # from the shell to the bumper, in the middle (m)
+	var nose_gap := 0.012 # from the shell to the bumper once it's slid on its posts, in the middle (m)
+	var nose_ends := -0.005 # how much more that is at the bumper's ends
+	var bumper_half := 0.052 # half as wide as the bumper
+	var bumper_k := 100000.0 # how hard it is (N/m): a printed TPU or foam one
 	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
 	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
 	var clip_give := 0.0 ## how much the shell and tyres give where only its side catches the end of a barrier (CarPhysics.CLIP)
@@ -394,7 +397,12 @@ static func _standard(car: String) -> Feel:
 		f.drag = 0.007
 	if car == "mini": # shorter and narrower, under a tall shell
 		f.mass = 0.85
-		f.nose_gap = 0.010 # (an estimate)
+		# Measured from photos under Jon's (1 Jan 2027): the shell's all but on its bumper, 1.5 mm away, which is the play on its
+		# posts, and 4.5 mm at the bumper's ends. The bumper is a hard plastic that hardly squashes (Jon's; the figure's an estimate).
+		f.nose_gap = 0.0
+		f.nose_ends = 0.003
+		f.bumper_half = 0.069
+		f.bumper_k = 400000.0
 		f.max_steer = 28.0 * PI / 180.0 # (Jon's Mardave Assassin)
 		f.steer_fast = 1.45 # (it hadn't the angle at speed: this is a third of the way to how the LMGT3 turns there. Jon's, 31 Dec 2026)
 		f.inertia = 0.004

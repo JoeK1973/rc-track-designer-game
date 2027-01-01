@@ -319,13 +319,11 @@ const LIFT_SPEED := 2.0
 ## The 1:12 cars' knocks (Feel.layered) are worked out from what's really there, one thing behind another, so how far they're thrown
 ## back comes from how fast, how heavy, which way and which part of the car (Jon's, 1 Jan 2027): the 0.7 mm lexan shell slides on its posts (the holes
 ## are 0.5 to 2 mm oversize), bends until it meets what's behind it, and that squashes while the pipe shifts on its hook and loop.
-## Distances in m, stiffness in N/m. The gaps in front are measured: the GTF over Jon's LMGT3, its holes over the posts. The stiffnesses are
+## Distances in m, stiffness in N/m. The gaps in front, and the bumpers, are each car's (car_feel.gd): measured for
+## the GTF over Jon's LMGT3 and the Mad Mini Max over his Mini. The stiffnesses are
 ## estimates, set so that an LMGT3 comes back about 5 cm from a square hit, and runs along a pipe it meets at a shallow angle (Jon's).
 const POST_PLAY := 0.0015
 const SHELL_K := 3000.0
-const BUMPER_K := 100000.0 # a printed (TPU) or foam one
-const BUMPER_HALF := 0.052 # half as wide
-const BUMPER_NARROWS := 0.005 # how much nearer it the shell is at its ends than in the middle
 const BUMPER_SQUASH := 0.012 # as far as it and the pipe go before they're solid
 const ARMS_GAP := 0.020 # the nose's corners: back to the front arms and wheels
 const ARMS_K := 40000.0
@@ -1498,9 +1496,9 @@ static func _touch(touching: Array, car: State, si: int, ax: float, ay: float, a
 	# ... and at the ends the bumper, or the arms outside it, or the pod.
 	var end := along * along
 	if along < 0.0:
-		var past := _smooth(BUMPER_HALF, BUMPER_HALF + 0.012, side)
-		gap = lerpf(gap, lerpf(car.feel.nose_gap - BUMPER_NARROWS * minf(1.0, side / BUMPER_HALF), ARMS_GAP, past), end)
-		k = lerpf(k, lerpf(BUMPER_K, ARMS_K, past), end)
+		var past := _smooth(car.feel.bumper_half, car.feel.bumper_half + 0.012, side)
+		gap = lerpf(gap, lerpf(car.feel.nose_gap + car.feel.nose_ends * minf(1.0, side / car.feel.bumper_half), ARMS_GAP, past), end)
+		k = lerpf(k, lerpf(car.feel.bumper_k, ARMS_K, past), end)
 	else:
 		gap = lerpf(gap, TAIL_GAP, end)
 		k = lerpf(k, SIDE_K, end)
