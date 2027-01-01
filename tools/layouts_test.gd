@@ -75,7 +75,7 @@ func _run() -> void:
 func _built_in() -> void:
 	var every := TrackLoader.outdoor_tracks().filter(func(t) -> bool: return t.has("layout"))
 	var club := every.filter(func(t) -> bool: return t.name == "Eastbourne: Club")
-	check("Eastbourne's Club is built in", every.size() == 3 and club.size() == 1 and club[0].layout.barriers.size() == 4 and club[0].official, every.size())
+	check("Eastbourne's Club is built in", every.size() == 4 and club.size() == 1 and club[0].layout.barriers.size() == 4 and club[0].official, every.size())
 	var short := LayoutEditor.find_lap(OutdoorTrack.open(str(club[0].outdoor)), "eastbourne", club[0].layout.barriers)
 	check("round the shorter way (%.1f m)" % short.length, not short.blocked and short.length > 120.0 and short.length < 137.0, short.length)
 	# A layout that closes off part of a track: only the painted places left on its lap are used.
@@ -91,7 +91,10 @@ func _built_in() -> void:
 	var whole := LayoutEditor.find_lap(b, "brookland", long[0].layout.barriers)
 	check("past the infield loop (%.1f m)" % whole.length, not whole.blocked and whole.length > 240.0 and whole.length < 285.0, whole.length)
 	check("with all ten painted places", b.with_layout(long[0].layout).meta.grid.size() == 10)
-	var list := every.filter(func(t) -> bool: return not club.has(t) and not long.has(t))
+	var ring := every.filter(func(t) -> bool: return t.name == "Slovakia Arena: Doughnut")
+	var oval := LayoutEditor.find_lap(OutdoorTrack.open(OutdoorLayout.path_of("slovakia_arena")), "slovakia_arena", ring[0].layout.barriers)
+	check("Slovakia Arena's Doughnut is built in, round the oval (%.1f m)" % oval.length, ring.size() == 1 and ring[0].official and not oval.blocked and oval.length > 235.0 and oval.length < 262.0, oval.length)
+	var list := every.filter(func(t) -> bool: return not club.has(t) and not long.has(t) and not ring.has(t))
 	check("Mendip's Standard is built in", list.size() == 1 and list[0].name == "Mendip Raceway: Standard" and list[0].layout.barriers.size() == 3 and list[0].official, list)
 	var t = OutdoorTrack.open(str(list[0].outdoor))
 	var lap := LayoutEditor.find_lap(t, "mendip", list[0].layout.barriers)
@@ -101,7 +104,7 @@ func _built_in() -> void:
 func _track(name: String) -> void:
 	var t = OutdoorTrack.open(OutdoorLayout.path_of(name))
 	var own := OutdoorLayout.standard(name)
-	check(name + ": its own barriers", own.size() == {"cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5, "eastbourne": 4, "ulster": 13, "carlisle": 2, "brookland": 4, "wombwell": 1, "coastal": 14, "stonehaven": 6, "southend": 15}[name], own.size())
+	check(name + ": its own barriers", own.size() == {"slovakia_arena": 2, "cmcc": 10, "snetterton": 17, "mendip": 3, "wlrc": 5, "eastbourne": 4, "ulster": 13, "carlisle": 2, "brookland": 4, "wombwell": 1, "coastal": 14, "stonehaven": 6, "southend": 15}[name], own.size())
 	# Laid as a layout, they give the track as it came.
 	var t0 := Time.get_ticks_msec()
 	var same = t.with_layout({"track": name, "barriers": own})
@@ -162,8 +165,8 @@ func _track(name: String) -> void:
 		check(name + ": its own %s hidden" % n, node != null and not node.visible)
 	var mi: MeshInstance3D = same.layout_barriers(scenery)
 	var box: AABB = mi.mesh.get_aabb()
-	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (2 if name in ["snetterton", "wlrc", "ulster", "coastal", "stonehaven", "southend"] else 1) and box.position.y > {"mendip": -0.35, "wlrc": -0.35, "ulster": -0.65, "carlisle": -0.45, "brookland": -0.55, "wombwell": -1.4, "coastal": -1.75, "stonehaven": -1.35, "southend": -0.95}.get(name, -0.05) and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
-	check(name + ": and only on this copy", t.layout_barriers(scenery) == null)
+	check(name + ": drawn in %d pieces, on the ground" % mi.mesh.get_surface_count(), mi.mesh.get_surface_count() == (2 if name in ["slovakia_arena", "snetterton", "wlrc", "ulster", "coastal", "stonehaven", "southend"] else 1) and box.position.y > {"mendip": -0.35, "wlrc": -0.35, "ulster": -0.65, "carlisle": -0.45, "brookland": -0.55, "wombwell": -1.4, "coastal": -1.75, "stonehaven": -1.35, "southend": -0.95}.get(name, -0.05) and box.end.y < 0.4 and mi.mesh.surface_get_material(0) != null, box)
+	check(name + ": and only on this copy", (t.layout_barriers(scenery) == null) != t.meta.has("barriers"))
 	mi.free()
 	scenery.free()
 	# Ends jump to a kerb, or stay.
@@ -178,7 +181,7 @@ func _track(name: String) -> void:
 		tried += 1
 		if base.at(OutdoorLayout.snap_end(q, base, [], t).x, OutdoorLayout.snap_end(q, base, [], t).y) < 0.0:
 			on += 1
-	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > {"mendip": 0, "eastbourne": 2, "carlisle": 1, "brookland": 1, "wombwell": 0, "coastal": 0, "stonehaven": 1, "southend": 1}.get(name, 3) and on == tried)
+	check(name + ": ends near a kerb go on to it (%d of %d)" % [on, tried], tried > {"slovakia_arena": 1, "mendip": 0, "eastbourne": 2, "carlisle": 1, "brookland": 1, "wombwell": 0, "coastal": 0, "stonehaven": 1, "southend": 1}.get(name, 3) and on == tried)
 	var far := OutdoorLayout.snap_end(mid, base, [], t)
 	check(name + ": far from one, they stay", far == mid, [far, mid])
 
@@ -369,7 +372,7 @@ func _browser() -> void:
 		page._pick(page._shown[i])
 		seen[page._shown[i].name] = page._edit_layout.visible
 	check("only the tracks with loose barriers offer it", seen == {"South Hants": false, "Tibshelf": false, "Ashby": false, "Colchester": true, "Crystal Palace": false, "Snetterton": true, "Cotswold": false, "Aldershot": false, "Mendip Raceway: Long": true, "Mendip Raceway: Standard": true, "West London Racing Centre": true, "Adur": false, "Stafford": false, "Eastbourne: GP": true, "Eastbourne: Club": true, "Ulster": true, "Bedworth": false, "Carlisle": true, "Craigavon": false, "Brookland: Short Straight": true, "Brookland: Long Straight": true, "Wombwell": true, "St Anne's Park": false, "Coastal": true, "Stonehaven": true, "St Albans": false, "Southend": true,
-		"Aliso Viejo Raceway": false, "Homestead RC Raceway": false, "Hongyu GDC": false, "Huge RC Circuit": false, "Jordan Valley": false, "SCOR Raceway": false, "Slovakia Arena": false, "Takahashi RC Circuit": false, "Tin Shui Wai": false, "TRC: New Track": false, "TRC: Old Track": false, "Tunnel Approach": false, "Welkom RC Arena": false}, seen)
+		"Aliso Viejo Raceway": false, "Homestead RC Raceway": false, "Hongyu GDC": false, "Huge RC Circuit": false, "Jordan Valley": false, "SCOR Raceway": false, "Slovakia Arena": true, "Slovakia Arena: Doughnut": true, "Takahashi RC Circuit": false, "Tin Shui Wai": false, "TRC: New Track": false, "TRC: Old Track": false, "Tunnel Approach": false, "Welkom RC Arena": false}, seen)
 	page.show_layout("test-online")
 	for i in 6:
 		await process_frame

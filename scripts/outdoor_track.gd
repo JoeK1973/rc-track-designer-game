@@ -279,9 +279,11 @@ func _turn_round() -> void:
 	meta["start"] = {"pos": [back[0].x, back[0].y], "heading": (-back[1]).angle()}
 
 
-## The layout's barriers, for the world (null without one). scenery: scene()'s.
+## The barriers the game lays itself, for the world (null if there aren't any): the layout's, or those that close off what
+## the track's own lap doesn't use. scenery: scene()'s.
 func layout_barriers(scenery: Node):
-	return OutdoorLayout.build(_layout.track, _layout.barriers, terrain, scenery) if _layout != null and not _layout.barriers.is_empty() else null
+	var barriers: Array = _layout.barriers if _layout != null else meta.get("barriers", [])
+	return OutdoorLayout.build(dir.get_file(), barriers, terrain, scenery) if not barriers.is_empty() else null
 
 
 ## The grid places and start line painted by the game (null: none).

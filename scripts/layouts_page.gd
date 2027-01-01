@@ -64,7 +64,7 @@ func _ready() -> void:
 		if title.contains(": "): # ("Mendip Raceway: Standard" is too long for a tile)
 			what = "%s layout" % title.get_slice(": ", 1)
 			title = title.get_slice(" ", 0).trim_suffix(":")
-		title = title.trim_suffix(" Racing Centre")
+		title = title.trim_suffix(" Racing Centre").trim_suffix(" Arena")
 		var b := UiStyle.tile(tracks, title, what, "road",
 			"res://assets/layouts/%s.png" % name, func() -> void: request.emit("edit", {"track": t, "mine": false}), Vector2(wide, 180 if all.size() <= 4 else 128))
 		b.name = name if own else "%s %s" % [name, t.layout.name]

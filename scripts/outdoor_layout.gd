@@ -27,11 +27,16 @@ const TRACKS := {
 	"carlisle": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true},
 	"ulster": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.07, "height": 0.07, "smooth": true, "bands": 0.33},
 	"eastbourne": {"piece": "pipe", "nodes": ["Lane_hoses", "Rubber"], "width": 0.11, "height": 0.1, "smooth": true},
+	"slovakia_arena": {"piece": "pipe", "nodes": ["Rubber"], "width": 0.09, "height": 0.09, "smooth": false},
 	"mendip": {"piece": "hose", "nodes": ["Lane_hoses", "Rubber"], "width": 0.12, "height": 0.075, "smooth": true},
 }
+## What closes off the lanes a track's lap doesn't use, where the track itself has nothing there (track.json's barriers).
+const PLAIN := {"piece": "pipe", "nodes": [], "width": 0.09, "height": 0.09, "smooth": false}
+const PLAIN_COLOURS := [Color(0.62, 0.05, 0.06), Color(0.86, 0.86, 0.84)]
 ## The clubs' other layouts, listed with the tracks. (Mendip's track.json has
 ## the long one; the barriers here come from its build's log.)
 const BUILT_IN := {
+	"slovakia_arena": [{"name": "Doughnut", "barriers": [{"pts": [24.71, 15.59, 24.9, 11.59]}, {"pts": [49.2, 13.82, 49.2, 10.61]}]}], # (round the little oval by the pit lane, instead of past it)
 	"brookland": [{"name": "Long Straight", "barriers": [{"pts": [60.85, 8.9, 63.0, 8.8, 65.3, 8.78, 67.72, 8.98]}, {"pts": [73.35, 9.0, 75.4, 8.8, 77.6, 8.78, 79.75, 8.9]}, {"pts": [63.45, 23.22, 64.972, 22.761, 66.62, 21.8]}, {"pts": [43.28, 15.8, 40.639, 15.782, 38.0, 15.9]}, {"pts": [49.82, 22.42, 50.915, 24.373, 51.515, 25.122, 52.62, 26.28]}]}],
 	"eastbourne": [{"name": "Club", "barriers": [{"pts": [30.75, 24.08, 29.6, 24.16, 28.4, 23.98, 27.2, 24.12, 26.05, 24.03]}, {"pts": [36.62, 14.02, 36.6, 12.25, 36.58, 10.38]}, {"pts": [19.3636, 19.7441, 18.6175, 20.5878, 17.6191, 21.2557, 16.8576, 22.0322]}, {"pts": [27.3994, 11.095, 27.2844, 10.0219, 27.4697, 8.8852, 27.4145, 7.8449]}]}],
 	"mendip": [{"name": "Standard", "barriers": [{"pts": [34.8824, 4.8891, 35.8813, 5.7769, 37.0959, 7.014, 38.0356, 8.3643, 38.8219, 9.8085, 39.395, 11.2539, 39.8082, 12.6852, 40.0934, 14.2064, 40.2553, 15.3679]}, {"pts": [40.2236, 18.8761, 40.2124, 20.719, 40.137, 23.2056, 39.874, 26.0514, 39.6219, 28.356]}, {"pts": [27.8909, 21.7087, 24.849, 26.1821]}]}],
@@ -170,7 +175,7 @@ static func length_of(line: PackedVector2Array) -> float:
 ## goes straight from one to the next.
 static func run_of(b: Dictionary, name: String) -> PackedVector2Array:
 	var p := points(b.pts)
-	if p.size() < 3 or not TRACKS[name].smooth:
+	if p.size() < 3 or not TRACKS.get(name, PLAIN).smooth:
 		return p
 	var out := PackedVector2Array()
 	for i in p.size() - 1:
@@ -416,12 +421,19 @@ static func _evenly(line: PackedVector2Array, step: float) -> PackedVector2Array
 
 ## The barriers as a mesh, lying on the ground, in the scenery's own materials.
 static func build(name: String, barriers: Array, terrain, scenery: Node) -> MeshInstance3D:
-	var kind: Dictionary = TRACKS[name]
+	var kind: Dictionary = TRACKS.get(name, PLAIN)
 	var mats: Array = []
-	var own := scenery.find_child(kind.nodes[0], true, false) as MeshInstance3D if scenery != null else null
+	var loose: Array = kind.nodes.filter(func(n: String) -> bool: return n != "Rubber")
+	var own := scenery.find_child(loose[0], true, false) as MeshInstance3D if scenery != null and not loose.is_empty() else null
 	if own != null and own.mesh != null:
 		for i in own.mesh.get_surface_count():
 			mats.append(own.mesh.surface_get_material(i))
+	if loose.is_empty():
+		for c: Color in PLAIN_COLOURS:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = c
+			m.roughness = 0.5
+			mats.append(m)
 	var tools: Array = []
 	for i in maxi(1, mats.size()):
 		var st := SurfaceTool.new()

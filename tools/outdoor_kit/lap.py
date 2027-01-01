@@ -5,7 +5,8 @@
 writes track.json, height.bin, surface.bin and field.bin in tracks/<name>/. A shape gives, in the points of the
 picture it was traced from (at() turns those into metres, x across and y down the picture):
   EDGE, ISLANDS: the lap's outer edge and the islands, as loops. LINKS: lines joining islands where the lap
-  doesn't go between them, though nothing's there to stop a car: what's left has to be one way round.
+  doesn't go between them: what's left has to be one way round. The real tracks have nothing there to stop a car, so the game
+  lays a barrier along each (track.json's barriers, drawn by scripts/outdoor_layout.gd), as clubs do with loose pipe.
   KERBS: (x, y, radius in m) discs; an edge inside one has a kerb. WALLS, BOARDS, BEAMS: what a car hits.
 """
 import importlib.util, json, os, sys
@@ -101,13 +102,14 @@ def make(name):
     r = lambda v: [round(float(x), 4) for x in v]; walls = []
     for lines, radius in ((t.WALLS, .04), (t.BOARDS, .05), (getattr(t, "BEAMS", []), .06), (getattr(t, "POSTS", []), .15)):
         for w in lines: p = t.at(w); walls += [r([*a, *b, radius]) for a, b in zip(p, p[1:])]
+    links = [t.at(l) for l in t.LINKS]; walls += [r([*a, *b, .06]) for p in links for a, b in zip(p, p[1:])]
     e = np.array(t.SIZE) - .3; p = [(.3, .3), (e[0], .3), tuple(e), (.3, e[1]), (.3, .3)]; walls += [r([*a, *b, .1]) for a, b in zip(p, p[1:])]
     a, b = lap.across(lap.at_line, lap.way); boxes = grid_boxes(t, lap); x0, y0, x1, y1 = t.stand(); face = np.radians(t.STAND_FACES); f = np.array([np.cos(face), np.sin(face)])
     eye = np.array([(x0 + x1) / 2, (y0 + y1) / 2]) + f * (abs(f @ [(x1 - x0) / 2, (y1 - y0) / 2]) - .4)
     o = lambda s: [[round(float(x), 2), round(float(y), 2)] for x, y in s.simplify(.02).exterior.coords]
     json.dump({"name": t.NAME, "outdoor": {"dir": "res://tracks/" + name, "glb": name + ".glb", "glb_scale": 1.0, "glb_offset": [0.0, 0.0, 0.0], "grid": GRID, "nx": nx, "ny": ny, "kerb_bumps": False},
                "trackLength": t.SIZE[0], "trackWidth": t.SIZE[1], "club": t.CLUB, "start_line": {"a": r(a), "b": r(b), "dir": round(lap.way, 6)}, "start": {"pos": r((a + b) / 2 - np.array([np.cos(lap.way), np.sin(lap.way)]) * .5), "heading": round(lap.way, 6)},
-               "release_back": 0.0, "grid_ahead": False, "rostrum": {"pos": r(eye), "facing": round(face, 6), "deck": t.DECK, "eye_raise": 0.0}, "boards": {}, "grid": [r([*b, box_way(t)]) for b in boxes], "colliders": walls, "outline": [o(lap.outside), o(lap.inside)]},
+               "release_back": 0.0, "grid_ahead": False, "rostrum": {"pos": r(eye), "facing": round(face, 6), "deck": t.DECK, "eye_raise": 0.0}, "boards": {}, "grid": [r([*b, box_way(t)]) for b in boxes], "colliders": walls, **({"barriers": [{"pts": r(p.reshape(-1))} for p in links]} if links else {}), "outline": [o(lap.outside), o(lap.inside)]},
               open(os.path.join(out, "track.json"), "w", newline="\n"))
     s = sample(field); v = lambda p: s[int(round(p[1] / GRID)), int(round(p[0] / GRID))]; hit = min((LineString([w[:2], w[2:4]]).distance(lap.lap) - w[4], w) for w in walls)
     print("%s: %d x %d cells, lap %.0f m2, line %.1f m across, boxes clear by %.2f m, %d walls (nearest the lap %.2f m: %s)" % (name, nx, ny, lap.lap.area, np.hypot(*(b - a)), min(v(p) for p in boxes), len(walls), hit[0], hit[1][:4]))
