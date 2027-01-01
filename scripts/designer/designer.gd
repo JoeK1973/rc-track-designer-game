@@ -31,7 +31,7 @@ const TrackOrder = preload("res://scripts/track_order.gd")
 const Assets = preload("res://scripts/assets.gd")
 
 ## The smallest window it fits in at full size (a smaller one shrinks it).
-const LEAST := Vector2(1530, 860)
+const LEAST := Vector2(1536, 860)
 const BG := Color(0.055, 0.062, 0.078)
 const PANEL := UiStyle.CARD
 const DIM := Color(0.62, 0.64, 0.68)
@@ -119,6 +119,8 @@ var _open_tabs: TabContainer
 var _confirm: ConfirmationDialog
 var _file_dialog: FileDialog
 var _validation_index := 0
+var _page: ScrollContainer # all that's under the toolbar
+var _work: HBoxContainer # the pieces and the track, under the settings
 var _sets_loading := false
 var _website_lists := {"mine": null, "public": null}
 
@@ -142,13 +144,26 @@ func _ready() -> void:
 	_message = _label("", 15, WARN_COLOUR)
 	_message.visible = false
 	root.add_child(_message)
-	_build_settings(root)
-	var work := HBoxContainer.new()
-	work.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	work.add_theme_constant_override("separation", 10)
-	root.add_child(work)
-	_build_palette(work)
-	_build_area(work)
+	# All under the toolbar scrolls, where the settings and the track don't both fit.
+	_page = ScrollContainer.new()
+	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(_page)
+	var parts := VBoxContainer.new()
+	parts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parts.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parts.add_theme_constant_override("separation", 8)
+	_page.add_child(parts)
+	_build_settings(parts)
+	_work = HBoxContainer.new()
+	_work.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_work.add_theme_constant_override("separation", 10)
+	parts.add_child(_work)
+	_build_palette(_work)
+	_build_area(_work)
+	_page.resized.connect(_fit_page, CONNECT_DEFERRED)
+	parts.minimum_size_changed.connect(_fit_page, CONNECT_DEFERRED)
+	_settings.visibility_changed.connect(func() -> void: _page.scroll_vertical = 0)
 	_build_dialogs()
 	_build_comments()
 	model.changed.connect(_on_model_changed)
@@ -158,6 +173,16 @@ func _ready() -> void:
 	new_design()
 	_refresh_sets()
 	_load_profile()
+
+
+## Where the settings and the track don't both fit, the track has the whole of the page to itself once it's scrolled to,
+## as it does with the settings closed.
+func _fit_page() -> void:
+	var least := 0.0
+	for part: Control in _work.get_children():
+		least = maxf(least, part.get_combined_minimum_size().y)
+	var above := _settings.get_combined_minimum_size().y + 8.0 if _settings.visible else 0.0
+	_work.custom_minimum_size.y = 0.0 if above + least <= _page.size.y else _page.size.y
 
 
 # --- Building the screen ---------------------------------------------------------------------
