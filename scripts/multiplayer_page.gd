@@ -83,11 +83,11 @@ func _ready() -> void:
 	_out.add_theme_constant_override("separation", 14)
 	_out.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_out)
-	_signed_out = _label("Sign in with your RC Track Designer account to see who's racing, and to host or join a room. Each driver needs their own account.", 19)
+	_signed_out = UiStyle.wrapped("Sign in with your RC Track Designer account to see who's racing, and to host or join a room. Each driver needs their own account.", 19)
 	_out.add_child(_signed_out)
-	_sign_in = UiStyle.primary(_button("Sign in…", func() -> void: request.emit("sign_in", null), _row(_out)), "login")
+	_sign_in = UiStyle.primary(UiStyle.button("Sign in…", func() -> void: request.emit("sign_in", null), UiStyle.row(_out)), "login")
 	_sign_in.custom_minimum_size = Vector2(220, 52)
-	var tiles := _row(_out)
+	var tiles := UiStyle.row(_out)
 	tiles.add_theme_constant_override("separation", 20)
 	_host = UiStyle.tile(tiles, "Host a room", "Pick a track and race", "users", "tile_multi",
 		func() -> void: request.emit("host", null), Vector2(378, 130))
@@ -100,12 +100,12 @@ func _ready() -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 8)
 	_browser.add_child(list)
-	var top := _row(list)
+	var top := UiStyle.row(list)
 	var title := UiStyle.section("Rooms open now")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	_button("Refresh", look, top).icon = UiStyle.icon("refresh")
-	_rooms_note = _label("", 18, DIM)
+	UiStyle.button("Refresh", look, top).icon = UiStyle.icon("refresh")
+	_rooms_note = UiStyle.wrapped("", 18, DIM)
 	list.add_child(_rooms_note)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -120,20 +120,20 @@ func _ready() -> void:
 	var ask := VBoxContainer.new()
 	ask.add_theme_constant_override("separation", 8)
 	_ask.add_child(ask)
-	_ask_title = _label("", 20)
+	_ask_title = UiStyle.wrapped("", 20)
 	ask.add_child(_ask_title)
-	var ask_row := _row(ask)
+	var ask_row := UiStyle.row(ask)
 	_ask_password = _password_box("Password")
 	_ask_password.text_submitted.connect(func(_t: String) -> void: _join_wanted())
 	ask_row.add_child(_ask_password)
-	UiStyle.primary(_button("Join", _join_wanted, ask_row), "login").custom_minimum_size = Vector2(130, 0)
-	_button("Cancel", func() -> void:
+	UiStyle.primary(UiStyle.button("Join", _join_wanted, ask_row), "login").custom_minimum_size = Vector2(130, 0)
+	UiStyle.button("Cancel", func() -> void:
 		_wanted = {}
 		error = ""
 		refresh(), ask_row)
-	_status = _label("", 18, Color(1.0, 0.72, 0.45))
+	_status = UiStyle.wrapped("", 18, Color(1.0, 0.72, 0.45))
 	_out.add_child(_status)
-	_results = _button("Results…", func() -> void: request.emit("results", null), _row(_out))
+	_results = UiStyle.button("Results…", func() -> void: request.emit("results", null), UiStyle.row(_out))
 	_results.icon = UiStyle.icon("trophy")
 
 	# In a room ---------------------------------------------------------------------------
@@ -141,31 +141,31 @@ func _ready() -> void:
 	_in.add_theme_constant_override("separation", 10)
 	_in.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(_in)
-	var code_row := _row(_in)
-	_room_name = _label("", 34, UiStyle.ACCENT_TEXT)
+	var code_row := UiStyle.row(_in)
+	_room_name = UiStyle.wrapped("", 34, UiStyle.ACCENT_TEXT)
 	_room_name.add_theme_font_override("font", UiStyle.FONT_BOLD)
 	_room_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	code_row.add_child(_room_name)
-	_room_track = _label("", 19, DIM)
+	_room_track = UiStyle.wrapped("", 19, DIM)
 	_room_track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_room_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	code_row.add_child(_room_track)
-	var inv := _row(_in)
-	_invite = _label("", 17, DIM)
+	var inv := UiStyle.row(_in)
+	_invite = UiStyle.wrapped("", 17, DIM)
 	_invite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_invite.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	inv.add_child(_invite)
-	_copy = _button("Copy website link", func() -> void:
+	_copy = UiStyle.button("Copy website link", func() -> void:
 		DisplayServer.clipboard_set(INVITE_URL % race.connection.code)
 		_copy.text = "Copied ✓"
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: _copy.text = "Copy website link"), inv)
-	_lock_row = _row(_in)
+	_lock_row = UiStyle.row(_in)
 	_lock = _password_box("No password: anyone can come in")
 	_lock.text_changed.connect(func(_t: String) -> void: _show_lock())
 	_lock.text_submitted.connect(func(_t: String) -> void: _save_lock())
 	_lock_row.add_child(_lock)
-	_lock_save = _button("Set password", _save_lock, _lock_row)
-	_phase = _label("", 22, Color.WHITE)
+	_lock_save = UiStyle.button("Set password", _save_lock, _lock_row)
+	_phase = UiStyle.wrapped("", 22, Color.WHITE)
 	_in.add_child(_phase)
 	_ready_scroll = ScrollContainer.new()
 	_ready_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -187,42 +187,17 @@ func _ready() -> void:
 	_host_panel = HostPanel.new()
 	_host_card.add_child(_host_panel)
 	_host_panel.change_track.connect(func() -> void: request.emit("change_track", null))
-	_message = _label("", 18, Color(1.0, 0.72, 0.45))
+	_message = UiStyle.wrapped("", 18, Color(1.0, 0.72, 0.45))
 	_in.add_child(_message)
-	var bottom := _row(_in)
-	_button("Leave room", func() -> void: request.emit("leave", null), bottom)
+	var bottom := UiStyle.row(_in)
+	UiStyle.button("Leave room", func() -> void: request.emit("leave", null), bottom)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(gap)
-	_event = _button("Race event…", func() -> void: request.emit("event", null), bottom)
-	_results_lobby = _button("Back to lobby", func() -> void: request.emit("lobby", null), bottom)
-	_drive = _button("Drive", func() -> void: request.emit("drive", null), bottom)
+	_event = UiStyle.button("Race event…", func() -> void: request.emit("event", null), bottom)
+	_results_lobby = UiStyle.button("Back to lobby", func() -> void: request.emit("lobby", null), bottom)
+	_drive = UiStyle.button("Drive", func() -> void: request.emit("drive", null), bottom)
 	refresh()
-
-
-func _label(text: String, size := 20, color := Color(0.92, 0.92, 0.92)) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return l
-
-
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
-func _row(parent: Control) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	if parent != null:
-		parent.add_child(r)
-	return r
 
 
 ## (Shown as it's typed: it's for telling friends, not a secret from the player.)
@@ -287,7 +262,7 @@ func _show_rooms() -> void:
 		_rooms.remove_child(c)
 		c.queue_free()
 	for room in _found:
-		var side := _row(null)
+		var side := UiStyle.row(null)
 		if room.locked:
 			var ic := TextureRect.new()
 			ic.texture = UiStyle.icon("lock")
@@ -297,11 +272,11 @@ func _show_rooms() -> void:
 			ic.modulate = UiStyle.ACCENT_TEXT
 			ic.tooltip_text = "Needs a password"
 			side.add_child(ic)
-		var n := _label("%d driver%s" % [room.players, "" if room.players == 1 else "s"], 18)
+		var n := UiStyle.wrapped("%d driver%s" % [room.players, "" if room.players == 1 else "s"], 18)
 		n.autowrap_mode = TextServer.AUTOWRAP_OFF
 		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		side.add_child(n)
-		var b := _button("Yours" if room.mine else "Join", func() -> void: _want(room), side)
+		var b := UiStyle.button("Yours" if room.mine else "Join", func() -> void: _want(room), side)
 		b.name = "join_" + room.code
 		b.disabled = busy or room.mine
 		b.custom_minimum_size = Vector2(100, 0)
