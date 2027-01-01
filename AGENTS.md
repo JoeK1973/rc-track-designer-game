@@ -36,6 +36,16 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 - **Commit messages** say what's different for a player, in plain English, then why, and whose measurement or
   correction it came from. "Stonehaven: smooth kerbs, a shallower hut", not "refactor track.json".
 
+## Ideas, bugs and feedback
+
+`IDEAS.md` is the list Joe and Jon share. Read it before starting something new, and keep it true:
+
+- **Tick an item off** (`- [x]`) in the same branch as the work that finishes it, so it's done on `master` once that's merged.
+  If only part of it is done, leave it unticked and say what's left.
+- **Add what comes up** and isn't being done now, under the heading it fits, with who raised it in the name line: `(JK)`, `(JM)` or
+  `(Player)`. An assistant uses the initials of whoever it's working for.
+- Being on the list isn't a request: an assistant starts on an item only when asked to.
+
 ## Testing
 
 Godot 4.8. Quit and reopen the editor after switching branches.
