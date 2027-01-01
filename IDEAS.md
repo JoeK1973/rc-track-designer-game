@@ -44,6 +44,10 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
   use estimated gaps until theirs are measured.
 - [ ] **Rubber tyres by hardness** (JM)  
   Ultra Soft to Extra Hard, for 1:10 touring, Frontie, MTC and 1:5. The Frontie starts on Control, the BRCA's slick. Waiting to merge: `jm/rubber-tyres`.
+- [ ] **Indoor and outdoor starting setups for touring cars** (JM)  
+  The baseline would change with the track, but never a setup you've changed yourself. For now they start on Soft (28) everywhere. Needs:
+  - The right tyre to depend on the surface: 28 on carpet, 36 (the BRCA's control) on tarmac. Now a 28 usually has more grip than a 36 on both.
+  - Real indoor and outdoor setup sheets, for the gearing, ride height, droop, springs and roll bars.
 - [ ] **Tyre additive** (JM)  
   Research the types (SXT 3.0, Spider Blue, Spider Green and so on) and how soak time changes grip. Choose how many mm is covered, and
   whether it's the inside edge, the outside edge or the full tyre. It wears off as the race goes on.
