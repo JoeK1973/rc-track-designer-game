@@ -113,7 +113,7 @@ Write it as the file round it is written, and leave it easier to read than you f
 
 - Tidying goes in its own branch and changes nothing a player can see. Show that it doesn't: the same numbers before and after, not
   only tests that pass.
-- Don't tidy round a fix you were asked for. Put it in `IDEAS.md`, or say so.
+- Don't tidy round a fix you were asked for. Make an issue for it, or say so.
 
 ## Adding a car class
 

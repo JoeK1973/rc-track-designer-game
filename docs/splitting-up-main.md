@@ -60,7 +60,7 @@ and the part says whether it was one of its own.
 1. **Agree when.** It can't share a week with a branch that changes the same section. Merge those first.
 2. **Record how it is now.** For the cars, laps and races: the same AI race before and after (`tools/ai_races.gd`, same seed). For menus and screens:
    every control on the page, written out.
-3. **Move, don't improve.** Cut the functions and variables across as they are, names too. If something's wrong in there, put it in `IDEAS.md`.
+3. **Move, don't improve.** Cut the functions and variables across as they are, names too. If something's wrong in there, make an issue for it.
 4. **Pass in what it needs when it's made**, and let it tell `main.gd` things with signals. It doesn't reach back into `main.gd` for anything.
    If it needs more than about ten things, it's being done too soon.
 5. **Change the tests that look inside.** They use `main.car` 66 times, `main.gates` 31 and `main.ai_cars` 28. Change them in the same branch: no
