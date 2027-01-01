@@ -123,10 +123,10 @@ const BENDS := {
 	"miniclub": [11.13, 12.77],
 }
 ## How far it's turned before that starts to count, and when it counts in full: [its wheels (of their lock), its tyres (of their grip)].
-## The LMGT3's comes in over more of it: over as little as the others' the power went away at every small correction, which felt
+## The LMGT3's and the Minis' comes in over more of it: over as little as the others' the power went away at every small correction, which felt
 ## like it was hesitating (Jon's, 1 Jan 2027).
 const BENDS_FROM := [0.08, 0.3, 0.12, 0.4]
-const BENDS_FROM_OWN := {"lmgt3": [0.1, 0.8, 0.2, 0.9]}
+const BENDS_FROM_OWN := {"lmgt3": [0.1, 0.8, 0.2, 0.9], "mini": [0.1, 0.7, 0.15, 0.7], "miniclub": [0.1, 0.7, 0.15, 0.7]} # (the Minis' over a little less, or they surge with the steering held on)
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
