@@ -310,12 +310,12 @@ func _run() -> void:
 			var c := _glance(pipe, cls, turn, 6.0, 0.3, all[cls])
 			_check(absf(wrapf(c.heading, -PI, PI)) < deg_to_rad(6.0) and c.y < -0.1 and c.y > -0.16 and c.forwardSpeed > 4.0, "%s: meets a pipe at %d degrees and runs along it (%.0f degrees, %.1f m/s)" % [cls, turn, rad_to_deg(c.heading), c.forwardSpeed])
 	# Into the corner of two pipes, and wedged in a gap narrower than it is: a lot pushes at once, and it's never thrown.
-	var corner := TrackColliders.new(PackedFloat64Array([2.0, -3.0, 2.0, 0.3, 0.033, 2.0, 0.3, -3.0, 0.3, 0.033]), PackedFloat64Array())
-	var gap := TrackColliders.new(PackedFloat64Array([2.0, -5.0, 2.0, 5.0, 0.033, -3.0, 0.12, 2.0, 0.12, 0.033, -3.0, -0.12, 2.0, -0.12, 0.033]), PackedFloat64Array())
+	var nook := TrackColliders.new(PackedFloat64Array([2.0, -3.0, 2.0, 0.3, 0.033, 2.0, 0.3, -3.0, 0.3, 0.033]), PackedFloat64Array())
+	var slot := TrackColliders.new(PackedFloat64Array([2.0, -5.0, 2.0, 5.0, 0.033, -3.0, 0.12, 2.0, 0.12, 0.033, -3.0, -0.12, 2.0, -0.12, 0.033]), PackedFloat64Array())
 	for cls: String in ["lmgt3", "mini", "lmp12"]:
 		var most := 0.0
 		var gone := 0
-		for where: TrackColliders in [corner, gap]:
+		for where: TrackColliders in [nook, slot]:
 			for v: float in [3.3, 5.9, 8.0, 9.1, 13.6, 20.7]:
 				for h: float in [0.0, 0.02, 0.1, 0.4]:
 					var c := CarPhysics.create_state(0.9, 0.0, h)
