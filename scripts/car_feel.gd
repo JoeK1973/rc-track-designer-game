@@ -54,9 +54,9 @@ const FIELDS := [
 		"up": "More steering.", "down": "Pushes wide more (understeer)."},
 	{"key": "grip_rear", "group": 2, "label": "Rear grip", "unit": "%", "min": 60.0, "max": 140.0, "step": 0.5, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "The back is steadier.", "down": "The back slides out more (oversteer)."},
-	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -12.0, "pro": 0.0, "fwd": -20.0, "mtc": -20.0, "f1": -4.5, "classic": -10.0, "tc5": -8.0, "hatch5": -8.0, "tour5": -8.0, "lmp12": 21.5, "gt12": 18.0, "gt12evo": 18.0, "lmgt3": 14.0, "mini": 25.0,
+	{"key": "front_on", "group": 2, "label": "Front grip on power", "unit": "%", "min": -50.0, "max": 30.0, "step": 0.5, "tc": -4.0, "pro": 0.0, "fwd": -20.0, "mtc": -20.0, "f1": -4.5, "classic": -10.0, "tc5": -8.0, "hatch5": -8.0, "tour5": -8.0, "lmp12": 21.5, "gt12": 18.0, "gt12evo": 18.0, "lmgt3": 14.0, "mini": 25.0,
 		"up": "Holds its line better when you accelerate.", "down": "Pushes wide when you accelerate."},
-	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "pro": 0.0, "fwd": 8.0, "mtc": 8.0, "f1": -4.5, "classic": -7.0, "tc5": -3.0, "hatch5": -3.0, "tour5": -3.0, "lmp12": 33.0, "gt12": 28.5, "gt12evo": 28.5, "lmgt3": 29.5, "mini": 8.0,
+	{"key": "front_off", "group": 2, "label": "Front grip off power", "unit": "%", "min": -30.0, "max": 40.0, "step": 0.5, "tc": -3.0, "pro": 15.0, "fwd": 8.0, "mtc": 8.0, "f1": -4.5, "classic": -7.0, "tc5": -3.0, "hatch5": -3.0, "tour5": -3.0, "lmp12": 33.0, "gt12": 28.5, "gt12evo": 28.5, "lmgt3": 29.5, "mini": 8.0,
 		"up": "Tucks in when you lift off or brake.", "down": "Stays calm when you lift off or brake."},
 	{"key": "rear_on", "group": 2, "label": "Rear grip on power", "unit": "%", "min": -40.0, "max": 30.0, "step": 0.5, "tc": 4.0, "pro": 2.0, "fwd": 4.0, "mtc": 4.0, "f1": 5.0, "classic": 3.0, "tc5": 4.0, "hatch5": 3.0, "tour5": 3.0, "lmp12": 25.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 27.0,
 		"up": "The back stays planted when you accelerate.", "down": "The back steps out when you accelerate."},
@@ -96,9 +96,9 @@ const FIELDS := [
 	{"key": "air_drag", "group": 3, "label": "Air resistance", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "Slows more at high speed.", "down": "Slips through the air."},
 
-	{"key": "down_front", "group": 3, "label": "Downforce, front", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "hatch5": 0.0, "tour5": 0.0, "lmp12": 0.0, "gt12": 0.0, "gt12evo": 0.0, "lmgt3": 0.0, "mini": 0.0, "cars": ["tc", "pro"],
+	{"key": "down_front", "group": 3, "label": "Downforce, front", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "hatch5": 0.0, "tour5": 0.0, "lmp12": 0.0, "gt12": 0.0, "gt12evo": 0.0, "lmgt3": 0.0, "mini": 0.0, "cars": ["tc", "pro"],
 		"up": "More steering the faster it goes.", "down": "Less steering at high speed."},
-	{"key": "down_rear", "group": 3, "label": "Downforce, rear", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 0.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "hatch5": 0.0, "tour5": 0.0, "lmp12": 0.0, "gt12": 0.0, "gt12evo": 0.0, "lmgt3": 0.0, "mini": 0.0, "cars": ["tc", "pro"],
+	{"key": "down_rear", "group": 3, "label": "Downforce, rear", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 0.0, "mtc": 0.0, "f1": 0.0, "classic": 0.0, "tc5": 0.0, "hatch5": 0.0, "tour5": 0.0, "lmp12": 0.0, "gt12": 0.0, "gt12evo": 0.0, "lmgt3": 0.0, "mini": 0.0, "cars": ["tc", "pro"],
 		"up": "The back holds on better the faster it goes.", "down": "The back is looser at high speed."},
 
 	{"key": "spring_front", "group": 4, "label": "Front springs", "unit": "%", "min": 30.0, "max": 300.0, "step": 5.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
@@ -209,10 +209,10 @@ static func from_older(values, car: String, base: int) -> Dictionary:
 ## at Cotswold), as sliders on the standard one. His speed and pull are in the class's own
 ## numbers (CarPhysics.SPEED_CLASSES).
 const PRO := {
-	"spool": 0.0, "down_front": 0.0, "down_rear": 0.0, # (his rear grip off the power does their work)
+	"spool": 0.0, # (his rear grip off the power does its work)
 	"front_weight": 45.0, "cg_height": 19.25, "inertia_yaw": 20.0, "inertia_roll": 7.4, "inertia_pitch": 14.0, "yaw_damping": 130.0,
 	"steer_lock": 25.0, "steer_fast": 85.0, "bite_front": 95.0, "grip": 105.0, "grip_rear": 140.0, "front_on": 0.0,
-	"front_off": 0.0, "rear_on": 2.0, "rear_off": 30.0, "pull_front": 80.0, "pull_rear": 25.0, "tyre_shape": 1.2,
+	"front_off": 15.0, "rear_on": 2.0, "rear_off": 30.0, "pull_front": 80.0, "pull_rear": 25.0, "tyre_shape": 1.2,
 	"punch": 130.0, "brakes": 145.0, "brake_front": 10.0, "bounce_light": 45.0,
 }
 
@@ -279,6 +279,7 @@ static func _standard(car: String) -> Feel:
 	if car in ["tc", "fwd"]:
 		f.drag = 0.0055 # a touring car shell: about 0.021 m2 from the front, with a drag coefficient near 0.43
 	if car == "tc":
+		f.drag = 0.0058 # (measured with a full-size wing: see CarPhysics.AERO_REAR)
 		f.spool = 0.1
 		f.down_front = 1.0
 		f.down_rear = 1.0

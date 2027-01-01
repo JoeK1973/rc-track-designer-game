@@ -111,7 +111,7 @@ const SPEED_CLASSES := {
 const BENDS := {
 	"beginner": [13.67, 7.11],
 	"club": [21.86, 11.85],
-	"pro": [38.46, 17.51],
+	"pro": [26.8, 17.51], # (0.63 of its motor's, Joe's choice, 1 Jan 2027. At 38.46, 0.9, it ran wide out of corners; Novice's 0.53 was a little weak)
 	"modified": [12.17, 36.62],
 	"frontie": [15.4, 13.11],
 	"mtc": [11.21 / 0.93, 11.31 / 0.95], # (for its 21.5T, CarSetup.MOTORS)
@@ -122,6 +122,10 @@ const BENDS := {
 	"mini": [11.13, 12.77], # (the Clubman's, so it's the same in a bend)
 	"miniclub": [11.13, 12.77],
 }
+## A touring car's air drag when BENDS was settled (N at 1 m/s). It has less now, which let it run on faster, and so wider, when
+## it's held flat out round a bend: the difference comes off its pull there (Joe, 1 Jan 2027). It was 0.012; the rest makes up
+## for the grip its front lost when the downforce was measured.
+const BENDS_AIR := 0.015
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
@@ -281,8 +285,10 @@ const SHELL_FRICTION := 0.4
 const TYRE_SIDE_FRICTION := 0.9
 const MOST_REAR_BRAKE := 0.7 # of its grip, the most the back of a 4WD touring car brakes with
 const SPOOL_SLIP := 110.0 # N for each unit of slip, the front tyres a spool drags round
-const AERO_FRONT := 0.003 # N at 1 m/s, a touring car shell's downforce at the front
-const AERO_REAR := 0.008 # and at the back, with the wing (1.2 N at 12 m/s; the car weighs 12.8 N)
+## What the air presses on a touring car's ends (N at 1 m/s), from airflow tests of our own shell in OpenFOAM with a wing as
+## big as EFRA's rules allow, 1 Jan 2027: 16 g on the front and 117 g on the back at 15 m/s, by the square of the speed. (An estimate: a model shell and a wing we drew, not a real one in a tunnel.)
+const AERO_FRONT := 0.0007
+const AERO_REAR := 0.0051
 const LOCK_TIME := 0.06 # s for the F1 car's braked wheels to stop turning
 const UNLOCK_TIME := 0.05 # and to roll again
 const MOST_RUB := 40.0 # N s/m, a ground contact's sliding friction, for each time heavier than the touring car
@@ -414,6 +420,7 @@ class AxleGrip:
 	var stiffness := 0.0
 	var outer := 0.0
 	var inner := 0.0
+	var own := 1.0 # what its tyres' grip is multiplied by (camber, and its set-up)
 	var mu := 0.0
 
 
@@ -602,6 +609,7 @@ static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel
 	g.outer = outer
 	g.inner = inner
 	g.mu = _mu_at(mu0, outer, nominal, feel)
+	g.own = camber_factor
 	return g
 
 
@@ -1013,15 +1021,31 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# Turning: its wheels are turned, or it's leaning on its tyres.
 			var bends: Array = BENDS[speed_class]
 			var held: float = throttle * float(bends[0]) * s.driveFactor * car.charge * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor * car.charge))
+			if touring:
+				held = maxf(0.0, held - throttle * maxf(0.0, BENDS_AIR - feel.drag) * u * absf(u))
 			var turning := maxf(_smooth(0.08, 0.3, absf(car.steer) / maxf(1e-6, steer_limit)),
 				_smooth(0.12, 0.4, absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
 			pull = lerpf(pull, minf(pull, held), turning)
-		var demand := pull * (1.0 if fwd else feel.drive_front)
-		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
+		var ahead := 1.0 if fwd else feel.drive_front
+		if touring:
+			# The belts turn all four wheels at one speed, so each end pulls by the weight that's on it: less at the
+			# front as the weight moves back, which leaves its tyres more to steer with (Joe's corner exits, 1 Jan 2027).
+			ahead = clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.drive_front - 0.5, 0.0, 1.0)
+		var demand := pull * ahead
+		var demand_r := 0.0 if fwd else pull * (1.0 - ahead)
 		# A diff sends drive to the wheel with least grip; locking lets the
 		# loaded outside wheel use more of it.
 		var cap_f := _traction(front, s.frontLock)
 		var cap_r := _traction(rear, s.rearLock * (0.35 + 0.65 * throttle) if s.petrol else s.rearLock)
+		if touring:
+			# What one end can't hold goes to the other, and they only spin together.
+			# (Each end's own share of grip counts for its pull as it does for its cornering.)
+			cap_f *= front.own
+			cap_r = maxf(0.0, cap_r * rear.own)
+			var holds := maxf(1e-6, cap_f + cap_r)
+			demand = pull * cap_f / holds if pull > holds else clampf(demand, pull - cap_r, cap_f)
+			# (not a hair over what it holds by rounding, or it would count as spinning)
+			demand_r = pull - demand if pull > holds else minf(pull - demand, cap_r)
 		if s.belt:
 			# Its belt turns both ends at one speed, so whatever one can't hold goes to the other,
 			# and they only spin together.
@@ -1031,7 +1055,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				demand = pull * cap_f / holds
 			else:
 				demand = clampf(pull * load_front / maxf(1e-9, load_front + load_rear), pull - cap_r, cap_f)
-			demand_r = pull - demand
+			# (not a hair over what it holds by rounding, as above)
+			demand_r = pull - demand if pull > holds else minf(pull - demand, cap_r)
 		drive_front = minf(demand, cap_f)
 		drive_rear = minf(demand_r, maxf(0.0, cap_r))
 		# Wheelspin uses up lateral grip.
@@ -1202,7 +1227,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			var tied := minf(feel.spool * s.frontLock * front.peak, SPOOL_SLIP * absf(car.yawRate) * s.tf / 2.0 / maxf(1.0, absf(u)))
 			acc.tz -= _sign(car.yawRate) * tied * s.tf * (1.0 - car.lockF) * ground
 		if feel.down_front > 0.0 or feel.down_rear > 0.0:
-			# The air presses the shell and its wing down, the back most.
+			# The air presses the shell and its wing down, nearly all of it on the back.
 			_push(acc, R[0] * s.a, R[3] * s.a, R[6] * s.a, 0.0, 0.0, AERO_FRONT * feel.down_front * u * u)
 			_push(acc, -R[0] * s.b, -R[3] * s.b, -R[6] * s.b, 0.0, 0.0, AERO_REAR * feel.down_rear * u * u)
 	if s.belt:
