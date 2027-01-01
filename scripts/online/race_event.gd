@@ -32,7 +32,7 @@ extends RefCounted
 
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const MAX_HEAT := 8
-const CLASS_NAMES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC",
+const CLASS_NAMES := {"beginner": "Beginner", "club": "Novice", "pro": "Club Racer", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC",
 	"f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring"}
 ## The classes whose gearing (FDR) can be limited, and between what.
 const GEARED := ["beginner", "club", "pro", "modified", "frontie", "mtc"]

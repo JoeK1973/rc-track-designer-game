@@ -127,7 +127,7 @@ func _run() -> void:
 
 	# A driver whose version can't say isn't waited for.
 	var old = join("g3")
-	h.connection.control.emit("g3", {"t": "hello", "name": "Old", "livery": "blaze"})
+	h.connection.control.emit("g3", {"t": "hello", "name": "Old", "livery": "blaze", "drives": float(OnlineRace.DRIVES)})
 	check("an older version: not asked, not waited for", h.players.g3.ready == null and not old.asks_ready() and not h.not_ready().any(func(p) -> bool: return p.id == "g3"))
 
 	print("%d failure%s" % [failures, "" if failures == 1 else "s"])

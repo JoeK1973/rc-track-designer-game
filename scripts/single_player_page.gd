@@ -16,6 +16,7 @@ const CarSetup = preload("res://scripts/car_setup.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
 const Liveries = preload("res://scripts/liveries.gd")
 const Pits = preload("res://scripts/pits.gd")
+const Battery = preload("res://scripts/battery.gd")
 const Cards = preload("res://scripts/cards.gd")
 const PicCard = preload("res://scripts/pic_card.gd")
 
@@ -58,7 +59,7 @@ var can_share := false: # setups
 		can_share = yes
 		if _shared != null:
 			_shared.visible = yes
-var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "track": ""}
+var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false, "track": ""}
 ## Picking the track for an online room: Start becomes "Host room".
 var host_mode := false
 ## ... for a race meeting: hosting opens straight into the meeting setup.
@@ -133,6 +134,8 @@ var _minutes_row: HBoxContainer
 var _minutes: SpinBox
 var _fuel_row: HBoxContainer
 var _tank: Label
+var _battery_row: HBoxContainer
+var _battery: TextureButton
 var _ghost_row: HBoxContainer
 var _ghost: TextureButton
 var _sum_track: PicCard
@@ -665,6 +668,9 @@ func _build_session() -> void:
 	_tank = tank_box.get_meta("value")
 	_fuel_row = _option_row(col, "Fuel tank", tank_box)
 	_fuel_row.tooltip_text = "How long a full tank lasts when you're racing (longer if you drive gently). Refuel by stopping in the box in the pit lane"
+	_battery = UiStyle.switch(func(on: bool) -> void: _set_pref("battery", on))
+	_battery_row = _option_row(col, "Battery usage", _battery)
+	_battery_row.tooltip_text = "Shows the battery's volts as you drive, and the mAh used. Every session starts on a full one, and so does Reset in practice"
 	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
 	_ghost_row = _option_row(col, "Ghost car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"
@@ -716,6 +722,7 @@ func _show_session() -> void:
 	_ai_count.text = "%d car%s" % [int(prefs.ai), "" if int(prefs.ai) == 1 else "s"]
 	_minutes.set_value_no_signal(int(prefs.minutes))
 	_ghost.set_pressed_no_signal(bool(prefs.ghost))
+	_battery.set_pressed_no_signal(bool(prefs.battery))
 	UiStyle.segmented_select(_skill, AiDriver.SKILLS.keys().find(prefs.skill))
 	_show_tank()
 	var cls := speed_class()
@@ -1162,17 +1169,27 @@ func _set_pref(key: String, value) -> void:
 	refresh()
 
 
+## Last time's list shows at once (it's kept on this computer), and what the website sends takes its place.
 func _fetch(which: String) -> void:
 	if client == null or not client.is_signed_in():
 		return
 	_loading = which
-	_status_text = "Loading…"
+	_status_text = ""
+	if _online[which] == null:
+		var kept: Array = client.cached_tracks(which)
+		if not kept.is_empty():
+			_online[which] = kept
 	_fill_list()
+	var who: String = client.uid
 	var result: Dictionary = await client.fetch_tracks(which)
-	_loading = ""
-	_online[which] = result.tracks
-	_status_text = result.error
+	if _loading == which:
+		_loading = ""
+	if client.uid != who: # (signed out, or somebody else is in)
+		return
+	if result.error == "" or not result.tracks.is_empty() or _online[which] == null:
+		_online[which] = result.tracks
 	if prefs.source == which:
+		_status_text = result.error
 		_fill_list()
 
 
@@ -1206,7 +1223,7 @@ func _fill_list() -> void:
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
 	elif not signed_in:
 		text = "Sign in with your RC Track Designer account (the website's) to drive your own tracks and everyone's public ones."
-	elif _loading == prefs.source:
+	elif _loading == prefs.source and _online[prefs.source] == null:
 		text = "Loading…"
 	else:
 		var all = _online[prefs.source]
@@ -1216,7 +1233,9 @@ func _fill_list() -> void:
 			text = "%d track%s" % [all.size(), "" if all.size() == 1 else "s"]
 			if all.is_empty():
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
-		if _status_text != "":
+		if _loading == prefs.source:
+			text += "   Checking for new ones…"
+		elif _status_text != "":
 			text += "   " + _status_text
 	_settle(everything, finished)
 	var q := _search.text.strip_edges().to_lower()
@@ -1286,8 +1305,19 @@ func _show_track() -> void:
 
 # --- The car's class -------------------------------------------------------------------
 
+## The motor's top speed on the gears the class starts with (km/h), whatever yours has now: it's for telling the classes
+## apart (Jon's, 31 Dec 2026). Air and tyres hold it to less than this on the track.
 static func _top_speed(c: String) -> int:
-	return roundi(float(CarPhysics.SPEED_CLASSES[c].maxSpeed) * 3.6)
+	if not _tops.has(c):
+		var info: Dictionary = CarPhysics.SPEED_CLASSES[c]
+		var top: float = float(info.maxSpeed) * CarSetup.derive(CarSetup.baseline(c)).of(CarPhysics.feel_of(c)).maxSpeedFactor
+		if info.has("most_revs"): # (its speed controller holds it to these)
+			top *= minf(1.0, float(info.most_revs) / (float(info.kv) * float(info.volts)))
+		_tops[c] = roundi(top * 3.6)
+	return _tops[c]
+
+
+static var _tops := {} # each class's, once it's worked out
 
 
 static func type_of(c: String) -> int:
@@ -1326,9 +1356,10 @@ func _big_tracks() -> String:
 	return ", ".join(names)
 
 
-## Refuelling is for the 1:5 cars, on tracks with a box to do it in.
+## Refuelling is for the 1:5 cars, on tracks with a box to do it in; battery usage is for the electric ones.
 func _show_tank() -> void:
 	_fuel_row.visible = _has_tank()
+	_battery_row.visible = not host_mode and Battery.has(speed_class())
 	_tank.text = "Off" if int(prefs.fuel) == 0 else "%d min" % int(prefs.fuel)
 
 

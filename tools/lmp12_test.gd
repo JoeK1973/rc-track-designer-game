@@ -88,7 +88,7 @@ func _run() -> void:
 	_check(l.feel.mass == 0.87 and absf(l.wheel - 0.02025) < 1e-9 and absf(l.wheel_back - 0.02075) < 1e-9 and l.pan, "870 g on 40.5 and 41.5 mm tyres, a pan car")
 	_check(absf(CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12) - 66.9) < 0.05, "39/76 is a 66.9 mm rollout (%.2f)" % CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12))
 	var top: float = CarPhysics.SPEED_CLASSES.lmp12.maxSpeed
-	_check(absf(top - 3200.0 * 3.85 / 60.0 * CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12) / 1000.0) < 1e-6 and l.maxSpeedFactor == 1.0, "which its top speed is worked out from (%.0f km/h)" % (top * 3.6))
+	_check(absf(top - 4100.0 * CarPhysics.SPEED_CLASSES.lmp12.volts / 60.0 * CarSetup.lmp12_rollout(CarSetup.DEFAULT_SETUP.lmp12) / 1000.0) < 1e-6 and l.maxSpeedFactor == 1.0, "which its top speed is worked out from (%.0f km/h)" % (top * 3.6))
 	_check(absf(_with({"lmpPinion": 42.0}).lmp12.maxSpeedFactor - 42.0 / 39.0) < 1e-6 and absf(_with({"lmpRearSize": 40.0}).lmp12.maxSpeedFactor - 40.0 / 41.5) < 1e-6 and absf(_with({"lmpSpur": 80.0}).lmp12.maxSpeedFactor - 76.0 / 80.0) < 1e-6, "pinion, spur and worn rear tyres change it as they should")
 	var worn := _with({"lmpFrontSize": 41.3}).lmp12
 	_check(worn.maxSpeedFactor == 1.0 and absf(worn.wheel - 0.02065) < 1e-9 and worn.wheel_back == l.wheel_back and absf(_with({"lmpRearSize": 41.4}).lmp12.maxSpeedFactor - 41.4 / 41.5) < 1e-9, "the front ones don't, and are a size of their own")
@@ -127,9 +127,9 @@ func _run() -> void:
 				pull[cls] = c.forwardSpeed
 		tops[cls] = c.forwardSpeed
 		if cls == "lmp12":
-			_check(absf(c.heading) < 0.001 and absf(c.z - l.h) < 0.0025 and c.wheels_down == 4, "flat out it runs straight, pressed down %.1f mm by the air" % ((l.h - c.z) * 1000.0))
+			_check(absf(c.heading) < 0.001 and absf(c.z - l.h) < 0.003 and c.wheels_down == 4, "flat out it runs straight, pressed down %.1f mm by the air" % ((l.h - c.z) * 1000.0))
 	print("      top %s m/s, after 1 s %s" % [tops, pull])
-	_check(tops.lmp12 > tops.mtc and tops.lmp12 < tops.club, "about as quick in a straight line as the F1 car (%.0f km/h, F1 %.0f)" % [tops.lmp12 * 3.6, tops.f1 * 3.6])
+	_check(tops.lmp12 > tops.mtc and tops.lmp12 < tops.f1 * 1.2, "a little quicker in a straight line than the F1 car (%.0f km/h, F1 %.0f)" % [tops.lmp12 * 3.6, tops.f1 * 3.6])
 	var g := {}
 	for cls: String in ["club", "f1", "lmp12"]:
 		g[cls] = _corner(cls, 6.0, s)

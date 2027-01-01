@@ -101,6 +101,10 @@ const PACKET_FLOATS := 14
 const PACKET_SENT := 4 + PACKET_FLOATS * 4
 ## What race meetings have in them, as of this version: 2, classes and computer drivers.
 const MEETING := 2
+## Which version of the cars this is, in the hello and the roster: add one, here and in the website's onlineRace.ts, whenever
+## any class drives differently, one only the game has too. Everyone in a room has to have the same. (Not given: before 2, the new motors, 31 Dec 2026. 3: the 1:12 cars, which only the game has, later that day.)
+const DRIVES := 3
+const NOT_SAME_CARS := "This room has a different version of the cars, which drive differently. Everyone needs the latest version: update the game, or reload the website's page."
 ## The classes added since then: a meeting has them only while everyone in the room does.
 const NEW_CLASSES := ["pro", "hatch5", "tour5"]
 const LAP_OPTIONS := [3, 5, 10, 15, 20, 30, 50, 100]
@@ -319,7 +323,7 @@ func _on_open(_peer_id: String) -> void:
 	if not is_host():
 		connected = true
 		message = ""
-		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "late": true, "meeting": MEETING, "classes": NEW_CLASSES, "fuel": true, "outdoor": OutdoorRooms.versions()})
+		connection.send_control({"t": "hello", "name": self_name, "livery": livery, "ready": false, "tracks": true, "late": true, "meeting": MEETING, "classes": NEW_CLASSES, "drives": DRIVES, "fuel": true, "outdoor": OutdoorRooms.versions()})
 		_ping()
 		changed.emit()
 
@@ -361,6 +365,9 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				return
 			_abilities[from_id] = {"classes": msg.classes if msg.get("classes") is Array else [], "outdoor": msg.get("outdoor"), "web": msg.get("web") == true, "fuel": msg.get("fuel") == true,
 				"meeting": int(msg.meeting) if msg.get("meeting") is float or msg.get("meeting") is int else 0}
+			if not _same_cars(msg):
+				_turn_away(from_id, str(msg.get("name", "A driver")).left(24), "their cars aren't the same version as yours. Everyone needs the latest", NOT_SAME_CARS)
+				return
 			# (they're told before they join; this is for versions that don't
 			# look, and for someone joining just as the room moves)
 			if OutdoorRooms.cant_race(track, _abilities[from_id], "") != "":
@@ -390,6 +397,10 @@ func _on_control(from_id: String, msg: Dictionary) -> void:
 				_publish_practice(from_id)
 		"roster":
 			if host:
+				return
+			if not _same_cars(msg): # (the host's an older version, which lets anyone in, or a newer one)
+				_removed = NOT_SAME_CARS
+				connection.drop(from_id)
 				return
 			players.clear()
 			var entries: Array = []
@@ -551,7 +562,7 @@ func clock_ms() -> float:
 # --- host actions ---------------------------------------------------------------------
 
 func _publish_roster() -> void:
-	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "minutes": race_minutes, "waiting": waiting, "trackNo": room_track_no, "fuel": fuel_on()})
+	connection.send_control({"t": "roster", "players": players.values(), "laps": laps, "minutes": race_minutes, "waiting": waiting, "trackNo": room_track_no, "drives": DRIVES, "fuel": fuel_on()})
 	changed.emit()
 
 
@@ -953,10 +964,14 @@ func say(text: String) -> void:
 		changed.emit()
 
 
-## Host: someone who can't race on the room's track.
-func _turn_away(id: String, called: String) -> void:
-	say("%s couldn't join: outdoor tracks need the latest version of the game." % called)
-	_drop(id, {"t": "removed", "why": "This room is on %s, an outdoor track. Outdoor tracks need the latest version of the RC Track Designer game." % str(track.get("name", ""))})
+static func _same_cars(msg: Dictionary) -> bool:
+	return (msg.get("drives") is float or msg.get("drives") is int) and int(msg.drives) == DRIVES
+
+
+## Host: someone who can't race here: why, for us and for them (for one who can't race on the room's track, usually).
+func _turn_away(id: String, called: String, ours := "outdoor tracks need the latest version of the game", theirs := "") -> void:
+	say("%s couldn't join: %s." % [called, ours])
+	_drop(id, {"t": "removed", "why": theirs if theirs != "" else "This room is on %s, an outdoor track. Outdoor tracks need the latest version of the RC Track Designer game." % str(track.get("name", ""))})
 
 
 func _drop(id: String, last_words: Dictionary) -> void:
@@ -1402,7 +1417,7 @@ func set_event_config(config: Dictionary) -> void:
 func class_choices() -> Array:
 	return RaceEvent.CLASS_NAMES.keys().filter(func(c) -> bool:
 		if c in NEW_CLASSES and is_host() and not (event != null and event.config.classes.has(c)):
-			return _abilities.values().all(func(a) -> bool: return c in a.get("classes", []))
+			return CarPhysics.suits_track(c, track) and _abilities.values().all(func(a) -> bool: return c in a.get("classes", []))
 		return CarPhysics.suits_track(c, track))
 
 

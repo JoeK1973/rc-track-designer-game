@@ -159,8 +159,8 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 	check("an indoor room carries what it always has", not FakeClient.docs["rooms/" + code].track.has("outdoor") and not FakeClient.docs["rooms/" + code].track.pieces.is_empty())
 	await g._join_room(code)
 	check("someone joins", await until(func() -> bool: return g.online != null and g.online.connected and h.online.players.size() == 2, 20.0))
-	h.online._on_control("w", {"t": "hello", "name": "Wendy", "livery": "blaze", "ready": false, "tracks": true, "web": true})
-	h.online._on_control("o", {"t": "hello", "name": "Olga", "livery": "blaze", "ready": false, "tracks": true})
+	h.online._on_control("w", {"t": "hello", "name": "Wendy", "livery": "blaze", "ready": false, "tracks": true, "drives": h.online.DRIVES, "web": true})
+	h.online._on_control("o", {"t": "hello", "name": "Olga", "livery": "blaze", "ready": false, "tracks": true, "drives": h.online.DRIVES})
 	check("and the website and an older version", h.online.players.size() == 4)
 	await h._change_room_track({"track": track, "speed_class": "club"})
 	check("it can't move outdoors with them there", h.online.track.name == hall.name and h.online.message.contains("Wendy is on the website") and h.online.message.contains("Olga has an older version") and not h.online.message.contains("Driver g"), h.online.message)
@@ -171,7 +171,7 @@ func _play(tracks: Array, mine: Dictionary) -> void:
 	check("the same ground for both", h.outdoor != null and g.outdoor != null and g.current_track.outdoor == track.outdoor and h.built.segments == g.built.segments and h.built.release_back == g.built.release_back)
 	# Too late to join by the website or with an older version.
 	for who in [["w", {"web": true}], ["o", {}], ["v", {"outdoor": {name: "old"}}]]:
-		h.online._on_control(who[0], {"t": "hello", "name": "Late", "livery": "blaze", "ready": false, "tracks": true}.merged(who[1]))
+		h.online._on_control(who[0], {"t": "hello", "name": "Late", "livery": "blaze", "ready": false, "tracks": true, "drives": h.online.DRIVES}.merged(who[1]))
 	check("nobody's let in who can't race there", h.online.players.size() == 2 and h.online.message.contains("Late couldn't join"), h.online.players)
 
 	# A 2-lap race, both driven along the racing line.

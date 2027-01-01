@@ -4,6 +4,7 @@
 ## neither comes back when the game's opened again or updated.
 extends Control
 
+const CarPhysics = preload("res://scripts/car_physics.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
 const OptionsPage = preload("res://scripts/options_page.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
@@ -12,6 +13,7 @@ const UiStyle = preload("res://scripts/ui_style.gd")
 const CONTROLLER := 0
 const TUTORIAL := 1
 const DONE := 2
+const GEARS := 3 # not a new player's: setups moved to the new motors' gears
 
 ## Set up this joypad (the menu's own wizard).
 signal setup_device(id: int)
@@ -19,6 +21,7 @@ signal setup_device(id: int)
 signal answered(stage: int, tour: bool)
 
 var stage := DONE
+var gears := {} # {class: [ratio then, ratio now]}
 
 var _box: VBoxContainer
 var _devices: VBoxContainer
@@ -60,6 +63,8 @@ func show_stage(s: int) -> void:
 			_build_controller()
 		TUTORIAL:
 			_build_tutorial()
+		GEARS:
+			_build_gears()
 
 
 func _text(text: String, size := 20, color := UiStyle.TEXT) -> Label:
@@ -108,6 +113,22 @@ func _build_tutorial() -> void:
 	var r := _buttons()
 	_button("Skip the tutorial", func() -> void: answered.emit(TUTORIAL, false), r)
 	UiStyle.primary(_button("Show me round", func() -> void: answered.emit(TUTORIAL, true), r), "school")
+
+
+func _build_gears() -> void:
+	UiStyle.header(_box, "New motors, new gears", "settings")
+	_text("The electric cars now have real motors, which need different gearing. These setups have been moved to suit:")
+	var lines := PackedStringArray()
+	for c: String in CarPhysics.SPEED_CLASSES:
+		if gears.has(c):
+			lines.append("%s: final drive ratio %s, was %s" % [CarPhysics.SPEED_CLASSES[c].label, _ratio(gears[c][1]), _ratio(gears[c][0])])
+	_text("\n".join(lines), 18)
+	_text("Nothing else in them has changed. Gearing you chose yourself is as you left it, unless it's lower than the car can have now. Setups you've saved by name haven't been touched, so they may need new gears when you use them: they're on the setup sheet.", 17, UiStyle.DIM)
+	UiStyle.primary(_button("OK", func() -> void: answered.emit(GEARS, false), _buttons()))
+
+
+static func _ratio(fdr: float) -> String:
+	return String.num(fdr, 2)
 
 
 func _process(_delta: float) -> void:

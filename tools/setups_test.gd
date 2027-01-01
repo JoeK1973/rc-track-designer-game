@@ -7,6 +7,7 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const CarFeel = preload("res://scripts/car_feel.gd")
 const SetupSheet = preload("res://scripts/setup_sheet.gd")
+const SinglePlayerPage = preload("res://scripts/single_player_page.gd")
 
 var failed := 0
 
@@ -59,8 +60,8 @@ func _run() -> void:
 	var each := CarSetup.derive_all(all)
 	for c: String in CarSetup.TOURING:
 		var b := CarSetup.baseline(c)
-		_check(b.frontAxle == "spool" and b.rear.downstop == 5.5 and b.rear.rollCentre == 2.0 and b.dragBrake == 0.0 and b.brakeStrength == 60.0 and b.punch == 10.0 and b.fdr == 4.8 and b.front == CarSetup.DEFAULT_SETUP.front and b.rear.toe == 2.5 and b.car == c, "a new %s car starts with Joe's setup" % c)
-	_check(["frontie", "mtc", "f1"].all(func(c: String) -> bool: return CarSetup.baseline(c) == CarSetup.for_class(null, c)), "the other cars start as they did")
+		_check(b.frontAxle == "spool" and b.rear.downstop == 5.5 and b.rear.rollCentre == 2.0 and b.dragBrake == 0.0 and b.brakeStrength == 60.0 and b.punch == 10.0 and absf(b.fdr - CarSetup.START_FDR[c]) <= 0.015 and b.front == CarSetup.DEFAULT_SETUP.front and b.rear.toe == 2.5 and b.car == c, "a new %s car starts with Joe's setup" % c)
+	_check(["frontie", "mtc", "f1"].all(func(c: String) -> bool: return CarSetup.baseline(c) == CarSetup.for_class({"fdr": CarSetup.START_FDR[c]} if CarSetup.START_FDR.has(c) else null, c)), "the other cars start as they did, on their own gears")
 	_check(each.club.caster == 7.0 and each.beginner.caster == 4.0 and each.modified.caster == 4.0 and each.frontie.fwd.caster == 4.0 and each.mtc.mtc.caster == 4.0, "each class drives with its own setup")
 
 	# The sheet.
@@ -81,7 +82,7 @@ func _run() -> void:
 	sheet.saved = [old, old_spool]
 	sheet.set_setups(all)
 	sheet.show_class("club")
-	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible and sheet._class.text == "Club (3450kV)", "a touring car's sheet has both diffs, and says its class")
+	_check(sheet._rows.frontAxle.visible and sheet._rows.rearDiffOil.visible and sheet._class.text == "Novice (21.5T)", "a touring car's sheet has both diffs, and says its class")
 	sheet.show_class("frontie")
 	_check(not sheet._rows.frontAxle.visible and not sheet._rows.rearDiffOil.visible and sheet._rows.frontDiffOil.visible, "the frontie's has only the front diff's oil")
 	_check(sheet.changed_count(sheet.cls) == 0, "at its baseline, whatever the others have")
@@ -101,7 +102,8 @@ func _run() -> void:
 	_check(sheet.changed_count(sheet.cls) == 1, "one change from the baseline")
 	_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(sheet.setup)), "mtc").motor == "17.5T", "it's saved with the setup")
 	var other := CarSetup.for_class(sheet.setup, "frontie")
-	_check(other.motor == "21.5T" and CarSetup.derive(other).fwd.maxSpeedFactor == 1.0, "no other class gets one")
+	_check(other.motorTiming == 45.0, "the Frontie's timing is fixed at 45°")
+	_check(other.motor == "21.5T" and is_equal_approx(CarSetup.derive(other).fwd.maxSpeedFactor, 5.5 / other.fdr), "no other class gets one")
 	_check(CarSetup.for_class({"motor": "3.5T", "motorTiming": "lots"}, "mtc").motor == "21.5T" and CarSetup.for_class({"motorTiming": 200}, "mtc").motorTiming == 60.0, "nor a motor or timing that isn't allowed")
 	sheet._step(fields.motor, "", -1)
 	sheet.show_class("club")
@@ -121,7 +123,12 @@ func _run() -> void:
 	# The belt cars' gears make their final drive ratio (Jon's internal ratios, 30 Dec 2026).
 	for each_class: String in CarSetup.GEARBOXES:
 		var b := CarSetup.baseline(each_class)
-		_check(b.fdr == (4.8 if each_class in CarSetup.TOURING else 5.5) and b.gearSpur < 90.0 and absf(CarSetup.geared(b.gearPinion, b.gearSpur, each_class) - b.fdr) <= 0.005, "a new %s car's gears (%d/%d) make its ratio, %.2f" % [each_class, b.gearPinion, b.gearSpur, b.fdr])
+		_check(absf(b.fdr - CarSetup.START_FDR[each_class]) <= 0.015 and b.gearSpur < 90.0 and absf(CarSetup.geared(b.gearPinion, b.gearSpur, each_class) - b.fdr) <= 0.005, "a new %s car's gears (%d/%d) make its ratio, %.2f" % [each_class, b.gearPinion, b.gearSpur, b.fdr])
+	# The class list says what each does on the gears it starts with.
+	var tops := {}
+	for each_class: String in CarPhysics.SPEED_CLASSES:
+		tops[each_class] = SinglePlayerPage._top_speed(each_class)
+	_check(tops.beginner < tops.club and tops.club < tops.pro and tops.pro < tops.modified, "the touring cars' top speeds go up class by class %s" % tops)
 	var older := CarSetup.for_class({"fdr": 4.2}, "club")
 	_check(absf(older.fdr - 4.2) <= 0.015 and absf(CarSetup.geared(older.gearPinion, older.gearSpur, "club") - older.fdr) <= 0.005, "a setup with only a ratio gets gears that make it (%d/%d)" % [older.gearPinion, older.gearSpur])
 	var back := CarSetup.for_class(JSON.parse_string(JSON.stringify(older)), "club")
@@ -129,13 +136,13 @@ func _run() -> void:
 	var kept := sheet.setups.duplicate(true)
 	sheet.set_setups(CarSetup.baselines())
 	sheet.show_class("club")
-	_check(sheet._rows.gearPinion.visible and sheet._rows.fdr.visible and sheet._values["fdr|"].text == "4.80" and not sheet._rollout.get_parent().visible, "the sheet says a touring car's ratio, and no rollout")
-	_check(sheet._values["gearPinion|"].text == "29" and sheet._values["gearSpur|"].text == "85", "its gears are whole teeth")
+	_check(sheet._rows.gearPinion.visible and sheet._rows.fdr.visible and sheet._values["fdr|"].text == "3.51" and not sheet._rollout.get_parent().visible, "the sheet says a touring car's ratio, and no rollout")
+	_check(sheet._values["gearPinion|"].text == "41" and sheet._values["gearSpur|"].text == "88", "its gears are whole teeth")
 	_check(sheet._values["punch|"].text == "10" and sheet._values["brakeStrength|"].text == "60" and sheet._values["dragBrake|"].text == "0", "and its punch and brakes whole numbers")
 	_check(sheet._values["pistonHoles|front"].text == "4" and sheet._values["shockOil|front"].text == "450" and sheet._values["antiRollBar|front"].text == "1.2", "and its shocks, with the anti-roll bar's mm in its label")
-	sheet._step(fields.gearPinion, "", 1)
-	_check(sheet._values["fdr|"].text == "4.64" and is_equal_approx(last.s.fdr, 85.0 / 30.0 * 36.0 / 22.0) and sheet.changed_count("club") == 1, "a tooth more and it's lower (%s): one change" % sheet._values["fdr|"].text)
 	sheet._step(fields.gearPinion, "", -1)
+	_check(sheet._values["fdr|"].text == "3.60" and is_equal_approx(last.s.fdr, 88.0 / 40.0 * 36.0 / 22.0) and sheet.changed_count("club") == 1, "a tooth fewer and it's higher (%s): one change" % sheet._values["fdr|"].text)
+	sheet._step(fields.gearPinion, "", 1)
 	_check(sheet.changed_count("club") == 0 and sheet._values["fdr|"].get_theme_color("font_color") == SetupSheet.NORMAL, "and back again")
 	for each_ratio: Array in [["lmp12", "1.95"], ["lmgt3", "1.95"], ["classic", "4.04"]]:
 		sheet.show_class(each_ratio[0])
@@ -147,7 +154,7 @@ func _run() -> void:
 		_check(absf(long.L - mm / 1000.0) < 1e-6 and absf(long.a + long.b - long.L) < 1e-6, "an MTC can be %d mm" % mm)
 	_check(CarSetup.for_class({"mtcBase": 300}, "mtc").mtcBase == 237.0 and CarSetup.for_class({"mtcBase": 210}, "frontie").mtcBase == 225.0, "nothing else, and nor can another car")
 	sheet.show_class("mtc")
-	_check(sheet._rows.mtcBase.visible and sheet._values["fdr|"].text == "5.50", "the MTC's, on its own internal ratio")
+	_check(sheet._rows.mtcBase.visible and sheet._values["fdr|"].text == "4.91", "the MTC's, on its own internal ratio")
 	for each_car: Array in [["f1", "72.1"], ["classic", "42.7"]]:
 		sheet.show_class(each_car[0])
 		_check(sheet._own_rollouts[each_car[0]].text == each_car[1] and sheet._own_rollouts[each_car[0]].get_parent().visible and not sheet._rows.fdr.visible, "the %s says its rollout (%s mm)" % [each_car[0], sheet._own_rollouts[each_car[0]].text])
@@ -216,7 +223,7 @@ func _run() -> void:
 		_check(_names(sheet) == ["Old spool"], "so it isn't offered for %s" % c)
 	sheet.setup.name = "Old one"
 	sheet._save_current()
-	_check(sheet.setup.name == "Old one (Club)" and sheet.saved.size() == 3 and sheet.saved[0].caster == 4.0, "saving doesn't replace another class's")
+	_check(sheet.setup.name == "Old one (Novice)" and sheet.saved.size() == 3 and sheet.saved[0].caster == 4.0, "saving doesn't replace another class's")
 	sheet._save_current()
 	_check(sheet.saved.size() == 3, "saving again replaces its own")
 	sheet.show_class("frontie")
@@ -224,15 +231,15 @@ func _run() -> void:
 	sheet._save_current()
 	_check(sheet.setup.name == "Old spool (Frontie)" and _names(sheet) == ["Old spool (Frontie)"], "the frontie can't replace one it can't have")
 	sheet.show_class("club")
-	_check(_names(sheet) == ["Old one (Club)", "Old spool"], "a touring car isn't offered the frontie's")
+	_check(_names(sheet) == ["Old one (Novice)", "Old spool"], "a touring car isn't offered the frontie's")
 	sheet._load_index(sheet._load.get_popup().get_item_id(0))
-	_check(last.s.name == "Old one (Club)" and last.s.car == "club" and last.s.caster == 7.0, "the right one loads")
+	_check(last.s.name == "Old one (Novice)" and last.s.car == "club" and last.s.caster == 7.0, "the right one loads")
 	sheet.setup.name = "Old one"
 	sheet._delete_current()
 	_check(sheet.saved.size() == 4, "another class's can't be deleted")
-	sheet.setup.name = "Old one (Club)"
+	sheet.setup.name = "Old one (Novice)"
 	sheet._delete_current()
-	_check(sheet.saved.size() == 3 and not _names(sheet).has("Old one (Club)"), "its own can, alone")
+	_check(sheet.saved.size() == 3 and not _names(sheet).has("Old one (Novice)"), "its own can, alone")
 	_check(SetupSheet.name_for([{"name": "A", "car": "club"}, {"name": "A (Frontie)", "car": "club"}], "A", "frontie") == "A (Frontie) 2", "a name is never another class's")
 	# It fits the menu (820 wide, 22 of margin each side), whatever its line says.
 	sheet.client = SignedIn.new()

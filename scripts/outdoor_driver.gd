@@ -58,6 +58,7 @@ class Car:
 	var rolling := 0.3 # m/s²
 	var petrol := false
 	var part # CarSetup.Derived
+	var limits := {} # its class (CarPhysics.SPEED_CLASSES), for the most its motor may rev
 	var steep := 20.0 # how quickly its front tyres' grip builds with slip (1/rad)
 	var shape := 1.3
 
@@ -66,6 +67,8 @@ class Car:
 		if petrol:
 			var turning := v / top * Physics.TOP_REVS
 			left = Physics.torque_at(turning) if turning > part.engage else Physics.torque_at(part.engage) * part.grab
+		elif limits.has("most_revs"):
+			left *= Physics.under_limit(limits, v / top)
 		return minf(drive * left, traction)
 
 	func drag(v: float) -> float:
@@ -96,6 +99,7 @@ static func car_for(derived, speed_class: String) -> Car:
 	var out := Car.new()
 	out.part = part
 	out.petrol = part.petrol
+	out.limits = cls
 	out.top = float(cls.maxSpeed) * part.maxSpeedFactor
 	out.drive = float(cls.drive) * part.driveFactor
 	out.air = (feel.drag + (part.wingDrag * 2.0 if part.petrol else 0.0)) / feel.mass

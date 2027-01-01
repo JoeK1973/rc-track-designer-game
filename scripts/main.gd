@@ -16,6 +16,7 @@ const LaneLine = preload("res://scripts/lane_line.gd")
 const LapGates = preload("res://scripts/lap_gates.gd")
 const Sectors = preload("res://scripts/sectors.gd")
 const Fuel = preload("res://scripts/fuel.gd")
+const Battery = preload("res://scripts/battery.gd")
 const Pits = preload("res://scripts/pits.gd")
 const PitStop = preload("res://scripts/pit_stop.gd")
 const HallBuilder = preload("res://scripts/hall_builder.gd")
@@ -191,7 +192,7 @@ var derived_test: CarSetup.Derived:
 	get:
 		return _derived_test[speed_class]
 var speed_class := "club"
-var picked_class := "club" # the player's choice: speed_class is Club instead where that can't go (CarPhysics.class_on)
+var picked_class := "club" # the player's choice: speed_class is Novice instead where that can't go (CarPhysics.class_on)
 var car: CarPhysics.State
 var sim_time := 0.0
 var accumulator := 0.0
@@ -320,6 +321,9 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	# What a new player hasn't been asked yet (welcome.gd: 2 is nothing), and the
 	# sections of the tutorial that have been seen.
 	"welcome": 2, "tutorial_seen": [],
+	# Whether setups from before the real motors have had their gears moved, and
+	# what's still to be said about it: {class: [ratio then, ratio now]}.
+	"gears_moved": false, "gears_news": {},
 	"traces": TraceView.USUAL.duplicate(), "trace_ghost": true, # the charts shown with a replay
 	"auto_update": true, # check GitHub for a new version at start-up (scripts/boot.gd)
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
@@ -335,7 +339,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"gt12evo_livery": "venom", # and the GT12 Evo's
 	"lmgt3_livery": "scarlet", # and the LMGT3's
 	"mini_livery": "sunburst", # and the Mini's
-	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "track": ""},
+	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false, "track": ""},
 	"fuel_reminders": Fuel.REMINDERS.duplicate(true)}
 
 # Session -----------------------------------------------------------------------
@@ -394,6 +398,7 @@ var gates := LapGates.new() # the mini-sectors a lap has to go through, once the
 var pits = null # this track's pit lane and refuelling box (Pits; null: none)
 var pit_box: Node3D # its paint and fuel can, there only when refuelling is on
 var fuel = null # your car's tank (Fuel; null: not refuelling)
+var battery = null # your electric car's (Battery; null: a new one next time it's driven, or it burns petrol)
 var test_input: Array = [] # (tools/fuel_test.gd drives with it: throttle, brake, steer)
 var fuel_stop := 0.0 # s it's stood in the box
 var fuel_filling := false
@@ -474,7 +479,16 @@ func _ready() -> void:
 		if not FileAccess.file_exists(setup_path) and not c in CarSetup.FRONT_DRIVE:
 			setup_path = OLD_SETUP_PATH
 		var given = _read_json(setup_path) if FileAccess.file_exists(setup_path) else null
+		var gears := {} if settings.gears_moved or args.has("setup") else CarSetup.new_gears(given, c)
+		if not gears.is_empty():
+			given.fdr = gears.to
+			settings.gears_news[c] = [gears.from, gears.to]
 		setups[c] = CarSetup.for_class(given, c) if given is Dictionary else CarSetup.baseline(c)
+		if not gears.is_empty():
+			_keep_setup(c)
+	if not settings.gears_moved and not args.has("setup"):
+		settings.gears_moved = true
+		_save_settings()
 	_derived = CarSetup.derive_all(setups)
 	_derived_test = _derived
 	tester.load_from_disk()
@@ -493,7 +507,7 @@ func _ready() -> void:
 		_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
 	elif not args.has("menu"):
 		_set_menu(true, "home")
-		menu.welcome(settings.welcome)
+		menu.welcome(settings.welcome, settings.gears_news)
 	if args.has("menu"): # development aid: --menu=home|single|multi|options|pause|setup|devices|wizard
 		if args["menu"] == "pause":
 			_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
@@ -682,6 +696,13 @@ func _load_settings() -> void:
 			settings.triple = data.triple
 		if data.get("welcome") is float:
 			settings.welcome = clampi(int(data.welcome), 0, 2)
+		if data.get("gears_moved") is bool:
+			settings.gears_moved = data.gears_moved
+		if data.get("gears_news") is Dictionary:
+			for c in data.gears_news:
+				var fdrs = data.gears_news[c]
+				if CarSetup.START_FDR.has(c) and fdrs is Array and fdrs.size() == 2 and fdrs[0] is float and fdrs[1] is float:
+					settings.gears_news[c] = fdrs
 		if data.get("tutorial_seen") is Array:
 			settings.tutorial_seen = data.tutorial_seen.filter(func(v) -> bool: return v is String)
 		if data.get("zoom") is Dictionary:
@@ -705,7 +726,15 @@ func _load_settings() -> void:
 				settings[k] = clampf(data[k], TRIPLE_LIMITS[k][0], TRIPLE_LIMITS[k][1])
 	elif _new_player():
 		settings.welcome = 0
+		settings.gears_moved = true
 		_save_settings()
+
+
+## A class's current setup, for next time.
+func _keep_setup(c: String) -> void:
+	var f := FileAccess.open(CURRENT_SETUP_PATH % c, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(setups[c], "  "))
 
 
 ## Nothing of theirs is on this computer: the game's never been played here.
@@ -1930,9 +1959,7 @@ func _on_menu_action(what: String, arg) -> void:
 			setups[c] = CarSetup.for_class(arg, c)
 			_derive_setups()
 			_tester_changed()
-			var f := FileAccess.open(CURRENT_SETUP_PATH % c, FileAccess.WRITE)
-			if f != null:
-				f.store_string(JSON.stringify(setups[c], "  "))
+			_keep_setup(c)
 		"tester_changed":
 			_tester_changed()
 			if car != null and online == null:
@@ -1964,6 +1991,9 @@ func _on_menu_action(what: String, arg) -> void:
 			_set_menu(false)
 		"welcome":
 			settings.welcome = int(arg)
+			_save_settings()
+		"gears_seen":
+			settings.gears_news = {}
 			_save_settings()
 		"tutorial_seen":
 			settings.tutorial_seen = arg
@@ -2630,6 +2660,7 @@ func _reset_pressed() -> void:
 			_marshal()
 		return
 	_reset_car()
+	battery = null # (practice: a fresh one)
 	if fuel != null: # (practice: filled up too)
 		if online != null:
 			_room_tank(true)
@@ -2774,6 +2805,7 @@ func _process(delta: float) -> void:
 		_update_laps()
 		if fuel != null:
 			_step_fuel(input[0])
+		_step_battery(own)
 		if ghost_on and lap_start != null:
 			ghost.record(sim_time - lap_start, car.x, car.y, car.heading, car.steer)
 		if not ai_cars.is_empty():
@@ -3507,6 +3539,22 @@ func _race_clock() -> float:
 	return (RoomConnection.now_ms() - from) / 1000.0
 
 
+## What your car takes from its battery this step.
+func _step_battery(own: CarSetup.Derived) -> void:
+	if not Battery.has(speed_class) or _grid_hold:
+		return
+	if battery == null or battery.speed_class != speed_class:
+		battery = Battery.new(speed_class)
+	var part := own.of(CarPhysics.feel_of(speed_class))
+	battery.use(car.throttle, absf(car.forwardSpeed) / maxf(0.1, float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * part.maxSpeedFactor), PHYSICS_DT)
+
+
+## Whether there's a battery to show: an electric car's, with battery usage on (Single player's page; in a room it's as
+## it was left there, as it's only for show).
+func _battery_shown() -> bool:
+	return settings.single.battery and battery != null and battery.speed_class == speed_class
+
+
 # --- Refuelling the 1:5 cars (scripts/fuel.gd, scripts/pits.gd) -------------------------
 
 const FUEL_CARRY := PitStop.CARRY # s stood empty on the track before it's in the pits
@@ -3516,6 +3564,7 @@ var _grid_hold := false # (nothing's burnt while it's held for the start)
 ## A full tank that lasts that many minutes (0: no refuelling), if it's a car and track for it.
 ## number: your car's, and so its box. count: how many cars there are. driving: false to only watch.
 func _fresh_tank(minutes: int, number := 1, count := 1, driving := true) -> void:
+	battery = null
 	fuel_minutes = minutes if minutes > 0 and pits != null and speed_class in CarSetup.BIG else 0
 	fuel = Fuel.new(minutes, settings.fuel_reminders) if fuel_minutes > 0 and driving else null
 	fuel_stop = 0.0
@@ -3809,6 +3858,8 @@ func _update_hud() -> void:
 		var pit_words := _pit_text()
 		if pit_words != "" or toast_timer > 0.0:
 			vr_hud.text += "\n" + (pit_words if pit_words != "" else toast_label.text)
+	if _battery_shown():
+		vr_hud.text += "\nBattery %s" % RaceHud.battery_text(battery.state())
 	if gates.ok and settings.sectors:
 		vr_hud.text += _sectors_text()
 
@@ -3836,6 +3887,8 @@ func _hud_state(current) -> Dictionary:
 	if fuel != null:
 		out.fuel = fuel.state()
 		out.prompt = _pit_text()
+	if _battery_shown():
+		out.battery = battery.state()
 	if not built.has_start_line:
 		out.note = "No start line: no lap timing"
 	if session_mode == "online":
@@ -4044,8 +4097,8 @@ func _own_wheelbase() -> float:
 
 
 func _class_label() -> String:
-	# (the MTC's says which motor it has)
-	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor))
+	# (the MTC's and Modified's say which motor it has)
+	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor)).replace("Open", str(setup.motor))
 
 
 ## What every class drives with: its setup, held to the race meeting's rules.
@@ -4142,7 +4195,8 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	voice.quiet()
 	record_track = ""
 	record_best = INF
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not CarPhysics.SPEED_CLASSES[speed_class].get("trial", false):
+	var info: Dictionary = CarPhysics.SPEED_CLASSES[speed_class]
+	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not info.get("trial", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line
