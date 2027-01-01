@@ -1,0 +1,39 @@
+name: Bug
+description: Something is broken or looks wrong
+labels: ["bug"]
+projects: ["JoeK1973/1"]
+body:
+  - type: textarea
+    id: did
+    attributes:
+      label: What did you do?
+      description: The track, car and page you were on, and what you pressed. You can paste a picture here.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened?
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The game's version, such as 0.76.0. Leave it empty for the website.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you?
+      multiple: true
+      options:
+        - Windows
+        - Mac
+        - VR headset
+        - Website
+    validations:
+      required: true
