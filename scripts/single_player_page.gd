@@ -59,7 +59,7 @@ var can_share := false: # setups
 		can_share = yes
 		if _shared != null:
 			_shared.visible = yes
-var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false, "track": ""}
+var prefs := {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ghost_of": "session", "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false, "track": ""}
 ## Picking the track for an online room: Start becomes "Host room".
 var host_mode := false
 ## ... for a race meeting: hosting opens straight into the meeting setup.
@@ -137,7 +137,7 @@ var _tank: Label
 var _battery_row: HBoxContainer
 var _battery: TextureButton
 var _ghost_row: HBoxContainer
-var _ghost: TextureButton
+var _ghost: PanelContainer
 var _sum_track: PicCard
 var _sum_car: PicCard
 var _sum_title: Label
@@ -319,7 +319,23 @@ func _make_cards(up_to: int) -> void:
 		c.pressed.connect(func() -> void: _pick(t))
 		c.picked = _key(t) == _picked_key
 		_grid.add_child(c)
+		_grey(c, t)
 	_shape_cards()
+
+
+## With a 1:5 car chosen, the tracks it can't run on can't be picked (as its card can't be on those).
+func _grey(c: PicCard, t: Dictionary) -> void:
+	var can := CarPhysics.suits_track(speed_class(), t)
+	if c.disabled == not can:
+		return
+	c.disabled = not can
+	if can:
+		c.sub = c.get_meta("sub")
+	else:
+		c.set_meta("sub", c.sub)
+		c.sub = "Not for 1:5 cars"
+	c.tooltip_text = _track_name(t) if can else "The 1:5 cars race at " + _big_tracks()
+	c.queue_redraw()
 
 
 func _listing_public() -> bool:
@@ -671,9 +687,11 @@ func _build_session() -> void:
 	_battery = UiStyle.switch(func(on: bool) -> void: _set_pref("battery", on))
 	_battery_row = _option_row(col, "Battery usage", _battery)
 	_battery_row.tooltip_text = "Shows the battery's volts as you drive, and the mAh used. Every session starts on a full one, and so does Reset in practice"
-	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
-	_ghost_row = _option_row(col, "Ghost car", _ghost)
-	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"
+	_ghost = UiStyle.segmented(["Off", "This Session", "All Time"], func(i: int) -> void:
+		prefs.ghost = i > 0
+		_set_pref("ghost_of", "ever" if i == 2 else ("session" if i == 1 else prefs.ghost_of)))
+	_ghost_row = _option_row(col, "Ghost Car", _ghost)
+	_ghost_row.tooltip_text = "Race a see-through replay of your best lap: this session's, or the best you've ever done on this track. Until you've done a lap this session, it's your best ever"
 	# What's been chosen.
 	card = UiStyle.card(both, 14)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -721,7 +739,7 @@ func _show_session() -> void:
 	_length.select(_length_at())
 	_ai_count.text = "%d car%s" % [int(prefs.ai), "" if int(prefs.ai) == 1 else "s"]
 	_minutes.set_value_no_signal(int(prefs.minutes))
-	_ghost.set_pressed_no_signal(bool(prefs.ghost))
+	UiStyle.segmented_select(_ghost, 0 if not prefs.ghost else (2 if prefs.ghost_of == "ever" else 1))
 	_battery.set_pressed_no_signal(bool(prefs.battery))
 	UiStyle.segmented_select(_skill, AiDriver.SKILLS.keys().find(prefs.skill))
 	_show_tank()
@@ -1257,6 +1275,7 @@ func _fill_list() -> void:
 	else:
 		for i in _grid.get_child_count():
 			_grid.get_child(i).picked = _key(_shown[i]) == _picked_key
+			_grey(_grid.get_child(i), _shown[i])
 	_show_track()
 	_show_tabs()
 
@@ -1374,5 +1393,5 @@ func _start_pressed() -> void:
 	_minutes.apply() # a number typed but not entered yet
 	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": speed_class(), "meeting": host_mode and meeting,
 		"leaderboard": _picked_list() in ["mine", "public"] and str(t.get("id", "")) != "",
-		"ghost": bool(prefs.ghost), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps), "race_minutes": int(prefs.race_minutes),
+		"ghost": bool(prefs.ghost), "ghost_of": str(prefs.ghost_of), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps), "race_minutes": int(prefs.race_minutes),
 		"fuel": int(prefs.fuel) if _has_tank() else 0})

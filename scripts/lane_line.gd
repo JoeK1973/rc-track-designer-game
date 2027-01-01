@@ -9,6 +9,10 @@
 ## thread.
 extends RefCounted
 
+## How far ahead a marshal looks to point a car (m).
+const FAR := 3.5
+const FAR_OUTDOORS := 9.0
+
 const CELL := 0.05
 ## Wider than this (m) and it isn't a lane, just open carpet.
 const MAX_LANE_WIDTH := 2.4
@@ -239,18 +243,33 @@ func marshal_to_line(car_x: float, car_y: float, car_heading: float, points: Pac
 		if Vector2.from_angle(pose.heading).dot(along) < 0.0:
 			pose.heading = wrapf(pose.heading + PI, -PI, PI)
 		return pose
-	pose.heading = along.angle()
-	for ahead: float in [1.2, 0.9, 0.6]:
-		var k := i
-		var gone := 0.0
-		while gone < ahead:
-			gone += points[k].distance_to(points[(k + 1) % n])
-			k = (k + 1) % n
-		var to := points[k] - p
-		if to.length() > 0.3 and to.dot(along) > 0.0 and _open(p, points[k]):
-			pose.heading = to.angle()
-			break
+	pose.heading = facing(points, p, i, FAR if onto_line else FAR_OUTDOORS)
 	return pose
+
+
+## Which way a marshal points a car that's at p, by point i of the racing line: at the furthest of the line ahead it could
+## drive straight to on the track (no further than most, in m). So part way round a bend that's the end of the bend.
+func facing(points: PackedVector2Array, p: Vector2, i: int, most: float) -> float:
+	var n := points.size()
+	var along := (points[(i + 3) % n] - points[(i - 3 + n) % n]).normalized()
+	var out := along.angle()
+	var found := false
+	var k := i
+	var gone := 0.0
+	var next := 0.6
+	while gone < most:
+		gone += points[k].distance_to(points[(k + 1) % n])
+		k = (k + 1) % n
+		if gone < next:
+			continue
+		next += 0.3
+		var to := points[k] - p
+		if to.length() > 0.3 and to.normalized().dot(along) > 0.2 and _open(p, points[k], 0.07):
+			out = to.angle()
+			found = true
+		elif found or gone > 2.0: # (out of sight)
+			break
+	return out
 
 
 ## The nearest point of the line to p (with in_sight, no barrier between), or -1.
@@ -276,12 +295,17 @@ func _nearest_on(points: PackedVector2Array, p: Vector2, in_sight: bool) -> int:
 	return -1
 
 
-## Is there nothing but track between a and b?
-func _open(a: Vector2, b: Vector2) -> bool:
+## The point of the line that p is by, with nothing but track between, or -1.
+func line_by(points: PackedVector2Array, p: Vector2) -> int:
+	return _nearest_on(points, p, true)
+
+
+## Is there nothing but track between a and b, and that much of it either side? (Not at the ends.)
+func _open(a: Vector2, b: Vector2, room := 0.02) -> bool:
 	var steps := maxi(1, int(ceil(a.distance_to(b) / 0.025)))
 	for i in steps + 1:
 		var q := a.lerp(b, float(i) / steps)
-		if at(q.x, q.y) < 0.02:
+		if at(q.x, q.y) < (room if i > 4 and i < steps - 4 else 0.02):
 			return false
 	return true
 
