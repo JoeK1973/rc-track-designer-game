@@ -20,7 +20,7 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 ## Working together
 
 - **Branches.** One piece of work, one branch, from an up-to-date `master`: `jm/<topic>` for Jon's, `<topic>` for
-  Joe's. Keep unrelated work apart so each can be merged alone. `jm/all-work` only joins Jon's branches for playing;
+  Joe's. Keep unrelated work apart so each can be merged alone. `jm/development` only joins Jon's branches for playing;
   it's never the source of a pull request.
 - **Bring `master` in** by merging it into your branch before you ask for a review, then test it (below).
 - **Pull requests** go to Joe, from one topic branch. Say what changes for a player, what it was checked against,
