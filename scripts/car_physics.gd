@@ -1054,7 +1054,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				demand = pull * cap_f / holds
 			else:
 				demand = clampf(pull * load_front / maxf(1e-9, load_front + load_rear), pull - cap_r, cap_f)
-			demand_r = pull - demand
+			# (not a hair over what it holds by rounding, as above)
+			demand_r = pull - demand if pull > holds else minf(pull - demand, cap_r)
 		drive_front = minf(demand, cap_f)
 		drive_rear = minf(demand_r, maxf(0.0, cap_r))
 		# Wheelspin uses up lateral grip.
