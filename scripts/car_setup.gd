@@ -498,7 +498,7 @@ const DIFF_GRIP := {"front": 0.17, "front_on": 0.18, "front_off": 0.285, "rear":
 ## (The LMP12 has the most grip, so the back of it needs holding more as it lifts.)
 const LMP12_GRIP := {"front": 0.133, "front_on": 0.215, "front_off": 0.33, "rear": -0.028, "rear_on": 0.25, "rear_off": 0.335}
 const SOLID_GRIP := {"front": 0.205, "front_on": 0.14, "front_off": 0.295, "rear": -0.03, "rear_on": 0.3, "rear_off": 0.46}
-const MINI_GRIP := {"front": 0.155, "front_on": 0.25, "front_off": 0.08, "rear": 0.336, "rear_on": 0.27, "rear_off": 0.525}
+const MINI_GRIP := {"front": 0.155, "front_on": 0.27, "front_off": 0.08, "rear": 0.336, "rear_on": 0.27, "rear_off": 0.525}
 ## The 1:12 pan cars, which are the same kind of car and share their settings (each class
 ## has a setup of its own). setup: what each starts with, where that isn't the LMP12's;
 ## fixed: the settings its rules leave no choice of (control tyres, a fixed-timing motor).
@@ -513,15 +513,16 @@ const TWELFTHS := {
 	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
 	"gt12evo": {"setup": {"lmpKingpinCaster": 6.0, "lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 3.08},
 	# The LMGT3 has the Mini Sport's motor, and it's the next class up for a Mini driver: on and off the power, and on the
-	# brakes, it does what the Mini's does (Jon's, 31 Dec 2026).
-	"lmgt3": {"setup": {"lmpTiming": 30.0, "lmpPinion": 39.0, "lmpSpur": 76.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0, "lmpRearBrake": 40.0, "lmpRearDrag": 10.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2, "coast": 25.0},
+	# brakes, it does what the Mini's does (Jon's, 31 Dec 2026). rear: its back tyres grip that much, so that it turns in as the real one does, with the drag brake he runs (Jon's, 1 Jan 2027).
+	"lmgt3": {"setup": {"lmpTiming": 30.0, "lmpPinion": 39.0, "lmpSpur": 76.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0, "lmpRearBrake": 40.0, "lmpRearDrag": 20.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "rear": 0.8, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2, "coast": 25.0},
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
 	# bands and springs are all there is) and a fixed-timing motor. Both classes of it handle the same: only their motors and gears
 	# differ. The lip on its nose and its big wing press it down about evenly, less than the sleeker GT shells do (Jon's, 31 Dec 2026).
+	# rear: how well its back tyres grip, as he drives it (1 Jan 2027).
 	"mini": {"setup": {"lmpTiming": 30.0, "lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
 		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 44.0, "lmpRearSize": 44.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 10.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.002, 0.0035], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
+		"grip": MINI_GRIP, "rear": 0.85, "low": 0.014, "high": 0.88, "down": [0.002, 0.0035], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
 		"sized": [46.0, 48.0]}, # (the tyres its handling was settled on: what smaller ones change is told from these),
 }
 
@@ -1242,6 +1243,7 @@ static func _derive_twelfth(setup: Dictionary, car: String) -> Derived:
 	own.merge(setup.get("lmp12", {}), true)
 	var s := _twelfth_as_pan(own, car)
 	var out := _derive_pan_car(setup, s, _twelfth_as_pan(base, car), car, kind.grip, TWELFTH_FEEL, TWELFTH_BRAKES, float(kind.low))
+	out.gripR.mid *= float(kind.get("rear", 1.0))
 	# Smaller and lighter: less for its springs' damping to hold.
 	out.cWheelF *= float(kind.damp[0])
 	out.cWheelR *= float(kind.damp[1])

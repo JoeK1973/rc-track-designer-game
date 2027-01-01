@@ -146,7 +146,7 @@ func _run() -> void:
 			var on := _bend(cls, at[0], at[1], 1.0, 0.0, s)
 			var off := _bend(cls, at[0], at[1], 0.0, 0.0, s)
 			var brake := _bend(cls, at[0], at[1], 0.0, 0.5, s)
-			_check(absf(on[0]) < 0.75 and off[0] > -0.15 and off[0] < 1.0 and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
+			_check(absf(on[0]) < 0.75 and off[0] > -0.15 and off[0] < (1.3 if cls == "lmgt3" else 1.0) and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
 				"at %.1f m/s it holds its line on power (%d%%), off it (%d%%) and on the brakes" % [at[0], roundi(on[0] * 100), roundi(off[0] * 100)])
 		var lean := 0.0
 		for speed: float in [4.0, 6.0, 9.0]:

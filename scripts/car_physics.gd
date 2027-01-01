@@ -131,14 +131,15 @@ const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, 
 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4
+const MINI_CENTRE := 0.36 # (the same turn for it as the LMGT3, being shorter)
 ## How much of a 1:12 car's steering a driver gets when it's slow (slow_steer).
-const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.74} # (the Mini's shorter, and turns in tighter for it)
+const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.69} # (the Mini's shorter, so it needs less to turn as they do)
 ## At a crawl, what turns them as tightly as the real ones, outside edge to outside edge (Jon's, 29 Dec
 ## 2026): 1.2 m for the LMP12 and GTs (a Schumacher Eclipse 3 set to 30°), 1.24 m for the Mini (a
 ## Mardave Assassin set to 28°). Real wheels turn less than the angle they're set to.
 const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.75} # (the Mini a little more than the real one's, a third of the way to the LMGT3: Jon's, 31 Dec 2026)
 ## And at speed: the LMP12 has the most grip and was twitchy with as much as the others (Jon's, 30 Dec 2026).
-const FAST_STEER := {"lmp12": 0.77, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.2} # (its wheels turn 28 degrees, not 30)
+const FAST_STEER := {"lmp12": 0.77, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.05} # (with 1.2 the Mini was far too quick to answer, and hard to get straight: Jon's, 1 Jan 2027)
 ## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
 const IDLE_REVS := 3300.0
@@ -226,8 +227,9 @@ static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
 static func slow_steer(speed_class: String, steer: float, speed: float) -> float:
 	if not CarSetup.TWELFTHS.has(car_of(speed_class)):
 		return steer
-	steer *= SOFT_CENTRE + (1.0 - SOFT_CENTRE) * absf(steer)
 	var car := car_of(speed_class)
+	var soft := MINI_CENTRE if car == "mini" else SOFT_CENTRE
+	steer *= soft + (1.0 - soft) * absf(steer)
 	var slow := lerpf(CRAWL_STEER[car], SLOW_STEER[car], _smooth(1.0, 3.0, absf(speed)))
 	return steer * lerpf(slow, FAST_STEER[car], _smooth(4.0, 8.0, absf(speed)))
 
@@ -1018,8 +1020,13 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			var bends: Array = BENDS[speed_class]
 			var held: float = throttle * float(bends[0]) * s.driveFactor * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor))
 			var counts: Array = BENDS_FROM_OWN.get(speed_class, BENDS_FROM)
-			var turning := maxf(_smooth(counts[0], counts[1], absf(car.steer) / maxf(1e-6, steer_limit)),
-				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
+			# (In a 1:12, as the driver lets the steering go the power's back with it, not once the car's finished turning: Jon's, 1 Jan 2027.)
+			var wheels := absf(car.steer) / maxf(1e-6, steer_limit)
+			var held_at := wheels
+			if CarSetup.TWELFTHS.has(car_of(speed_class)):
+				held_at = minf(wheels, absf(steer_in)) if steer_in * car.steer >= 0.0 else 0.0
+			var turning := maxf(_smooth(counts[0], counts[1], held_at),
+				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)) * (_smooth(0.02, 0.2, held_at) if held_at < wheels else 1.0))
 			pull = lerpf(pull, minf(pull, held), turning)
 		var demand := pull * (1.0 if fwd else feel.drive_front)
 		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
