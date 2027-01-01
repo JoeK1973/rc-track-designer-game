@@ -266,7 +266,9 @@ const TOURING_BASELINE := {
 	"brakeStrength": 60.0,
 	"dragBrake": 0.0,
 }
-## What each starts geared at: Pro's and Club's are what Hobbywing's V10 G4R manual says for a small track (3.5 and
+## The final drive ratios they started at before the real motors: the touring cars' (5.5 until 26 Dec 2026), then the others'.
+const OLD_STARTS := [4.8, 5.5]
+## What each starts geared at: Club Racer's and Novice's are what Hobbywing's V10 G4R manual says for a small track (3.5 and
 ## 3.0 for a big one), and the Frontie's is the lowest the BRCA let it have.
 const START_FDR := {"beginner": 3.5, "club": 3.5, "pro": 4.0, "modified": 7.5, "frontie": 4.5, "mtc": 4.9}
 
@@ -286,7 +288,7 @@ class Derived:
 	## The same setup on the two front-wheel drive cars, the frontie and the MTC
 	## (null on those themselves). of() picks a car's.
 	var fwd: Derived
-	var pro: Derived ## ... and on the Pro 17.5T, a touring car that handles its own way
+	var pro: Derived ## ... and on the Club Racer, a touring car that handles its own way
 	var mtc: Derived
 	var f1: Derived ## ... and on the F1 car, which drives its back wheels
 	var classic: Derived ## ... and on the Formula Classic, which does too
@@ -434,6 +436,22 @@ static func default_setup() -> Dictionary:
 	return DEFAULT_SETUP.duplicate(true)
 
 
+## What a setup made before the real motors has to change to: {} for nothing, or
+## {"from", "to"}, its final drive ratio then and now. A ratio that's still one
+## the game used to start with moves to the class's new one. Anyone's own stays,
+## unless it's below the least the class can have now.
+static func new_gears(value, cls: String) -> Dictionary:
+	if not START_FDR.has(cls) or not value is Dictionary or not (value.get("fdr") is float or value.get("fdr") is int):
+		return {}
+	var was := float(value.fdr)
+	for old: float in OLD_STARTS:
+		if absf(was - old) <= FDR_NEAR and (cls in TOURING or old == float(DEFAULT_SETUP.fdr)):
+			return {"from": old, "to": START_FDR[cls]}
+	if was < least_fdr(cls) - FDR_CLOSE:
+		return {"from": was, "to": least_fdr(cls)}
+	return {}
+
+
 ## The setup a class starts with, and goes back to with the sheet's Baseline button.
 static func baseline(cls: String) -> Dictionary:
 	var start = TOURING_BASELINE if cls in TOURING else null
@@ -461,7 +479,7 @@ static func normalise(value) -> Dictionary:
 
 
 ## The classes (CarPhysics.SPEED_CLASSES), which each have their own setup.
-const CLASSES := {"beginner": "Beginner", "club": "Club", "pro": "Pro 17.5T", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini Sport", "miniclub": "Mini Clubman"}
+const CLASSES := {"beginner": "Beginner", "club": "Novice", "pro": "Club Racer", "modified": "Modified", "frontie": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini Sport", "miniclub": "Mini Clubman"}
 ## Those whose car has no rear diff, and no spool.
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
@@ -497,13 +515,16 @@ const TWELFTHS := {
 	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
 	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 2.84},
 	"gt12evo": {"setup": {"lmpKingpinCaster": 6.0, "lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 3.08},
-	"lmgt3": {"setup": {"lmpTiming": 30.0, "lmpPinion": 39.0, "lmpSpur": 76.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2},
+	# The LMGT3 has the Mini Sport's motor, and it's the next class up for a Mini driver: on and off the power, and on the
+	# brakes, it does what the Mini's does (Jon's, 31 Dec 2026).
+	"lmgt3": {"setup": {"lmpTiming": 30.0, "lmpPinion": 39.0, "lmpSpur": 76.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0, "lmpRearBrake": 40.0, "lmpRearDrag": 10.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2, "coast": 25.0},
 	# The Mini: 175 mm between its axles and 161 wide, with a solid axle, no dampers (its rules ban them: its side
-	# bands and springs are all there is) and a fixed-timing motor.
+	# bands and springs are all there is) and a fixed-timing motor. Both classes of it handle the same: only their motors and gears
+	# differ. The lip on its nose and its big wing press it down about evenly, less than the sleeker GT shells do (Jon's, 31 Dec 2026).
 	"mini": {"setup": {"lmpTiming": 30.0, "lmpFrontCamber": -1.0, "lmpKingpinCaster": 5.0, "lmpFrontRide": 4.0, "lmpRearRide": 4.25, "lmpFrontWidth": 160.0, "lmpRearWidth": 161.0, "lmpKingpinSpring": 2.13, "lmpCentreSpring": 2.61, "lmpBalance": 46.0,
-		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 44.0, "lmpRearSize": 44.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 0.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
+		"lmpFrontTyre": 45.0, "lmpRearTyre": 35.0, "lmpFrontSize": 44.0, "lmpRearSize": 44.0, "lmpFrontGlue": "half", "lmpRearBrake": 40.0, "lmpRearDrag": 10.0, "lmpPinion": 22.0, "lmpSpur": 40.0},
 		"fixed": ["lmpAxleDiff", "lmpTiming", "lmpCentreOil", "lmpSideOil", "lmpSidePreload", "lmpPodAngle"],
-		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.003, 0.006], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
+		"grip": MINI_GRIP, "low": 0.014, "high": 0.88, "down": [0.002, 0.0035], "damp": [0.6, 0.6, 0.35], "tuck": 4.0, "glue": 0.7, "coast": 25.0,
 		"sized": [46.0, 48.0]}, # (the tyres its handling was settled on: what smaller ones change is told from these),
 }
 
@@ -560,12 +581,19 @@ static func shared(cls: String) -> Array:
 	return PAN_SHARED.filter(func(key: String) -> bool: return (not cls in BIG or key != "punch") and (Battery.fades(cls) or not key in ["battery", "batteryIr"]))
 
 
+## What timing alone does, for the cars with one motor and open timing.
+const TIMED := {"revs": 1.0, "pull": 1.0, "fixed": false}
+
+
 ## The MTC's motors: revs and pull against the 21.5T at 40° (which the class's
-## numbers in car_physics.gd are for), from Hobbywing's kV and watts for a V10 G4R 21.5T and the fixed Justock 17.5T (Jon's, 31 Dec 2026).
+## numbers in car_physics.gd are for). They share a class, so each has to be worth choosing (Joe, 31 Dec 2026): the 17.5T
+## is quicker out of corners, the 21.5T on full timing faster down a long straight. So these aren't Hobbywing's figures, by
+## which the 21.5T won everywhere: they were set by timing launches and laps, each motor on its best gears. The 17.5T leads for
+## about 25 m out of a slow corner.
 ## Keep the same as MOTORS in the website's carSetup.ts.
 const MOTORS := {
-	"21.5T": {"revs": 1.0, "pull": 1.0, "fixed": false},
-	"17.5T": {"revs": 2450.0 / 2600.0, "pull": 157.0 / 166.0 * 2600.0 / 2450.0, "fixed": true},
+	"21.5T": {"revs": 0.95, "pull": 0.93, "fixed": false},
+	"17.5T": {"revs": 1.0, "pull": 1.15, "fixed": true},
 }
 
 
@@ -1405,7 +1433,7 @@ static func _derive_pan_car(setup: Dictionary, s: Dictionary, d: Dictionary, car
 	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	var speed_factor := float(d.ratio) / float(s.ratio)
 	# (against the timing it starts with, which its motor's kV is for: some are fixed at 30°)
-	var motor := _motor(MOTORS["21.5T"], float(DEFAULT_SETUP.motorTiming) + float(s.timing) - float(d.timing))
+	var motor := _motor(TIMED, float(DEFAULT_SETUP.motorTiming) + float(s.timing) - float(d.timing))
 	out.maxSpeedFactor = speed_factor * float(motor[0])
 	out.driveFactor = float(motor[1]) / speed_factor
 	out.punchRate = (2.0 + float(setup.punch) * 1.6) * float(size.get("punch", 1.0))

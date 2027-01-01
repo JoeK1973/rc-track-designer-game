@@ -121,6 +121,12 @@ Then:
 | Mini Sport | 25.5T, 1650, 2S | 22/40 | 46 / 48; a regular Mini racer runs 41.5 to 44.5 | 1.24 m |
 | Mini Clubman | 30.5T, 1200 (estimate), 2S | 24/40 | as the Sport | 1.24 m |
 
+The two Minis always handle the same (Jon): only their motors and gears differ, so a change to one's handling is a change to both.
+The LMGT3, GT12 and GT12 Evo have the same shell, so the same drag and downforce. The LMGT3 is the class Jon knows best: what he says about its
+handling usually goes for the GT12 and the Evo too.
+The LMGT3 has the Mini Sport's motor, so it pulls and slows as the Sport does. An LMP12 is only a little quicker than a GT12 or an LMGT3 on a
+straight: it makes its time on the infield, with more grip.
+The order never changes: LMP12, then LMGT3, then Mini Sport. The last two share a motor; the Mini's boxy shell and simpler chassis separate them.
 No tyre under 39 mm. 43 mm is the most on anything but a Mini, and what a Mini runs at most where grip is high.
 
 ## Adding a track
@@ -172,6 +178,8 @@ The game shares accounts, tracks, rooms and much of its physics with https://rc-
   `MTC_BASES` in `car_setup.gd` and `carSetup.ts`.
 - `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
 - Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.
+- The one exception: when any class drives differently, add one to `DRIVES` in `scripts/online/online_race.gd` and the website's
+  `components/drive/onlineRace.ts`. A room then takes only that version, so the game and the website have to go out together.
 - Saved setups, designs and replays from before a change must still load.
 
 ## Words on screen

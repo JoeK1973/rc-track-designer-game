@@ -8,7 +8,7 @@
 extends RefCounted
 
 const CARS := ["tc", "pro", "fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
-const CAR_NAMES := {"tc": "Touring car", "pro": "Pro 17.5T", "fwd": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
+const CAR_NAMES := {"tc": "Touring car", "pro": "Club Racer", "fwd": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
 
 const GROUPS := [
 	["Weight", "How heavy it is, where the weight sits, and how hard it is to turn, roll and pitch (inertia)"],
@@ -39,7 +39,7 @@ const FIELDS := [
 		"up": "Calmer: it stops rotating sooner and is harder to spin.", "down": "Freer: it keeps rotating longer."},
 	{"key": "steer_lock", "group": 1, "label": "Steering lock", "unit": "°", "min": 12.0, "max": 32.0, "step": 0.5, "tc": 21.5, "pro": 25.0, "fwd": 25.0, "mtc": 21.5, "f1": 30.0, "classic": 29.0, "tc5": 24.0, "hatch5": 24.0, "tour5": 24.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 28.0,
 		"up": "Turns tighter at low speed.", "down": "Wider in slow corners."},
-	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "hatch5": 110.0, "tour5": 110.0, "lmp12": 120.0, "gt12": 120.0, "gt12evo": 120.0, "lmgt3": 120.0, "mini": 120.0,
+	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "hatch5": 110.0, "tour5": 110.0, "lmp12": 120.0, "gt12": 120.0, "gt12evo": 120.0, "lmgt3": 120.0, "mini": 145.0,
 		"up": "More steering allowed when going fast.", "down": "Less steering when going fast, so it's easier to hold straight."},
 	{"key": "servo_speed", "group": 1, "label": "Servo speed", "unit": "rad/s", "min": 2.0, "max": 40.0, "step": 0.5, "tc": 10.5, "pro": 10.5, "fwd": 30.0, "mtc": 10.5, "f1": 30.0, "classic": 30.0, "tc5": 8.0, "hatch5": 8.0, "tour5": 8.0, "lmp12": 10.5, "gt12": 10.5, "gt12evo": 10.5, "lmgt3": 10.5, "mini": 10.5,
 		"up": "The wheels follow your hand sooner.", "down": "The wheels lag behind your hand."},
@@ -205,7 +205,7 @@ static func from_older(values, car: String, base: int) -> Dictionary:
 	return out
 
 
-## The Pro 17.5T: the touring car with Joe's own Test mode settings of 28 Dec 2026 (18.594 s
+## The Club Racer (once Pro 17.5T): the touring car with Joe's own Test mode settings of 28 Dec 2026 (18.594 s
 ## at Cotswold), as sliders on the standard one. His speed and pull are in the class's own
 ## numbers (CarPhysics.SPEED_CLASSES).
 const PRO := {
@@ -246,7 +246,6 @@ class Feel:
 	var hard_bounce := 0.45
 	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
 	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
-	var scrub := 1.0 ## how much of its turned front tyres' push slows the car (1: all that points back along it)
 	var clip_give := 0.0 ## how much the shell and tyres give where only its side catches the end of a barrier (CarPhysics.CLIP)
 	var scrape := 1.0
 	var roll_hit := 1.0
@@ -367,7 +366,6 @@ static func _standard(car: String) -> Feel:
 		f.roll_hit = 0.2
 		f.shell_give = 0.5
 		f.clip_give = 1.0
-		f.scrub = 0.8 # (Jon's, 30 Dec 2026: steering took too much speed off)
 		f.scrape = 0.4
 		f.steer_fast = 1.2
 		f.shape = 1.15 # (foam doesn't let go: full lock turns it as hard as it goes)
@@ -378,26 +376,27 @@ static func _standard(car: String) -> Feel:
 		f.inertia = 0.0053
 		f.roll_inertia = 0.0022
 		f.pitch_inertia = 0.0081
-		f.drag = 0.012
+		f.drag = 0.007 # (low and sleek: the LMP12 only pulls away a little on a straight, and wins in the corners. Jon's, 31 Dec 2026)
 	if car == "gt12evo": # lighter
 		f.mass = 0.8
 		f.inertia = 0.0045
 		f.roll_inertia = 0.0019
 		f.pitch_inertia = 0.0069
-		f.drag = 0.012
+		f.drag = 0.007
 	if car == "lmgt3": # the same, with two cells to carry
 		f.mass = 0.9
 		f.inertia = 0.0049
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0076
-		f.drag = 0.012
+		f.drag = 0.007
 	if car == "mini": # shorter and narrower, under a tall shell
 		f.mass = 0.85
 		f.max_steer = 28.0 * PI / 180.0 # (Jon's Mardave Assassin)
+		f.steer_fast = 1.45 # (it hadn't the angle at speed: this is a third of the way to how the LMGT3 turns there. Jon's, 31 Dec 2026)
 		f.inertia = 0.004
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0062
-		f.drag = 0.013
+		f.drag = 0.02 # (a short, upright box: with the LMGT3's motor and taller gears it's still slower on a straight. Jon's, 31 Dec 2026)
 	return f
 
 

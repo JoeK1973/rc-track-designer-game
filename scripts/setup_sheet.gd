@@ -4,7 +4,7 @@
 ## sim's carSetup.ts by tools/export_setup_fields.mjs.
 ##
 ## Every value has − / + (or ◀ / ▶ for choices) buttons (no typing needed in VR); changes apply to the
-## car straight away. Each class (Beginner, Club, Modified, Frontie, MTC) has its own
+## car straight away. Each class (Beginner, Novice, Club Racer, Modified, Frontie, MTC) has its own
 ## setup, and the sheet is only ever for the class selected; the front-wheel drive
 ## ones have no rear diff and can't have a spool (their rules), so it isn't asked.
 ## Named setups are kept in user://saved_setups.json and,

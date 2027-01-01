@@ -165,7 +165,7 @@ func _build_panel() -> void:
 	UiStyle.header(col, "Liveries", "brush", func() -> void: closed.emit())
 
 	var cars := OptionButton.new()
-	for f: String in currents: # (the Pro 17.5T is the touring car)
+	for f: String in currents: # (the Club Racer is the touring car)
 		cars.add_item(CarFeel.CAR_NAMES[f])
 		cars.set_item_metadata(cars.item_count - 1, f)
 		if f == car:

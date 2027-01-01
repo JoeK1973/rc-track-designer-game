@@ -192,7 +192,7 @@ var derived_test: CarSetup.Derived:
 	get:
 		return _derived_test[speed_class]
 var speed_class := "club"
-var picked_class := "club" # the player's choice: speed_class is Club instead where that can't go (CarPhysics.class_on)
+var picked_class := "club" # the player's choice: speed_class is Novice instead where that can't go (CarPhysics.class_on)
 var car: CarPhysics.State
 var sim_time := 0.0
 var accumulator := 0.0
@@ -321,6 +321,9 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	# What a new player hasn't been asked yet (welcome.gd: 2 is nothing), and the
 	# sections of the tutorial that have been seen.
 	"welcome": 2, "tutorial_seen": [],
+	# Whether setups from before the real motors have had their gears moved, and
+	# what's still to be said about it: {class: [ratio then, ratio now]}.
+	"gears_moved": false, "gears_news": {},
 	"traces": TraceView.USUAL.duplicate(), "trace_ghost": true, # the charts shown with a replay
 	"auto_update": true, # check GitHub for a new version at start-up (scripts/boot.gd)
 	"livery": "blaze", # the player's car: a stock livery or "custom:<file>" (scripts/liveries.gd)
@@ -476,7 +479,16 @@ func _ready() -> void:
 		if not FileAccess.file_exists(setup_path) and not c in CarSetup.FRONT_DRIVE:
 			setup_path = OLD_SETUP_PATH
 		var given = _read_json(setup_path) if FileAccess.file_exists(setup_path) else null
+		var gears := {} if settings.gears_moved or args.has("setup") else CarSetup.new_gears(given, c)
+		if not gears.is_empty():
+			given.fdr = gears.to
+			settings.gears_news[c] = [gears.from, gears.to]
 		setups[c] = CarSetup.for_class(given, c) if given is Dictionary else CarSetup.baseline(c)
+		if not gears.is_empty():
+			_keep_setup(c)
+	if not settings.gears_moved and not args.has("setup"):
+		settings.gears_moved = true
+		_save_settings()
 	_derived = CarSetup.derive_all(setups)
 	_derived_test = _derived
 	tester.load_from_disk()
@@ -495,7 +507,7 @@ func _ready() -> void:
 		_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
 	elif not args.has("menu"):
 		_set_menu(true, "home")
-		menu.welcome(settings.welcome)
+		menu.welcome(settings.welcome, settings.gears_news)
 	if args.has("menu"): # development aid: --menu=home|single|multi|options|pause|setup|devices|wizard
 		if args["menu"] == "pause":
 			_start_session({"track": tracks[track_index], "mode": "open", "minutes": 5, "speed_class": speed_class}, false)
@@ -684,6 +696,13 @@ func _load_settings() -> void:
 			settings.triple = data.triple
 		if data.get("welcome") is float:
 			settings.welcome = clampi(int(data.welcome), 0, 2)
+		if data.get("gears_moved") is bool:
+			settings.gears_moved = data.gears_moved
+		if data.get("gears_news") is Dictionary:
+			for c in data.gears_news:
+				var fdrs = data.gears_news[c]
+				if CarSetup.START_FDR.has(c) and fdrs is Array and fdrs.size() == 2 and fdrs[0] is float and fdrs[1] is float:
+					settings.gears_news[c] = fdrs
 		if data.get("tutorial_seen") is Array:
 			settings.tutorial_seen = data.tutorial_seen.filter(func(v) -> bool: return v is String)
 		if data.get("zoom") is Dictionary:
@@ -707,7 +726,15 @@ func _load_settings() -> void:
 				settings[k] = clampf(data[k], TRIPLE_LIMITS[k][0], TRIPLE_LIMITS[k][1])
 	elif _new_player():
 		settings.welcome = 0
+		settings.gears_moved = true
 		_save_settings()
+
+
+## A class's current setup, for next time.
+func _keep_setup(c: String) -> void:
+	var f := FileAccess.open(CURRENT_SETUP_PATH % c, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(setups[c], "  "))
 
 
 ## Nothing of theirs is on this computer: the game's never been played here.
@@ -1932,9 +1959,7 @@ func _on_menu_action(what: String, arg) -> void:
 			setups[c] = CarSetup.for_class(arg, c)
 			_derive_setups()
 			_tester_changed()
-			var f := FileAccess.open(CURRENT_SETUP_PATH % c, FileAccess.WRITE)
-			if f != null:
-				f.store_string(JSON.stringify(setups[c], "  "))
+			_keep_setup(c)
 		"tester_changed":
 			_tester_changed()
 			if car != null and online == null:
@@ -1966,6 +1991,9 @@ func _on_menu_action(what: String, arg) -> void:
 			_set_menu(false)
 		"welcome":
 			settings.welcome = int(arg)
+			_save_settings()
+		"gears_seen":
+			settings.gears_news = {}
 			_save_settings()
 		"tutorial_seen":
 			settings.tutorial_seen = arg
@@ -4180,7 +4208,7 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	record_track = ""
 	record_best = INF
 	var info: Dictionary = CarPhysics.SPEED_CLASSES[speed_class]
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not info.get("trial", false) and not info.get("unposted", false):
+	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not info.get("trial", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line

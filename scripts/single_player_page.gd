@@ -1169,17 +1169,27 @@ func _set_pref(key: String, value) -> void:
 	refresh()
 
 
+## Last time's list shows at once (it's kept on this computer), and what the website sends takes its place.
 func _fetch(which: String) -> void:
 	if client == null or not client.is_signed_in():
 		return
 	_loading = which
-	_status_text = "Loading…"
+	_status_text = ""
+	if _online[which] == null:
+		var kept: Array = client.cached_tracks(which)
+		if not kept.is_empty():
+			_online[which] = kept
 	_fill_list()
+	var who: String = client.uid
 	var result: Dictionary = await client.fetch_tracks(which)
-	_loading = ""
-	_online[which] = result.tracks
-	_status_text = result.error
+	if _loading == which:
+		_loading = ""
+	if client.uid != who: # (signed out, or somebody else is in)
+		return
+	if result.error == "" or not result.tracks.is_empty() or _online[which] == null:
+		_online[which] = result.tracks
 	if prefs.source == which:
+		_status_text = result.error
 		_fill_list()
 
 
@@ -1213,7 +1223,7 @@ func _fill_list() -> void:
 		text = "Your designs from the track designer and the tracks in the open file. Open a JSON exported from the website, or sign in to use your website tracks."
 	elif not signed_in:
 		text = "Sign in with your RC Track Designer account (the website's) to drive your own tracks and everyone's public ones."
-	elif _loading == prefs.source:
+	elif _loading == prefs.source and _online[prefs.source] == null:
 		text = "Loading…"
 	else:
 		var all = _online[prefs.source]
@@ -1223,7 +1233,9 @@ func _fill_list() -> void:
 			text = "%d track%s" % [all.size(), "" if all.size() == 1 else "s"]
 			if all.is_empty():
 				text = "No tracks yet: design one on the website." if prefs.source == "mine" else "No public tracks yet."
-		if _status_text != "":
+		if _loading == prefs.source:
+			text += "   Checking for new ones…"
+		elif _status_text != "":
 			text += "   " + _status_text
 	_settle(everything, finished)
 	var q := _search.text.strip_edges().to_lower()

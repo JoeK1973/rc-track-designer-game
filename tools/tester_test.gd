@@ -173,7 +173,7 @@ func _init() -> void:
 		return x.get_property_list().filter(func(q) -> bool: return q.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and q.type != TYPE_OBJECT and q.name not in but \
 			and not (is_equal_approx(x.get(q.name), y.get(q.name)) if x.get(q.name) is float else str(x.get(q.name)) == str(y.get(q.name)))).map(func(q) -> String: return q.name)
 	var odd: Array = differs.call(as_club, as_pro, ["maxSpeedFactor", "driveFactor"]) + differs.call(as_club.feel, as_pro.feel, [])
-	_check(odd.is_empty(), "the Pro 17.5T handles as the Club car did in Joe's report, on its own motor %s" % [odd])
+	_check(odd.is_empty(), "the Club Racer handles as the touring car did in Joe's report, on its own motor %s" % [odd])
 	_check(not _same(_drive("pro", standard)[0], _drive("club", standard)[0]) and CarPhysics.car_of("pro") == "tc" and CarFeel.STANDARD.max_steer == CarPhysics.MAX_STEER, "and Club is as it was")
 	_check(_same(_drive("club", CarSetup.derive(base, {"pro": {"grip": 60.0}}))[0], _drive("club", standard)[0])
 		and _same(_drive("pro", CarSetup.derive(base, {"tc": {"grip": 60.0}}))[0], _drive("pro", standard)[0]), "each has its own sliders")

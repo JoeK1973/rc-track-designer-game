@@ -347,7 +347,7 @@ func show_state(s: Dictionary) -> void:
 	_times.Last.text = s.last
 	_times.Best.text = s.best
 	_speed.text = "%.0f km/h" % s.speed
-	_class.text = str(s.speed_class).replace(" (23cc Petrol)", "") # (or there isn't room beside the speed)
+	_class.text = str(s.speed_class).replace(" (23cc Petrol)", "").replace("Club Racer (17.5T)", "Club Racer") # (or there isn't room beside the speed)
 	_what.text = str(s.what).to_upper()
 	_time.text = s.time
 	_time.visible = s.time != ""

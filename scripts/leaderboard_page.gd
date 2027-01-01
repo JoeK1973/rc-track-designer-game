@@ -90,7 +90,7 @@ func load_records() -> void:
 func _show() -> void:
 	if _loading:
 		return
-	var rows := _records.filter(func(rec) -> bool: return str(rec.get("speedClass", "")) == speed_class)
+	var rows := _records.filter(func(rec) -> bool: return str(rec.get("speedClass", "")) == CarPhysics.board_of(speed_class))
 	if rows.is_empty():
 		_table.text = "No lap records in this class yet. Set one!"
 		return
