@@ -3135,7 +3135,7 @@
           "help": {
             "up": "Harder front tyres: less steering and pull, but it reacts sooner.",
             "down": "Softer front tyres: more steering and pull, with a softer feel.",
-            "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+            "note": "Most run harder tyres in front than behind, to keep the back settled. With a lot of grip, the softest get hot and go off."
           },
           "own": {
             "beginner": {
@@ -3143,7 +3143,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
               }
             },
             "club": {
@@ -3151,7 +3151,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
               }
             },
             "pro": {
@@ -3159,7 +3159,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
               }
             },
             "modified": {
@@ -3167,7 +3167,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
               }
             },
             "mtc": {
@@ -3200,7 +3200,7 @@
               "help": {
                 "up": "Harder front tyres: less steering and pull, but it reacts sooner.",
                 "down": "Softer front tyres: more steering and pull, with a softer feel.",
-                "note": "24 and 28 are for low grip, 30 for carpet all round, and 32 to 40 for high-grip carpet or hot tarmac, where the softest go off."
+                "note": "Most run harder tyres in front than behind, to keep the back settled. With a lot of grip, the softest get hot and go off."
               }
             }
           }
@@ -3243,7 +3243,7 @@
           "help": {
             "up": "Harder rear tyres: the back slides sooner, which helps it turn.",
             "down": "Softer rear tyres: the back holds on as you lift.",
-            "note": "24 and 28 are for cool, slippery tracks, 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+            "note": "Most run harder tyres in front than behind, to keep the back settled. With a lot of grip, the softest get hot and go off."
           },
           "own": {
             "mtc": {
@@ -3276,7 +3276,7 @@
               "help": {
                 "up": "Harder rear tyres: the back slides sooner, which helps it turn.",
                 "down": "Softer rear tyres: the back holds on as you lift.",
-                "note": "24 and 28 are for low grip, 30 for carpet all round, and 32 to 40 for high-grip carpet or hot tarmac, where the softest go off."
+                "note": "Most run harder tyres in front than behind, to keep the back settled. With a lot of grip, the softest get hot and go off."
               }
             }
           }
@@ -4431,8 +4431,8 @@
     "rearDiffOil": 2000,
     "frontWeight": 50,
     "tyre": "medium",
-    "shoreFront": 30,
-    "shoreRear": 30,
+    "shoreFront": 0,
+    "shoreRear": 0,
     "shoreFor": "medium",
     "trackGrip": "medium",
     "fdr": 5.5,

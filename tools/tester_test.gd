@@ -246,7 +246,7 @@ func _init() -> void:
 	t.notes.fwd = "Pushes wide é"
 	var sheet := base.duplicate(true)
 	sheet.front.spring = 2.8
-	sheet.shoreFront = 28.0
+	sheet.shoreFront = 30.0
 	t.save_current(sheet)
 	var again := Tester.new()
 	again.path = t.path
@@ -262,7 +262,7 @@ func _init() -> void:
 		var u := Tester.new()
 		u.path = t.path
 		var back: Dictionary = u.use(e) if not e.is_empty() else {}
-		_check(not e.is_empty() and e.values == t.values.fwd and e.notes == "Pushes wide é" and u.car == "fwd" and back.front.spring == 2.8 and back.shoreFront == 28.0 and back.shoreRear == 30.0, "and can be pasted back in")
+		_check(not e.is_empty() and e.values == t.values.fwd and e.notes == "Pushes wide é" and u.car == "fwd" and back.front.spring == 2.8 and back.shoreFront == 30.0 and back.shoreRear == 24.0, "and can be pasted back in")
 	_check(CarSetup.for_class(Tester.with_changes({"tyre": "soft"}, "frontie"), "frontie").shoreRear == 24.0 and CarSetup.for_class(Tester.with_changes({"tc5.tyreFront": "hard"}, "tc5"), "tc5").tc5.shoreFront == 50.0, "an older one's soft and hard tyres are the ones they were")
 	for bad: String in ["", "hello", "RCTEST1:", "RCTEST1:%%%:END", "RCTEST1:AAAA:END", "RCTEST1:" + Marshalls.utf8_to_base64("[1,2]") + ":END"]:
 		_check(Tester.read_report(bad).is_empty(), "nonsense is turned away (%s)" % bad.left(20))

@@ -43,8 +43,8 @@ const DEFAULT_SETUP := {
 	"rearDiffOil": 2000.0,
 	"frontWeight": 50.0,
 	"tyre": "medium", # (what the website and older versions have: see RUBBER)
-	"shoreFront": 30.0, # how hard the tyres are (RUBBER)
-	"shoreRear": 30.0,
+	"shoreFront": 0.0, # how hard the tyres are (RUBBER; 0: what the class starts on, which for_class fills in)
+	"shoreRear": 0.0,
 	"shoreFor": "medium",
 	"trackGrip": "medium",
 	"fdr": 5.5,
@@ -443,13 +443,16 @@ const SHOCK_POSITION_RATE := {"upright": 1.12, "middle": 1.0, "inclined": 0.88}
 const TYRE_GRIP := {"soft": 1.06, "medium": 1.0, "hard": 0.93}
 ## The rubber tyres, by how hard they are (Shore A), softest first: what's sold for each kind of car (Jon's list, 1 Jan 2027).
 ## The 1:5's 46 is an estimate: its maker calls it medium and gives no number.
-## usual: what each starts on, which its handling was settled on. soft, hard: what those two were, before there were these.
-## step: the grip each point harder gives up; bite: how much sharper each point makes that end. (Estimates, set so that
-## soft and hard have the grip they had.)
+## Each [front, rear] - usual: what it starts on, which its handling was settled on (28 is CWIC's control tyre for touring
+## cars, and a front-wheel drive car is usually run hard in front and soft behind: Jon's, 1 Jan 2027). soft, hard: the
+## nearest to what those two were, before there were these.
+## step: the grip each point harder gives up; bite: how much sharper each point makes that end; fades: what the softest are
+## softer than (SOFT_FADES). (Estimates, set so that soft and hard have about the grip they had.)
 const RUBBER := {
-	"touring": {"shores": [24.0, 28.0, 30.0, 32.0, 34.0, 36.0], "usual": 30.0, "soft": 24.0, "hard": 36.0, "step": 0.0115, "bite": 0.009},
-	"mtc": {"shores": [24.0, 28.0, 30.0, 32.0, 36.0, 40.0], "usual": 30.0, "soft": 24.0, "hard": 36.0, "step": 0.0115, "bite": 0.009},
-	"big": {"shores": [36.0, 38.0, 42.0, 46.0, 50.0], "usual": 42.0, "soft": 36.0, "hard": 50.0, "step": 0.0095, "bite": 0.006},
+	"touring": {"shores": [24.0, 28.0, 30.0, 32.0, 34.0, 36.0], "usual": [28.0, 28.0], "soft": [24.0, 24.0], "hard": [34.0, 34.0], "step": 0.0115, "bite": 0.009, "fades": 30.0},
+	"frontie": {"shores": [24.0, 28.0, 30.0, 32.0, 34.0, 36.0], "usual": [32.0, 24.0], "soft": [28.0, 24.0], "hard": [36.0, 30.0], "step": 0.0115, "bite": 0.009, "fades": 30.0},
+	"mtc": {"shores": [24.0, 28.0, 30.0, 32.0, 36.0, 40.0], "usual": [32.0, 24.0], "soft": [28.0, 24.0], "hard": [36.0, 30.0], "step": 0.0115, "bite": 0.009, "fades": 30.0},
+	"big": {"shores": [36.0, 38.0, 42.0, 46.0, 50.0], "usual": [42.0, 42.0], "soft": [36.0, 36.0], "hard": [50.0, 50.0], "step": 0.0095, "bite": 0.006, "fades": 42.0},
 }
 ## How much the hardness matters on each surface, and what the softest lose by getting hot and squirming (for each point
 ## softer than usual, squared). With little grip soft is well worth having; with a lot, the softest go off and a harder
@@ -593,14 +596,14 @@ static func shore_of(v) -> float:
 static func rubber_of(cls: String) -> String:
 	if cls in BIG:
 		return "big"
-	return "mtc" if cls == "mtc" else ("" if cls in PAN else "touring")
+	return cls if cls in FRONT_DRIVE else ("" if cls in PAN else "touring")
 
 
-## The nearest of those tyres there is.
-static func rubber_shore(kind: String, v) -> float:
+## The nearest of those tyres there is (0: what that end, 0 front or 1 rear, starts on).
+static func rubber_shore(kind: String, end: int, v) -> float:
 	var shores: Array = RUBBER[kind].shores
-	if not (v is float or v is int) or not is_finite(float(v)):
-		return RUBBER[kind].usual
+	if not (v is float or v is int) or not is_finite(float(v)) or float(v) <= 0.0:
+		return RUBBER[kind].usual[end]
 	var best: float = shores[0]
 	for shore: float in shores:
 		if absf(shore - float(v)) < absf(best - float(v)):
@@ -608,49 +611,51 @@ static func rubber_shore(kind: String, v) -> float:
 	return best
 
 
-## A tyre's grip against the usual one's, on a surface (TRACK_GRIP).
-static func rubber_grip(kind: String, shore: float, grip: String) -> float:
-	var harder: float = shore - RUBBER[kind].usual
+## A tyre's grip at that end against the one it starts on, on a surface (TRACK_GRIP).
+static func rubber_grip(kind: String, end: int, shore: float, grip: String) -> float:
+	return _shore_grip(kind, rubber_shore(kind, end, shore), grip) / _shore_grip(kind, RUBBER[kind].usual[end], grip)
+
+
+static func _shore_grip(kind: String, shore: float, grip: String) -> float:
+	var harder: float = shore - RUBBER[kind].fades
 	var softer := maxf(0.0, -harder)
 	return exp(-RUBBER[kind].step * harder * SHORE_MATTERS[grip]) * (1.0 - SOFT_FADES[grip] * softer * softer)
 
 
-## How sharply that end answers, against the usual tyre.
-static func rubber_bite(kind: String, shore: float) -> float:
-	return 1.0 + RUBBER[kind].bite * (shore - RUBBER[kind].usual)
+## How sharply that end answers, against the tyre it starts on.
+static func rubber_bite(kind: String, end: int, shore: float) -> float:
+	return 1.0 + RUBBER[kind].bite * (rubber_shore(kind, end, shore) - RUBBER[kind].usual[end])
 
 
-## Soft, medium or hard, whichever is nearest: for the website and older versions.
-static func _rubber_word(kind: String, shore: float) -> String:
+## The tyres' shores and the old word for them have to agree. shores: {setting: which end}. was: the word when they were
+## chosen. If it's another now, the setup is from before there were shores, or was changed where there are none (the website,
+## older versions), and has the tyres that word meant.
+static func _fit_tyre(s: Dictionary, kind: String, shores: Dictionary, word: String, was: String) -> void:
 	var it: Dictionary = RUBBER[kind]
-	if shore < (it.soft + it.usual) / 2.0:
-		return "soft"
-	return "hard" if shore > (it.usual + it.hard) / 2.0 else "medium"
-
-
-## The tyres' shores and the old word for them have to agree. was: the word when they were chosen. If it's another now, the
-## setup is from before there were shores, or was changed where there are none, and has the tyre that word meant.
-static func _fit_tyre(s: Dictionary, kind: String, shores: Array, word: String, was: String) -> void:
-	if str(s[word]) != str(s[was]) and str(s[word]) in TYRE_GRIP:
-		for key: String in shores:
-			s[key] = RUBBER[kind]["usual" if s[word] == "medium" else s[word]]
-	var average := 0.0
+	var meant := {"soft": it.soft, "medium": it.usual, "hard": it.hard}
+	var changed: bool = str(s[word]) != str(s[was]) and meant.has(str(s[word]))
+	var harder := 0.0
+	var soft := 0.0
+	var hard := 0.0
 	for key: String in shores:
-		s[key] = rubber_shore(kind, s[key])
-		average += float(s[key]) / shores.size()
-	s[word] = _rubber_word(kind, average)
+		var end: int = shores[key]
+		s[key] = rubber_shore(kind, end, meant[s[word]][end] if changed else s[key])
+		harder += s[key] - it.usual[end]
+		soft += it.soft[end] - it.usual[end]
+		hard += it.hard[end] - it.usual[end]
+	s[word] = "soft" if harder < soft / 2.0 else ("hard" if harder > hard / 2.0 else "medium")
 	s[was] = s[word]
 
 
 static func _fit_tyres(s: Dictionary, cls: String) -> void:
 	var kind := rubber_of(cls)
 	if kind == "big":
-		_fit_tyre(s[PAN[cls]], kind, ["shoreFront"], "tyreFront", "shoreFrontFor")
-		_fit_tyre(s[PAN[cls]], kind, ["shoreRear"], "tyreRear", "shoreRearFor")
+		_fit_tyre(s[PAN[cls]], kind, {"shoreFront": 0}, "tyreFront", "shoreFrontFor")
+		_fit_tyre(s[PAN[cls]], kind, {"shoreRear": 1}, "tyreRear", "shoreRearFor")
 	elif kind != "":
 		if not cls in FRONT_DRIVE: # (a touring car's four are the same)
 			s.shoreRear = s.shoreFront
-		_fit_tyre(s, kind, ["shoreFront", "shoreRear"], "tyre", "shoreFor")
+		_fit_tyre(s, kind, {"shoreFront": 0, "shoreRear": 1}, "tyre", "shoreFor")
 
 
 ## The class whose car and settings this one has: the two Minis differ only in their motors and
@@ -1262,9 +1267,9 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 
 	# Club carpet grip: a touring car corners at about 2.1 g (with club
 	# punch, an expert's 8.7 s on Frome Track 4 needs about that).
-	var rubber := "mtc" if car == "mtc" else "touring"
-	var tyre_f := rubber_grip(rubber, float(s.shoreFront), s.trackGrip)
-	var tyre_r := rubber_grip(rubber, float(s.shoreRear), s.trackGrip)
+	var rubber: String = {"mtc": "mtc", "fwd": "frontie"}.get(car, "touring")
+	var tyre_f := rubber_grip(rubber, 0, float(s.shoreFront), s.trackGrip)
+	var tyre_r := rubber_grip(rubber, 1, float(s.shoreRear), s.trackGrip)
 	var tyres := sqrt(tyre_f * tyre_r) # (the car's; each end then has its own share of it)
 	var mu := 2.5 * tyres * float(TRACK_GRIP[s.trackGrip]) * float(size.grip)
 	var speed_factor := float(d.fdr) / float(s.fdr)
@@ -1275,8 +1280,8 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	out.camberR = float(rear.camber)
 	out.caster = float(s.caster)
 	out.cornerF = 112.0 * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
-	out.cornerR = 100.0 * float(size.bite) * rubber_bite(rubber, float(s.shoreRear))
-	out.cornerF *= rubber_bite(rubber, float(s.shoreFront))
+	out.cornerR = 100.0 * float(size.bite) * rubber_bite(rubber, 1, float(s.shoreRear))
+	out.cornerF *= rubber_bite(rubber, 0, float(s.shoreFront))
 	out.frontLock = front_lock
 	out.rearLock = rear_lock
 	var motor := motor_of(s) if car == "mtc" or (car == "tc" and MODIFIED_MOTORS.has(s.motor)) else [1.0, 1.0]
@@ -1721,11 +1726,11 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 		r_off += 0.08 * d_lock_r
 		yaw += 0.3 * d_lock_r
 	out.mu = 2.5 * float(TRACK_GRIP[setup.trackGrip]) * float(size.grip)
-	out.gripF = PhaseGrip.new(_clamp_grip(tyres.front + f_mid) * tyres.front_by * rubber_grip("big", float(s.shoreFront), setup.trackGrip), tyres.front_on + f_on, tyres.front_off + f_off)
-	out.gripR = PhaseGrip.new(_clamp_grip(tyres.rear + r_mid) * tyres.rear_by * rubber_grip("big", float(s.shoreRear), setup.trackGrip), tyres.rear_on + r_on, tyres.rear_off + r_off)
+	out.gripF = PhaseGrip.new(_clamp_grip(tyres.front + f_mid) * tyres.front_by * rubber_grip("big", 0, float(s.shoreFront), setup.trackGrip), tyres.front_on + f_on, tyres.front_off + f_off)
+	out.gripR = PhaseGrip.new(_clamp_grip(tyres.rear + r_mid) * tyres.rear_by * rubber_grip("big", 1, float(s.shoreRear), setup.trackGrip), tyres.rear_on + r_on, tyres.rear_off + r_off)
 	out.cornerF = 112.0 * out.heavy * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
-	out.cornerR = 112.0 * out.heavy * float(size.bite) * rubber_bite("big", float(s.shoreRear))
-	out.cornerF *= rubber_bite("big", float(s.shoreFront))
+	out.cornerR = 112.0 * out.heavy * float(size.bite) * rubber_bite("big", 1, float(s.shoreRear))
+	out.cornerF *= rubber_bite("big", 0, float(s.shoreFront))
 	out.yawDamping = 0.4 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	out.toeDrag = 0.15 * maxf(0.0, float(s.toeRear))
 
