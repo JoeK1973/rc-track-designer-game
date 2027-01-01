@@ -8,8 +8,8 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
 
 ## Bugs
 
-- [ ] **Track designer can't be scrolled on a short screen** (JM) - **fix first**  
-  On a screen without much height, the rest of the track layout is out of reach.
+- [ ] **Track designer can't be scrolled on a short screen** (JM)  
+  With the settings open, the track went off the bottom of most windows. Fixed, waiting to merge: `jm/designer-scroll`.
 
 ## Tracks
 
