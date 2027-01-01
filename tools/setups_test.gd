@@ -65,7 +65,7 @@ func _run() -> void:
 	_check(each.club.caster == 7.0 and each.beginner.caster == 4.0 and each.modified.caster == 4.0 and each.frontie.fwd.caster == 4.0 and each.mtc.mtc.caster == 4.0, "each class drives with its own setup")
 
 	# The rubber tyres.
-	for c: String in ["club", "frontie", "mtc"]:
+	for c: String in ["club", "mtc"]:
 		var start: Array = [28.0, 28.0] if c == "club" else [32.0, 24.0]
 		var usual := CarSetup.baseline(c)
 		_check([usual.shoreFront, usual.shoreRear] == start and usual.tyre == "medium", "a %s starts on %s" % [c, start])
@@ -77,8 +77,11 @@ func _run() -> void:
 		was = CarSetup.for_class(was, c)
 		_check([was.shoreFront, was.shoreRear] == start, "one changed where there are no shores has what it was changed to")
 		var odd := CarSetup.for_class({"shoreFront": 36, "shoreRear": 28}, c)
-		_check(odd.shoreFront == 36.0 and odd.shoreRear == (36.0 if c == "club" else 28.0), "only the front-wheel drive cars have another behind")
-	_check(CarSetup.for_class({"shoreFront": 40}, "mtc").shoreFront == 40.0 and CarSetup.for_class({"shoreFront": 40}, "frontie").shoreFront == 36.0, "only the MTC has a 40")
+		_check(odd.shoreFront == 36.0 and odd.shoreRear == (36.0 if c == "club" else 28.0), "only the MTC has another behind")
+	_check(CarSetup.for_class({"shoreFront": 40}, "mtc").shoreFront == 40.0 and CarSetup.for_class({"shoreFront": 40}, "club").shoreFront == 36.0, "only the MTC has a 40")
+	var control := CarSetup.for_class({"tyre": "soft", "shoreFront": 36, "shoreRear": 24, "shoreFor": "hard"}, "frontie")
+	_check(["tyre", "shoreFront", "shoreRear", "shoreFor"].all(func(k: String) -> bool: return control[k] == CarSetup.baseline("frontie")[k]) and CarSetup.rubber_of("frontie") == "", "the Frontie has its control tyre, whatever a setup says")
+	_check(CarSetup.derive(CarSetup.for_class({"tyre": "soft"}, "frontie")).fwd.mu == CarSetup.derive(CarSetup.baseline("frontie")).fwd.mu, "and the grip of it")
 	for c: String in CarSetup.BIG:
 		var usual: Dictionary = CarSetup.baseline(c)[c]
 		var was: Dictionary = CarSetup.for_class({c: {"tyreFront": "hard", "tyreRear": "soft"}}, c)[c]

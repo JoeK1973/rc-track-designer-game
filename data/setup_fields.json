@@ -3103,7 +3103,6 @@
             "club",
             "pro",
             "modified",
-            "frontie",
             "mtc"
           ],
           "options": [
@@ -3211,7 +3210,6 @@
           "unit": "shore",
           "axle": false,
           "onlyClass": [
-            "frontie",
             "mtc"
           ],
           "options": [
@@ -3232,53 +3230,18 @@
               "label": "Medium (32)"
             },
             {
-              "value": 34,
-              "label": "Medium Hard (34)"
-            },
-            {
               "value": 36,
               "label": "Hard (36)"
+            },
+            {
+              "value": 40,
+              "label": "Extra Hard (40)"
             }
           ],
           "help": {
             "up": "Harder rear tyres: the back slides sooner, which helps it turn.",
             "down": "Softer rear tyres: the back holds on as you lift.",
             "note": "Most run harder tyres in front than behind, to keep the back settled. With a lot of grip, the softest get hot and go off."
-          },
-          "own": {
-            "mtc": {
-              "options": [
-                {
-                  "value": 24,
-                  "label": "Super Soft (24)"
-                },
-                {
-                  "value": 28,
-                  "label": "Soft (28)"
-                },
-                {
-                  "value": 30,
-                  "label": "Medium Soft (30)"
-                },
-                {
-                  "value": 32,
-                  "label": "Medium (32)"
-                },
-                {
-                  "value": 36,
-                  "label": "Hard (36)"
-                },
-                {
-                  "value": 40,
-                  "label": "Extra Hard (40)"
-                }
-              ],
-              "help": {
-                "up": "Harder rear tyres: the back slides sooner, which helps it turn.",
-                "down": "Softer rear tyres: the back holds on as you lift.",
-                "note": "Most run harder tyres in front than behind, to keep the back settled. With a lot of grip, the softest get hot and go off."
-              }
-            }
           }
         },
         {
