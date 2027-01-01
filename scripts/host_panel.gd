@@ -23,28 +23,18 @@ func _init() -> void:
 
 
 func _row() -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 10)
-	add_child(r)
-	return r
+	return UiStyle.row(self, 10)
 
 
 func _label(text: String, parent: Control, size := 18, color := DIM) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	var l := UiStyle.label(text, size, color, parent)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	parent.add_child(l)
 	return l
 
 
 func _button(called: String, text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
+	var b := UiStyle.button(text, on_press, parent)
 	b.name = called
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
 	return b
 
 

@@ -17,7 +17,10 @@ and its engine and sound, with these differences:
 - 11.2 kg, 510 mm wheelbase, about 91 km/h (the 2WD does 95).
 - One belt joins an oil-filled diff at each end, with no centre diff. So power goes to whichever end grips, and the
   brakes slow all four wheels alike: there's no front/rear bias, and hard enough all four lock together.
-- The diff oils on the baseline sheet (10,000 front, 5,000 rear) are placeholders until Joe has real ones.
+- **Diffs** (from a racer, 1 Jan 2027): mostly standard grease at the back; up to 2,000,000 at the front, or a one-way, which locks on the power and runs free off it. We take grease as about 5,000 oil (an estimate), and the
+  front's standard 10,000 is still a placeholder.
+- **Clutch** (Joe): a simple two-shoe one. It bogs: the engine drops below its power as the car pulls away, then picks up. How much (`BOGS`) is an estimate.
+- **Flex** (Joe): simpler, with more plastic parts than the 2WD, so it leans and flexes more (`FLEX`, an estimate). A lap is 3 to 4% slower than the 2WD's.
 
 Outdoor tracks only, and not Southend, like the other 1:5 car (`CarSetup.BIG`). Game only.
 

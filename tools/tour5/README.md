@@ -31,7 +31,7 @@ The bodies differ only in looks: every one drives and hits things the same.
 
 **Handling:** the hatchback's route (`_derive_big`, `BELTED` in `car_setup.gd`): a belt, an oil-filled diff at each end, all
 four brakes together. 11.4 kg, 530 mm wheelbase, about 91 km/h, a little lower and with a little more downforce. The
-diff oils on the baseline sheet (10,000 front, 5,000 rear) are placeholders until Joe has real ones.
+diffs, clutch and flex are in the hatchback's README.
 
 Outdoor tracks only, and not Southend (`CarSetup.BIG`). Game only.
 

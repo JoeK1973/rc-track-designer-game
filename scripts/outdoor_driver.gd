@@ -136,6 +136,7 @@ static func _try_corner(derived, part, speed_class: String) -> float:
 	var car := Physics.create_state(0.0, 0.0, 0.0)
 	Physics.find_ground(car, ground.terrain, part)
 	car.vx = 8.0
+	car.warm = 1.0 # (a 1:5's tyres, up to heat)
 	var best := 0.0
 	var now := 0.0
 	for i in 500:

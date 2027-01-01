@@ -224,12 +224,24 @@ func _run() -> void:
 			for id: String in Liveries.STOCK:
 				car.set_livery(id)
 				_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % [cls, id]), "it has %s paint" % id)
+			if cls != "mini":
+				var gtf := Assets.meshes(car._body).size()
+				for id: String in Liveries.EXTRA_BODIES.coupe.liveries:
+					car.set_livery(id)
+					_check(car.livery == id and car._shell == cls + "_coupe" and Assets.meshes(car._body).size() == gtf and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % [cls, id.trim_prefix("gc_")]), "the Coupe in %s" % id)
 			car.set_livery("scarlet")
+			await process_frame
 			car.set_car("tc")
 			car.set_detail(false)
 			await process_frame
 			_check(car.get_child_count() == count, "back to the touring car, with nothing left over")
 		car.queue_free()
+	print("bodies")
+	for c: String in ["gt12", "gt12evo", "lmgt3"]:
+		_check(Liveries.body_for("scarlet", c) == c and Liveries.body_for("gc_scarlet", c) == c + "_coupe" and Liveries.on_body("scarlet", c + "_coupe") == "gc_scarlet" and Liveries.on_body("gc_scarlet", c) == "scarlet", "the livery says which body, and changing it keeps the colour")
+		var others := Liveries.rivals(c, "scarlet")
+		_check(others.size() == 9 and others[0].begins_with("gc_") and not others[1].begins_with("gc_") and not "scarlet" in others, "the other cars have both, and none has yours %s" % [others])
+	_check(not Liveries.fits("gc_blaze", "tc") and not Liveries.fits("gc_blaze", "mini") and not Liveries.fits("gc_blaze", "lmp12") and Liveries.is_stock("gc_blaze") and Liveries.display_name("gc_blaze") == "Blue blaze", "and only they have it")
 	sheet.queue_free()
 	print("steering")
 	_check((["lmp12"] + CARS).all(func(c: String) -> bool: return CarPhysics.slow_steer(c, 0.2, 9.0) < 0.11 * maxf(1.0, CarPhysics.FAST_STEER[c]) and CarPhysics.slow_steer(c, 0.2, 2.0) < CarPhysics.slow_steer(c, 0.2, 9.0) and CarPhysics.slow_steer(c, 1.0, 9.0) > 0.75 and CarPhysics.slow_steer(c, -0.5, 9.0) == -CarPhysics.slow_steer(c, 0.5, 9.0)) and CarPhysics.slow_steer("club", 0.2, 2.0) == 0.2, "gentle about the middle, all of it at the end, and less when it's slow")
