@@ -7,6 +7,7 @@
 ## without it. The adjustments only ever change your own car, offline.
 extends RefCounted
 
+const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarFeel = preload("res://scripts/car_feel.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 
@@ -111,6 +112,15 @@ func unlock(password: String) -> bool:
 
 
 # --- The settings now ---------------------------------------------------------------
+
+## Opens on the class being driven.
+func show_class(cls: String) -> void:
+	if not CarPhysics.SPEED_CLASSES.has(cls):
+		return
+	car = CarPhysics.feel_of(cls)
+	if car == "tc":
+		tc_class = cls
+
 
 func speed_class() -> String:
 	return _class_for(car, tc_class)

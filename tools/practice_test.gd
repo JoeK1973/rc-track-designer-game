@@ -4,6 +4,7 @@
 extends SceneTree
 
 const Ghost = preload("res://scripts/ghost.gd")
+const LaneLine = preload("res://scripts/lane_line.gd")
 const CarPhysics = preload("res://scripts/car_physics.gd")
 
 var failed := 0
@@ -33,8 +34,13 @@ func _run() -> void:
 	var outdoor: Array = main.outdoor_tracks.filter(func(t) -> bool: return str(t.outdoor).contains("/mendip/") and not t.has("layout"))
 	_open(main, outdoor[0])
 	_marshal(main)
+	_indoors(main)
 	await _ghost(main, outdoor[0])
 	await _cards(main)
+	var t = main.tester
+	for cls: String in ["lmgt3", "miniclub", "beginner", "modified", "pro", "frontie"]:
+		t.show_class(cls)
+		_check(CarPhysics.feel_of(t.speed_class()) == CarPhysics.feel_of(cls) and (t.car != "tc" or t.speed_class() == cls), "Test mode opens on %s" % cls)
 	print("FAILED %d" % failed if failed else "all passed")
 	quit(1 if failed else 0)
 
@@ -116,6 +122,42 @@ func _marshal(main) -> void:
 	var was = main.car
 	main._ask_marshal()
 	_check(main.car != was, "once it's moved it can be marshalled again")
+
+
+## Wherever it's picked up from indoors, pockets between the barriers too, there's a way for it to drive to the racing line.
+func _indoors(main) -> void:
+	_open(main, main.tracks[0])
+	var f = main.field
+	var pts: PackedVector2Array = main.ai_line.points
+	var r := RandomNumberGenerator.new()
+	r.seed = 4
+	var stuck := []
+	var tried := 0
+	var facing := 0
+	for t in 3000:
+		var p := Vector2(r.randf() * main.track_length, r.randf() * main.track_width)
+		main.lap_start = null
+		_put(main, p, r.randf() * TAU)
+		main._marshal()
+		tried += 1
+		var at := Vector2(main.car.x, main.car.y)
+		var i: int = f._nearest_on(pts, at, true, 0.1)
+		if i < 0:
+			stuck.append("%s to %s" % [p, at])
+		elif Vector2.from_angle(main.car.heading).dot((pts[(i + 3) % pts.size()] - pts[(i - 3 + pts.size()) % pts.size()]).normalized()) > 0.15:
+			facing += 1
+	_check(stuck.is_empty() and facing == tried, "indoors it's never put in a pocket, and always faces the way the race goes (%d of %d) %s" % [facing, tried, stuck.slice(0, 5)])
+	# A pocket by the lap whose only way out is narrower than the car.
+	var pocket := LaneLine.new()
+	var walls := PackedFloat64Array()
+	for w: Array in [[0, 2, 2.9, 2], [3.05, 2, 6, 2], [2.3, 2, 2.3, 3], [3.7, 2, 3.7, 3], [2.3, 3, 3.7, 3]]:
+		walls.append_array(w + [0.033])
+	pocket.build(walls, PackedFloat64Array(), 6.0, 4.0)
+	var lap := PackedVector2Array()
+	for k in 200:
+		lap.append(Vector2(3, 1) + Vector2(cos(TAU * k / 200.0) * 2.5, sin(TAU * k / 200.0) * 0.5))
+	var out: Dictionary = pocket.marshal_to_line(3.0, 2.4, 0.0, lap)
+	_check(out.y < 1.8, "and it's lifted out of a pocket it couldn't drive out of (put at %.1f, %.1f)" % [out.x, out.y])
 
 
 func _ghost(main, outdoor: Dictionary) -> void:

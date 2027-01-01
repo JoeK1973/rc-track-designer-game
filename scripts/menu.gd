@@ -959,7 +959,10 @@ func _build_pause(p: VBoxContainer) -> void:
 		_button("Shared Setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
 	_spacer(p)
 	r = _row(p)
-	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)
+	_pause_tester = _button("Test mode…", func() -> void:
+		tester.tester.show_class(str(state.get("speed_class", "")))
+		tester.refresh()
+		go("tester"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
 	_replay_buttons.append(_button("Watch replay", func() -> void: action.emit("replay", null), r))
