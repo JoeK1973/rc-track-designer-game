@@ -1,12 +1,9 @@
-"""The GT12's, GT12 Evo's and LMGT3's stand-in bodies: simple GT racers of our own, the right size (their
-chassis are tools/lmp12/chassis.py's). Their shapes are at the end and shell.py makes them; the
-older body() here is the Mini's (tools/mini). The GT12 Evo is a long-bonneted coupe; the GT12 and
-the LMGT3 have their engines behind the driver, the GT12's cabin the further forward.
+"""The GTs' colours, and the older body() here is the Mini's (tools/mini). Their shells are gtf.py's; their
+chassis are tools/lmp12/chassis.py's.
 
     python tools/gt12/stand_in.py      (needs numpy and Pillow; run from the project)
 
-Writes assets/models/<car>_car.glb and assets/textures/livery/<car>_<colour>.jpg. It shares
-its wheels, paint and file writing with tools/lmp12/stand_in.py, which says how they're laid out.
+Writes assets/textures/livery/<car>_<colour>.jpg. It shares its paint with tools/lmp12/stand_in.py, which says how it's laid out.
 """
 import sys
 from pathlib import Path
@@ -19,9 +16,6 @@ from stand_in import FRONT, REAR, WHEEL, ROOT, Mesh, add_top, bump, grid, panel,
 
 HALF = 0.0850
 PLATES = 0.0830 # the wing's end plates
-# Half as wide as each: the shell, its wing's end plates and its tyres' outer faces, and how wide its back tyres are.
-# (The BRCA's GT12 is 165 mm over its wheels and its wing, on 26 mm tyres; the Evo 172 and 172, up to 40.)
-WIDTHS = {"gt12": (0.0850, 0.0814, 0.0818, 0.026), "gt12evo": (0.0862, 0.0830, 0.0850, 0.026), "lmgt3": (0.0862, 0.0830, 0.0850, 0.039)}
 
 def lerp(a, b, t):
     return a + (b - a) * t
@@ -144,36 +138,7 @@ def body(c):
 COLOURS = (("blaze", "#1f56d1", "#f4f6f8", "#0c1f52"), ("venom", "#2bbd3e", "#f4f6f8", "#0c3216"), ("scarlet", "#d91f26", "#f4f6f8", "#4a090c"),
            ("sunburst", "#ffc412", "#141416", "#e0520c"), ("silver", "#b4bac1", "#d91f26", "#2a2d32"))
 
-# The three GTs' shapes (shell.py), as lines along the car (x, value). They have what 1:12 GT shells share: a screen that
-# starts by the front axle, a long flat roof over the 80 mm it has to be, a high short tail, and a waist behind the front
-# wheels. middle, wings: how high the body is along its middle and over its wheels; roof: the cabin's top, down past the screen's
-# foot; cab: half as wide as the cabin's foot; waist: how far the sides come in;
-# sill: the side windows' bottom edge; screen, back, side: where the windows end.
-def shape(nose, tail, foot, roof, high, waist, engine):
-    top = foot - 0.068
-    return {"nose": nose, "tail": tail, "blunt": 0.066, "scoop": 0.0045, "engine": engine, "foot": foot, "wing": 0.0805,
-            "middle": [(nose, 0.0200), (nose - 0.018, 0.0305), (nose - 0.042, 0.0405), (0.108, 0.0480), (0.070, 0.0530), (0.010, 0.0560), (-0.050, high - 0.0040), (-0.100, high), (tail + 0.010, high), (tail, high + 0.0015)],
-            "wings": [(nose, 0.0180), (nose - 0.016, 0.0300), (nose - 0.038, 0.0430), (0.112, 0.0515), (0.088, 0.0495), (0.052, 0.0440), (0.010, 0.0465), (-0.045, 0.0560), (-0.085, high - 0.0010), (-0.115, high - 0.0020), (tail, high - 0.0060)],
-            "roof": [(foot + 0.012, 0.0410), (foot, 0.0480), (foot - 0.036, 0.0670), (top, roof - 0.0035), (top - 0.032, roof), (top - 0.075, roof - 0.0020), (-0.075, roof - 0.0085), (-0.108, high + 0.0010), (tail, high - 0.0100)],
-            "cab": [(foot + 0.010, 0.0500), (foot - 0.040, 0.0590), (top - 0.030, 0.0635), (-0.035, 0.0620), (-0.080, 0.0530), (tail, 0.0440)],
-            "waist": [(nose, 0.0), (0.090, 0.0), (0.062, waist), (0.030, waist), (-0.030, waist * 0.45), (-0.066, 0.0), (tail, 0.0020)],
-            "sill": (0.0530, 0.0560, high + 0.0005), "screen": top + 0.004, "back": (min(top - 0.085, -0.036), -0.094), "side": (top - 0.020, min(top - 0.112, -0.052))}
-
-
-GTS = {
-    "gt12": shape(0.1780, -0.1430, 0.1160, 0.0850, 0.0655, 0.0095, "middle"),
-    "gt12evo": shape(0.1810, -0.1450, 0.0920, 0.0870, 0.0640, 0.0085, "front"),
-    "lmgt3": shape(0.1800, -0.1460, 0.1080, 0.0840, 0.0670, 0.0110, "middle"),
-}
-
 if __name__ == "__main__":
-    import shell
-    for car, shape in GTS.items():
-        half, plates, out, wide = WIDTHS[car]
-        zf, zr = out - base.WIDE_F / 2, out - wide / 2
-        base.WHEEL = back = 0.0215 if car == "lmgt3" else 0.02075 # (the LMGT3 is on 43 mm all round)
-        front = 0.0215 if car == "lmgt3" else base.WHEEL_F
-        base.save(ROOT / f"assets/models/{car}_car.glb", {"Body": shell.body(shape, half, plates, back), "Wheel": base.wheel(base.WIDE_F, front), "WheelRear": base.wheel(wide, back, 6 if wide < 0.03 else 0)},
-                  {"WheelFR": (FRONT, front, zf), "WheelFL": (FRONT, front, -zf), "WheelRR": (REAR, back, zr), "WheelRL": (REAR, back, -zr)})
+    for car in ("gt12", "gt12evo", "lmgt3"):
         for colour in COLOURS:
             base.paint(*colour, car=car)
