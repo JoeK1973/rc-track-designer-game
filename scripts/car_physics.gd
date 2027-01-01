@@ -1023,10 +1023,11 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# (In a 1:12, as the driver lets the steering go the power's back with it, not once the car's finished turning: Jon's, 1 Jan 2027.)
 			var wheels := absf(car.steer) / maxf(1e-6, steer_limit)
 			var held_at := wheels
-			if CarSetup.TWELFTHS.has(car_of(speed_class)):
+			var twelfth := CarSetup.TWELFTHS.has(car_of(speed_class))
+			if twelfth:
 				held_at = minf(wheels, absf(steer_in)) if steer_in * car.steer >= 0.0 else 0.0
 			var turning := maxf(_smooth(counts[0], counts[1], held_at),
-				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)) * (_smooth(0.02, 0.2, held_at) if held_at < wheels else 1.0))
+				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)) * (_smooth(0.02, 0.2, held_at) if twelfth else 1.0))
 			pull = lerpf(pull, minf(pull, held), turning)
 		var demand := pull * (1.0 if fwd else feel.drive_front)
 		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
