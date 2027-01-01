@@ -69,6 +69,9 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
   About 10 to 15 seconds in a set pit box, for electric endurance racing. Could build on the 1:5 refuelling. Needs battery voltage drop first.
 - [ ] **Team endurance racing** (JK)  
   A very big one. To decide: how drivers in a team hand the car over.
+- [ ] **Frontie gearing limits for 2027** (JM)  
+  The final drive ratio can go as low as 3.0 on large tracks and 3.5 everywhere else. The game's limit is 4.5, the 2026 rule. To find out:
+  what counts as a large track.
 - [ ] **Control tyres for race meetings** (JM)  
   Let a meeting fix the tyre, such as 28 shore for CWIC. For the future, not yet. The BRCA's for 2027:
   - Frontie: Ride TR09 belted slick, RI-36086BRCA27
