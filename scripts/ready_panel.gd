@@ -18,28 +18,13 @@ func _init() -> void:
 
 
 func _label(text: String, size: int, color: Color, parent: Control) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	var l := UiStyle.label(text, size, color, parent)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	parent.add_child(l)
 	return l
 
 
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
 func _row() -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	add_child(r)
-	return r
+	return UiStyle.row(self)
 
 
 func _state(p: Dictionary) -> String:
@@ -89,9 +74,9 @@ func refresh() -> void:
 			var waiting: bool = p.ready is bool and not p.ready
 			_label(_state(p), 19, DIM if p.out or p.ready == null else (WAITING if waiting else GOOD), r).custom_minimum_size = Vector2(110 if race.practice != null and p.ready != null and not p.out else 170, 0)
 			if host and waiting and not p.out and race.waiting:
-				_button("Race without " + ("me" if p.id == race.self_id else "them"), func() -> void: race.leave_out(p.id), r)
+				UiStyle.button("Race without " + ("me" if p.id == race.self_id else "them"), func() -> void: race.leave_out(p.id), r)
 		if host and p.id != race.self_id:
-			_button("Remove", func() -> void: race.remove_player(p.id), r).tooltip_text = "Takes them out of the room"
+			UiStyle.button("Remove", func() -> void: race.remove_player(p.id), r).tooltip_text = "Takes them out of the room"
 	var missing: Array = race.not_ready()
 	if race.waiting and not missing.is_empty():
 		var l := _label("On hold: %s %s ready. " % [", ".join(missing.map(func(p) -> String: return str(p.name))), "isn't" if missing.size() == 1 else "aren't"]
@@ -99,10 +84,10 @@ func refresh() -> void:
 			else "The race starts when everyone is, or when the host goes ahead without them."), 18, WAITING, self)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if host and missing.size() > 1:
-			_button("Race without all of them", func() -> void: race.leave_out_not_ready(), _row())
+			UiStyle.button("Race without all of them", func() -> void: race.leave_out_not_ready(), _row())
 	if race.asks_ready():
 		var me: bool = race.self_ready()
-		var b := _button("✓ You're ready (undo)" if me else "I'm ready", func() -> void: race.set_ready(not me), _row())
+		var b := UiStyle.button("✓ You're ready (undo)" if me else "I'm ready", func() -> void: race.set_ready(not me), _row())
 		b.custom_minimum_size = Vector2(240, 50)
 		if not me:
 			UiStyle.primary(b)

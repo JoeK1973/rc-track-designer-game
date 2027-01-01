@@ -43,8 +43,8 @@ func _ready() -> void:
 	_sub.add_theme_font_size_override("font_size", 18)
 	_sub.add_theme_color_override("font_color", UiStyle.DIM)
 	names.add_child(_sub)
-	_older = _button("Older", func() -> void: _show(_at - 1), row)
-	_newer = _button("Newer", func() -> void: _show(_at + 1), row)
+	_older = UiStyle.button("Older", func() -> void: _show(_at - 1), row, false)
+	_newer = UiStyle.button("Newer", func() -> void: _show(_at + 1), row, false)
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -59,19 +59,10 @@ func _ready() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	add_child(foot)
-	_save = _button("Save this session", func() -> void: _write([log_.sessions[_at]]), foot)
+	_save = UiStyle.button("Save this session", func() -> void: _write([log_.sessions[_at]]), foot, false)
 	_save.icon = UiStyle.icon("device-floppy")
-	_save_all = _button("Save all sessions", func() -> void: _write(log_.sessions), foot)
-	_open = _button("Open folder", func() -> void: OS.shell_open(LapLog.folder()), foot)
-
-
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
+	_save_all = UiStyle.button("Save all sessions", func() -> void: _write(log_.sessions), foot, false)
+	_open = UiStyle.button("Open folder", func() -> void: OS.shell_open(LapLog.folder()), foot, false)
 
 
 func _write(list: Array) -> void:

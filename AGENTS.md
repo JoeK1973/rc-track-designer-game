@@ -20,7 +20,7 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 ## Working together
 
 - **Branches.** One piece of work, one branch, from an up-to-date `master`: `jm/<topic>` for Jon's, `<topic>` for
-  Joe's. Keep unrelated work apart so each can be merged alone. `jm/all-work` only joins Jon's branches for playing;
+  Joe's. Keep unrelated work apart so each can be merged alone. `jm/development` only joins Jon's branches for playing;
   it's never the source of a pull request.
 - **Bring `master` in** by merging it into your branch before you ask for a review, then test it (below).
 - **Pull requests** go to Joe, from one topic branch. Say what changes for a player, what it was checked against,
@@ -36,6 +36,19 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 - **Commit messages** say what's different for a player, in plain English, then why, and whose measurement or
   correction it came from. "Stonehaven: smooth kerbs, a shallower hut", not "refactor track.json".
 
+## Bugs, ideas and who's doing what
+
+Every bug and idea is an issue in this project, the website's too (with the `website` label). The board shows where each one has got to:
+Ideas, Next, Doing, Ready for Joe to try, Done.
+
+- **Look for an issue before starting something new.** If somebody's name is on its card, talk to them first.
+- **Put your name in the card's Who box and move it to Doing** before you start. One or two each in Doing, and three in Ready for Joe to try.
+- **Say "Fixes #12" in the pull request** (with the issue's own number), so merging it closes the issue. From the website's project it's
+  "Fixes JoeK1973/rc-track-designer-game#12".
+- **Say so on the issue when the game and the website must go out together:** physics, track files or rooms.
+- **Anyone can read the issues.** No private details, and nothing about permissions or people that they haven't agreed to share.
+- **An assistant can add and update issues, but starts on one only when asked.** Being on the board isn't a request.
+
 ## Testing
 
 Godot 4.8. Quit and reopen the editor after switching branches.
@@ -47,14 +60,60 @@ Godot 4.8. Quit and reopen the editor after switching branches.
 godot --headless --fixed-fps 60 --path . --script res://tools/<name>_test.gd
 ```
 
+- `python3 tools/run_tests.py setups menu_fit` runs the ones you name, or all of them if you name none, and keeps them off your saved files. GitHub runs
+  it on every pull request. Failures that were there already are listed in it: take one out once it's put right.
 - Run the tests for what you touched. Write or update one with the change itself. Some say "Runs the game itself": give
   `config/name` in `project.godot` a name with "dev" in it first, and put it back afterwards.
 - `menu_fit_test` for anything on a menu; `setups_test` and `tester_test` for a setting or a car's numbers.
+- **A `SCRIPT ERROR` in the output is a failure**, even if the test ends with "All passed": what came after it in that function never ran.
 - If a test fails, run it on `master` too before deciding whose fault it is, and say which failures were there already.
 - Then **look at it in the game**, from the rostrum. For a track or hall, set the view beside the photo it came from
   (`tools/hall_photo.gd`).
 - Physics runs at 500 steps a second. Measure at that: coarser steps invent wobbles that aren't there.
 - Say what you checked and what you didn't. "Tests pass" isn't "it feels right".
+
+## Writing code
+
+Write it as the file round it is written, and leave it easier to read than you found it.
+
+**Where it goes**
+
+- **`main.gd` only joins things up.** A new feature gets its own script, and `main.gd` makes it and calls it. Most branches change
+  `main.gd`, so every line there is one more to clash over. How it's to be split up: `docs/splitting-up-main.md`.
+- **Look for it before you write it.** `UiStyle` has labels, buttons, rows, headers, cards, switches and tabs. Anything that a second
+  page needs goes in there, not copied into the page.
+- **A car's or hall's differences are data, not `if`s.** Put a value in its table (`CARS`, `TWELFTHS`, `SPEED_CLASSES`) and read it
+  everywhere. `cls in BIG` is fine. A list of class names in the middle of a function isn't: the next class gets forgotten.
+- One place for each number. If the website has it too, say so beside it.
+
+**How it's written**
+
+- **Give everything a type:** every parameter and return, and variables with `:=` or `: Type`. Something that can be null and has no type
+  says so in a comment.
+- **A function does one thing.** Past about 50 lines, or four levels of indent, look for a part with a name of its own. Long is fine
+  where it's one sequence that has to stay in order, such as `step_car`.
+- Names say what something is in the game's own words. `_name` is private to its file: if another needs it, drop the underscore.
+- **Every number has a name and a unit, and says where it came from:** measured, published, or an estimate.
+- Comments say why, or what would go wrong. They don't repeat the code. Lines stop at 140 characters.
+- Take out what nothing uses, in the same change. Git remembers it.
+- Keep a fixed set of fields in a small class, not a Dictionary read with `.get("...")`, where a misspelt name gives null and no error.
+  Dictionaries are for what's saved, sent or read from JSON.
+
+**When it runs**
+
+- **What runs every physics step runs 500 times a second for every car.** No files, no `find_children`, no building strings or lists that
+  could be made once. Every frame is nearly as strict: in the headset there are 11 ms for everything.
+- **Work out only what changed.** One setting on one car doesn't need every class worked out, or every page redrawn.
+- **Measure before you make something faster, and after.** Say both times. If it's no faster, keep the simpler one.
+- After an `await`, check that what you were working on is still there (`is_instance_valid`) and is still wanted.
+- Anything from outside (a file, the website, another player) can be missing, old or wrong. Check it, carry on with something safe, and tell
+  the player if they'd notice.
+
+**Tidying up**
+
+- Tidying goes in its own branch and changes nothing a player can see. Show that it doesn't: the same numbers before and after, not
+  only tests that pass.
+- Don't tidy round a fix you were asked for. Make an issue for it, or say so.
 
 ## Adding a car class
 
@@ -172,7 +231,9 @@ The game shares accounts, tracks, rooms and much of its physics with https://rc-
 
 - Where a comment says "keep the same as the website", change both or tell Joe. An assistant without the website's code
   says so and doesn't guess.
-- The 1:12 classes are only in the game so far. Gears, steering angle and the MTC's wheelbase are in both: `GEARBOXES`, `F1_PINIONS`,
+- The 1:12 classes, and how hard the rubber tyres are (`RUBBER` in `car_setup.gd`), are only in the game so far. The website's soft,
+  medium and hard are kept in step with them (`_fit_tyre`). The Frontie starts on Control, the BRCA's
+  slick (2027, as in 2026): its shore isn't published, so 31 is an estimate. Gears, steering angle and the MTC's wheelbase are in both: `GEARBOXES`, `F1_PINIONS`,
   `MTC_BASES` in `car_setup.gd` and `carSetup.ts`.
 - `tools/export_setup_fields.mjs` rewrites `data/setup_fields.json` from the website and drops what only the game has.
 - Older versions must still join rooms and open tracks. Add fields they can ignore; never reuse or reorder an id.

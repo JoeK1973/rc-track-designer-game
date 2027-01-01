@@ -42,7 +42,10 @@ const DEFAULT_SETUP := {
 	"frontDiffOil": 10000.0,
 	"rearDiffOil": 2000.0,
 	"frontWeight": 50.0,
-	"tyre": "medium",
+	"tyre": "medium", # (what the website and older versions have: see RUBBER)
+	"shoreFront": 0.0, # how hard the tyres are (RUBBER; 0: what the class starts on, which for_class fills in)
+	"shoreRear": 0.0,
+	"shoreFor": "medium",
 	"trackGrip": "medium",
 	"fdr": 5.5,
 	"gearPinion": 25.0, # the belt cars' gears, which make the final drive ratio (GEARBOXES)
@@ -113,37 +116,57 @@ const DEFAULT_SETUP := {
 	# The 1:5 touring car's (see _derive_big): big, heavy and petrol engined.
 	"tc5": {
 		"longBase": 520.0,
-		"ballastFront": 0.0,
-		"ballastRear": 0.0,
+		"weightA": 0.0,
+		"weightB": 0.0,
+		"weightC": 0.0,
+		"weightD": 0.0,
+		"weightE": 0.0,
 		"rideFront": 8.0,
 		"rideRear": 8.0,
 		"droopFront": 7.0,
 		"droopRear": 8.0,
 		"springFront": 8.0,
 		"springRear": 7.5,
-		"oilFront": 500.0,
-		"oilRear": 450.0,
-		"shockFront": "middle",
-		"shockRear": "middle",
+		"oilFront": 3000.0,
+		"oilRear": 3000.0,
+		"shockTopFront": 1.0, # (the holes ticked on his driver's sheet, here and below)
+		"shockLowFront": 1.0,
+		"shockTopRear": 2.0,
+		"shockLowRear": 1.0,
 		"barFront": 6.0,
 		"barRear": 4.0,
+		"barHoleFront": 3.0,
+		"barHoleRear": 2.0,
 		"camberFront": -2.0,
 		"camberRear": -2.0,
 		"toeFront": 0.0,
 		"toeRear": 2.0,
 		"casterFront": 6.0,
-		"rollFront": 1.0,
-		"rollRear": 1.0,
+		"shimA": 4.0,
+		"shimB": 6.0,
+		"shimC": 6.0,
+		"steerHole": 1.0,
+		"spacerFront": 2.0,
+		"spacerRear": 1.0,
+		"plateRear": 0.0,
+		"linkRear": 1.0,
+		"hubRear": "center",
 		"firstGear": 34.0,
 		"secondGear": 24.0,
 		"clutchSpring": "medium",
 		"clutchShoes": "mixed",
 		"diffPads": "medium",
 		"diffRamp": 2.0,
+		"diffFluid": "standard",
 		"discBrake": 60.0,
 		"brakeBias": 60.0,
-		"tyreFront": "medium",
+		"tyreFront": "medium", # (what older versions have: see RUBBER)
 		"tyreRear": "medium",
+		"shoreFront": 42.0,
+		"shoreRear": 42.0,
+		"tread": "slick",
+		"shoreFrontFor": "medium",
+		"shoreRearFor": "medium",
 		"wingAngle": "middle",
 	},
 	# The 1:5 four-wheel drive car's: the same kind of car on a belt, so most are the same.
@@ -157,8 +180,8 @@ const DEFAULT_SETUP := {
 		"droopRear": 8.0,
 		"springFront": 8.0,
 		"springRear": 7.5,
-		"oilFront": 500.0,
-		"oilRear": 450.0,
+		"oilFront": 3000.0,
+		"oilRear": 3000.0,
 		"shockFront": "middle",
 		"shockRear": "middle",
 		"barFront": 5.5,
@@ -172,12 +195,16 @@ const DEFAULT_SETUP := {
 		"rollRear": 1.0,
 		"firstGear": 24.0,
 		"clutchSpring": "medium",
-		"clutchShoes": "mixed",
 		"diffFront": 10000.0,
-		"diffRear": 5000.0,
+		"diffRear": 0.0, # (GREASE)
 		"discBrake": 60.0,
-		"tyreFront": "medium",
+		"tyreFront": "medium", # (what older versions have: see RUBBER)
 		"tyreRear": "medium",
+		"shoreFront": 42.0,
+		"shoreRear": 42.0,
+		"tread": "slick",
+		"shoreFrontFor": "medium",
+		"shoreRearFor": "medium",
 		"wingAngle": "middle",
 	},
 	# The 1:5 four-wheel drive touring car's: the same chassis, longer.
@@ -191,8 +218,8 @@ const DEFAULT_SETUP := {
 		"droopRear": 8.0,
 		"springFront": 8.0,
 		"springRear": 7.5,
-		"oilFront": 500.0,
-		"oilRear": 450.0,
+		"oilFront": 3000.0,
+		"oilRear": 3000.0,
 		"shockFront": "middle",
 		"shockRear": "middle",
 		"barFront": 5.5,
@@ -206,12 +233,16 @@ const DEFAULT_SETUP := {
 		"rollRear": 1.0,
 		"firstGear": 24.0,
 		"clutchSpring": "medium",
-		"clutchShoes": "mixed",
 		"diffFront": 10000.0,
-		"diffRear": 5000.0,
+		"diffRear": 0.0, # (GREASE)
 		"discBrake": 60.0,
-		"tyreFront": "medium",
+		"tyreFront": "medium", # (what older versions have: see RUBBER)
 		"tyreRear": "medium",
+		"shoreFront": 42.0,
+		"shoreRear": 42.0,
+		"tread": "slick",
+		"shoreFrontFor": "medium",
+		"shoreRearFor": "medium",
 		"wingAngle": "middle",
 	},
 	# The 1:12 pan cars' (see _derive_twelfth; the others start from TWELFTHS): the F1 car's kind of suspension, smaller, on foam
@@ -392,6 +423,15 @@ class Derived:
 	var grab := 1.0
 	## The four-wheel drive one: a belt ties its front and back wheels together, driving and braking.
 	var belt := false
+	## Its front diff's a one-way; and how far its clutch bogs the engine as it takes up (BOGS).
+	var oneWay := false
+	var offside := 0.0 # how far its weight is to the right (m), from where its brass weights are
+	var bogs := 0.0
+	## Its tyres (TREADS).
+	var cold := 0.0
+	var heats := 15.0
+	var dirt := 0.0
+	var cleans := 250.0
 	## Its limited slip diff: 0 open … 1 locked, pulling and slowing.
 	var lsdOn := 0.0
 	var lsdOff := 0.0
@@ -426,6 +466,65 @@ const NOMINAL_LENGTH := 0.257
 const TYRE_WIDTH := 0.026
 const SHOCK_POSITION_RATE := {"upright": 1.12, "middle": 1.0, "inclined": 0.88}
 const TYRE_GRIP := {"soft": 1.06, "medium": 1.0, "hard": 0.93}
+## The rubber tyres, by how hard they are (Shore A), softest first: what's sold for each kind of car (Jon's list, 1 Jan 2027).
+## The 1:5's 46 is an estimate: its maker calls it medium and gives no number.
+## Each [front, rear] - usual: what it starts on, which its handling was settled on (28 is CWIC's control tyre for touring
+## cars, and an MTC, with front-wheel drive, is usually run hard in front and soft behind: Jon's, 1 Jan 2027). soft, hard: the
+## nearest to what those two were, before there were these.
+## step: the grip each point harder gives up; bite: how much sharper each point makes that end; fades: what the softest are
+## softer than (SOFT_FADES). (Estimates, set so that soft and hard have about the grip they had.)
+## The Frontie starts on the control tyre (0), the slick that the BRCA (2027, as in 2026) and most clubs give everyone. Its maker gives no
+## shore: control is what it's taken to be like (an estimate), for how the others compare.
+const RUBBER := {
+	"touring": {"shores": [24.0, 28.0, 30.0, 32.0, 34.0, 36.0], "usual": [28.0, 28.0], "soft": [24.0, 24.0], "hard": [34.0, 34.0], "step": 0.0115, "bite": 0.009, "fades": 30.0},
+	"frontie": {"shores": [0.0, 24.0, 28.0, 30.0, 32.0, 34.0, 36.0], "control": 31.0, "usual": [0.0, 0.0], "soft": [24.0, 24.0], "hard": [36.0, 36.0], "step": 0.0115, "bite": 0.009, "fades": 30.0},
+	"mtc": {"shores": [24.0, 28.0, 30.0, 32.0, 36.0, 40.0], "usual": [32.0, 24.0], "soft": [28.0, 24.0], "hard": [36.0, 30.0], "step": 0.0115, "bite": 0.009, "fades": 30.0},
+	"big": {"shores": [36.0, 38.0, 42.0, 46.0], "usual": [42.0, 42.0], "soft": [36.0, 36.0], "hard": [46.0, 46.0], "step": 0.0095, "bite": 0.006, "fades": 42.0},
+}
+## The 1:5 cars' two kinds of tyre, in the same hardnesses (Joe's driver, 1 Jan 2027: a semi slick grips up much quicker, holds better when it's
+## cold or dirty and is steadier; a slick steers more, steps out more, and is spoilt for a lap by going off; on a hot track with a lot
+## of grip the semi slicks grip roll). The amounts are estimates. A warm, clean slick is what the cars' handling was settled on.
+## grip: [front, rear] against that, by the track's grip; cold: what it lacks until it's warm; heats: how long it takes (s, about two
+## thirds of the way); dirt: what it loses with its wheels covered in grass; cleans: how far it goes before that's worn off (m); held: how much more it's held in its turning;
+## rolls: the push, against the car's weight, that trips it up on a high grip track, and how hard (Derived.tuckAt, tuckBy).
+const TREADS := {
+	"slick": {"grip": {"low": [1.0, 1.0], "medium": [1.0, 1.0], "high": [1.0, 1.0]}, "cold": {"low": 0.08, "medium": 0.05, "high": 0.03}, "heats": 15.0, "dirt": 0.12, "cleans": 250.0, "held": 1.0, "rolls": []},
+	"semi": {"grip": {"low": [1.03, 1.06], "medium": [0.975, 1.005], "high": [0.975, 1.0]}, "cold": {"low": 0.03, "medium": 0.02, "high": 0.01}, "heats": 5.0, "dirt": 0.04, "cleans": 80.0, "held": 1.1, "rolls": [1.0, 0.5]},
+}
+## How long tyres take to warm up on each surface, against a medium one (a slippery track is taken to be a cold one).
+const WARMS := {"low": 1.4, "medium": 1.0, "high": 0.7}
+## The 1:5 2WD's diff (from its maker's guide and Joe's driver, 1 Jan 2027): how far it locks on ramps 1, 2 and 3. Rain and Wet are only run on ramp 1. Low
+## Grip is the gentler A bell, Medium Grip the B bell, which on ramp 3 is as tight as it goes. (The order is theirs, the amounts are estimates.)
+const DIFF_LOCKS := {"rain": [0.08], "wet": [0.14], "low": [0.24, 0.35, 0.46], "medium": [0.42, 0.55, 0.8]}
+## The thicker of its two fluids drags a little whether it's pulling or not (an estimate).
+const THICK_FLUID := 0.06
+## The 4WD's back diff filled with ordinary grease, as most run it; taken to hold like this oil (an estimate).
+const GREASE := 0.0
+const GREASE_LIKE := 5000.0
+## And its front one swapped for a one-way: both front wheels are driven together on the power, and turn freely off it (Joe).
+const ONE_WAY := -1.0
+## The 1:5 2WD's holes, shims and weights, from his driver's setup sheet (Joe, 1 Jan 2027). Where each is comes from the sheet; how much each does is an
+## estimate, measured from the ones ticked there, which change nothing.
+## The shocks: how stiff each hole makes the spring and the damping, upright being stiffest. At the front hole 1 is the most upright, at the back hole 6.
+const SHOCK_TOPS := {"front": [1.0, 0.94, 0.88], "rear": [0.96, 1.0, 1.04, 1.08, 1.12, 1.16]}
+const SHOCK_LOWS := [1.0, 1.12]
+## The anti-roll bars' links: further out along the arm, more of the bar.
+const BAR_HOLES := {"front": [0.76, 0.88, 1.0, 1.13], "rear": [0.87, 1.0, 1.14]}
+## The weights: how far forward each is from the middle (% of the wheelbase), and across it (m, right +).
+const WEIGHTS := {"weightA": [45.0, 0.0], "weightB": [20.0, 0.0], "weightC": [-15.0, 0.0], "weightD": [-20.0, 0.1], "weightE": [-20.0, -0.1]}
+
+
+## How far (mm) the shims and holes of its upper arms and links move each end's roll centre.
+static func roll_mm(s: Dictionary) -> Array:
+	return [1.3 * (float(s.shimA) - 4.0 - (float(s.shimB) + float(s.shimC)) / 2.0 + 6.0),
+		2.0 * float(s.plateRear) + (2.5 if float(s.linkRear) == 2.0 else 0.0) + float({"high": 3.0, "low": -3.0}.get(s.hubRear, 0.0))]
+
+
+## How much the hardness matters on each surface, and what the softest lose by getting hot and squirming (for each point
+## softer than usual, squared). With little grip soft is well worth having; with a lot, the softest go off and a harder
+## tyre gives little away. (Estimates.)
+const SHORE_MATTERS := {"low": 1.4, "medium": 1.0, "high": 0.5}
+const SOFT_FADES := {"low": 0.0, "medium": 0.0002, "high": 0.0009}
 const TRACK_GRIP := {"low": 0.84, "medium": 1.0, "high": 1.14}
 
 
@@ -557,6 +656,78 @@ static func shore_of(v) -> float:
 		if absf(shore - wanted) < absf(best - wanted):
 			best = shore
 	return best
+
+
+## Which of RUBBER a class runs on ("": foam, or the formula cars' own).
+static func rubber_of(cls: String) -> String:
+	if cls in BIG:
+		return "big"
+	return cls if cls in FRONT_DRIVE else ("" if cls in PAN else "touring")
+
+
+## How hard a tyre is: its shore, or what the control tyre's taken to be.
+static func hardness(kind: String, shore: float) -> float:
+	return shore if shore > 0.0 else float(RUBBER[kind].get("control", 0.0))
+
+
+## The nearest of those tyres there is (0: what that end, 0 front or 1 rear, starts on).
+static func rubber_shore(kind: String, end: int, v) -> float:
+	var shores: Array = RUBBER[kind].shores
+	if not (v is float or v is int) or not is_finite(float(v)) or float(v) <= 0.0:
+		return RUBBER[kind].usual[end]
+	var best: float = shores[0]
+	for shore: float in shores:
+		if absf(shore - float(v)) < absf(best - float(v)):
+			best = shore
+	return best
+
+
+## A tyre's grip at that end against the one it starts on, on a surface (TRACK_GRIP).
+static func rubber_grip(kind: String, end: int, shore: float, grip: String) -> float:
+	return _shore_grip(kind, rubber_shore(kind, end, shore), grip) / _shore_grip(kind, RUBBER[kind].usual[end], grip)
+
+
+static func _shore_grip(kind: String, shore: float, grip: String) -> float:
+	var harder: float = hardness(kind, shore) - RUBBER[kind].fades
+	var softer := maxf(0.0, -harder)
+	return exp(-RUBBER[kind].step * harder * SHORE_MATTERS[grip]) * (1.0 - SOFT_FADES[grip] * softer * softer)
+
+
+## How sharply that end answers, against the tyre it starts on.
+static func rubber_bite(kind: String, end: int, shore: float) -> float:
+	return 1.0 + RUBBER[kind].bite * (hardness(kind, rubber_shore(kind, end, shore)) - hardness(kind, RUBBER[kind].usual[end]))
+
+
+## The tyres' shores and the old word for them have to agree. shores: {setting: which end}. was: the word when they were
+## chosen. If it's another now, the setup is from before there were shores, or was changed where there are none (the website,
+## older versions), and has the tyres that word meant.
+static func _fit_tyre(s: Dictionary, kind: String, shores: Dictionary, word: String, was: String) -> void:
+	var it: Dictionary = RUBBER[kind]
+	var meant := {"soft": it.soft, "medium": it.usual, "hard": it.hard}
+	var changed: bool = str(s[word]) != str(s[was]) and meant.has(str(s[word]))
+	var harder := 0.0
+	var soft := 0.0
+	var hard := 0.0
+	for key: String in shores:
+		var end: int = shores[key]
+		s[key] = rubber_shore(kind, end, meant[s[word]][end] if changed else s[key])
+		var usual := hardness(kind, it.usual[end])
+		harder += hardness(kind, s[key]) - usual
+		soft += it.soft[end] - usual
+		hard += it.hard[end] - usual
+	s[word] = "soft" if harder < soft / 2.0 else ("hard" if harder > hard / 2.0 else "medium")
+	s[was] = s[word]
+
+
+static func _fit_tyres(s: Dictionary, cls: String) -> void:
+	var kind := rubber_of(cls)
+	if kind == "big":
+		_fit_tyre(s[PAN[cls]], kind, {"shoreFront": 0}, "tyreFront", "shoreFrontFor")
+		_fit_tyre(s[PAN[cls]], kind, {"shoreRear": 1}, "tyreRear", "shoreRearFor")
+	elif kind != "":
+		if kind != "mtc": # (their four are the same)
+			s.shoreRear = s.shoreFront
+		_fit_tyre(s, kind, {"shoreFront": 0, "shoreRear": 1}, "tyre", "shoreFor")
 
 
 ## The class whose car and settings this one has: the two Minis differ only in their motors and
@@ -748,8 +919,19 @@ static func for_class(value, cls: String) -> Dictionary:
 	if cls in FRONT_DRIVE:
 		s.frontAxle = "gearDiff"
 		s.rearDiffOil = DEFAULT_SETUP.rearDiffOil
+	if cls in BIG:
+		if value is Dictionary and value.get(cls) is Dictionary and not value[cls].has("tread"):
+			s[cls].erase("tread") # (from before there were two kinds: see modern_big)
+		modern_big(s[cls], cls)
+		if not TREADS.has(str(s[cls].get("tread"))):
+			s[cls].tread = "slick"
+		if cls == "tc5":
+			if not DIFF_LOCKS.has(str(s.tc5.diffPads)):
+				s.tc5.diffPads = "medium"
+			s.tc5.diffRamp = clampf(roundf(float(s.tc5.diffRamp)), 1.0, DIFF_LOCKS[s.tc5.diffPads].size())
 	s.mtcBase = mtc_base(s.mtcBase) if cls == "mtc" else DEFAULT_SETUP.mtcBase
 	_fit_gears(s, cls)
+	_fit_tyres(s, cls)
 	if not motors_for(cls).has(s.motor):
 		s.motor = "5T" if cls == "modified" else DEFAULT_SETUP.motor
 	var own_timing: bool = cls == "mtc" and not MOTORS[s.motor].fixed and (s.motorTiming is float or s.motorTiming is int)
@@ -883,6 +1065,87 @@ static func log10(v: float) -> float:
 	return log(v) / log(10.0)
 
 
+## The same for a 1:5 car's, whose front one goes up to 2 million: past 63,000 each step tightens it less.
+static func big_lock(cst: float) -> float:
+	var oil := GREASE_LIKE if cst == GREASE else cst
+	var lock := (log10(maxf(100.0, oil)) - 2.7) / 2.6
+	return maxf(0.02, lock) if lock < 0.8 else minf(0.98, 0.8 + (log10(oil) - 4.78) * 0.12)
+
+
+## Brings a 1:5 car's settings from before 1 Jan 2027 up to date, so that it drives as it did (as near as there's a setting for). Its shock oil
+## went from 200 to 1,000; it was for a smaller shock. before: what comes before each key ("tc5." in a test report).
+static func modern_big(s: Dictionary, car: String, before := "") -> void:
+	for end: Array in [["oilFront", 500.0], ["oilRear", 450.0]]:
+		var v = s.get(before + end[0])
+		if not (v is float or v is int) or not is_finite(float(v)):
+			continue
+		# (1,000 is a setting now too: only a whole setup, which has its kind of tyre if it's a new one, says which it is)
+		if float(v) < 1000.0 or (float(v) == 1000.0 and before == "" and not s.has("tread")):
+			s[before + end[0]] = clampf(snappedf(float(v) * 3000.0 / end[1], 500.0), 1000.0, 8000.0)
+	for key: String in ["shoreFront", "shoreRear"]:
+		if _same_number(s.get(before + key), 50.0): # (there's no 50 now)
+			s[before + key] = 46.0
+	var camber = s.get(before + "camberFront")
+	if camber is float or camber is int:
+		s[before + "camberFront"] = clampf(float(camber), -2.0, 2.0)
+	if car == "tc5" and str(s.get(before + "diffPads")) == "high":
+		s[before + "diffPads"] = "medium"
+		s[before + "diffRamp"] = 3.0
+	if car == "tc5":
+		_modern_holes(s, before)
+	if car in BELTED:
+		s.erase(before + "clutchShoes") # (two plain shoes)
+
+
+## The 2WD's settings from before it had its real holes, shims and weights: the nearest to what they did.
+static func _modern_holes(s: Dictionary, before: String) -> void:
+	var was := {}
+	for key: String in ["shockFront", "shockRear", "rollFront", "rollRear", "ballastFront", "ballastRear"]:
+		if s.has(before + key):
+			was[key] = s[before + key]
+			s.erase(before + key)
+	var now := {}
+	match str(was.get("shockFront")):
+		"upright": now.shockLowFront = 2.0
+		"inclined": now.shockTopFront = 3.0
+	match str(was.get("shockRear")):
+		"upright": now.shockTopRear = 5.0
+		"inclined": now.shockTopRear = 1.0
+	var n := func(key: String, usual: float) -> float: return float(was[key]) if was.get(key) is float or was.get(key) is int else usual
+	var roll: float = n.call("rollFront", 1.0)
+	if roll != 1.0:
+		now.shimA = 3.0 if roll < 1.0 else 6.0
+	if roll > 2.0:
+		now.shimB = 4.0 if roll < 3.0 else 3.0
+		now.shimC = now.shimB
+	roll = n.call("rollRear", 1.0)
+	if roll < 1.0:
+		now.hubRear = "low"
+	elif roll > 1.0:
+		now.plateRear = 1.0 if roll < 2.0 or roll == 2.5 else 2.0
+		if roll > 2.0:
+			now.hubRear = "high"
+	if was.has("ballastFront"):
+		now.weightA = clampf(snappedf(n.call("ballastFront", 0.0), 50.0), 0.0, 300.0)
+	if was.has("ballastRear"): # (half on each side)
+		now.weightD = clampf(ceilf(n.call("ballastRear", 0.0) / 100.0) * 50.0, 0.0, 150.0)
+		now.weightE = now.weightD
+	for key: String in now:
+		s[before + key] = now[key]
+	for each: Array in [["barFront", [5.5, 6.0]], ["barRear", [3.5, 4.0, 4.5]], ["casterFront", [6.0, 8.0, 10.0]]]: # (the ones there really are)
+		var v = s.get(before + each[0])
+		if (v is float or v is int) and is_finite(float(v)):
+			var best: float = each[1][0]
+			for real: float in each[1]:
+				if absf(real - float(v)) < absf(best - float(v)):
+					best = real
+			s[before + each[0]] = best
+
+
+static func _same_number(v, to: float) -> bool:
+	return (v is float or v is int) and float(v) == to
+
+
 ## Diff oil → locking (0 open … 1 locked), log scale.
 static func diff_lock(cst: float) -> float:
 	return minf(0.9, maxf(0.02, (log10(maxf(100.0, cst)) - 2.7) / 2.6))
@@ -910,6 +1173,9 @@ static func _clamp_grip(v: float) -> float:
 ## The front-wheel drive car carries its motor and gearbox in the nose: this
 ## much more of its weight (%) is on the front wheels.
 const FWD_FRONT_WEIGHT := 11.0
+## What a touring car's front tyres lose on the power besides the weight coming off them and the pull they do, which step_car works
+## out for itself. It was 12%, which counted much of that twice, and pushed it wide out of corners (Joe, 1 Jan 2027).
+const TC_FRONT_ON := -0.04
 ## How much more the back of a touring car holds off the power (lifting and braking), so
 ## it goes in straight: the frontie's and the others' are their own.
 const TC_REAR_OFF := 0.1
@@ -962,6 +1228,11 @@ const TC5_BRAKES := 22.0 # m/s², both ends together, at 100%
 ## The 1:5 four-wheel drive cars, on the same tyres. All four pull, so the front pushes wide a
 ## little more on the power and the back steps out less.
 const BELT_GRIP := {"front_by": 1.21, "rear_by": 1.25, "front": 0.0, "front_on": -0.08, "front_off": -0.03, "rear": 0.04, "rear_on": 0.03, "rear_off": 0.08}
+## What the four-wheel drive ones' plastic parts give (Joe, 1 Jan 2027: simpler cars with a lot more plastic, which lean more and flex). The amounts
+## are estimates. spring, bar: how much of their stiffness gets to the wheels; bite: how sharply the tyres are turned.
+const FLEX := {"spring": 0.7, "bar": 0.4, "bite": 0.93}
+## And how far their two-shoe clutch pulls the engine's revs down as it first bites (a share of them, at a standstill: an estimate).
+const BOGS := 0.5
 ## How the three are built. high and reach: see Derived; low: how high its weight is with no
 ## ride height (m); track: front and rear (m); down: what the air presses on each end.
 const BIG_BUILT := {
@@ -1167,7 +1438,11 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 
 	# Club carpet grip: a touring car corners at about 2.1 g (with club
 	# punch, an expert's 8.7 s on Frome Track 4 needs about that).
-	var mu := 2.5 * float(TYRE_GRIP[s.tyre]) * float(TRACK_GRIP[s.trackGrip]) * float(size.grip)
+	var rubber: String = {"mtc": "mtc", "fwd": "frontie"}.get(car, "touring")
+	var tyre_f := rubber_grip(rubber, 0, float(s.shoreFront), s.trackGrip)
+	var tyre_r := rubber_grip(rubber, 1, float(s.shoreRear), s.trackGrip)
+	var tyres := sqrt(tyre_f * tyre_r) # (the car's; each end then has its own share of it)
+	var mu := 2.5 * tyres * float(TRACK_GRIP[s.trackGrip]) * float(size.grip)
 	var speed_factor := float(d.fdr) / float(s.fdr)
 
 	out.antiDiveFactor = maxf(0.5, 1.0 - 0.08 * float(front.antiGeometry))
@@ -1176,7 +1451,8 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	out.camberR = float(rear.camber)
 	out.caster = float(s.caster)
 	out.cornerF = 112.0 * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
-	out.cornerR = 100.0 * float(size.bite)
+	out.cornerR = 100.0 * float(size.bite) * rubber_bite(rubber, 1, float(s.shoreRear))
+	out.cornerF *= rubber_bite(rubber, 0, float(s.shoreFront))
 	out.frontLock = front_lock
 	out.rearLock = rear_lock
 	var motor := motor_of(s) if car == "mtc" or (car == "tc" and MODIFIED_MOTORS.has(s.motor)) else [1.0, 1.0]
@@ -1189,7 +1465,7 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	# Off-power (lifting or braking) the car stays settled: at carpet grip a
 	# front that bit harder here snapped the car round on a lift.
 	# On power the front pulls the car wide, as a real one does on exit.
-	out.gripF = PhaseGrip.new(_clamp_grip(_sum(f_mid)), -0.12 + _sum(f_on), -0.03 + _sum(f_off))
+	out.gripF = PhaseGrip.new(_clamp_grip(_sum(f_mid)), TC_FRONT_ON + _sum(f_on), -0.03 + _sum(f_off))
 	# The rear carries a little extra grip so the baseline car is stable.
 	# On power it squats onto the rear, which calms the steering a little.
 	out.gripR = PhaseGrip.new(_clamp_grip(0.025 + _sum(r_mid)), 0.04 + _sum(r_on), (TC_REAR_OFF if car == "tc" else 0.025) + _sum(r_off))
@@ -1198,6 +1474,8 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 		# itself; off it, the nose bites and it tucks in, the rear following.
 		out.gripF = PhaseGrip.new(_clamp_grip(FWD_GRIP.front + _sum(f_mid)), FWD_GRIP.front_on + _sum(f_on), FWD_GRIP.front_off + _sum(f_off))
 		out.gripR = PhaseGrip.new(_clamp_grip(FWD_GRIP.rear + _sum(r_mid)), FWD_GRIP.rear_on + _sum(r_on), (FWD_REAR_OFF if car == "fwd" else FWD_GRIP.rear_off) + _sum(r_off))
+	out.gripF.mid *= tyre_f / tyres
+	out.gripR.mid *= tyre_r / tyres
 	out.rearBrakeGrip = rear_brake_grip
 	out.yawDamping = 0.012 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
 	out.toeDrag = 0.035 * maxf(0.0, float(rear.toe))
@@ -1548,15 +1826,25 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	out.reach = built.reach
 	out.L = float(s.longBase) / 1000.0 # (each end moves half of it)
 	# Brass weights (g) go on the plate just behind the front wheels and just ahead of the back ones.
-	var front := 50.0 + float(size.nose) + (float(s.ballastFront) - float(s.ballastRear)) / 1000.0 / mass * 35.0
+	var ballast := 0.0
+	var front := 50.0 + float(size.nose)
+	if belt:
+		ballast = float(s.ballastFront) + float(s.ballastRear)
+		front += (float(s.ballastFront) - float(s.ballastRear)) / 1000.0 / mass * 35.0
+	else:
+		for key: String in WEIGHTS:
+			ballast += float(s[key])
+			front += float(s[key]) / 1000.0 / mass * float(WEIGHTS[key][0])
+			out.offside += float(s[key]) / 1000.0 / mass * float(WEIGHTS[key][1])
 	out.a = out.L * (1.0 - front / 100.0)
 	out.b = out.L * front / 100.0
 	out.shift = out.L * (50.0 - front) / 100.0
-	out.h = float(built.low) + ride / 1000.0 - (float(s.ballastFront) + float(s.ballastRear)) / 1000.0 / mass * 0.03
+	out.h = float(built.low) + ride / 1000.0 - ballast / 1000.0 / mass * 0.03
 	out.tf = built.track[0]
 	out.tr = built.track[1]
-	out.hrf = 0.010 + 0.004 * float(s.rollFront) + (float(s.rideFront) - 8.0) / 1000.0
-	out.hrr = 0.017 + 0.004 * float(s.rollRear) + (float(s.rideRear) - 8.0) / 1000.0
+	var rolls := [(float(s.rollFront) - 1.0) * 4.0, (float(s.rollRear) - 1.0) * 4.0] if belt else roll_mm(s)
+	out.hrf = 0.014 + rolls[0] / 1000.0 + (float(s.rideFront) - 8.0) / 1000.0
+	out.hrr = 0.021 + rolls[1] / 1000.0 + (float(s.rideRear) - 8.0) / 1000.0
 	out.wheel = size.wheel
 	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
@@ -1567,16 +1855,31 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	out.rideR = float(s.rideRear) / 1000.0
 	out.droopF = float(s.droopFront) / 1000.0
 	out.droopR = float(s.droopRear) / 1000.0
-	var place_f: float = SHOCK_POSITION_RATE[s.shockFront]
-	var place_r: float = SHOCK_POSITION_RATE[s.shockRear]
+	var place_f: float = SHOCK_POSITION_RATE[s.shockFront] if belt else SHOCK_TOPS.front[int(s.shockTopFront) - 1] * SHOCK_LOWS[int(s.shockLowFront) - 1]
+	var place_r: float = SHOCK_POSITION_RATE[s.shockRear] if belt else SHOCK_TOPS.rear[int(s.shockTopRear) - 1] * SHOCK_LOWS[int(s.shockLowRear) - 1]
 	out.kWheelF = 265.0 * float(s.springFront) * place_f
 	out.kWheelR = 265.0 * float(s.springRear) * place_r
-	out.cWheelF = 75.0 * float(s.oilFront) / 500.0 * place_f
-	out.cWheelR = 75.0 * float(s.oilRear) / 450.0 * place_r
+	out.cWheelF = 75.0 * float(s.oilFront) / 3000.0 * place_f
+	out.cWheelR = 75.0 * float(s.oilRear) / 3000.0 * place_r
 	out.kBarF = 0.045 * pow(float(s.barFront), 4.0)
 	out.kBarR = 0.045 * pow(float(s.barRear), 4.0)
-	out.rollCamberF = 0.7
-	out.rollCamberR = 0.6
+	if belt: # (its plastic arms, hubs and mounts give)
+		out.kWheelF *= FLEX.spring
+		out.kWheelR *= FLEX.spring
+		out.kBarF *= FLEX.bar
+		out.kBarR *= FLEX.bar
+	else:
+		out.kBarF *= BAR_HOLES.front[int(s.barHoleFront) - 1]
+		out.kBarR *= BAR_HOLES.rear[int(s.barHoleRear) - 1]
+		out.tf += (float(s.spacerFront) - float(d.spacerFront)) * 0.002 # (one each side)
+		out.tr += (float(s.spacerRear) - float(d.spacerRear)) * 0.002
+		# (the back of the upper arm lower than its front holds the nose up under braking)
+		out.antiDiveFactor = clampf(1.0 - 0.08 * (float(s.shimB) - float(s.shimC)), 0.5, 1.3)
+	out.rollCamberF = 0.7 - 0.015 * rolls[0] # (steeper upper arms lean the tyre in more as it rolls)
+	out.rollCamberR = 0.6 - 0.015 * rolls[1]
+	if belt:
+		out.rollCamberF = 0.7
+		out.rollCamberR = 0.6
 	out.camberF = float(s.camberFront)
 	out.camberR = float(s.camberRear)
 	out.caster = float(s.casterFront)
@@ -1607,23 +1910,39 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	var r_off := -0.008 * d_droop_r
 	var response := -0.02 * d_ride + 0.04 * d_spring_f + 0.01 * d_spring_r - 0.01 * d_droop_f + 0.04 * d_oil_f - 0.05 * d_toe_f - 0.03 * d_long
 	var yaw := 0.08 * (d_oil_f + d_oil_r) + 0.06 * d_toe_f + 0.05 * d_toe_r + 0.03 * d_caster + 0.06 * d_long
+	if not belt: # (the track rod further along the steering arm turns the wheels less, and more gently)
+		response -= 0.03 * (float(s.steerHole) - 1.0)
 	if belt:
 		# (the diffs' oil, as on the touring car)
-		out.frontLock = diff_lock(float(s.diffFront))
-		out.rearLock = diff_lock(float(s.diffRear))
-		var d_lock_f: float = out.frontLock - diff_lock(float(d.diffFront))
-		var d_lock_r: float = out.rearLock - diff_lock(float(d.diffRear))
+		out.oneWay = float(s.diffFront) == ONE_WAY
+		out.frontLock = 0.98 if out.oneWay else big_lock(float(s.diffFront))
+		out.rearLock = big_lock(float(s.diffRear))
+		var d_lock_f: float = out.frontLock - big_lock(float(d.diffFront))
+		var d_lock_r: float = out.rearLock - big_lock(float(d.diffRear))
 		f_on += 0.1 * d_lock_f
-		f_off -= 0.1 * d_lock_f
+		f_off -= 0.1 * (-big_lock(float(d.diffFront)) if out.oneWay else d_lock_f)
 		r_on += 0.04 * d_lock_r
 		r_off += 0.08 * d_lock_r
 		yaw += 0.3 * d_lock_r
 	out.mu = 2.5 * float(TRACK_GRIP[setup.trackGrip]) * float(size.grip)
-	out.gripF = PhaseGrip.new(_clamp_grip(tyres.front + f_mid) * tyres.front_by * float(TYRE_GRIP[s.tyreFront]), tyres.front_on + f_on, tyres.front_off + f_off)
-	out.gripR = PhaseGrip.new(_clamp_grip(tyres.rear + r_mid) * tyres.rear_by * float(TYRE_GRIP[s.tyreRear]), tyres.rear_on + r_on, tyres.rear_off + r_off)
+	var tread: Dictionary = TREADS[s.tread]
+	var tread_grip: Array = tread.grip[setup.trackGrip]
+	out.cold = tread.cold[setup.trackGrip]
+	out.heats = tread.heats * WARMS[setup.trackGrip]
+	out.dirt = tread.dirt
+	out.cleans = tread.cleans
+	if setup.trackGrip == "high" and not tread.rolls.is_empty():
+		out.tuckAt = tread.rolls[0]
+		out.tuckBy = tread.rolls[1]
+	out.gripF = PhaseGrip.new(_clamp_grip(tyres.front + f_mid) * tyres.front_by * tread_grip[0] * rubber_grip("big", 0, float(s.shoreFront), setup.trackGrip), tyres.front_on + f_on, tyres.front_off + f_off)
+	out.gripR = PhaseGrip.new(_clamp_grip(tyres.rear + r_mid) * tyres.rear_by * tread_grip[1] * rubber_grip("big", 1, float(s.shoreRear), setup.trackGrip), tyres.rear_on + r_on, tyres.rear_off + r_off)
 	out.cornerF = 112.0 * out.heavy * minf(1.4, maxf(0.65, 1.0 + response)) * float(size.bite)
-	out.cornerR = 112.0 * out.heavy * float(size.bite)
-	out.yawDamping = 0.4 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw)
+	out.cornerR = 112.0 * out.heavy * float(size.bite) * rubber_bite("big", 1, float(s.shoreRear))
+	out.cornerF *= rubber_bite("big", 0, float(s.shoreFront))
+	if belt: # (and take up some of the steering before the tyres get it)
+		out.cornerF *= FLEX.bite
+		out.cornerR *= FLEX.bite
+	out.yawDamping = 0.4 * minf(3.0, maxf(0.2, 1.0 + yaw)) * float(size.yaw) * float(tread.held)
 	out.toeDrag = 0.15 * maxf(0.0, float(s.toeRear))
 
 	# --- Engine, clutch, diff and brakes ------------------------------------
@@ -1631,21 +1950,22 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	out.maxSpeedFactor = speed_factor
 	out.driveFactor = 1.0 / speed_factor
 	out.engage = {"low": 10000.0, "high": 13500.0}.get(s.clutchSpring, 12000.0)
-	var aluminium: bool = s.clutchShoes == "aluminium"
+	var aluminium: bool = not belt and s.clutchShoes == "aluminium"
+	out.bogs = BOGS if belt else 0.0
 	out.grab = 1.0 if aluminium else 0.86
 	out.punchRate = 16.8 if aluminium else 8.4
 	var stop := TC5_BRAKES * float(s.discBrake) / 100.0
 	out.brakeDecel = stop
 	out.dragDecel = 0.0
-	out.steerRate = float(setup.steeringRate) / 100.0
+	out.steerRate = float(setup.steeringRate) / 100.0 * (1.0 if belt else 1.0 - 0.05 * (float(s.steerHole) - 1.0))
 	if belt: # (which wheels do the stopping is up to the belt: see step_car)
 		out.brakeF = stop / 2.0
 		out.brakeR = stop / 2.0
 		return out
-	var pads: float = {"wet": 0.12, "low": 0.35, "high": 0.8}.get(s.diffPads, 0.55)
-	# (the ramp decides how hard the pads are squeezed; the wet ones are for the gentlest)
-	out.lsdOn = minf(0.95, pads * (0.7 + 0.15 * float(s.diffRamp)))
-	out.lsdOff = 0.6 * out.lsdOn
+	var ramps: Array = DIFF_LOCKS.get(s.diffPads, DIFF_LOCKS.medium)
+	var thick := THICK_FLUID if s.diffFluid == "thick" else 0.0
+	out.lsdOn = minf(0.95, float(ramps[clampi(int(s.diffRamp), 1, ramps.size()) - 1]) + thick)
+	out.lsdOff = 0.6 * (out.lsdOn - thick) + thick
 	out.rearLock = out.lsdOn
 	out.brakeF = stop * float(s.brakeBias) / 100.0
 	out.brakeR = stop - out.brakeF

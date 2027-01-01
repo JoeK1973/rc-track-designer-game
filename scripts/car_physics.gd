@@ -111,7 +111,7 @@ const SPEED_CLASSES := {
 const BENDS := {
 	"beginner": [13.67, 7.11],
 	"club": [21.86, 11.85],
-	"pro": [38.46, 17.51],
+	"pro": [26.8, 17.51], # (0.63 of its motor's, Joe's choice, 1 Jan 2027. At 38.46, 0.9, it ran wide out of corners; Novice's 0.53 was a little weak)
 	"modified": [12.17, 36.62],
 	"frontie": [15.4, 13.11],
 	"mtc": [11.21 / 0.93, 11.31 / 0.95], # (for its 21.5T, CarSetup.MOTORS)
@@ -122,6 +122,10 @@ const BENDS := {
 	"mini": [11.13, 12.77], # (the Clubman's, so it's the same in a bend)
 	"miniclub": [11.13, 12.77],
 }
+## A touring car's air drag when BENDS was settled (N at 1 m/s). It has less now, which let it run on faster, and so wider, when
+## it's held flat out round a bend: the difference comes off its pull there (Joe, 1 Jan 2027). It was 0.012; the rest makes up
+## for the grip its front lost when the downforce was measured.
+const BENDS_AIR := 0.015
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
@@ -157,12 +161,12 @@ static func torque_at(revs: float) -> float:
 
 
 ## The engine's revs at this speed: the wheels', or on the throttle at least where the
-## clutch takes up. spin: how far its back wheels are spinning (0 to 1).
-static func engine_revs(speed: float, throttle: float, max_speed: float, engage: float, spin := 0.0) -> float:
+## clutch takes up. spin: how far its back wheels are spinning (0 to 1); bog: State.bog.
+static func engine_revs(speed: float, throttle: float, max_speed: float, engage: float, spin := 0.0, bog := 1.0) -> float:
 	var turning := absf(speed) / max_speed * TOP_REVS
 	turning = maxf(turning, spin * throttle * 16500.0)
 	if throttle > 0.0:
-		return maxf(turning, IDLE_REVS + (engage - IDLE_REVS) * minf(1.0, throttle * 2.5))
+		return maxf(turning, IDLE_REVS + (engage * bog - IDLE_REVS) * minf(1.0, throttle * 2.5))
 	return turning if turning > engage * 0.7 else IDLE_REVS
 
 
@@ -281,8 +285,10 @@ const SHELL_FRICTION := 0.4
 const TYRE_SIDE_FRICTION := 0.9
 const MOST_REAR_BRAKE := 0.7 # of its grip, the most the back of a 4WD touring car brakes with
 const SPOOL_SLIP := 110.0 # N for each unit of slip, the front tyres a spool drags round
-const AERO_FRONT := 0.003 # N at 1 m/s, a touring car shell's downforce at the front
-const AERO_REAR := 0.008 # and at the back, with the wing (1.2 N at 12 m/s; the car weighs 12.8 N)
+## What the air presses on a touring car's ends (N at 1 m/s), from airflow tests of our own shell in OpenFOAM with a wing as
+## big as EFRA's rules allow, 1 Jan 2027: 16 g on the front and 117 g on the back at 15 m/s, by the square of the speed. (An estimate: a model shell and a wing we drew, not a real one in a tunnel.)
+const AERO_FRONT := 0.0007
+const AERO_REAR := 0.0051
 const LOCK_TIME := 0.06 # s for the F1 car's braked wheels to stop turning
 const UNLOCK_TIME := 0.05 # and to roll again
 const MOST_RUB := 40.0 # N s/m, a ground contact's sliding friction, for each time heavier than the touring car
@@ -395,8 +401,14 @@ class State:
 	## far its back wheels are spinning under power, 0 to 1.
 	var lockF := 0.0
 	var spin := 0.0
-	## A 1:12 car's outside front tyre: 0 standing up, 1 with its sidewall folded under.
+	## A 1:12 car's outside front tyre: 0 standing up, 1 with its sidewall folded under. (And a 1:5's semi slicks, gripping so hard they trip it up.)
 	var tuck := 0.0
+	## A 1:5 car's tyres: how warm they are (0 cold, 1 up to heat), and how dirty from the grass (0 to 1).
+	var warm := 0.0
+	var dirty := 0.0
+	## A 1:5 4WD's clutch: how long it's been dragging the engine down (s), and the share of its revs that leaves.
+	var dragged := 0.0
+	var bog := 1.0
 	## How far any of it is from its middle (Derived.reach).
 	var reach := CAR_REACH
 	## Its weight, inertia and so on (Test mode changes your own car's).
@@ -413,6 +425,7 @@ class AxleGrip:
 	var stiffness := 0.0
 	var outer := 0.0
 	var inner := 0.0
+	var own := 1.0 # what its tyres' grip is multiplied by (camber, and its set-up)
 	var mu := 0.0
 
 
@@ -601,6 +614,7 @@ static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel
 	g.outer = outer
 	g.inner = inner
 	g.mu = _mu_at(mu0, outer, nominal, feel)
+	g.own = camber_factor
 	return g
 
 
@@ -810,6 +824,10 @@ static func _update_angles(car: State, R: PackedFloat64Array) -> void:
 ## of the steering a tyre can use, as the servo saver gives. So it draws a car
 ## in, and the driver has to hold it off.
 const GRASS_SNAG := 0.18
+## Grass holds a 1:5 car's big wheels this much as hard at a crawl, and fully from this speed (m/s): it slows them, but they can
+## drive off it (Joe, 1 Jan 2027: the 2WD couldn't move at all). Estimates.
+const GRASS_CRAWL := 0.28
+const GRASS_FULL := 8.0
 const GRASS_TUG := 0.115
 
 
@@ -850,6 +868,17 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		grass_drag = (terrain.drag_at(fax, fay) + terrain.drag_at(rax, ray)) / 2.0 * s.feel.grass_drag
 		spin_f = terrain.spin_grip_at(fax, fay)
 		spin_r = terrain.spin_grip_at(rax, ray)
+	if s.petrol:
+		# Its tyres: cold to start with, warmed by working, and dirty after the grass.
+		var going := absf(car.forwardSpeed)
+		var on_grass := grass_drag > 0.0
+		grass_drag *= lerpf(GRASS_CRAWL, 1.0, minf(1.0, going / GRASS_FULL))
+		car.warm += (1.0 - car.warm) * minf(1.5, sqrt(car.ax * car.ax + car.ay * car.ay) / 10.0) * dt / s.heats if going > 1.0 else 0.0
+		if going > 0.5:
+			car.dirty = minf(1.0, car.dirty + dt / 0.3) if on_grass else maxf(0.0, car.dirty - going * dt / s.cleans)
+		var tyres := 1.0 - s.cold * (1.0 - car.warm) - s.dirt * car.dirty
+		mu *= tyres
+		mu_r *= tyres
 	spin_f *= feel.spin
 	spin_r *= feel.spin
 	var m := feel.mass
@@ -952,6 +981,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		load_rear += shift
 	var lat_transfer_f: float = (float(loads[0]) - float(loads[1])) / 2.0 + car.fyF * s.hrf / s.tf
 	var lat_transfer_r: float = (float(loads[2]) - float(loads[3])) / 2.0 + car.fyR * s.hrr / s.tr
+	if s.offside != 0.0: # (weights on one side: that side's tyres carry more)
+		lat_transfer_f -= load_front * s.offside / s.tf
+		lat_transfer_r -= load_rear * s.offside / s.tr
 	var ground := minf(1.0, (load_front + load_rear) / (m * G))
 
 	# Steering ----------------------------------------------------------------
@@ -997,6 +1029,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor
 	var drive_front := 0.0
 	var drive_rear := 0.0
+	# (a one-way front diff lets go off the power)
+	var front_lock := s.frontLock * minf(1.0, throttle * 10.0) if s.oneWay else s.frontLock
 	var front_spin := 1.0
 	var rear_spin := 1.0
 	if throttle > 0.0:
@@ -1004,7 +1038,11 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		if s.petrol:
 			# Below the revs it takes up at, the clutch slips, and the engine stays there.
 			var turning := maxf(0.0, u) / max_speed * TOP_REVS
-			headroom = torque_at(turning) if turning > s.engage else torque_at(s.engage) * s.grab
+			if s.bogs > 0.0:
+				# A simple two-shoe clutch grabs and drags the engine below where it pulls; it picks up again with the car.
+				car.dragged = car.dragged + dt if throttle > 0.15 and turning < s.engage else car.dragged * maxf(0.0, 1.0 - dt / 0.15)
+				car.bog = 1.0 - s.bogs * throttle * (1.0 - minf(1.0, turning / s.engage)) * (1.0 - exp(-car.dragged / 0.1)) * exp(-car.dragged / 0.9)
+			headroom = torque_at(turning) if turning > s.engage else torque_at(s.engage * car.bog) * s.grab
 		elif cls.has("most_revs"):
 			headroom *= under_limit(cls, maxf(0.0, u) / max_speed)
 		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
@@ -1012,15 +1050,31 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# Turning: its wheels are turned, or it's leaning on its tyres.
 			var bends: Array = BENDS[speed_class]
 			var held: float = throttle * float(bends[0]) * s.driveFactor * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor))
+			if touring:
+				held = maxf(0.0, held - throttle * maxf(0.0, BENDS_AIR - feel.drag) * u * absf(u))
 			var turning := maxf(_smooth(0.08, 0.3, absf(car.steer) / maxf(1e-6, steer_limit)),
 				_smooth(0.12, 0.4, absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
 			pull = lerpf(pull, minf(pull, held), turning)
-		var demand := pull * (1.0 if fwd else feel.drive_front)
-		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
+		var ahead := 1.0 if fwd else feel.drive_front
+		if touring:
+			# The belts turn all four wheels at one speed, so each end pulls by the weight that's on it: less at the
+			# front as the weight moves back, which leaves its tyres more to steer with (Joe's corner exits, 1 Jan 2027).
+			ahead = clampf(load_front / maxf(1e-9, load_front + load_rear) + feel.drive_front - 0.5, 0.0, 1.0)
+		var demand := pull * ahead
+		var demand_r := 0.0 if fwd else pull * (1.0 - ahead)
 		# A diff sends drive to the wheel with least grip; locking lets the
 		# loaded outside wheel use more of it.
-		var cap_f := _traction(front, s.frontLock)
+		var cap_f := _traction(front, front_lock)
 		var cap_r := _traction(rear, s.rearLock * (0.35 + 0.65 * throttle) if s.petrol else s.rearLock)
+		if touring:
+			# What one end can't hold goes to the other, and they only spin together.
+			# (Each end's own share of grip counts for its pull as it does for its cornering.)
+			cap_f *= front.own
+			cap_r = maxf(0.0, cap_r * rear.own)
+			var holds := maxf(1e-6, cap_f + cap_r)
+			demand = pull * cap_f / holds if pull > holds else clampf(demand, pull - cap_r, cap_f)
+			# (not a hair over what it holds by rounding, or it would count as spinning)
+			demand_r = pull - demand if pull > holds else minf(pull - demand, cap_r)
 		if s.belt:
 			# Its belt turns both ends at one speed, so whatever one can't hold goes to the other,
 			# and they only spin together.
@@ -1030,7 +1084,8 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				demand = pull * cap_f / holds
 			else:
 				demand = clampf(pull * load_front / maxf(1e-9, load_front + load_rear), pull - cap_r, cap_f)
-			demand_r = pull - demand
+			# (not a hair over what it holds by rounding, as above)
+			demand_r = pull - demand if pull > holds else minf(pull - demand, cap_r)
 		drive_front = minf(demand, cap_f)
 		drive_rear = minf(demand_r, maxf(0.0, cap_r))
 		# Wheelspin uses up lateral grip.
@@ -1038,6 +1093,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			front_spin = spin_f
 		if not fwd and demand_r > cap_r:
 			rear_spin = spin_r
+	elif s.bogs > 0.0:
+		car.dragged *= maxf(0.0, 1.0 - dt / 0.15)
+		car.bog = 1.0
 	if s.petrol:
 		car.spin += (clampf(1.0 - (rear.peak + (front.peak if s.belt else 0.0)) / maxf(1.0, throttle * float(cls.drive) * s.driveFactor * m), 0.0, 1.0) * (1.0 if rear_spin < 1.0 else 0.0) - car.spin) * minf(1.0, dt / 0.05)
 	var brake_force := 0.0
@@ -1050,7 +1108,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# Off the throttle the engine slows it, until the clutch lets go.
 			if throttle == 0.0 and absf(u) / max_speed * TOP_REVS > s.engage * 0.7:
 				disc_r += s.overrun * absf(u) / max_speed * m
-		if s.belt:
+		if s.belt and not s.oneWay: # (with a one-way the belt can't hold the front wheels: each end has its own discs, and only the back feels the engine)
 			# One disc on the gears, one on each front hub, and the belt between: they stop all four
 			# together, each end doing what it can hold, until all four lock.
 			var total := disc_f + disc_r
@@ -1201,13 +1259,13 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			var tied := minf(feel.spool * s.frontLock * front.peak, SPOOL_SLIP * absf(car.yawRate) * s.tf / 2.0 / maxf(1.0, absf(u)))
 			acc.tz -= _sign(car.yawRate) * tied * s.tf * (1.0 - car.lockF) * ground
 		if feel.down_front > 0.0 or feel.down_rear > 0.0:
-			# The air presses the shell and its wing down, the back most.
+			# The air presses the shell and its wing down, nearly all of it on the back.
 			_push(acc, R[0] * s.a, R[3] * s.a, R[6] * s.a, 0.0, 0.0, AERO_FRONT * feel.down_front * u * u)
 			_push(acc, -R[0] * s.b, -R[3] * s.b, -R[6] * s.b, 0.0, 0.0, AERO_REAR * feel.down_rear * u * u)
 	if s.belt:
 		# The oil in each gear diff resists its two wheels turning at different speeds, which
 		# holds the car straighter.
-		for end: Array in [[s.frontLock, front.peak, s.tf, car.lockF], [s.rearLock, rear.peak, s.tr, car.lock]]:
+		for end: Array in [[front_lock, front.peak, s.tf, car.lockF], [s.rearLock, rear.peak, s.tr, car.lock]]:
 			var across := minf(0.25 * float(end[0]) * float(end[1]), 900.0 * float(end[0]) * absf(car.yawRate) * float(end[2]) / 2.0 / maxf(1.0, absf(u)))
 			acc.tz -= _sign(car.yawRate) * across * float(end[2]) * (1.0 - float(end[3])) * ground
 	elif s.petrol:
