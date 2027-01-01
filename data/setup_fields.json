@@ -2291,29 +2291,29 @@
           "options": [
             {
               "value": 36,
-              "label": "36"
+              "label": "Ultra Soft (36)"
             },
             {
               "value": 38,
-              "label": "38"
+              "label": "Super Soft (38)"
             },
             {
               "value": 42,
-              "label": "42"
+              "label": "Soft (42)"
             },
             {
               "value": 46,
-              "label": "46"
+              "label": "Medium (46)"
             },
             {
               "value": 50,
-              "label": "50"
+              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder front tyres: less steering, but it reacts sooner.",
             "down": "Softer front tyres: more steering, with a softer feel.",
-            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
           }
         },
         {
@@ -2325,29 +2325,29 @@
           "options": [
             {
               "value": 36,
-              "label": "36"
+              "label": "Ultra Soft (36)"
             },
             {
               "value": 38,
-              "label": "38"
+              "label": "Super Soft (38)"
             },
             {
               "value": 42,
-              "label": "42"
+              "label": "Soft (42)"
             },
             {
               "value": 46,
-              "label": "46"
+              "label": "Medium (46)"
             },
             {
               "value": 50,
-              "label": "50"
+              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder rear tyres: the back slides sooner.",
             "down": "Softer rear tyres: more hold.",
-            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
           }
         },
         {
@@ -2437,29 +2437,29 @@
           "options": [
             {
               "value": 36,
-              "label": "36"
+              "label": "Ultra Soft (36)"
             },
             {
               "value": 38,
-              "label": "38"
+              "label": "Super Soft (38)"
             },
             {
               "value": 42,
-              "label": "42"
+              "label": "Soft (42)"
             },
             {
               "value": 46,
-              "label": "46"
+              "label": "Medium (46)"
             },
             {
               "value": 50,
-              "label": "50"
+              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder front tyres: less steering, but it reacts sooner.",
             "down": "Softer front tyres: more steering, with a softer feel.",
-            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
           }
         },
         {
@@ -2472,29 +2472,29 @@
           "options": [
             {
               "value": 36,
-              "label": "36"
+              "label": "Ultra Soft (36)"
             },
             {
               "value": 38,
-              "label": "38"
+              "label": "Super Soft (38)"
             },
             {
               "value": 42,
-              "label": "42"
+              "label": "Soft (42)"
             },
             {
               "value": 46,
-              "label": "46"
+              "label": "Medium (46)"
             },
             {
               "value": 50,
-              "label": "50"
+              "label": "Hard (50)"
             }
           ],
           "help": {
             "up": "Harder rear tyres: the back slides sooner.",
             "down": "Softer rear tyres: more hold.",
-            "note": "36 and 38 are for cold or slippery tarmac, 42 all round, and 46 and 50 for hot, abrasive tracks, where the softest go off. 50 is mostly a front tyre."
+            "note": "Ultra Soft and Super Soft are for cold or slippery tarmac, Soft all round, and Medium and Hard for hot, abrasive tracks, where the softest go off. Hard is mostly a front tyre."
           }
         }
       ]
@@ -3109,27 +3109,27 @@
           "options": [
             {
               "value": 24,
-              "label": "24"
+              "label": "Super Soft (24)"
             },
             {
               "value": 28,
-              "label": "28"
+              "label": "Soft (28)"
             },
             {
               "value": 30,
-              "label": "30"
+              "label": "Medium Soft (30)"
             },
             {
               "value": 32,
-              "label": "32"
+              "label": "Medium (32)"
             },
             {
               "value": 34,
-              "label": "34"
+              "label": "Medium Hard (34)"
             },
             {
               "value": 36,
-              "label": "36"
+              "label": "Hard (36)"
             }
           ],
           "help": {
@@ -3143,7 +3143,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
               }
             },
             "club": {
@@ -3151,7 +3151,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
               }
             },
             "pro": {
@@ -3159,7 +3159,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
               }
             },
             "modified": {
@@ -3167,34 +3167,34 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet all round, 32 and 34 for tarmac, and 36 for hot or high-grip tracks, where the softest go off."
+                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
               }
             },
             "mtc": {
               "options": [
                 {
                   "value": 24,
-                  "label": "24"
+                  "label": "Super Soft (24)"
                 },
                 {
                   "value": 28,
-                  "label": "28"
+                  "label": "Soft (28)"
                 },
                 {
                   "value": 30,
-                  "label": "30"
+                  "label": "Medium Soft (30)"
                 },
                 {
                   "value": 32,
-                  "label": "32"
+                  "label": "Medium (32)"
                 },
                 {
                   "value": 36,
-                  "label": "36"
+                  "label": "Hard (36)"
                 },
                 {
                   "value": 40,
-                  "label": "40"
+                  "label": "Extra Hard (40)"
                 }
               ],
               "help": {
@@ -3217,27 +3217,27 @@
           "options": [
             {
               "value": 24,
-              "label": "24"
+              "label": "Super Soft (24)"
             },
             {
               "value": 28,
-              "label": "28"
+              "label": "Soft (28)"
             },
             {
               "value": 30,
-              "label": "30"
+              "label": "Medium Soft (30)"
             },
             {
               "value": 32,
-              "label": "32"
+              "label": "Medium (32)"
             },
             {
               "value": 34,
-              "label": "34"
+              "label": "Medium Hard (34)"
             },
             {
               "value": 36,
-              "label": "36"
+              "label": "Hard (36)"
             }
           ],
           "help": {
@@ -3250,27 +3250,27 @@
               "options": [
                 {
                   "value": 24,
-                  "label": "24"
+                  "label": "Super Soft (24)"
                 },
                 {
                   "value": 28,
-                  "label": "28"
+                  "label": "Soft (28)"
                 },
                 {
                   "value": 30,
-                  "label": "30"
+                  "label": "Medium Soft (30)"
                 },
                 {
                   "value": 32,
-                  "label": "32"
+                  "label": "Medium (32)"
                 },
                 {
                   "value": 36,
-                  "label": "36"
+                  "label": "Hard (36)"
                 },
                 {
                   "value": 40,
-                  "label": "40"
+                  "label": "Extra Hard (40)"
                 }
               ],
               "help": {

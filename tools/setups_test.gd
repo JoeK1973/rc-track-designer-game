@@ -97,6 +97,12 @@ func _run() -> void:
 	var softer := CarSetup.derive(CarSetup.for_class({"shoreFront": 24, "shoreRear": 24}, "mtc")).mtc
 	var plain := CarSetup.derive(CarSetup.baseline("mtc")).mtc
 	_check(softer.mu * softer.gripF.mid > plain.mu * plain.gripF.mid * 1.05 and absf(softer.mu * softer.gripR.mid - plain.mu * plain.gripR.mid) < 1e-4 and softer.cornerF < plain.cornerF and softer.cornerR == plain.cornerR, "a softer front changes only the front: more grip, less sharp")
+	for section: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:
+		for field: Dictionary in section.fields.filter(func(x: Dictionary) -> bool: return x.key in ["shoreFront", "shoreRear"]):
+			for c: String in CarSetup.CLASSES:
+				if c in field.get("onlyClass", []) or (c in CarSetup.BIG and field.get(c, false)):
+					var choices: Array = CarSetup.field_for(field, c).options
+					_check(choices.map(func(o: Dictionary) -> float: return o.value) == CarSetup.RUBBER[CarSetup.rubber_of(c)].shores and choices.all(func(o: Dictionary) -> bool: return str(o.label).ends_with("(%d)" % int(o.value))), "the sheet has a %s's tyres, by name and shore" % c)
 
 	# The sheet.
 	if FileAccess.file_exists(SetupSheet.SAVED_PATH) and not str(ProjectSettings.get_setting("application/config/name")).contains("dev"):
