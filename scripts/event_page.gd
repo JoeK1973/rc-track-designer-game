@@ -38,10 +38,10 @@ var _key := ""
 func _ready() -> void:
 	add_theme_constant_override("separation", 10)
 	_top = UiStyle.header(self, "Race event", "flag", func() -> void: request.emit("back", null))
-	_room = _label("", 30, ACCENT)
+	_room = UiStyle.wrapped("", 30, ACCENT)
 	_room.add_theme_font_override("font", UiStyle.FONT_BOLD)
 	add_child(_room)
-	_sub = _label("", 19, DIM)
+	_sub = UiStyle.wrapped("", 19, DIM)
 	add_child(_sub)
 	_tabs = UiStyle.tab_bar(self, TABS, show_tab)
 	var scroll := ScrollContainer.new()
@@ -88,32 +88,8 @@ func _host() -> bool:
 
 # --- building blocks -----------------------------------------------------------------------
 
-func _label(text: String, size := 20, color := Color(0.92, 0.92, 0.92)) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return l
-
-
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
-func _row(parent: Control) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	parent.add_child(r)
-	return r
-
-
 func _section(text: String) -> void:
-	var l := _label(text.to_upper(), 16, ACCENT)
+	var l := UiStyle.wrapped(text.to_upper(), 16, ACCENT)
 	_content.add_child(l)
 
 
@@ -129,19 +105,19 @@ func _stepper(box: VBoxContainer, caption: String, note: String, key: String, lo
 	var shown := text if text != "" else "%d%s" % [value, unit]
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 8)
-	var v := _label(shown, 20)
+	var v := UiStyle.wrapped(shown, 20)
 	v.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.custom_minimum_size = Vector2(96, 0)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _editable() else HORIZONTAL_ALIGNMENT_RIGHT
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if _editable():
-		var less := _button("−", func() -> void: _set_config(key, maxi(lo, value - step)), r)
+		var less := UiStyle.button("−", func() -> void: _set_config(key, maxi(lo, value - step)), r)
 		less.disabled = value <= lo
 		less.name = key + "_less"
 		less.custom_minimum_size = Vector2(48, 0)
 	r.add_child(v)
 	if _editable():
-		var more := _button("+", func() -> void: _set_config(key, mini(hi, value + step)), r)
+		var more := UiStyle.button("+", func() -> void: _set_config(key, mini(hi, value + step)), r)
 		more.disabled = value >= hi
 		more.name = key + "_more"
 		more.custom_minimum_size = Vector2(48, 0)
@@ -152,7 +128,7 @@ func _stepper(box: VBoxContainer, caption: String, note: String, key: String, lo
 func _choice(box: VBoxContainer, caption: String, note: String, key: String, options: Array, labels: Array) -> void:
 	var at := options.find(_ev().config[key])
 	if not _editable():
-		var v := _label(labels[at], 20)
+		var v := UiStyle.wrapped(labels[at], 20)
 		v.autowrap_mode = TextServer.AUTOWRAP_OFF
 		UiStyle.setting_row(box, caption, note, v)
 		return
@@ -186,7 +162,7 @@ func _flow(parent: Control) -> HFlowContainer:
 
 ## A button that's on or off.
 func _tick(text: String, on: bool, able: bool, on_press: Callable, parent: Control, called: String) -> void:
-	var b := _button(("✓ " if on else "") + text, on_press, parent)
+	var b := UiStyle.button(("✓ " if on else "") + text, on_press, parent)
 	b.name = called
 	b.disabled = not able
 	b.add_theme_font_size_override("font_size", 18)
@@ -242,7 +218,7 @@ func _classes(ev: Dictionary) -> void:
 		UiStyle.setting_row(d, "Your car now", "To try, or set up, before the start. In the meeting it changes by itself for each race", well)
 	for p in race.sorted_players():
 		if _host() and not race._knows_meetings(p.id):
-			_content.add_child(_label("%s can only watch: they need the latest version." % str(p.name), 16, DIM))
+			_content.add_child(UiStyle.wrapped("%s can only watch: they need the latest version." % str(p.name), 16, DIM))
 
 
 ## A place in a group for something that isn't a setting row, with a line of words over it.
@@ -256,7 +232,7 @@ func _padded(box: VBoxContainer, words: String) -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	m.add_child(col)
-	col.add_child(_label(words, 16, DIM))
+	col.add_child(UiStyle.wrapped(words, 16, DIM))
 	return col
 
 
@@ -272,7 +248,7 @@ func _fdr_rule(box: VBoxContainer, cls: String) -> void:
 	var any: bool = least <= RaceEvent.FDR_LEAST
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 6)
-	var v := _label("Any" if any else "%.1f" % least, 20)
+	var v := UiStyle.wrapped("Any" if any else "%.1f" % least, 20)
 	v.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.custom_minimum_size = Vector2(56, 0)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -282,7 +258,7 @@ func _fdr_rule(box: VBoxContainer, cls: String) -> void:
 			r.add_child(v)
 		elif _editable():
 			var to := clampf(least + by, RaceEvent.FDR_LEAST, RaceEvent.FDR_MOST)
-			var b := _button(("+" if by > 0.0 else "−") + "%.1f" % absf(by), func() -> void: _set_limit(cls, {"minFdr": to}), r)
+			var b := UiStyle.button(("+" if by > 0.0 else "−") + "%.1f" % absf(by), func() -> void: _set_limit(cls, {"minFdr": to}), r)
 			b.name = "fdr_%s_%s%d" % [cls, "more" if by > 0.0 else "less", roundi(absf(by) * 10.0)]
 			b.disabled = is_equal_approx(to, least)
 			b.add_theme_font_size_override("font_size", 18)
@@ -300,7 +276,7 @@ func _tyre_rule(box: VBoxContainer, cls: String) -> void:
 		for i in kinds.size():
 			(control.get_meta("buttons")[i] as Button).name = "tyres_%s_%d" % [cls, i]
 	else:
-		control = _label(words[kinds.find(now)], 20)
+		control = UiStyle.wrapped(words[kinds.find(now)], 20)
 		control.autowrap_mode = TextServer.AUTOWRAP_OFF
 	UiStyle.setting_row(box, RaceEvent.class_name_of(cls) + ": tyres", "Everyone in the class races on these", control)
 
@@ -310,12 +286,12 @@ func _computer(e: Dictionary, parent: Control) -> void:
 	var at: int = RaceEvent.LEVELS.find(e.ai)
 	var text := "%s · %s" % [e.name, LEVELS[at]]
 	if _host() and race.can_set_level(e.id):
-		var b := _button(text, func() -> void: race.event_level(e.id, RaceEvent.LEVELS[(at + 1) % 3]), parent)
+		var b := UiStyle.button(text, func() -> void: race.event_level(e.id, RaceEvent.LEVELS[(at + 1) % 3]), parent)
 		b.name = "level_" + str(e.id)
 		b.add_theme_font_size_override("font_size", 17)
 		b.tooltip_text = "Press to change how good this driver is"
 	else:
-		var l := _label(text, 17, DIM)
+		var l := UiStyle.wrapped(text, 17, DIM)
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		parent.add_child(l)
@@ -337,7 +313,7 @@ func _computers(ev: Dictionary) -> void:
 			(well.get_meta("buttons")[i] as Button).name = "all_levels_%d" % i
 		UiStyle.setting_row(g, "How good they all are", "Or press one of them in a heat below to change just that one", well)
 	else:
-		UiStyle.setting_row(g, "How good they are", "", _label(LEVELS[RaceEvent.LEVELS.find(bots[0].ai)] if same else "Mixed", 20))
+		UiStyle.setting_row(g, "How good they are", "", UiStyle.wrapped(LEVELS[RaceEvent.LEVELS.find(bots[0].ai)] if same else "Mixed", 20))
 
 
 func _names(ids: Array) -> String:
@@ -364,7 +340,7 @@ func _table(rows: Array, highlight := "") -> void:
 	for i in rows.size():
 		for cell in rows[i]:
 			var me: bool = i > 0 and highlight != "" and rows[i][1] == highlight
-			var l := _label(str(cell), 17, DIM if i == 0 else (ACCENT if me else Color(0.92, 0.92, 0.92)))
+			var l := UiStyle.wrapped(str(cell), 17, DIM if i == 0 else (ACCENT if me else Color(0.92, 0.92, 0.92)))
 			l.autowrap_mode = TextServer.AUTOWRAP_OFF
 			grid.add_child(l)
 	_content.add_child(grid)
@@ -400,7 +376,7 @@ func refresh() -> void:
 		UiStyle.set_title(_top, "Race event")
 		if _host():
 			_sub.text = "Run a race meeting in this room: heats, qualifying rounds and A to Z finals. Everyone in the room is entered; anyone who joins during setup is added, and you can put latecomers in any heat."
-			_button("Set up a race event", func() -> void: race.create_event(), _row(_content)).custom_minimum_size = Vector2(300, 56)
+			UiStyle.button("Set up a race event", func() -> void: race.create_event(), UiStyle.row(_content)).custom_minimum_size = Vector2(300, 56)
 		else:
 			_sub.text = "No race event in this room. The host can set one up."
 		return
@@ -482,23 +458,23 @@ func _setup(ev: Dictionary) -> void:
 					for e in ev.entries:
 						if e.classes.has(cls):
 							_driver(ev, e.id, who)
-				_content.add_child(_label("The seeding run sets the qualifying heats, so there's nothing to do here. Turn it off under Qualifying to set them yourself.", 16, DIM))
+				_content.add_child(UiStyle.wrapped("The seeding run sets the qualifying heats, so there's nothing to do here. Turn it off under Qualifying to set them yourself.", 16, DIM))
 			else:
 				_section("Qualifying heats")
 				_heats(ev)
 				if _host():
-					_button("Random heats", func() -> void: race.event_allocate_random(), _row(_content)).name = "random"
+					UiStyle.button("Random heats", func() -> void: race.event_allocate_random(), UiStyle.row(_content)).name = "random"
 	# Always in view, whichever tab is open.
 	_foot.add_child(UiStyle.rule())
-	_foot.add_child(_label(summary(cfg), 18, DIM))
+	_foot.add_child(UiStyle.wrapped(summary(cfg), 18, DIM))
 	if _host():
-		var r := _row(_foot)
-		var start := UiStyle.primary(_button("Start the event", func() -> void: race.event_start(), r), "flag")
+		var r := UiStyle.row(_foot)
+		var start := UiStyle.primary(UiStyle.button("Start the event", func() -> void: race.event_start(), r), "flag")
 		start.custom_minimum_size = Vector2(240, 56)
 		start.disabled = ev.entries.is_empty() or race.phase in ["countdown", "racing"]
-		_button("Cancel event", func() -> void: race.end_event(), r)
+		UiStyle.button("Cancel event", func() -> void: race.end_event(), r)
 	else:
-		_foot.add_child(_label("Waiting for the host to start the event.", 18, ACCENT))
+		_foot.add_child(UiStyle.wrapped("Waiting for the host to start the event.", 18, ACCENT))
 
 
 static func _clock(seconds: int) -> String:
@@ -532,7 +508,7 @@ func _driver(ev: Dictionary, id: String, parent: Control) -> void:
 	if e != null and e.has("ai"):
 		_computer(e, parent)
 		return
-	var n := _label(_name(id), 18)
+	var n := UiStyle.wrapped(_name(id), 18)
 	n.autowrap_mode = TextServer.AUTOWRAP_OFF
 	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(n)
@@ -543,8 +519,8 @@ func _heats(ev: Dictionary) -> void:
 	var edit := _host() and RaceEvent.can_edit_heats(ev)
 	for h in ev.heats.size():
 		var heat: Dictionary = ev.heats[h]
-		var r := _row(_content)
-		var cap := _label("Heat %d" % (h + 1) + ("\n" + RaceEvent.class_name_of(heat.cls) if ev.config.classes.size() > 1 else ""), 18, DIM)
+		var r := UiStyle.row(_content)
+		var cap := UiStyle.wrapped("Heat %d" % (h + 1) + ("\n" + RaceEvent.class_name_of(heat.cls) if ev.config.classes.size() > 1 else ""), 18, DIM)
 		cap.custom_minimum_size = Vector2(110, 0)
 		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r.add_child(cap)
@@ -557,12 +533,12 @@ func _heats(ev: Dictionary) -> void:
 			drivers.add_child(chip)
 			var person: bool = not RaceEvent.is_computer(ev, id)
 			if edit and person and before:
-				_button("◀", func() -> void: race.event_move(id, h - 1, h), chip)
+				UiStyle.button("◀", func() -> void: race.event_move(id, h - 1, h), chip)
 			_driver(ev, id, chip)
 			if edit and person:
-				_button("▶", func() -> void: race.event_move(id, h + 1 if after else ev.heats.size(), h), chip)
+				UiStyle.button("▶", func() -> void: race.event_move(id, h + 1 if after else ev.heats.size(), h), chip)
 	if edit:
-		_content.add_child(_label("◀ ▶ move a driver to the heat before or after (past the last heat makes a new one). Up to %d a heat." % ev.config.heatSize, 16, DIM))
+		_content.add_child(UiStyle.wrapped("◀ ▶ move a driver to the heat before or after (past the last heat makes a new one). Up to %d a heat." % ev.config.heatSize, 16, DIM))
 
 
 func _running(ev: Dictionary) -> void:
@@ -574,30 +550,30 @@ func _running(ev: Dictionary) -> void:
 	if race != null and ev.stage != "done":
 		var busy: bool = race.phase in ["countdown", "racing"]
 		if busy:
-			_content.add_child(_label("On track: " + (race.race_title if race.race_title != "" else "a race"), 22, Color.WHITE))
-			_button("Back to the car" if race.is_racing(me) else "Watch", func() -> void: request.emit("drive", null), _row(_content))
+			_content.add_child(UiStyle.wrapped("On track: " + (race.race_title if race.race_title != "" else "a race"), 22, Color.WHITE))
+			UiStyle.button("Back to the car" if race.is_racing(me) else "Watch", func() -> void: request.emit("drive", null), UiStyle.row(_content))
 		elif ev.stage == "break":
-			_content.add_child(_label("Comfort break. The finals are next.", 22, Color.WHITE))
+			_content.add_child(UiStyle.wrapped("Comfort break. The finals are next.", 22, Color.WHITE))
 			if race.break_ends_at > 0.0:
-				_break_label = _label("", 20, ACCENT)
+				_break_label = UiStyle.wrapped("", 20, ACCENT)
 				_content.add_child(_break_label)
 			if _host():
-				_button("Start the finals now", func() -> void: race.event_start_finals(), _row(_content)).custom_minimum_size = Vector2(300, 56)
+				UiStyle.button("Start the finals now", func() -> void: race.event_start_finals(), UiStyle.row(_content)).custom_minimum_size = Vector2(300, 56)
 			else:
-				_content.add_child(_label("Waiting for the host to start the finals.", 18, DIM))
+				_content.add_child(UiStyle.wrapped("Waiting for the host to start the finals.", 18, DIM))
 		elif next != null:
 			var mine: bool = next.drivers.has(me)
-			_content.add_child(_label("Next: " + RaceEvent.race_title(next) + ("  (you're in it)" if mine else ""), 22, ACCENT if mine else Color.WHITE))
+			_content.add_child(UiStyle.wrapped("Next: " + RaceEvent.race_title(next) + ("  (you're in it)" if mine else ""), 22, ACCENT if mine else Color.WHITE))
 			var rule := RaceEvent.limits_text(RaceEvent.limits_for(ev, next.cls))
-			_content.add_child(_label(_names(next.drivers) + "   ·   %d min" % next.minutes + ("   ·   " + rule if rule != "" else ""), 18, DIM))
-			_next_label = _label("", 24, ACCENT)
+			_content.add_child(UiStyle.wrapped(_names(next.drivers) + "   ·   %d min" % next.minutes + ("   ·   " + rule if rule != "" else ""), 18, DIM))
+			_next_label = UiStyle.wrapped("", 24, ACCENT)
 			_content.add_child(_next_label)
-			var r := _row(_content)
-			UiStyle.primary(_button("Practise" if race.can_drive(me) else "Watch", func() -> void: request.emit("drive", null), r), "flag").custom_minimum_size = Vector2(180, 56)
+			var r := UiStyle.row(_content)
+			UiStyle.primary(UiStyle.button("Practise" if race.can_drive(me) else "Watch", func() -> void: request.emit("drive", null), r), "flag").custom_minimum_size = Vector2(180, 56)
 			var holding: bool = race.next_held >= 0.0
 			if _host() and not race.waiting:
-				_button("Carry on" if holding else "Hold the countdown", func() -> void: race.event_hold(not holding), r)
-				_button("Start in 30 seconds", func() -> void: race.event_skip(), r)
+				UiStyle.button("Carry on" if holding else "Hold the countdown", func() -> void: race.event_hold(not holding), r)
+				UiStyle.button("Start in 30 seconds", func() -> void: race.event_skip(), r)
 			if ev.config.has("gapSeconds"):
 				_section("Drivers in this race")
 				var who := ReadyPanel.new()
@@ -618,8 +594,8 @@ func _running(ev: Dictionary) -> void:
 	for cls in ev.config.classes:
 		_results(ev, cls, me)
 	if _host():
-		var r := _row(_content)
-		_button("End event" if ev.stage == "done" else "Abandon event", func() -> void: race.end_event(), r)
+		var r := UiStyle.row(_content)
+		UiStyle.button("End event" if ev.stage == "done" else "Abandon event", func() -> void: race.end_event(), r)
 
 
 ## The people in the room, for the host to put in any heat or final still to
@@ -628,7 +604,7 @@ func _running(ev: Dictionary) -> void:
 func _late_drivers(ev: Dictionary, me: String, outside: bool) -> void:
 	if not _host():
 		if outside and RaceEvent.entry(ev, me) == null:
-			_content.add_child(_label("You've come in during the meeting, so you're watching for now. The host can put you in a heat.", 18, ACCENT))
+			_content.add_child(UiStyle.wrapped("You've come in during the meeting, so you're watching for now. The host can put you in a heat.", 18, ACCENT))
 		return
 	var people: Array = race.sorted_players().filter(func(p) -> bool: return (RaceEvent.entry(ev, p.id) == null) == outside)
 	if people.is_empty():
@@ -673,7 +649,7 @@ func _results(ev: Dictionary, cls: String, me: String) -> void:
 	if ev.stage in ["break", "finals", "done"] and not finals.is_empty():
 		_section(_tagged(ev, cls, "Finals"))
 		for f in finals:
-			_content.add_child(_label("%s Final: %s" % [f.letter, _names(f.drivers)], 17))
+			_content.add_child(UiStyle.wrapped("%s Final: %s" % [f.letter, _names(f.drivers)], 17))
 	if ev.races.any(func(r) -> bool: return r.kind == "qual" and r.cls == cls and r.results != null):
 		_qualifying_table(ev, cls, me)
 	if ev.races.any(func(r) -> bool: return r.kind == "seed" and r.cls == cls and r.results != null):

@@ -325,33 +325,18 @@ func _make_theme() -> Theme:
 
 
 func _label(text: String, font_size := 22, color := Color(0.92, 0.92, 0.92)) -> Label:
-	var l := Label.new()
-	l.text = text
-	if font_size >= 28: # titles
+	var title := font_size >= 28
+	var l := UiStyle.wrapped(text, font_size + 4 if title else font_size, color)
+	if title:
 		l.add_theme_font_override("font", FONT_BOLD)
-		font_size += 4
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
 
 func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_ALL
+	var b := UiStyle.button(text, on_press, parent)
 	if text == "Back" or text == "Main menu":
 		b.icon = UiStyle.icon("arrow-left")
-	b.pressed.connect(on_press)
-	parent.add_child(b)
 	return b
-
-
-func _row(parent: Control) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 10)
-	parent.add_child(r)
-	return r
 
 
 ## Set-up and unrecognised devices mustn't press menu buttons (their button 0
@@ -557,7 +542,7 @@ func _build_home(p: VBoxContainer) -> void:
 	chip.add_theme_stylebox_override("panel", cs)
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.add_child(chip)
-	var acc := _row(chip)
+	var acc := UiStyle.row(chip, 10)
 	acc.add_theme_constant_override("separation", 10)
 	_account_dot = Panel.new()
 	_account_dot.custom_minimum_size = Vector2(10, 10)
@@ -584,7 +569,7 @@ func _build_home(p: VBoxContainer) -> void:
 	var version := _label("Version " + Version.current(), 14, DIM)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	version.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var foot := _row(p)
+	var foot := UiStyle.row(p, 10)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	version.autowrap_mode = TextServer.AUTOWRAP_OFF
 	foot.add_child(version)
@@ -724,7 +709,7 @@ func refresh_account() -> void:
 func _build_signin(p: VBoxContainer) -> void:
 	UiStyle.header(p, "Sign in", "user")
 	p.add_child(_label("Use your RC Track Designer website account to drive your own tracks and everyone's public tracks. The game keeps you signed in; your password isn't stored.", 18, Color(0.75, 0.77, 0.8)))
-	var g := _row(p)
+	var g := UiStyle.row(p, 10)
 	_google_button = _button("Sign in with Google", _do_google, g)
 	_google_cancel = _button("Cancel", func() -> void: client.cancel_google(), g)
 	_google_cancel.visible = false
@@ -740,7 +725,7 @@ func _build_signin(p: VBoxContainer) -> void:
 	_password.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD
 	_password.text_submitted.connect(func(_t: String) -> void: _do_sign_in())
 	p.add_child(_password)
-	var r := _row(p)
+	var r := UiStyle.row(p, 10)
 	_button("Sign in", _do_sign_in, r)
 	_button("Forgot password", _do_reset, r)
 	_button("Back", back, r)
@@ -838,7 +823,7 @@ func _build_replay(p: VBoxContainer) -> void:
 	_replay_bar.request.connect(func(what: String, arg) -> void: action.emit("replay_control", [what, arg]))
 	p.add_child(_replay_bar)
 	_spacer(p)
-	var r := _row(p)
+	var r := UiStyle.row(p, 10)
 	_button("Carry on watching", func() -> void: action.emit("resume", null), r)
 	_button("Recentre view", func() -> void: action.emit("recentre", null), r)
 	_button("Options…", func() -> void: go("options"), r)
@@ -945,25 +930,25 @@ func _build_pause(p: VBoxContainer) -> void:
 	UiStyle.header(p, "Paused", "player-pause")
 	_session_label = _label("", 19, Color(0.75, 0.77, 0.8))
 	p.add_child(_session_label)
-	var r := _row(p)
+	var r := UiStyle.row(p, 10)
 	_button("Resume", func() -> void: action.emit("resume", null), r)
 	_button("Reset car", func() -> void: action.emit("reset", null), r)
 	_button("Marshal", func() -> void: action.emit("marshal", null), r)
 	_recentre_button = _button("Recentre view", func() -> void: action.emit("recentre", null), r)
 	_section(p, "Camera")
-	_camera_buttons = _row(p)
+	_camera_buttons = UiStyle.row(p, 10)
 	_section(p, "Car setup")
-	r = _row(p)
+	r = UiStyle.row(p, 10)
 	_button("Setup Sheet…", func() -> void: _go_setup(str(state.get("speed_class", "club"))), r)
 	_pause_sharing = [_button("Share setup…", func() -> void: _go_share_setup(str(state.get("speed_class", "club"))), r),
 		_button("Shared Setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
 	_spacer(p)
-	r = _row(p)
+	r = UiStyle.row(p, 10)
 	_pause_tester = _button("Test mode…", func() -> void: go("tester"), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
 	_replay_buttons.append(_button("Watch replay", func() -> void: action.emit("replay", null), r))
-	r = _row(p)
+	r = UiStyle.row(p, 10)
 	_pause_room = _button("Room…", func() -> void: go("multi"), r)
 	_pause_restart = _button("Restart session", func() -> void: action.emit("restart", null), r)
 	_pause_designer = _button("Back to designer", func() -> void: action.emit("designer", null), r)
@@ -983,7 +968,7 @@ func _build_results(p: VBoxContainer) -> void:
 	_results_detail.add_theme_font_size_override("normal_font_size", 20)
 	_results_detail.add_theme_font_size_override("bold_font_size", 21)
 	p.add_child(_results_detail)
-	var r := _row(p)
+	var r := UiStyle.row(p, 10)
 	_button("Drive again", func() -> void: action.emit("restart", null), r)
 	_replay_buttons.append(_button("Watch replay", func() -> void: action.emit("replay", null), r))
 	_button("Lap times…", _go_lap_times, r)
@@ -1131,7 +1116,7 @@ func _build_wizard(p: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	p.add_child(spacer)
-	var r := _row(p)
+	var r := UiStyle.row(p, 10)
 	_skip_button = _button("Skip", _skip, r)
 	_button("Cancel", _back_to_controls, r)
 
@@ -1295,7 +1280,7 @@ func _raw_text(ch: PackedFloat64Array) -> String:
 # --- Test page ---------------------------------------------------------------------
 
 func _bar(p: VBoxContainer, title: String, lo: float) -> ProgressBar:
-	var r := _row(p)
+	var r := UiStyle.row(p, 10)
 	var l := _label(title, 22)
 	l.custom_minimum_size = Vector2(130, 0)
 	r.add_child(l)
@@ -1320,7 +1305,7 @@ func _build_test(p: VBoxContainer) -> void:
 	_invert = CheckBox.new()
 	_invert.text = "Invert steering"
 	p.add_child(_invert)
-	var r := _row(p)
+	var r := UiStyle.row(p, 10)
 	_deadzone_label = _label("", 20)
 	_deadzone_label.custom_minimum_size = Vector2(260, 0)
 	r.add_child(_deadzone_label)
@@ -1336,7 +1321,7 @@ func _build_test(p: VBoxContainer) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	p.add_child(spacer)
-	r = _row(p)
+	r = UiStyle.row(p, 10)
 	_button("Save", _save_draft, r)
 	_button("Start again", func() -> void: _start_setup(_pad), r)
 	_button("Cancel", _back_to_controls, r)

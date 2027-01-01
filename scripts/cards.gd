@@ -46,6 +46,8 @@ static func length_of(track) -> float:
 
 ## The liveries that come with the game for a car, all its bodies: [[heading or "", {id: name}]].
 static func liveries_of(car: String) -> Array:
+	if car != "mtc" and car != "tour5" and Liveries.SHELLS.has(car):
+		return Liveries.SHELLS[car].keys().map(func(body: String) -> Array: return [Liveries.SHELLS[car][body], Liveries.stock_for(body)[0][1]])
 	if car != "mtc":
 		return Liveries.stock_for(car)
 	return Liveries.stock_for("mtc").map(func(part: Array) -> Array: return ["Shell 1 " + str(part[0]).to_lower(), part[1]]) + [["Shell 2", Liveries.MTC_B]]

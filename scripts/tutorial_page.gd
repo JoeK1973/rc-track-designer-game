@@ -98,14 +98,6 @@ func _ready() -> void:
 	_show()
 
 
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
 func _build_list() -> void:
 	_list = VBoxContainer.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -128,12 +120,12 @@ func _build_list() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
 	_list.add_child(foot)
-	_button("All", func() -> void: _switch_all(true), foot)
-	_button("None", func() -> void: _switch_all(false), foot)
+	UiStyle.button("All", func() -> void: _switch_all(true), foot)
+	UiStyle.button("None", func() -> void: _switch_all(false), foot)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(gap)
-	_start = UiStyle.primary(_button("Start", _start_chosen, foot), "player-play")
+	_start = UiStyle.primary(UiStyle.button("Start", _start_chosen, foot), "player-play")
 
 
 func _build_row(col: Control, i: int) -> void:
@@ -166,7 +158,7 @@ func _build_row(col: Control, i: int) -> void:
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(pill)
 	_pills.append(pill)
-	_button("Show me", func() -> void: _begin([i]), row).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiStyle.button("Show me", func() -> void: _begin([i]), row).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var on := UiStyle.switch(func(_on: bool) -> void: _show())
 	on.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(on)
@@ -224,13 +216,13 @@ func _build_view() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 10)
 	_view.add_child(foot)
-	_previous = _button("Previous", func() -> void: _go(-1), foot)
-	_skip = _button("Skip this section", _skip_section, foot)
+	_previous = UiStyle.button("Previous", func() -> void: _go(-1), foot)
+	_skip = UiStyle.button("Skip this section", _skip_section, foot)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(gap)
-	_try = _button("", func() -> void: request.emit("try", _section()["try"][1]), foot)
-	_next = UiStyle.primary(_button("Next", func() -> void: _go(1), foot))
+	_try = UiStyle.button("", func() -> void: request.emit("try", _section()["try"][1]), foot)
+	_next = UiStyle.primary(UiStyle.button("Next", func() -> void: _go(1), foot))
 
 
 # --- Going through it --------------------------------------------------------------

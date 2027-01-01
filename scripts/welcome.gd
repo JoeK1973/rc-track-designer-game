@@ -77,14 +77,6 @@ func _text(text: String, size := 20, color := UiStyle.TEXT) -> Label:
 	return l
 
 
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
 func _buttons() -> HBoxContainer:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
@@ -101,7 +93,7 @@ func _build_controller() -> void:
 	_devices.add_theme_constant_override("separation", 0)
 	list.add_child(_devices)
 	_text("You can do this at any time, in Options, under Controls. The keyboard and ordinary gamepads work without it.", 17, UiStyle.DIM)
-	_carry_on = _button("Skip", func() -> void: answered.emit(CONTROLLER, false), _buttons())
+	_carry_on = UiStyle.button("Skip", func() -> void: answered.emit(CONTROLLER, false), _buttons())
 	_devices_key = "?"
 	_refresh_devices()
 
@@ -111,8 +103,8 @@ func _build_tutorial() -> void:
 	_text("The tutorial shows you what's in the game and how to use it: driving, racing, setting up the car, going online, and making tracks and liveries.")
 	_text("It's in short sections. Leave out any you don't want, and stop whenever you like. It's always there under Tutorial on the main menu.", 17, UiStyle.DIM)
 	var r := _buttons()
-	_button("Skip the tutorial", func() -> void: answered.emit(TUTORIAL, false), r)
-	UiStyle.primary(_button("Show me round", func() -> void: answered.emit(TUTORIAL, true), r), "school")
+	UiStyle.button("Skip the tutorial", func() -> void: answered.emit(TUTORIAL, false), r)
+	UiStyle.primary(UiStyle.button("Show me round", func() -> void: answered.emit(TUTORIAL, true), r), "school")
 
 
 func _build_gears() -> void:
@@ -124,7 +116,7 @@ func _build_gears() -> void:
 			lines.append("%s: final drive ratio %s, was %s" % [CarPhysics.SPEED_CLASSES[c].label, _ratio(gears[c][1]), _ratio(gears[c][0])])
 	_text("\n".join(lines), 18)
 	_text("Nothing else in them has changed. Gearing you chose yourself is as you left it, unless it's lower than the car can have now. Setups you've saved by name haven't been touched, so they may need new gears when you use them: they're on the setup sheet.", 17, UiStyle.DIM)
-	UiStyle.primary(_button("OK", func() -> void: answered.emit(GEARS, false), _buttons()))
+	UiStyle.primary(UiStyle.button("OK", func() -> void: answered.emit(GEARS, false), _buttons()))
 
 
 static func _ratio(fdr: float) -> String:
@@ -154,7 +146,7 @@ func _refresh_devices() -> void:
 		var known := Input.is_joy_known(id)
 		var row := OptionsPage.device_row(Input.get_joy_name(id), "Standard gamepad: works without setup" if known else "Needs setting up",
 			"Ready" if known else "", "g")
-		var b := _button("Set up", func() -> void: setup_device.emit(id), row.get_meta("buttons"))
+		var b := UiStyle.button("Set up", func() -> void: setup_device.emit(id), row.get_meta("buttons"))
 		if not known:
 			UiStyle.primary(b)
 		_devices.add_child(row)

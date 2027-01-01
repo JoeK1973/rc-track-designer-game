@@ -111,6 +111,9 @@ var _board: Button
 var _type_cards: Array[PicCard] = []
 var _class_row: HBoxContainer
 var _livery_row: HBoxContainer
+var _body_row: HBoxContainer # which body, for a car with more than one
+var _bodies_made := ""
+var _worn := {} # body -> the livery it last had on
 var _livery_scroll: ScrollContainer
 # Setup
 var _setup_list: VBoxContainer
@@ -227,16 +230,16 @@ func _build_track() -> void:
 	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_t: String) -> void: _fill_list())
 	tools.add_child(_search)
-	_open_file = _button("Open track file…", func() -> void: request.emit("open_file", null), tools)
-	_refresh = _button("Refresh", func() -> void:
+	_open_file = UiStyle.button("Open track file…", func() -> void: request.emit("open_file", null), tools)
+	_refresh = UiStyle.button("Refresh", func() -> void:
 		if prefs.source == "layouts":
 			_fetch_layouts()
 		else:
 			_fetch(prefs.source), tools)
 	_refresh.icon = UiStyle.icon("refresh")
-	_sign_in = _button("Sign in…", func() -> void: request.emit("sign_in", null), tools)
+	_sign_in = UiStyle.button("Sign in…", func() -> void: request.emit("sign_in", null), tools)
 	_sign_in.icon = UiStyle.icon("login")
-	_status = _label("", 17, DIM)
+	_status = UiStyle.wrapped("", 17, DIM)
 	page.add_child(_status)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -266,11 +269,11 @@ func _build_track() -> void:
 	words.add_child(_name)
 	_details = _line("", 16, DIM, false)
 	words.add_child(_details)
-	_delete_layout = _button("Delete", _delete_layout_pressed, row)
-	_edit_layout = _button("", _edit_layout_pressed, row)
+	_delete_layout = UiStyle.button("Delete", _delete_layout_pressed, row)
+	_edit_layout = UiStyle.button("", _edit_layout_pressed, row)
 	_edit_layout.name = "edit_layout"
 	_edit_layout.icon = UiStyle.icon("route")
-	_board = _button("Leaderboard", func() -> void:
+	_board = UiStyle.button("Leaderboard", func() -> void:
 		if _picked != null:
 			request.emit("leaderboard", _picked), row)
 	_board.icon = UiStyle.icon("trophy")
@@ -365,7 +368,10 @@ func _build_car() -> void:
 	var l := UiStyle.section("Livery", 16)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
-	var viewer := _button("Livery Viewer", func() -> void: request.emit("liveries", null), row)
+	_body_row = HBoxContainer.new()
+	_body_row.add_theme_constant_override("separation", 8)
+	row.add_child(_body_row)
+	var viewer := UiStyle.button("Livery Viewer", func() -> void: request.emit("liveries", null), row)
 	viewer.name = "viewer"
 	viewer.icon = UiStyle.icon("brush")
 	viewer.add_theme_font_size_override("font_size", 17)
@@ -414,17 +420,62 @@ func _car_picture(car: String) -> Texture2D:
 	return its if its != null else Cards.car_picture(car, Liveries.plain(car))
 
 
-## The liveries for a car: the game's, then the player's own designs.
-func _show_liveries(car: String) -> void:
-	var own: Array = Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car))
+## Which body, for a car with more than one: two or three side by side, or a drop-down of more.
+func _show_bodies(car: String, body: String) -> void:
+	var bodies: Dictionary = Liveries.SHELLS.get(car, {})
+	_body_row.visible = bodies.size() > 1
+	if _bodies_made != car:
+		_bodies_made = car
+		for n in _body_row.get_children():
+			_body_row.remove_child(n)
+			n.queue_free()
+		if bodies.size() > 1:
+			var l := UiStyle.section("Body", 16)
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_body_row.add_child(l)
+			var pick := func(i: int) -> void: _pick_body(car, bodies.keys()[i])
+			var choice: Control
+			if bodies.size() <= 3:
+				choice = UiStyle.segmented(bodies.values(), pick)
+			else:
+				choice = UiStyle.select(pick, 200)
+				for id: String in bodies:
+					choice.add_item(bodies[id])
+			choice.name = "bodies"
+			_body_row.add_child(choice)
+	if bodies.size() > 1:
+		var choice := _body_row.get_node("bodies")
+		if choice is OptionButton:
+			choice.select(bodies.keys().find(body))
+		else:
+			UiStyle.segmented_select(choice, bodies.keys().find(body))
+
+
+## The livery says which body it is: what this one had on last, or the same colours.
+func _pick_body(car: String, body: String) -> void:
 	var now := str(liveries.get(car, ""))
-	var made := car + str(own.map(func(c) -> String: return c.id))
+	if Liveries.body_for(now, car) == body:
+		return
+	var id: String = _worn.get(body, Liveries.on_body(now, body))
+	if Liveries.is_custom(id) and not Liveries.exists(id):
+		id = Liveries.on_body(now, body)
+	request.emit("car_livery", {"car": car, "id": id})
+
+
+## The liveries for a car's body: the game's, then the player's own designs.
+func _show_liveries(car: String) -> void:
+	var now := str(liveries.get(car, ""))
+	var body := Liveries.body_for(now, car)
+	_worn[body] = now
+	_show_bodies(car, body)
+	var own: Array = Liveries.list_custom().filter(func(c) -> bool: return Liveries.fits(c.id, car) and Liveries.body_for(c.id, car) == body)
+	var made := body + str(own.map(func(c) -> String: return c.id))
 	if made != _liveries_made:
 		_liveries_made = made
 		for n in _livery_row.get_children():
 			_livery_row.remove_child(n)
 			n.queue_free()
-		var parts := Cards.liveries_of(car)
+		var parts := Liveries.stock_for(body)
 		if not own.is_empty():
 			var mine := {}
 			for c in own:
@@ -432,7 +483,7 @@ func _show_liveries(car: String) -> void:
 			parts = parts + [["My designs", mine]]
 		for part: Array in parts:
 			if part[0] != "":
-				var l := _label(part[0], 15, UiStyle.ACCENT_TEXT)
+				var l := UiStyle.wrapped(part[0], 15, UiStyle.ACCENT_TEXT)
 				l.add_theme_font_override("font", UiStyle.FONT_SEMIBOLD)
 				l.custom_minimum_size = Vector2(66, 0)
 				l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -484,7 +535,7 @@ func _build_setup() -> void:
 	_setup_list.add_theme_constant_override("separation", 8)
 	_setup_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_setup_list)
-	_shared = _button("Shared Setups…", func() -> void: request.emit("shared_setups", null), left)
+	_shared = UiStyle.button("Shared Setups…", func() -> void: request.emit("shared_setups", null), left)
 	_shared.icon = UiStyle.icon("users")
 	_shared.visible = can_share
 	var card := UiStyle.card(row, 14)
@@ -495,7 +546,7 @@ func _build_setup() -> void:
 	col.add_child(UiStyle.section("On your car", 16))
 	_setup_name = _line("", 26, Color.WHITE)
 	col.add_child(_setup_name)
-	_setup_note = _label("", 16, DIM)
+	_setup_note = UiStyle.wrapped("", 16, DIM)
 	col.add_child(_setup_note)
 	var list := ScrollContainer.new()
 	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -508,20 +559,20 @@ func _build_setup() -> void:
 	_ask = VBoxContainer.new()
 	_ask.add_theme_constant_override("separation", 8)
 	col.add_child(_ask)
-	_ask_text = _label("", 17, UiStyle.ACCENT_TEXT)
+	_ask_text = UiStyle.wrapped("", 17, UiStyle.ACCENT_TEXT)
 	_ask.add_child(_ask_text)
 	var answers := HBoxContainer.new()
 	answers.add_theme_constant_override("separation", 8)
 	_ask.add_child(answers)
-	_button("Save it first", func() -> void:
+	UiStyle.button("Save it first", func() -> void:
 		var wanted: Dictionary = sheet.saved[_asking].duplicate(true) if _asking >= 0 else {}
 		sheet._save_current()
 		_put_on(sheet.saved.find_custom(func(s) -> bool: return s.name == wanted.name) if not wanted.is_empty() else -1), answers).name = "save"
-	_button("Swap anyway", func() -> void: _put_on(_asking), answers).name = "swap"
-	_button("Cancel", func() -> void:
+	UiStyle.button("Swap anyway", func() -> void: _put_on(_asking), answers).name = "swap"
+	UiStyle.button("Cancel", func() -> void:
 		_asking = -2
 		_show_setup(), answers).name = "cancel"
-	_button("Open the Setup Sheet", func() -> void: request.emit("setup", null), col).icon = UiStyle.icon("tool")
+	UiStyle.button("Open the Setup Sheet", func() -> void: request.emit("setup", null), col).icon = UiStyle.icon("tool")
 
 
 func _show_setup() -> void:
@@ -704,7 +755,7 @@ func _build_session() -> void:
 	words.add_child(_sum_title)
 	_sum_text = _line("", 17, DIM, false)
 	words.add_child(_sum_text)
-	var times := _button("Lap times", func() -> void: request.emit("lap_times", null), col)
+	var times := UiStyle.button("Lap times", func() -> void: request.emit("lap_times", null), col)
 	times.icon = UiStyle.icon("stopwatch")
 
 
@@ -738,6 +789,7 @@ func _show_session() -> void:
 	_sum_car.title = Liveries.display_name(str(liveries.get(car, "")))
 	for part: Array in Cards.liveries_of(car):
 		_sum_car.title = part[1].get(liveries.get(car, ""), _sum_car.title)
+	_sum_car.sub = str(Liveries.SHELLS.get(car, {}).get(Liveries.body_for(str(liveries.get(car, "")), car), ""))
 	_sum_car.queue_redraw()
 	_sum_title.text = _car_text(cls)
 	_sum_text.text = _setup_text(cls)
@@ -881,23 +933,6 @@ func _line(text: String, size_: int, colour: Color, bold := true) -> Label:
 	return l
 
 
-func _label(text: String, size := 20, color := Color(0.92, 0.92, 0.92)) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return l
-
-
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
 func _step_list(key: String, values: Array, dir: int) -> void:
 	var i := values.find(int(prefs[key]))
 	if i < 0:
@@ -911,15 +946,15 @@ func _build_bottom() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 8)
 	add_child(bottom)
-	_back = _button("Back", func() -> void: go_tab(tab - 1), bottom)
+	_back = UiStyle.button("Back", func() -> void: go_tab(tab - 1), bottom)
 	_back.icon = UiStyle.icon("arrow-left")
 	_back.custom_minimum_size = Vector2(0, 54)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(gap)
-	_next = _button("Next", func() -> void: go_tab(tab + 1), bottom)
+	_next = UiStyle.button("Next", func() -> void: go_tab(tab + 1), bottom)
 	_next.custom_minimum_size = Vector2(0, 54)
-	_start = UiStyle.primary(_button("Start", _start_pressed, bottom), "player-play")
+	_start = UiStyle.primary(UiStyle.button("Start", _start_pressed, bottom), "player-play")
 	_start.custom_minimum_size = Vector2(180, 54)
 	_start.add_theme_font_size_override("font_size", 26)
 
