@@ -104,6 +104,10 @@ A shared list for Joe (JK) and Jon (JM). The letters after each one say who rais
 ## Code
 
 - [ ] **Code audit** (JM)  
-  The report is written (1 January 2027). To decide: which of its recommendations to do.
+  Waiting to merge, `jm/coding-rules`: quicker setup sheet buttons, tests on every pull request, and menu pages that share their labels and buttons.
 - [ ] **Coding rules in AGENTS.md** (JM)  
-  Written, waiting to merge: `jm/coding-rules`.
+  Waiting to merge: `jm/coding-rules`.
+- [ ] **Split up main.gd** (JM)  
+  Planned in 11 steps: `docs/splitting-up-main.md`, in `jm/coding-rules`. To decide: when to start.
+- [ ] **Halls say what's different about them** (JM)  
+  `hall_builder.gd` asks which club it is all through the file, and each new hall means finding every place.
