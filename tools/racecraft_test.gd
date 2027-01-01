@@ -13,7 +13,7 @@ func check(what: String, ok: bool, detail = "") -> void:
 
 func _init() -> void:
 	_characters()
-	opt.merge({"laps": "5", "races": "1", "seed": "2"}, true)
+	opt.merge({"laps": "5", "races": "3", "seed": "2"}, true) # (passes are rare on Hard, so one race can have none)
 	var alike := _track("aldershot")
 	check("cars of a level race cleanly (hard contact under 0.6 a car a minute)", alike.hard / alike.minutes < 0.6, alike)
 	check("places change", alike.passes > 0, alike)
