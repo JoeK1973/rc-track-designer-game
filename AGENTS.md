@@ -36,6 +36,19 @@ Never present an estimate as a fact, and never quietly swap one for another. If 
 - **Commit messages** say what's different for a player, in plain English, then why, and whose measurement or
   correction it came from. "Stonehaven: smooth kerbs, a shallower hut", not "refactor track.json".
 
+## Bugs, ideas and who's doing what
+
+Every bug and idea is an issue in this project, the website's too (with the `website` label). The board shows where each one has got to:
+Ideas, Next, Doing, Ready for Joe to try, Done.
+
+- **Look for an issue before starting something new.** If somebody's name is on its card, talk to them first.
+- **Put your name in the card's Who box and move it to Doing** before you start. One or two each in Doing, and three in Ready for Joe to try.
+- **Say "Fixes #12" in the pull request** (with the issue's own number), so merging it closes the issue. From the website's project it's
+  "Fixes JoeK1973/rc-track-designer-game#12".
+- **Say so on the issue when the game and the website must go out together:** physics, track files or rooms.
+- **Anyone can read the issues.** No private details, and nothing about permissions or people that they haven't agreed to share.
+- **An assistant can add and update issues, but starts on one only when asked.** Being on the board isn't a request.
+
 ## Testing
 
 Godot 4.8. Quit and reopen the editor after switching branches.
