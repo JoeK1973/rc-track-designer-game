@@ -3143,7 +3143,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet, and 32 to 36 for tarmac. On high grip the softest go off. Control tyres: 36 for the BRCA outdoors, 28 for CWIC."
               }
             },
             "club": {
@@ -3151,7 +3151,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet, and 32 to 36 for tarmac. On high grip the softest go off. Control tyres: 36 for the BRCA outdoors, 28 for CWIC."
               }
             },
             "pro": {
@@ -3159,7 +3159,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet, and 32 to 36 for tarmac. On high grip the softest go off. Control tyres: 36 for the BRCA outdoors, 28 for CWIC."
               }
             },
             "modified": {
@@ -3167,7 +3167,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "Super Soft is for cool, slippery tracks, Soft and Medium Soft for carpet all round, Medium and Medium Hard for tarmac, and Hard for hot or high-grip tracks, where the softest go off."
+                "note": "24 is for cool, slippery tracks, 28 and 30 for carpet, and 32 to 36 for tarmac. On high grip the softest go off. Control tyres: 36 for the BRCA outdoors, 28 for CWIC."
               }
             },
             "mtc": {
@@ -3238,7 +3238,7 @@
               "help": {
                 "up": "Harder tyres: less grip, but the car reacts sooner.",
                 "down": "Softer tyres: more grip, with a softer feel.",
-                "note": "Control is the tyre that the BRCA's 2026 rules and most clubs give everyone. The others are for tracks where you can choose. On high grip the softest get hot and go off."
+                "note": "Control is the tyre that the BRCA and most clubs give everyone. The others are for tracks where you can choose. On high grip the softest get hot and go off."
               }
             }
           }

@@ -448,7 +448,7 @@ const TYRE_GRIP := {"soft": 1.06, "medium": 1.0, "hard": 0.93}
 ## nearest to what those two were, before there were these.
 ## step: the grip each point harder gives up; bite: how much sharper each point makes that end; fades: what the softest are
 ## softer than (SOFT_FADES). (Estimates, set so that soft and hard have about the grip they had.)
-## The Frontie starts on the control tyre (0), the slick that the BRCA's 2026 rules and most clubs' give everyone. Its maker gives no
+## The Frontie starts on the control tyre (0), the slick that the BRCA (2027, as in 2026) and most clubs give everyone. Its maker gives no
 ## shore: control is what it's taken to be like (an estimate), for how the others compare.
 const RUBBER := {
 	"touring": {"shores": [24.0, 28.0, 30.0, 32.0, 34.0, 36.0], "usual": [28.0, 28.0], "soft": [24.0, 24.0], "hard": [34.0, 34.0], "step": 0.0115, "bite": 0.009, "fades": 30.0},
