@@ -87,7 +87,7 @@ func _init() -> void:
 	var f := CarFeel.STANDARD
 	_check(f.mass == CarPhysics.MASS and f.inertia == CarPhysics.INERTIA and f.roll_inertia == CarPhysics.ROLL_INERTIA and f.pitch_inertia == CarPhysics.PITCH_INERTIA \
 		and f.max_steer == CarPhysics.MAX_STEER and f.shape == CarPhysics.SHAPE and f.load_sensitivity == CarPhysics.LOAD_SENSITIVITY and f.drag == 0.0055 \
-		and f.rolling == CarPhysics.ROLLING and f.light_bounce == CarPhysics.LIGHT_BOUNCE and f.hard_bounce == CarPhysics.HARD_BOUNCE and f.pitch_share == 1.0 - CarPhysics.GEOMETRIC_PITCH \
+		and f.rolling == CarPhysics.ROLLING and f.pitch_share == 1.0 - CarPhysics.GEOMETRIC_PITCH \
 		and CarFeel.STANDARD_FWD.share_front == CarPhysics.FWD_SHARE, "the sliders start from the numbers the website has too")
 
 	# Each slider set to its standard number is the standard car, and moving it changes the drive.
@@ -120,7 +120,7 @@ func _init() -> void:
 				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {("brakes" if d.key == "lock_grip" else "acceleration"): 250.0 if car in CarSetup.BELTED and d.key == "lock_grip" else 200.0, d.key: v}}), 1500)[0]
 				if d.key == "drag_brake" and not is_equal_approx(_coast(cls, CarSetup.derive(base, {car: {d.key: most[0]}})), _coast(cls, standard)):
 					continue # (the 1:5 car's engine only slows it while the clutch holds: faster than the box allows)
-				if CarSetup.TWELFTHS.has(car) or d.key == "brakes": # (small and slow away, or quick, they can be stopped at a wall when the brakes come on)
+				if CarSetup.TWELFTHS.has(car) or d.key in ["brakes", "brake_front", "lock_grip"]: # (small and slow away, or quick, they can be stopped at a wall when the brakes come on)
 					var room = walls if d.group == 5 else TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
 					var ends := [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v, "brakes": 300.0}}), 3000, false, room)[0]) \
 							if d.key == "lock_grip" else [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v}}), 3000, false, room)[0])

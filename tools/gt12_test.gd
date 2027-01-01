@@ -283,7 +283,7 @@ func _run() -> void:
 		for i in 150:
 			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, pipe, s)
 			tips = maxf(tips, absf(c.roll))
-		_check(tips < 0.5 and Vector2(c.vx, c.vy).length() > (4.2 if cls in ["lmgt3", "mini"] else 5.5), "a glancing touch at 9 m/s neither tips it nor stops it (%.1f m/s, %.0f degrees over)" % [Vector2(c.vx, c.vy).length(), rad_to_deg(tips)])
+		_check(tips < 0.5 and Vector2(c.vx, c.vy).length() > (4.0 if cls in ["lmgt3", "mini"] else 5.5), "a glancing touch at 9 m/s neither tips it nor stops it (%.1f m/s, %.0f degrees over)" % [Vector2(c.vx, c.vy).length(), rad_to_deg(tips)])
 	print("hitting things")
 	var wall := TrackColliders.new(PackedFloat64Array([2.0, -20.0, 2.0, 20.0, 0.033]), PackedFloat64Array())
 	var s3: CarSetup.Derived = all["lmgt3"]

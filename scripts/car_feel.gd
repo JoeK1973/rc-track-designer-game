@@ -124,13 +124,13 @@ const FIELDS := [
 	{"key": "dive", "group": 4, "label": "Dive and squat", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 60.0, "pro": 60.0, "fwd": 60.0, "mtc": 60.0, "f1": 60.0, "classic": 60.0, "tc5": 60.0, "hatch5": 60.0, "tour5": 60.0, "lmp12": 60.0, "gt12": 60.0, "gt12evo": 60.0, "lmgt3": 60.0, "mini": 60.0,
 		"up": "The nose dives under braking and rises under power more.", "down": "It stays level."},
 
-	{"key": "bounce_light", "group": 5, "label": "Bounce off barriers, light touch", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 80.0, "pro": 45.0, "fwd": 80.0, "mtc": 80.0, "f1": 80.0, "classic": 80.0, "tc5": 80.0, "hatch5": 80.0, "tour5": 80.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 30.0,
+	{"key": "bounce_light", "group": 5, "label": "Bounce off barriers, light touch", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 30.0, "pro": 30.0, "fwd": 30.0, "mtc": 30.0, "f1": 30.0, "classic": 30.0, "tc5": 30.0, "hatch5": 30.0, "tour5": 30.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 30.0,
 		"up": "Springs away from a light touch.", "down": "A light touch just stops it."},
-	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 45.0, "pro": 45.0, "fwd": 45.0, "mtc": 45.0, "f1": 45.0, "classic": 45.0, "tc5": 45.0, "hatch5": 45.0, "tour5": 45.0, "lmp12": 10.0, "gt12": 10.0, "gt12evo": 10.0, "lmgt3": 10.0, "mini": 10.0,
+	{"key": "bounce_hard", "group": 5, "label": "Bounce off barriers, hard hit", "unit": "%", "min": 0.0, "max": 100.0, "step": 1.0, "tc": 10.0, "pro": 10.0, "fwd": 10.0, "mtc": 10.0, "f1": 10.0, "classic": 10.0, "tc5": 10.0, "hatch5": 10.0, "tour5": 10.0, "lmp12": 10.0, "gt12": 10.0, "gt12evo": 10.0, "lmgt3": 10.0, "mini": 10.0,
 		"up": "Thrown back further by a big hit.", "down": "A big hit stops it dead."},
 	{"key": "scrape", "group": 5, "label": "Barrier scraping", "unit": "%", "min": 0.0, "max": 500.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "Rubbing along a barrier slows it and pulls it round.", "down": "Slides along barriers."},
-	{"key": "roll_hit", "group": 5, "label": "Roll from a knock", "unit": "%", "min": 0.0, "max": 300.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 20.0, "gt12": 20.0, "gt12evo": 20.0, "lmgt3": 20.0, "mini": 20.0,
+	{"key": "roll_hit", "group": 5, "label": "Roll from a knock", "unit": "%", "min": 0.0, "max": 300.0, "step": 10.0, "tc": 20.0, "pro": 20.0, "fwd": 20.0, "mtc": 20.0, "f1": 20.0, "classic": 20.0, "tc5": 20.0, "hatch5": 20.0, "tour5": 20.0, "lmp12": 20.0, "gt12": 20.0, "gt12evo": 20.0, "lmgt3": 20.0, "mini": 20.0,
 		"up": "Knocks lean it over more.", "down": "Stays flat when it touches a barrier."},
 	{"key": "grass_drag", "group": 5, "label": "Slowed by grass", "unit": "%", "min": 0.0, "max": 400.0, "step": 10.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "Grass slows it more.", "down": "Runs across grass more easily."},
@@ -213,7 +213,7 @@ const PRO := {
 	"front_weight": 45.0, "cg_height": 19.25, "inertia_yaw": 20.0, "inertia_roll": 7.4, "inertia_pitch": 14.0, "yaw_damping": 130.0,
 	"steer_lock": 25.0, "steer_fast": 85.0, "bite_front": 95.0, "grip": 105.0, "grip_rear": 140.0, "front_on": 0.0,
 	"front_off": 0.0, "rear_on": 2.0, "rear_off": 30.0, "pull_front": 80.0, "pull_rear": 25.0, "tyre_shape": 1.2,
-	"punch": 130.0, "brakes": 145.0, "brake_front": 10.0, "bounce_light": 45.0,
+	"punch": 130.0, "brakes": 145.0, "brake_front": 10.0,
 }
 
 
@@ -248,6 +248,10 @@ class Feel:
 	var nose_ends := -0.005 # how much more that is at the bumper's ends
 	var bumper_half := 0.052 # half as wide as the bumper
 	var bumper_k := 100000.0 # how hard it is (N/m): a printed TPU or foam one
+	var tail_gap := 0.028 # behind: in to the motor pod, or to posts that stick out at the back
+	var side_gap := 0.018 # between the wheels: in to the side links
+	var tyre_gap := 0.002 # beside a wheel: a foam tyre's just inside the shell
+	var solid := 1.0 # how many times harder all of that is, and the pipe it's met by (the 1:5 cars weigh a dozen times as much)
 	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
 	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
 	var clip_give := 0.0 ## how much the shell and tyres give where only its side catches the end of a barrier (CarPhysics.CLIP)
@@ -282,6 +286,41 @@ static func _standard(car: String) -> Feel:
 		f.share_front = 1.2
 	if car in ["tc", "fwd"]:
 		f.drag = 0.0055 # a touring car shell: about 0.021 m2 from the front, with a drag coefficient near 0.43
+	if not car in ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]:
+		# Every car's the same in a crash (Jon's, 1 Jan 2027): a lexan shell on posts, with what's behind it taking a hard knock, so it's drawn
+		# along a pipe or ends up nose on to it, and doesn't spin round off it.
+		f.layered = true
+		f.light_bounce = 0.3
+		f.hard_bounce = 0.1
+		f.roll_hit = 0.2
+		f.shell_give = 0.5
+		f.clip_give = 1.0
+		# From his photos under touring cars, 190 mm wide: a TPU honeycomb bumper 170 mm across, with the shell 1 to 3 mm off it. The long rear
+		# posts are 8 mm from the tail, and there's nothing between the wheels until the motor and the chassis. (How hard it is is an estimate.)
+		f.nose_gap = 0.001
+		f.nose_ends = 0.003
+		f.bumper_half = 0.085
+		f.bumper_k = 50000.0
+		f.tail_gap = 0.008
+		f.side_gap = 0.035
+		f.tyre_gap = 0.003
+	if car == "fwd": # a foam one, 160 mm across, 6 mm back in the middle and well back at its ends
+		f.nose_gap = 0.0045
+		f.nose_ends = 0.01
+		f.bumper_half = 0.08
+		f.bumper_k = 25000.0
+	if car in ["f1", "classic"]: # (open wheels and a wing at the front: estimates)
+		f.nose_ends = 0.0
+		f.bumper_half = 0.07
+		f.side_gap = 0.018
+	if car in ["tc5", "hatch5", "tour5"]: # twice the size and a dozen times the weight, under a thick shell, with a big foam bumper (estimates)
+		f.nose_gap = 0.01
+		f.nose_ends = 0.01
+		f.bumper_half = 0.16
+		f.tail_gap = 0.03
+		f.side_gap = 0.04
+		f.tyre_gap = 0.006
+		f.solid = 12.0
 	if car == "tc":
 		f.spool = 0.1
 		f.down_front = 1.0

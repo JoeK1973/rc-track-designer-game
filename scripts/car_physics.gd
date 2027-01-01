@@ -316,7 +316,7 @@ const TYRE_SCRAPE := 0.14
 const LIGHT_LIFT := 2.6
 const HARD_LIFT := 0.0
 const LIFT_SPEED := 2.0
-## The 1:12 cars' knocks (Feel.layered) are worked out from what's really there, one thing behind another, so how far they're thrown
+## Every car's knocks (Feel.layered) are worked out from what's really there, one thing behind another, so how far they're thrown
 ## back comes from how fast, how heavy, which way and which part of the car (Jon's, 1 Jan 2027): the 0.7 mm lexan shell slides on its posts (the holes
 ## are 0.5 to 2 mm oversize), bends until it meets what's behind it, and that squashes while the pipe shifts on its hook and loop.
 ## Distances in m, stiffness in N/m. The gaps in front, and the bumpers, are each car's (car_feel.gd): measured for
@@ -327,11 +327,8 @@ const SHELL_K := 3000.0
 const BUMPER_SQUASH := 0.012 # as far as it and the pipe go before they're solid
 const ARMS_GAP := 0.020 # the nose's corners: back to the front arms and wheels
 const ARMS_K := 40000.0
-const SIDE_GAP := 0.018 # between the wheels: in to the side links
 const SIDE_K := 60000.0
-const TYRE_GAP := 0.002 # beside a wheel: a foam tyre's just inside the shell
 const TYRE_FOAM_K := 30000.0
-const TAIL_GAP := 0.028 # behind: in to the motor pod
 const PIPE_K := 250000.0 # the pipe, moving a few mm on its hook and loop
 const SOLID_K := 400000.0
 const MOST_PARTS := 40 # to work a knock out in. If it'd need more, everything's softer.
@@ -1497,8 +1494,9 @@ static func _touch(touching: Array, car: State, si: int, ax: float, ay: float, a
 	var front: float = car.sph[(n - 4) * 4]
 	var rear: float = car.sph[(n - 2) * 4]
 	# What's behind the shell there: beside a wheel its tyre, between them the side links...
-	var by_wheel := 1.0 - _smooth(0.016, 0.030, minf(absf(ahead - front), absf(ahead - rear)))
-	var gap := lerpf(SIDE_GAP, TYRE_GAP, by_wheel)
+	var broad := 2.0 if car.feel.solid > 1.0 else 1.0
+	var by_wheel := 1.0 - _smooth(0.016 * broad, 0.030 * broad, minf(absf(ahead - front), absf(ahead - rear)))
+	var gap := lerpf(car.feel.side_gap, car.feel.tyre_gap, by_wheel)
 	var k := lerpf(SIDE_K, TYRE_FOAM_K, by_wheel)
 	# ... and at the ends the bumper, or the arms outside it, or the pod.
 	var end := along * along
@@ -1507,7 +1505,7 @@ static func _touch(touching: Array, car: State, si: int, ax: float, ay: float, a
 		gap = lerpf(gap, lerpf(car.feel.nose_gap + car.feel.nose_ends * minf(1.0, side / car.feel.bumper_half), ARMS_GAP, past), end)
 		k = lerpf(k, lerpf(car.feel.bumper_k, ARMS_K, past), end)
 	else:
-		gap = lerpf(gap, TAIL_GAP, end)
+		gap = lerpf(gap, car.feel.tail_gap, end)
 		k = lerpf(k, SIDE_K, end)
 	var play := POST_PLAY
 	var mu := 1.0
@@ -1518,6 +1516,7 @@ static func _touch(touching: Array, car: State, si: int, ax: float, ay: float, a
 		mu = TYRE_ON_PIPE
 	if not wall:
 		k = k * PIPE_K / (k + PIPE_K)
+	k *= car.feel.solid
 	touching.append([si, ax, ay, az, nx, ny, pen, play, gap, k, car.feel.hard_bounce * car.feel.hard_bounce, mu * car.feel.scrape])
 
 
@@ -1533,6 +1532,8 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 	var fastest := 0.0
 	var pens := PackedFloat64Array()
 	var turns: Array = [] # how each turns it, pushed 1 N s off and along
+	var shell_k := SHELL_K * car.feel.solid
+	var solid_k := SOLID_K * car.feel.solid
 	var stiff := 0.0 # all of them together, as hard as they might get, for each kg they move
 	for t: Array in touching:
 		var into: float = -((vx + wy * t[3] - yaw * t[2]) * t[4] + (vy + yaw * t[1] - wx * t[3]) * t[5])
@@ -1545,7 +1546,7 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 		var b := _inv_inertia(car.feel, R, -t[3] * t[4], -t[3] * t[5], t[1] * t[4] + t[2] * t[5])
 		turns.append([a[0], a[1], a[2], b[0], b[1], b[2]])
 		var far: float = float(t[6]) + maxf(0.0, into) * dt - float(t[7]) - float(t[8])
-		stiff += (SHELL_K + (float(t[9]) if far > 0.0 else 0.0) + (SOLID_K if far > BUMPER_SQUASH else 0.0)) \
+		stiff += (shell_k + (float(t[9]) if far > 0.0 else 0.0) + (solid_k if far > BUMPER_SQUASH else 0.0)) \
 			* (1.0 / m + t[3] * (t[4] * a[1] - t[5] * a[0]) + (t[1] * t[5] - t[2] * t[4]) * a[2])
 	car.impact = maxf(car.impact, fastest)
 	# Small enough steps that what's pushing never overshoots: in a corner or a gap a lot of it pushes at once, and with
@@ -1573,11 +1574,11 @@ static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float)
 			if deep <= 0.0:
 				continue
 			# The shell, then what's behind it, then nothing more gives.
-			var shell := SHELL_K * deep
+			var shell := shell_k * deep
 			var behind := 0.0
 			deep -= float(t[8])
 			if deep > 0.0:
-				behind = float(t[9]) * deep + SOLID_K * maxf(0.0, deep - BUMPER_SQUASH)
+				behind = float(t[9]) * deep + solid_k * maxf(0.0, deep - BUMPER_SQUASH)
 			# Coming back out, they only give some of it back.
 			var out := clampf(0.5 - into / 0.08, 0.0, 1.0)
 			var j := (shell * lerpf(1.0, soft, out) + behind * lerpf(1.0, float(t[10]), out)) * h * softer
