@@ -1018,6 +1018,9 @@ static func _clamp_grip(v: float) -> float:
 ## The front-wheel drive car carries its motor and gearbox in the nose: this
 ## much more of its weight (%) is on the front wheels.
 const FWD_FRONT_WEIGHT := 11.0
+## What a touring car's front tyres lose on the power besides the weight coming off them and the pull they do, which step_car works
+## out for itself. It was 12%, which counted much of that twice, and pushed it wide out of corners (Joe, 1 Jan 2027).
+const TC_FRONT_ON := -0.04
 ## How much more the back of a touring car holds off the power (lifting and braking), so
 ## it goes in straight: the frontie's and the others' are their own.
 const TC_REAR_OFF := 0.1
@@ -1302,7 +1305,7 @@ static func _derive(setup: Dictionary, car: String) -> Derived:
 	# Off-power (lifting or braking) the car stays settled: at carpet grip a
 	# front that bit harder here snapped the car round on a lift.
 	# On power the front pulls the car wide, as a real one does on exit.
-	out.gripF = PhaseGrip.new(_clamp_grip(_sum(f_mid)), -0.12 + _sum(f_on), -0.03 + _sum(f_off))
+	out.gripF = PhaseGrip.new(_clamp_grip(_sum(f_mid)), TC_FRONT_ON + _sum(f_on), -0.03 + _sum(f_off))
 	# The rear carries a little extra grip so the baseline car is stable.
 	# On power it squats onto the rear, which calms the steering a little.
 	out.gripR = PhaseGrip.new(_clamp_grip(0.025 + _sum(r_mid)), 0.04 + _sum(r_on), (TC_REAR_OFF if car == "tc" else 0.025) + _sum(r_off))
