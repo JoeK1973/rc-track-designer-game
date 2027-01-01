@@ -1,0 +1,21 @@
+name: Idea
+description: Something to add or make better
+labels: ["idea"]
+projects: ["JoeK1973/1"]
+body:
+  - type: textarea
+    id: notice
+    attributes:
+      label: What would a player notice?
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Who asked for it?
+      description: You, or "Player". No real names or private details, as anyone can read this.
+  - type: textarea
+    id: needs
+    attributes:
+      label: Does it need anything first?
+      description: Another card, photos, measurements or a decision.
