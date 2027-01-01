@@ -122,6 +122,11 @@ const BENDS := {
 	"mini": [11.13, 12.77], # (the Clubman's, so it's the same in a bend)
 	"miniclub": [11.13, 12.77],
 }
+## How far it's turned before that starts to count, and when it counts in full: [its wheels (of their lock), its tyres (of their grip)].
+## The LMGT3's comes in over more of it: over as little as the others' the power went away at every small correction, which felt
+## like it was hesitating (Jon's, 1 Jan 2027).
+const BENDS_FROM := [0.08, 0.3, 0.12, 0.4]
+const BENDS_FROM_OWN := {"lmgt3": [0.1, 0.8, 0.2, 0.9]}
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
@@ -1012,8 +1017,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# Turning: its wheels are turned, or it's leaning on its tyres.
 			var bends: Array = BENDS[speed_class]
 			var held: float = throttle * float(bends[0]) * s.driveFactor * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor))
-			var turning := maxf(_smooth(0.08, 0.3, absf(car.steer) / maxf(1e-6, steer_limit)),
-				_smooth(0.12, 0.4, absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
+			var counts: Array = BENDS_FROM_OWN.get(speed_class, BENDS_FROM)
+			var turning := maxf(_smooth(counts[0], counts[1], absf(car.steer) / maxf(1e-6, steer_limit)),
+				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
 			pull = lerpf(pull, minf(pull, held), turning)
 		var demand := pull * (1.0 if fwd else feel.drive_front)
 		var demand_r := 0.0 if fwd else pull * (1.0 - feel.drive_front)
