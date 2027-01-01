@@ -168,9 +168,9 @@ func _classes() -> void:
 	check("done", ev.stage == "done")
 	var titles: Array = ev.races.map(func(r) -> String: return RaceEvent.race_title(r))
 	check("every race has its own title", _unique(titles), titles)
-	check("heats numbered through both", titles.slice(0, 3) == ["Qualifying round 1 · Heat 1 · Club", "Qualifying round 1 · Heat 2 · Club", "Qualifying round 1 · Heat 3 · Frontie"], titles)
-	check("lowest finals first, then the A legs in turn", titles.slice(6) == ["Club C Final", "Club B Final", "Frontie B Final",
-		"Club A Final · Leg 1", "Frontie A Final · Leg 1", "Club A Final · Leg 2", "Frontie A Final · Leg 2"], titles.slice(6))
+	check("heats numbered through both", titles.slice(0, 3) == ["Qualifying round 1 · Heat 1 · Novice", "Qualifying round 1 · Heat 2 · Novice", "Qualifying round 1 · Heat 3 · Frontie"], titles)
+	check("lowest finals first, then the A legs in turn", titles.slice(6) == ["Novice C Final", "Novice B Final", "Frontie B Final",
+		"Novice A Final · Leg 1", "Frontie A Final · Leg 1", "Novice A Final · Leg 2", "Frontie A Final · Leg 2"], titles.slice(6))
 	check("tables are a class's own", RaceEvent.qualifying_table(ev, "club").size() == 6 and _ids(RaceEvent.qualifying_table(ev, "frontie")).has("d7") and not _ids(RaceEvent.qualifying_table(ev, "club")).has("d7"))
 	check("overall for each class", RaceEvent.overall(ev, "club").size() == 6 and RaceEvent.overall(ev, "frontie").size() == 4)
 	check("bumped up within the class", ev.finals.filter(func(f) -> bool: return f.letter == "A").map(func(f) -> int: return f.drivers.size()) == [3, 3], ev.finals)
@@ -345,8 +345,8 @@ func _late() -> void:
 	check("late: nothing to choose while it's being set up", RaceEvent.places(ev, "late").is_empty())
 	RaceEvent.start(ev, rng)
 	_step(ev, "start", null)
-	check("late: every heat, or a new one", _titles(ev, "late") == ["Heat 1 · Club", "Heat 2 · Club", "A new heat · Club", "Heat 3 · Frontie", "A new heat · Frontie"], _titles(ev, "late"))
-	check("late: not the one being run, until next round", _titles(ev, "late", true)[0] == "Heat 1 · Club (from round 2)", _titles(ev, "late", true))
+	check("late: every heat, or a new one", _titles(ev, "late") == ["Heat 1 · Novice", "Heat 2 · Novice", "A new heat · Novice", "Heat 3 · Frontie", "A new heat · Frontie"], _titles(ev, "late"))
+	check("late: not the one being run, until next round", _titles(ev, "late", true)[0] == "Heat 1 · Novice (from round 2)", _titles(ev, "late", true))
 	check("late: into heat 1 while it's run", _put(ev, "late", "heat", "club", 1, "", true) and not _drivers_of(ev, 1, 1).has("late") and _drivers_of(ev, 2, 1).has("late"))
 	check("late: not twice", not _put(ev, "late", "heat", "club", 1, "", true))
 	_run_one(ev)
@@ -363,17 +363,17 @@ func _late() -> void:
 	while ev.stage == "qualifying":
 		_run_one(ev)
 	check("late: they're in the table", RaceEvent.qualifying_table(ev, "club").any(func(r) -> bool: return r.id == "late" and r.best != null))
-	check("late: in the break, any final", _titles(ev, "zed").has("A Final · Club") and _put(ev, "zed", "final", "club", 0, "A") and ev.finals[0].drivers[-1] == "zed", _titles(ev, "zed"))
+	check("late: in the break, any final", _titles(ev, "zed").has("A Final · Novice") and _put(ev, "zed", "final", "club", 0, "A") and ev.finals[0].drivers[-1] == "zed", _titles(ev, "zed"))
 	RaceEvent.start_finals(ev)
 	_step(ev, "finals", null)
 	var low: String = RaceEvent.next_race(ev).letter
 	check("late: into the final that's next", _put(ev, "yan", "final", "club", 0, low) and RaceEvent.next_race(ev).drivers.has("yan"))
-	check("late: not once it's running", not _titles(ev, "new", true).any(func(t) -> bool: return t.begins_with(low + " Final · Club")))
+	check("late: not once it's running", not _titles(ev, "new", true).any(func(t) -> bool: return t.begins_with(low + " Final · Novice")))
 	check("late: up a final, out of the one below", _put(ev, "yan", "final", "club", 0, "A") and not RaceEvent.next_race(ev).drivers.has("yan"))
 	while RaceEvent.next_race(ev).letter != "A":
 		_run_one(ev)
 	_run_one(ev)
-	check("late: from an A final's second leg", _titles(ev, "new").has("A Final · Club (from leg 2)") and _put(ev, "new", "final", "club", 0, "A"), _titles(ev, "new"))
+	check("late: from an A final's second leg", _titles(ev, "new").has("A Final · Novice (from leg 2)") and _put(ev, "new", "final", "club", 0, "A"), _titles(ev, "new"))
 	while ev.stage == "finals":
 		_run_one(ev)
 	check("late: and nothing once it's over", ev.stage == "done" and RaceEvent.places(ev, "late").is_empty() and RaceEvent.overall(ev, "club").any(func(r) -> bool: return r.id == "new"))

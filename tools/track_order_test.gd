@@ -24,6 +24,7 @@ class Account extends Node:
 	func fetch_layouts(_which: String) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		return {"layouts": layouts, "error": ""}
+	func cached_tracks(_which: String) -> Array: return []
 	func fetch_tracks(_which: String) -> Dictionary:
 		await Engine.get_main_loop().process_frame
 		return {"tracks": tracks, "error": "", "cached": false}

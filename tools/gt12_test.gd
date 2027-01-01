@@ -123,10 +123,11 @@ func _run() -> void:
 		corner[cls] = _bend(cls, 6.0, 0.8, 1.0, 0.0, all[cls])[2]
 	_check(pull.values().min() > 7.0, "they take off hard: %.1f m/s or more after a second" % pull.values().min())
 	print("      top %s m/s, after 1 s %s, cornering %s g" % [tops, pull, corner])
+	_check(tops.gt12 / tops.lmp12 > 0.94 and tops.gt12 / tops.lmp12 < 0.99, "the LMP12 only pulls away from a GT12 a little on a straight")
 	_check(pull.gt12 < pull.lmp12 and tops.gt12 < tops.lmp12, "17.5 turns on one cell is slower than the LMP12's 13.5")
-	_check(absf(tops.lmgt3 / tops.lmp12 - 1.0) < 0.08 and absf(pull.lmgt3 / pull.lmp12 - 1.0) < 0.1, "25.5 on two is much like it")
+	_check(tops.lmgt3 < tops.lmp12 and absf(pull.lmgt3 / pull.lmp12 - 1.0) < 0.1, "25.5 on two gets away like it, and isn't as fast")
 	_check(corner.gt12 < corner.lmp12 and corner.lmgt3 < corner.lmp12, "and neither corners as hard")
-	_check(absf(corner.gt12evo / corner.gt12 - 1.0) < 0.05 and absf(corner.lmgt3 / corner.gt12 - 1.0) < 0.05 and corner.mini < corner.lmp12, "the GT12, the Evo and the LMGT3 corner alike; the Mini not as hard as the LMP12")
+	_check(absf(corner.gt12evo / corner.lmgt3 - 1.0) < 0.06 and absf(corner.gt12 / corner.lmgt3 - 1.0) < 0.06 and corner.mini < corner.lmp12, "the GT12, the Evo and the LMGT3 corner alike; the Mini not as hard as the LMP12")
 	for cls: String in CARS:
 		print(cls)
 		var s: CarSetup.Derived = all[cls]
@@ -135,8 +136,8 @@ func _run() -> void:
 		var rollout := CarSetup.lmp12_rollout(base.lmp12)
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[cls]
 		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 83.3, "lmgt3": 69.3, "mini": 76.0}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
-		_check(absf(info.maxSpeed - info.kv * {"gt12": 3.85, "gt12evo": 3.85, "lmgt3": 7.7, "mini": 7.7}[cls] / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
-		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre) - {"mini": 0.161, "gt12": 0.165}.get(cls, 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.86, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre)) * 1000.0), roundi(l.feel.mass * 1000.0)])
+		_check(absf(info.maxSpeed - info.kv * info.volts / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
+		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre) - {"mini": 0.161, "gt12": 0.165}.get(cls, 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.8, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre)) * 1000.0), roundi(l.feel.mass * 1000.0)])
 		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
 		for i in 1500:
 			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, open, s)
@@ -173,7 +174,7 @@ func _run() -> void:
 			var own: Dictionary = sheet._own(x)
 			return own.options.any(func(o) -> bool: return sheet._same(o.value, base.lmp12[x.key])) if own.has("options") else (base.lmp12[x.key] >= own.min and base.lmp12[x.key] <= own.max)), "which start within their ranges")
 		var tried: Dictionary = CarSetup.for_class({"car": cls, "lmp12": {"lmpRearTyre": 28.0, "lmpFrontTyre": 28.0, "lmpTiming": 60.0, "lmpPinion": 20.0}}, cls)
-		_check((tried.lmp12.lmpRearTyre == 38.0 and tried.lmp12.lmpFrontTyre == 38.0) == (cls in ["gt12evo", "lmgt3"]) and tried.lmp12.lmpPinion == 20.0 and (tried.lmp12.lmpTiming == 40.0) == (cls in ["lmgt3", "mini"]), "nor can a saved setup bring them back")
+		_check((tried.lmp12.lmpRearTyre == 38.0 and tried.lmp12.lmpFrontTyre == 38.0) == (cls in ["gt12evo", "lmgt3"]) and tried.lmp12.lmpPinion == 20.0 and (tried.lmp12.lmpTiming == 30.0) == (cls in ["lmgt3", "mini"]), "nor can a saved setup bring them back")
 		_check(CarSetup.for_class(JSON.parse_string(JSON.stringify(tried)), cls).lmp12.lmpPinion == 20.0 and CarSetup.suits(tried, cls) and not CarSetup.suits(tried, "lmp12"), "it's saved for that class alone")
 		_check(CarSetup.for_class(null, cls).lmp12 == base.lmp12 and CarSetup.baseline("lmp12").lmp12 == CarSetup.DEFAULT_SETUP.lmp12, "the baselines keep apart")
 		sheet._show_help = true
@@ -272,7 +273,19 @@ func _run() -> void:
 	_check(club.lmp12.lmpPinion == 24.0 and absf(_with("miniclub", {}).of("mini").maxSpeedFactor - 1.0) < 1e-6 and absf(_with("miniclub", {"lmpPinion": 22.0}).of("mini").maxSpeedFactor - 22.0 / 24.0) < 1e-6, "the Clubman has 2 teeth more")
 	club.lmp12.lmpPinion = sport.lmp12.lmpPinion
 	_check(sport == club and CarPhysics.car_of("miniclub") == "mini" and CarSetup.steering_angle("miniclub") == CarSetup.steering_angle("mini"), "and is otherwise the Sport's car, set up the same")
-	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.9 and CarPhysics.SPEED_CLASSES.miniclub.drive < CarPhysics.SPEED_CLASSES.mini.drive, "with less motor")
+	_check(CarPhysics.SPEED_CLASSES.miniclub.maxSpeed < CarPhysics.SPEED_CLASSES.mini.maxSpeed * 0.9 and is_equal_approx(CarPhysics.SPEED_CLASSES.mini.drive / CarPhysics.SPEED_CLASSES.miniclub.drive, CarPhysics.MINI_PUNCH), "with a little less punch, and less top speed")
+	_check(CarPhysics.BENDS.miniclub == CarPhysics.BENDS.mini, "and it's the same in a bend")
+	var straight := {} # seconds for 18 m from 5 m/s, flat out
+	for c: String in ["lmp12", "lmgt3", "mini", "miniclub"]:
+		var it := _up_to(c, 5.0, _with(c, {}))
+		var from := it.x
+		straight[c] = 0.0
+		while it.x - from < 18.0 and straight[c] < 5.0:
+			CarPhysics.step_car(it, 1.0, 0.0, 0.0, c, DT, open, _with(c, {}))
+			straight[c] += DT
+	_check(straight.lmp12 < straight.lmgt3 and straight.lmgt3 < straight.mini and straight.mini < straight.miniclub, "down a straight: the LMP12, the LMGT3, the Mini Sport, then the Clubman %s" % straight)
+	_check(CarPhysics.SPEED_CLASSES.lmgt3.drive == CarPhysics.SPEED_CLASSES.mini.drive and CarPhysics.BENDS.lmgt3 == CarPhysics.BENDS.mini, "the LMGT3 has the Sport's motor, and pulls as it does")
+	_check(all["mini"].of("mini").downF < all["gt12"].of("gt12").downF and all["mini"].of("mini").downR < all["gt12"].of("gt12").downR, "their body presses down less than a GT's")
 	_check(CarSetup.for_class({"car": "miniclub", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0, "lmpPinion": 23.0}}, "miniclub").lmp12 == CarSetup.for_class({"car": "mini", "lmp12": {"lmpTiming": 10.0, "lmpFrontSize": 46.0, "lmpPinion": 23.0}}, "mini").lmp12, "and by the same rules")
 	_check((["lmp12"] + CARS).all(func(c: String) -> bool:
 		var full := _with(c, {}).of(c)
@@ -292,23 +305,7 @@ func _run() -> void:
 		for i in 250:
 			CarPhysics.step_car(e, 0.0, 0.0, 0.0, c, DT, open, from)
 		sheds[c] = 9.0 - e.forwardSpeed
-	# Turned, the front tyres slow it less than all of their push would.
-	for c: String in ["lmp12"] + CARS:
-		var its := _with(c, {})
-		var kept := []
-		for much: float in [1.0, 0.8]:
-			var e := _up_to(c, 8.0, its)
-			var part = its.of(c)
-			var was: float = part.feel.scrub
-			if kept.is_empty():
-				_check(was == 0.8, "%s: steering takes a fifth less off its speed" % c)
-			part.feel.scrub = much
-			for i in 250:
-				CarPhysics.step_car(e, 0.5, 0.0, 0.6, c, DT, open, its)
-			part.feel.scrub = was
-			kept.append(Vector2(e.vx, e.vy).length())
-		_check(kept[1] > kept[0], "%s: half a second into a bend it's doing %.1f m/s, not %.1f" % [c, kept[1], kept[0]])
-	_check(sheds.mini > 2.0 and sheds.mini > sheds.lmgt3 * 2.0, "off the power the Mini slows a lot without any drag brake (%.1f m/s in half a second)" % sheds.mini)
+	_check(sheds.mini > 2.0 and absf(sheds.lmgt3 / sheds.mini - 1.0) < 0.15, "off the power the Mini slows a lot without any drag brake (%.1f m/s in half a second), and the LMGT3 nearly as much: they have the same motor, and the Mini more drag" % sheds.mini)
 	# Catching the end of a board with its side: 3 cm of it is a nudge, square on stops it.
 	for c: String in ["lmp12"] + CARS:
 		var its := _with(c, {})

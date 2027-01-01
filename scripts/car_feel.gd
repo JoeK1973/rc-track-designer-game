@@ -8,7 +8,7 @@
 extends RefCounted
 
 const CARS := ["tc", "pro", "fwd", "mtc", "f1", "classic", "tc5", "hatch5", "tour5", "lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
-const CAR_NAMES := {"tc": "Touring car", "pro": "Pro 17.5T", "fwd": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
+const CAR_NAMES := {"tc": "Touring car", "pro": "Club Racer", "fwd": "Frontie", "mtc": "MTC", "f1": "F1 Modern", "classic": "Formula Classic", "tc5": "1:5 Touring", "hatch5": "1:5 4WD Hatch", "tour5": "1:5 4WD Touring", "lmp12": "LMP12", "gt12": "GT12", "gt12evo": "GT12 Evo", "lmgt3": "LMGT3", "mini": "Mini"}
 
 const GROUPS := [
 	["Weight", "How heavy it is, where the weight sits, and how hard it is to turn, roll and pitch (inertia)"],
@@ -22,24 +22,24 @@ const GROUPS := [
 ## key, group, label, unit, min, max, step, tc, fwd, mtc, f1, classic, tc5, what more and less of it do.
 ## "cars" limits a slider to one car.
 const FIELDS := [
-	{"key": "mass", "group": 0, "label": "Weight of the car", "unit": "kg", "min": 0.9, "max": 2.0, "step": 0.01, "tc": 1.3, "pro": 1.3, "fwd": 1.3, "mtc": 1.2, "f1": 1.05, "classic": 0.95, "tc5": 10.5, "hatch5": 11.2, "tour5": 11.4, "lmp12": 0.87, "gt12": 0.96, "gt12evo": 0.86, "lmgt3": 0.9, "mini": 0.85,
+	{"key": "mass", "group": 0, "label": "Weight of the car", "unit": "kg", "min": 0.9, "max": 2.0, "step": 0.01, "tc": 1.3, "pro": 1.3, "fwd": 1.3, "mtc": 1.2, "f1": 1.05, "classic": 0.95, "tc5": 10.5, "hatch5": 11.2, "tour5": 11.4, "lmp12": 0.87, "gt12": 0.96, "gt12evo": 0.8, "lmgt3": 0.9, "mini": 0.85,
 		"up": "Slower to speed up, stop and change direction; harder to knock about.", "down": "Livelier everywhere, and easier to knock off line."},
 	{"key": "front_weight", "group": 0, "label": "Weight on the front wheels", "unit": "%", "min": 38.0, "max": 70.0, "step": 0.5, "tc": 50.0, "pro": 45.0, "fwd": 61.0, "mtc": 61.0, "f1": 43.0, "classic": 43.0, "tc5": 47.0, "hatch5": 48.0, "tour5": 48.0, "lmp12": 45.0, "gt12": 45.0, "gt12evo": 45.0, "lmgt3": 45.0, "mini": 46.0,
 		"up": "More bite at the front, and a lighter, looser rear.", "down": "More weight on the back: steadier rear, less bite at the front."},
 	{"key": "cg_height", "group": 0, "label": "Height of the weight", "unit": "mm", "min": 12.0, "max": 40.0, "step": 0.25, "tc": 21.75, "pro": 19.25, "fwd": 21.75, "mtc": 21.75, "f1": 21.25, "classic": 22.75, "tc5": 45.0, "hatch5": 47.0, "tour5": 45.0, "lmp12": 16.125, "gt12": 17.125, "gt12evo": 17.125, "lmgt3": 17.25, "mini": 18.125,
 		"up": "Rolls and pitches more, and tips over sooner.", "down": "Flatter and harder to tip over."},
-	{"key": "inertia_yaw", "group": 0, "label": "Turning inertia (yaw)", "unit": "g·m²", "min": 4.0, "max": 30.0, "step": 0.1, "tc": 12.0, "pro": 20.0, "fwd": 12.0, "mtc": 8.5, "f1": 9.5, "classic": 10.5, "tc5": 390.0, "hatch5": 385.0, "tour5": 425.0, "lmp12": 4.6, "gt12": 5.3, "gt12evo": 4.8, "lmgt3": 4.9, "mini": 4.0,
+	{"key": "inertia_yaw", "group": 0, "label": "Turning inertia (yaw)", "unit": "g·m²", "min": 4.0, "max": 30.0, "step": 0.1, "tc": 12.0, "pro": 20.0, "fwd": 12.0, "mtc": 8.5, "f1": 9.5, "classic": 10.5, "tc5": 390.0, "hatch5": 385.0, "tour5": 425.0, "lmp12": 4.6, "gt12": 5.3, "gt12evo": 4.5, "lmgt3": 4.9, "mini": 4.0,
 		"up": "Slower to start turning, and slower to stop once it's rotating.", "down": "Darts into a turn and settles quickly."},
-	{"key": "inertia_roll", "group": 0, "label": "Rolling inertia", "unit": "g·m²", "min": 2.0, "max": 12.0, "step": 0.1, "tc": 4.3, "pro": 7.4, "fwd": 4.3, "mtc": 3.0, "f1": 3.2, "classic": 3.4, "tc5": 76.0, "hatch5": 86.0, "tour5": 84.0, "lmp12": 1.9, "gt12": 2.2, "gt12evo": 2.0, "lmgt3": 2.1, "mini": 2.1,
+	{"key": "inertia_roll", "group": 0, "label": "Rolling inertia", "unit": "g·m²", "min": 2.0, "max": 12.0, "step": 0.1, "tc": 4.3, "pro": 7.4, "fwd": 4.3, "mtc": 3.0, "f1": 3.2, "classic": 3.4, "tc5": 76.0, "hatch5": 86.0, "tour5": 84.0, "lmp12": 1.9, "gt12": 2.2, "gt12evo": 1.9, "lmgt3": 2.1, "mini": 2.1,
 		"up": "Leans over more slowly.", "down": "Leans over more quickly."},
-	{"key": "inertia_pitch", "group": 0, "label": "Pitching inertia", "unit": "g·m²", "min": 7.0, "max": 40.0, "step": 0.5, "tc": 16.5, "pro": 14.0, "fwd": 16.5, "mtc": 11.5, "f1": 13.5, "classic": 14.5, "tc5": 380.0, "hatch5": 385.0, "tour5": 425.0, "lmp12": 7.2, "gt12": 8.1, "gt12evo": 7.4, "lmgt3": 7.6, "mini": 6.2,
+	{"key": "inertia_pitch", "group": 0, "label": "Pitching inertia", "unit": "g·m²", "min": 7.0, "max": 40.0, "step": 0.5, "tc": 16.5, "pro": 14.0, "fwd": 16.5, "mtc": 11.5, "f1": 13.5, "classic": 14.5, "tc5": 380.0, "hatch5": 385.0, "tour5": 425.0, "lmp12": 7.2, "gt12": 8.1, "gt12evo": 6.9, "lmgt3": 7.6, "mini": 6.2,
 		"up": "The nose rises and dives more slowly.", "down": "The nose rises and dives more quickly."},
 
 	{"key": "yaw_damping", "group": 1, "label": "Resistance to rotating", "unit": "%", "min": 0.0, "max": 600.0, "step": 5.0, "tc": 100.0, "pro": 100.0, "fwd": 100.0, "mtc": 100.0, "f1": 100.0, "classic": 100.0, "tc5": 100.0, "hatch5": 100.0, "tour5": 100.0, "lmp12": 100.0, "gt12": 100.0, "gt12evo": 100.0, "lmgt3": 100.0, "mini": 100.0,
 		"up": "Calmer: it stops rotating sooner and is harder to spin.", "down": "Freer: it keeps rotating longer."},
 	{"key": "steer_lock", "group": 1, "label": "Steering lock", "unit": "°", "min": 12.0, "max": 32.0, "step": 0.5, "tc": 21.5, "pro": 25.0, "fwd": 25.0, "mtc": 21.5, "f1": 30.0, "classic": 29.0, "tc5": 24.0, "hatch5": 24.0, "tour5": 24.0, "lmp12": 30.0, "gt12": 30.0, "gt12evo": 30.0, "lmgt3": 30.0, "mini": 28.0,
 		"up": "Turns tighter at low speed.", "down": "Wider in slow corners."},
-	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "hatch5": 110.0, "tour5": 110.0, "lmp12": 120.0, "gt12": 120.0, "gt12evo": 120.0, "lmgt3": 120.0, "mini": 120.0,
+	{"key": "steer_fast", "group": 1, "label": "Steering at speed", "unit": "%", "min": 50.0, "max": 200.0, "step": 1.0, "tc": 110.0, "pro": 85.0, "fwd": 110.0, "mtc": 110.0, "f1": 104.0, "classic": 110.0, "tc5": 110.0, "hatch5": 110.0, "tour5": 110.0, "lmp12": 120.0, "gt12": 120.0, "gt12evo": 120.0, "lmgt3": 120.0, "mini": 145.0,
 		"up": "More steering allowed when going fast.", "down": "Less steering when going fast, so it's easier to hold straight."},
 	{"key": "servo_speed", "group": 1, "label": "Servo speed", "unit": "rad/s", "min": 2.0, "max": 40.0, "step": 0.5, "tc": 10.5, "pro": 10.5, "fwd": 30.0, "mtc": 10.5, "f1": 30.0, "classic": 30.0, "tc5": 8.0, "hatch5": 8.0, "tour5": 8.0, "lmp12": 10.5, "gt12": 10.5, "gt12evo": 10.5, "lmgt3": 10.5, "mini": 10.5,
 		"up": "The wheels follow your hand sooner.", "down": "The wheels lag behind your hand."},
@@ -205,7 +205,7 @@ static func from_older(values, car: String, base: int) -> Dictionary:
 	return out
 
 
-## The Pro 17.5T: the touring car with Joe's own Test mode settings of 28 Dec 2026 (18.594 s
+## The Club Racer (once Pro 17.5T): the touring car with Joe's own Test mode settings of 28 Dec 2026 (18.594 s
 ## at Cotswold), as sliders on the standard one. His speed and pull are in the class's own
 ## numbers (CarPhysics.SPEED_CLASSES).
 const PRO := {
@@ -245,7 +245,6 @@ class Feel:
 	var hard_bounce := 0.45
 	var crawl := 0.35 # below this (m/s) its tyres' slip is worked out as if it were going this fast
 	var shell_give := 0.0 # how much of a barrier's twist the shell takes up, moving on its posts
-	var scrub := 1.0 ## how much of its turned front tyres' push slows the car (1: all that points back along it)
 	var clip_give := 0.0 ## how much the shell and tyres give where only its side catches the end of a barrier (CarPhysics.CLIP)
 	var scrape := 1.0
 	var roll_hit := 1.0
@@ -276,6 +275,8 @@ static func _standard(car: String) -> Feel:
 	var f := Feel.new()
 	if car in ["fwd", "mtc"]:
 		f.share_front = 1.2
+	if car in ["tc", "fwd"]:
+		f.drag = 0.0055 # a touring car shell: about 0.021 m2 from the front, with a drag coefficient near 0.43
 	if car == "tc":
 		f.spool = 0.1
 		f.down_front = 1.0
@@ -364,7 +365,6 @@ static func _standard(car: String) -> Feel:
 		f.roll_hit = 0.2
 		f.shell_give = 0.5
 		f.clip_give = 1.0
-		f.scrub = 0.8 # (Jon's, 30 Dec 2026: steering took too much speed off)
 		f.scrape = 0.4
 		f.steer_fast = 1.2
 		f.shape = 1.15 # (foam doesn't let go: full lock turns it as hard as it goes)
@@ -375,26 +375,27 @@ static func _standard(car: String) -> Feel:
 		f.inertia = 0.0053
 		f.roll_inertia = 0.0022
 		f.pitch_inertia = 0.0081
-		f.drag = 0.012
+		f.drag = 0.007 # (low and sleek: the LMP12 only pulls away a little on a straight, and wins in the corners. Jon's, 31 Dec 2026)
 	if car == "gt12evo": # lighter
-		f.mass = 0.86
-		f.inertia = 0.0048
-		f.roll_inertia = 0.002
-		f.pitch_inertia = 0.0074
-		f.drag = 0.012
+		f.mass = 0.8
+		f.inertia = 0.0045
+		f.roll_inertia = 0.0019
+		f.pitch_inertia = 0.0069
+		f.drag = 0.007
 	if car == "lmgt3": # the same, with two cells to carry
 		f.mass = 0.9
 		f.inertia = 0.0049
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0076
-		f.drag = 0.012
+		f.drag = 0.007
 	if car == "mini": # shorter and narrower, under a tall shell
 		f.mass = 0.85
 		f.max_steer = 28.0 * PI / 180.0 # (Jon's Mardave Assassin)
+		f.steer_fast = 1.45 # (it hadn't the angle at speed: this is a third of the way to how the LMGT3 turns there. Jon's, 31 Dec 2026)
 		f.inertia = 0.004
 		f.roll_inertia = 0.0021
 		f.pitch_inertia = 0.0062
-		f.drag = 0.013
+		f.drag = 0.02 # (a short, upright box: with the LMGT3's motor and taller gears it's still slower on a straight. Jon's, 31 Dec 2026)
 	return f
 
 

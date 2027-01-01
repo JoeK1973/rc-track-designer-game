@@ -45,7 +45,32 @@ func _bend(cls: String, speed: float, steer: float, throttle: float, brake: floa
 	return [after / before - 1.0, slide]
 
 
+## Its two motors, each on its best gears and timing: the 17.5T is quicker out of a slow corner, the 21.5T down a long straight (Joe).
+func _motors() -> void:
+	var best := {"17.5T": [99.0, 99.0], "21.5T": [99.0, 99.0]}
+	for motor: String in best:
+		for fdr: float in [4.5, 4.9, 5.5, 6.2]:
+			for timing: float in ([45.0] if motor == "17.5T" else [40.0, 50.0, 60.0]):
+				var s := CarSetup.derive(CarSetup.for_class({"fdr": fdr, "motor": motor, "motorTiming": timing}, "mtc"))
+				var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+				for i in 600:
+					CarPhysics.step_car(c, 0.25, 0.0, 0.8, "mtc", DT, open, s)
+				var gone := 0.0
+				var i := 0
+				var early := 0.0
+				while gone < 40.0 and i < 5000:
+					CarPhysics.step_car(c, 1.0, 0.0, 0.8 * maxf(0.0, 1.0 - i / 125.0), "mtc", DT, open, s)
+					i += 1
+					gone += Vector2(c.vx, c.vy).length() * DT
+					if early == 0.0 and gone >= 10.0:
+						early = i * DT
+				best[motor] = [minf(best[motor][0], early), minf(best[motor][1], i * DT)]
+	_check(best["17.5T"][0] < best["21.5T"][0] - 0.02, "the 17.5T is quicker over 10 m out of a corner (%.2f s, 21.5T %.2f)" % [best["17.5T"][0], best["21.5T"][0]])
+	_check(best["21.5T"][1] < best["17.5T"][1] - 0.02, "and the 21.5T over 40 m (%.2f s, 17.5T %.2f)" % [best["21.5T"][1], best["17.5T"][1]])
+
+
 func _init() -> void:
+	_motors()
 	_run.call_deferred()
 
 

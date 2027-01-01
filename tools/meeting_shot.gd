@@ -53,8 +53,8 @@ func _run() -> void:
 	var online: OnlineRace = main.online
 	var guests := ["Alex", "Sam", "Chris"]
 	for i in guests.size():
-		conn.control.emit("g%d" % i, {"t": "hello", "name": guests[i], "livery": "venom", "ready": false, "tracks": true, "meeting": 2.0, "web": true})
-	conn.control.emit("old", {"t": "hello", "name": "Pat", "livery": "venom", "ready": false, "tracks": true, "web": true})
+		conn.control.emit("g%d" % i, {"t": "hello", "name": guests[i], "livery": "venom", "ready": false, "drives": float(OnlineRace.DRIVES), "tracks": true, "meeting": 2.0, "web": true})
+	conn.control.emit("old", {"t": "hello", "name": "Pat", "livery": "venom", "ready": false, "drives": float(OnlineRace.DRIVES), "tracks": true, "web": true})
 	online.speed_class = "club"
 	online.create_event()
 	online.set_event_config({"classes": ["club", "frontie", "classic"], "limits": {"frontie": {"minFdr": 4.5}, "classic": {"tyres": "rubber"}}, "fill": true, "rounds": 2})

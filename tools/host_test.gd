@@ -286,11 +286,23 @@ func _run() -> void:
 	for i in 6:
 		await process_frame
 	check("a late one isn't moved twice", not moved.has("g3") and h.players.g3.at == 3, h.players)
-	h.connection.control.emit("g3", {"t": "hello", "name": "Olga", "livery": "blaze", "ready": false})
+	h.connection.control.emit("g3", {"t": "hello", "name": "Olga", "livery": "blaze", "ready": false, "drives": float(OnlineRace.DRIVES)})
 	check("an older version can't follow", h.cant_change_track().contains("Olga") and b.call("change_track").disabled and words(pages.h).contains("Olga would be left behind"), words(pages.h))
 	h.remove_player("g3")
 	await create_timer(0.5).timeout
 	check("so not with them here", h.cant_change_track() == "", h.cant_change_track())
+
+	# Cars that drive differently can't share a room: an older guest, then an older host.
+	for hello in [{}, {"drives": OnlineRace.DRIVES - 1.0}, {"drives": OnlineRace.DRIVES + 1.0}]:
+		join("g4")
+		var were: int = h.players.size()
+		h.connection.control.emit("g4", {"t": "hello", "name": "Otto", "livery": "blaze", "ready": false}.merged(hello))
+		await create_timer(0.5).timeout
+		check("another version of the cars isn't let in %s" % hello, were == 4 and h.players.size() == 3 and h.message.contains("Otto couldn't join") and rooms.g4.message.contains("latest version"), [h.players.keys(), h.message, rooms.g4.message])
+	var with_old = join("g5")
+	check("the same one is", h.players.has("g5") and with_old.players.has("h"), h.players.keys())
+	with_old.connection.control.emit("h", {"t": "roster", "players": [], "laps": 5.0})
+	check("and we leave a host with another version", not h.players.has("g5") and not with_old.connected and with_old.message.contains("latest version"), with_old.message)
 
 	h.start_practice()
 	h.create_event()

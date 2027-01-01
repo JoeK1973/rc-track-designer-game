@@ -62,7 +62,7 @@ func _run() -> void:
 		if link.is_open and not sent:
 			sent = true
 			print("open after %d ms" % (Time.get_ticks_msec() - start))
-			link.send_control({"t": "roster", "players": [{"id": "godot", "name": "Godot", "livery": "blaze", "index": 0}], "laps": 5})
+			link.send_control({"t": "roster", "players": [{"id": "godot", "name": "Godot", "livery": "blaze", "index": 0}], "laps": 5, "drives": preload("res://scripts/online/online_race.gd").DRIVES})
 			var packet := PackedByteArray([0, 3, 0, 0])
 			packet.append_array(PackedFloat32Array([7.25, 1, 0, 0, 0, 0, 0, 0, 4, 12.5, -1]).to_byte_array())
 			for i in 10:

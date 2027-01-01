@@ -86,7 +86,7 @@ func _init() -> void:
 	var standard := CarSetup.derive(base)
 	var f := CarFeel.STANDARD
 	_check(f.mass == CarPhysics.MASS and f.inertia == CarPhysics.INERTIA and f.roll_inertia == CarPhysics.ROLL_INERTIA and f.pitch_inertia == CarPhysics.PITCH_INERTIA \
-		and f.max_steer == CarPhysics.MAX_STEER and f.shape == CarPhysics.SHAPE and f.load_sensitivity == CarPhysics.LOAD_SENSITIVITY and f.drag == CarPhysics.DRAG \
+		and f.max_steer == CarPhysics.MAX_STEER and f.shape == CarPhysics.SHAPE and f.load_sensitivity == CarPhysics.LOAD_SENSITIVITY and f.drag == 0.0055 \
 		and f.rolling == CarPhysics.ROLLING and f.light_bounce == CarPhysics.LIGHT_BOUNCE and f.hard_bounce == CarPhysics.HARD_BOUNCE and f.pitch_share == 1.0 - CarPhysics.GEOMETRIC_PITCH \
 		and CarFeel.STANDARD_FWD.share_front == CarPhysics.FWD_SHARE, "the sliders start from the numbers the website has too")
 
@@ -120,7 +120,7 @@ func _init() -> void:
 				var hard := func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {("brakes" if d.key == "lock_grip" else "acceleration"): 250.0 if car in CarSetup.BELTED and d.key == "lock_grip" else 200.0, d.key: v}}), 1500)[0]
 				if d.key == "drag_brake" and not is_equal_approx(_coast(cls, CarSetup.derive(base, {car: {d.key: most[0]}})), _coast(cls, standard)):
 					continue # (the 1:5 car's engine only slows it while the clutch holds: faster than the box allows)
-				if CarSetup.TWELFTHS.has(car): # (small and slow away, they can be stopped at a wall when the brakes come on)
+				if CarSetup.TWELFTHS.has(car) or d.key == "brakes": # (small and slow away, or quick, they can be stopped at a wall when the brakes come on)
 					var room = walls if d.group == 5 else TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
 					var ends := [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v, "brakes": 300.0}}), 3000, false, room)[0]) \
 							if d.key == "lock_grip" else [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v}}), 3000, false, room)[0])
@@ -165,8 +165,15 @@ func _init() -> void:
 	_check(CarFeel.from_older({"grip": 110.0}, "tc", 1) == {"grip": 110.0}, "a touring car's gets the newer car's brakes")
 
 	# The Pro 17.5T is a Club car with these on Test mode's sliders, and nobody else's.
-	var pro: Dictionary = CarFeel.PRO.merged({"top_speed": 130.0, "acceleration": 200.0})
-	_check(_same(_drive("pro", standard, 1500)[0], _drive("club", CarSetup.derive(base, {"tc": pro}), 1500)[0]), "the Pro 17.5T drives as the Club car did in Joe's report")
+	var motors := CarPhysics.SPEED_CLASSES
+	var pro: Dictionary = CarFeel.PRO.merged({"top_speed": 100.0 * motors.pro.maxSpeed / motors.club.maxSpeed, "acceleration": 100.0 * motors.pro.drive / motors.club.drive})
+	var as_club = CarSetup.derive(base, {"tc": pro}).of("tc")
+	var as_pro = standard.of("pro")
+	var differs := func(x, y, but: Array) -> Array: # (their motors' pull in a bend is each class's own, CarPhysics.BENDS)
+		return x.get_property_list().filter(func(q) -> bool: return q.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and q.type != TYPE_OBJECT and q.name not in but \
+			and not (is_equal_approx(x.get(q.name), y.get(q.name)) if x.get(q.name) is float else str(x.get(q.name)) == str(y.get(q.name)))).map(func(q) -> String: return q.name)
+	var odd: Array = differs.call(as_club, as_pro, ["maxSpeedFactor", "driveFactor"]) + differs.call(as_club.feel, as_pro.feel, [])
+	_check(odd.is_empty(), "the Club Racer handles as the touring car did in Joe's report, on its own motor %s" % [odd])
 	_check(not _same(_drive("pro", standard)[0], _drive("club", standard)[0]) and CarPhysics.car_of("pro") == "tc" and CarFeel.STANDARD.max_steer == CarPhysics.MAX_STEER, "and Club is as it was")
 	_check(_same(_drive("club", CarSetup.derive(base, {"pro": {"grip": 60.0}}))[0], _drive("club", standard)[0])
 		and _same(_drive("pro", CarSetup.derive(base, {"tc": {"grip": 60.0}}))[0], _drive("pro", standard)[0]), "each has its own sliders")

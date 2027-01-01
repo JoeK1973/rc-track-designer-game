@@ -288,7 +288,7 @@ func _run() -> void:
 func _outdoors_only() -> void:
 	var hall := {"name": "Hall", "trackLength": 20.0, "trackWidth": 10.0, "pieces": []}
 	var circuit: Dictionary = load("res://scripts/track_loader.gd").outdoor_tracks().filter(func(t) -> bool: return t.outdoor.contains("/cotswold/"))[0]
-	_check(CarPhysics.class_on("tc5", circuit) == "tc5" and CarPhysics.class_on("tc5", hall) == "club", "it races outdoors, and is Club indoors")
+	_check(CarPhysics.class_on("tc5", circuit) == "tc5" and CarPhysics.class_on("tc5", hall) == "club", "it races outdoors, and is Novice indoors")
 	_check(CarPhysics.SPEED_CLASSES.keys().all(func(c) -> bool: return c in CarSetup.BIG or CarPhysics.suits_track(c, hall)), "every other class goes indoors")
 	var all: Array = load("res://scripts/track_loader.gd").outdoor_tracks()
 	var at: Array = all.filter(func(t) -> bool: return CarPhysics.suits_track("tc5", t)).map(func(t) -> String: return t.outdoor.get_base_dir().get_file())

@@ -473,7 +473,7 @@ func _setups(be: Callable) -> void:
 			await _until("setups: a track's (%s)" % page._tracks.get_item_text(i), func() -> bool: return listed.call() and page._found.size() == many)
 	sheet.saved = []
 	_press("Save", page)
-	check("setups: saved from there", sheet.saved.size() == 1 and page._status.text.contains("in Load on the Club setup sheet") and menu.current_page() == "shared_setups", page._status.text)
+	check("setups: saved from there", sheet.saved.size() == 1 and page._status.text.contains("in Load on the Novice setup sheet") and menu.current_page() == "shared_setups", page._status.text)
 	menu.back()
 	check("setups: Back is the main menu", menu.current_page() == "home")
 	menu._go_shared_setups("")
