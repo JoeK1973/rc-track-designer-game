@@ -28,6 +28,7 @@ signal others # see the ones other players have shared
 const DATA_PATH := "res://data/setup_fields.json"
 const SAVED_PATH := "user://saved_setups.json"
 ## Settings shown as whole numbers, as the gears are: the punch, and each car's brakes and shocks.
+const SetupDiagram = preload("res://scripts/setup_diagram.gd")
 const WHOLE := ["punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "pistonHoles", "shockOil", "oilFront", "oilRear"]
 const CHANGED := Color(1.0, 0.68, 0.3)
 const NORMAL := Color(0.92, 0.92, 0.92)
@@ -59,6 +60,7 @@ var _delete: Button
 var _hint: Label
 var _sharing := [] # the buttons for it
 var _info: RichTextLabel
+var _diagram: SetupDiagram # the 1:5 2WD's
 var _help_button: Button
 var _rollout: Label # the 1:12 cars', worked out from their gears and rear tyres
 var _own_rollouts := {} # and the formula cars': class -> Label
@@ -134,6 +136,8 @@ func _ready() -> void:
 	var aside := VBoxContainer.new()
 	aside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(aside)
+	_diagram = SetupDiagram.new()
+	aside.add_child(_diagram)
 	_info = RichTextLabel.new()
 	_info.bbcode_enabled = true
 	_info.fit_content = false
@@ -596,6 +600,10 @@ func _effect(f: Dictionary, axle: String, dir: String) -> String:
 
 func _refresh_info() -> void:
 	var t := ""
+	_diagram.visible = cls == "tc5" and not _show_help
+	if _diagram.visible:
+		var on: Dictionary = _selected if not _selected.is_empty() else _last
+		_diagram.show_setting(setup.tc5, on.field.key if not on.is_empty() else "")
 	if _show_help:
 		_help_button.text = "Back to Setting Help"
 		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(CarSetup.same_as(cls), "handlingHelp")]:

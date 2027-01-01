@@ -116,8 +116,11 @@ const DEFAULT_SETUP := {
 	# The 1:5 touring car's (see _derive_big): big, heavy and petrol engined.
 	"tc5": {
 		"longBase": 520.0,
-		"ballastFront": 0.0,
-		"ballastRear": 0.0,
+		"weightA": 0.0,
+		"weightB": 0.0,
+		"weightC": 0.0,
+		"weightD": 0.0,
+		"weightE": 0.0,
 		"rideFront": 8.0,
 		"rideRear": 8.0,
 		"droopFront": 7.0,
@@ -126,17 +129,28 @@ const DEFAULT_SETUP := {
 		"springRear": 7.5,
 		"oilFront": 3000.0,
 		"oilRear": 3000.0,
-		"shockFront": "middle",
-		"shockRear": "middle",
+		"shockTopFront": 1.0, # (the holes ticked on his driver's sheet, here and below)
+		"shockLowFront": 1.0,
+		"shockTopRear": 2.0,
+		"shockLowRear": 1.0,
 		"barFront": 6.0,
 		"barRear": 4.0,
+		"barHoleFront": 3.0,
+		"barHoleRear": 2.0,
 		"camberFront": -2.0,
 		"camberRear": -2.0,
 		"toeFront": 0.0,
 		"toeRear": 2.0,
 		"casterFront": 6.0,
-		"rollFront": 1.0,
-		"rollRear": 1.0,
+		"shimA": 4.0,
+		"shimB": 6.0,
+		"shimC": 6.0,
+		"steerHole": 1.0,
+		"spacerFront": 2.0,
+		"spacerRear": 1.0,
+		"plateRear": 0.0,
+		"linkRear": 1.0,
+		"hubRear": "center",
 		"firstGear": 34.0,
 		"secondGear": 24.0,
 		"clutchSpring": "medium",
@@ -411,6 +425,7 @@ class Derived:
 	var belt := false
 	## Its front diff's a one-way; and how far its clutch bogs the engine as it takes up (BOGS).
 	var oneWay := false
+	var offside := 0.0 # how far its weight is to the right (m), from where its brass weights are
 	var bogs := 0.0
 	## Its tyres (TREADS).
 	var cold := 0.0
@@ -488,6 +503,23 @@ const GREASE := 0.0
 const GREASE_LIKE := 5000.0
 ## And its front one swapped for a one-way: both front wheels are driven together on the power, and turn freely off it (Joe).
 const ONE_WAY := -1.0
+## The 1:5 2WD's holes, shims and weights, from his driver's setup sheet (Joe, 1 Jan 2027). Where each is comes from the sheet; how much each does is an
+## estimate, measured from the ones ticked there, which change nothing.
+## The shocks: how stiff each hole makes the spring and the damping, upright being stiffest. At the front hole 1 is the most upright, at the back hole 6.
+const SHOCK_TOPS := {"front": [1.0, 0.94, 0.88], "rear": [0.96, 1.0, 1.04, 1.08, 1.12, 1.16]}
+const SHOCK_LOWS := [1.0, 1.12]
+## The anti-roll bars' links: further out along the arm, more of the bar.
+const BAR_HOLES := {"front": [0.76, 0.88, 1.0, 1.13], "rear": [0.87, 1.0, 1.14]}
+## The weights: how far forward each is from the middle (% of the wheelbase), and across it (m, right +).
+const WEIGHTS := {"weightA": [45.0, 0.0], "weightB": [20.0, 0.0], "weightC": [-15.0, 0.0], "weightD": [-20.0, 0.1], "weightE": [-20.0, -0.1]}
+
+
+## How far (mm) the shims and holes of its upper arms and links move each end's roll centre.
+static func roll_mm(s: Dictionary) -> Array:
+	return [1.3 * (float(s.shimA) - 4.0 - (float(s.shimB) + float(s.shimC)) / 2.0 + 6.0),
+		2.0 * float(s.plateRear) + (2.5 if float(s.linkRear) == 2.0 else 0.0) + float({"high": 3.0, "low": -3.0}.get(s.hubRear, 0.0))]
+
+
 ## How much the hardness matters on each surface, and what the softest lose by getting hot and squirming (for each point
 ## softer than usual, squared). With little grip soft is well worth having; with a lot, the softest go off and a harder
 ## tyre gives little away. (Estimates.)
@@ -1059,8 +1091,55 @@ static func modern_big(s: Dictionary, car: String, before := "") -> void:
 	if car == "tc5" and str(s.get(before + "diffPads")) == "high":
 		s[before + "diffPads"] = "medium"
 		s[before + "diffRamp"] = 3.0
+	if car == "tc5":
+		_modern_holes(s, before)
 	if car in BELTED:
 		s.erase(before + "clutchShoes") # (two plain shoes)
+
+
+## The 2WD's settings from before it had its real holes, shims and weights: the nearest to what they did.
+static func _modern_holes(s: Dictionary, before: String) -> void:
+	var was := {}
+	for key: String in ["shockFront", "shockRear", "rollFront", "rollRear", "ballastFront", "ballastRear"]:
+		if s.has(before + key):
+			was[key] = s[before + key]
+			s.erase(before + key)
+	var now := {}
+	match str(was.get("shockFront")):
+		"upright": now.shockLowFront = 2.0
+		"inclined": now.shockTopFront = 3.0
+	match str(was.get("shockRear")):
+		"upright": now.shockTopRear = 5.0
+		"inclined": now.shockTopRear = 1.0
+	var n := func(key: String, usual: float) -> float: return float(was[key]) if was.get(key) is float or was.get(key) is int else usual
+	var roll: float = n.call("rollFront", 1.0)
+	if roll != 1.0:
+		now.shimA = 3.0 if roll < 1.0 else 6.0
+	if roll > 2.0:
+		now.shimB = 4.0 if roll < 3.0 else 3.0
+		now.shimC = now.shimB
+	roll = n.call("rollRear", 1.0)
+	if roll < 1.0:
+		now.hubRear = "low"
+	elif roll > 1.0:
+		now.plateRear = 1.0 if roll < 2.0 or roll == 2.5 else 2.0
+		if roll > 2.0:
+			now.hubRear = "high"
+	if was.has("ballastFront"):
+		now.weightA = clampf(snappedf(n.call("ballastFront", 0.0), 50.0), 0.0, 300.0)
+	if was.has("ballastRear"): # (half on each side)
+		now.weightD = clampf(ceilf(n.call("ballastRear", 0.0) / 100.0) * 50.0, 0.0, 150.0)
+		now.weightE = now.weightD
+	for key: String in now:
+		s[before + key] = now[key]
+	for each: Array in [["barFront", [5.5, 6.0]], ["barRear", [3.5, 4.0, 4.5]], ["casterFront", [6.0, 8.0, 10.0]]]: # (the ones there really are)
+		var v = s.get(before + each[0])
+		if (v is float or v is int) and is_finite(float(v)):
+			var best: float = each[1][0]
+			for real: float in each[1]:
+				if absf(real - float(v)) < absf(best - float(v)):
+					best = real
+			s[before + each[0]] = best
 
 
 static func _same_number(v, to: float) -> bool:
@@ -1747,15 +1826,25 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	out.reach = built.reach
 	out.L = float(s.longBase) / 1000.0 # (each end moves half of it)
 	# Brass weights (g) go on the plate just behind the front wheels and just ahead of the back ones.
-	var front := 50.0 + float(size.nose) + (float(s.ballastFront) - float(s.ballastRear)) / 1000.0 / mass * 35.0
+	var ballast := 0.0
+	var front := 50.0 + float(size.nose)
+	if belt:
+		ballast = float(s.ballastFront) + float(s.ballastRear)
+		front += (float(s.ballastFront) - float(s.ballastRear)) / 1000.0 / mass * 35.0
+	else:
+		for key: String in WEIGHTS:
+			ballast += float(s[key])
+			front += float(s[key]) / 1000.0 / mass * float(WEIGHTS[key][0])
+			out.offside += float(s[key]) / 1000.0 / mass * float(WEIGHTS[key][1])
 	out.a = out.L * (1.0 - front / 100.0)
 	out.b = out.L * front / 100.0
 	out.shift = out.L * (50.0 - front) / 100.0
-	out.h = float(built.low) + ride / 1000.0 - (float(s.ballastFront) + float(s.ballastRear)) / 1000.0 / mass * 0.03
+	out.h = float(built.low) + ride / 1000.0 - ballast / 1000.0 / mass * 0.03
 	out.tf = built.track[0]
 	out.tr = built.track[1]
-	out.hrf = 0.010 + 0.004 * float(s.rollFront) + (float(s.rideFront) - 8.0) / 1000.0
-	out.hrr = 0.017 + 0.004 * float(s.rollRear) + (float(s.rideRear) - 8.0) / 1000.0
+	var rolls := [(float(s.rollFront) - 1.0) * 4.0, (float(s.rollRear) - 1.0) * 4.0] if belt else roll_mm(s)
+	out.hrf = 0.014 + rolls[0] / 1000.0 + (float(s.rideFront) - 8.0) / 1000.0
+	out.hrr = 0.021 + rolls[1] / 1000.0 + (float(s.rideRear) - 8.0) / 1000.0
 	out.wheel = size.wheel
 	out.wheel_back = size.get("wheel_back", size.wheel)
 	out.tyre = size.tyre
@@ -1766,8 +1855,8 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	out.rideR = float(s.rideRear) / 1000.0
 	out.droopF = float(s.droopFront) / 1000.0
 	out.droopR = float(s.droopRear) / 1000.0
-	var place_f: float = SHOCK_POSITION_RATE[s.shockFront]
-	var place_r: float = SHOCK_POSITION_RATE[s.shockRear]
+	var place_f: float = SHOCK_POSITION_RATE[s.shockFront] if belt else SHOCK_TOPS.front[int(s.shockTopFront) - 1] * SHOCK_LOWS[int(s.shockLowFront) - 1]
+	var place_r: float = SHOCK_POSITION_RATE[s.shockRear] if belt else SHOCK_TOPS.rear[int(s.shockTopRear) - 1] * SHOCK_LOWS[int(s.shockLowRear) - 1]
 	out.kWheelF = 265.0 * float(s.springFront) * place_f
 	out.kWheelR = 265.0 * float(s.springRear) * place_r
 	out.cWheelF = 75.0 * float(s.oilFront) / 3000.0 * place_f
@@ -1779,8 +1868,18 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 		out.kWheelR *= FLEX.spring
 		out.kBarF *= FLEX.bar
 		out.kBarR *= FLEX.bar
-	out.rollCamberF = 0.7
-	out.rollCamberR = 0.6
+	else:
+		out.kBarF *= BAR_HOLES.front[int(s.barHoleFront) - 1]
+		out.kBarR *= BAR_HOLES.rear[int(s.barHoleRear) - 1]
+		out.tf += (float(s.spacerFront) - float(d.spacerFront)) * 0.002 # (one each side)
+		out.tr += (float(s.spacerRear) - float(d.spacerRear)) * 0.002
+		# (the back of the upper arm lower than its front holds the nose up under braking)
+		out.antiDiveFactor = clampf(1.0 - 0.08 * (float(s.shimB) - float(s.shimC)), 0.5, 1.3)
+	out.rollCamberF = 0.7 - 0.015 * rolls[0] # (steeper upper arms lean the tyre in more as it rolls)
+	out.rollCamberR = 0.6 - 0.015 * rolls[1]
+	if belt:
+		out.rollCamberF = 0.7
+		out.rollCamberR = 0.6
 	out.camberF = float(s.camberFront)
 	out.camberR = float(s.camberRear)
 	out.caster = float(s.casterFront)
@@ -1811,6 +1910,8 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	var r_off := -0.008 * d_droop_r
 	var response := -0.02 * d_ride + 0.04 * d_spring_f + 0.01 * d_spring_r - 0.01 * d_droop_f + 0.04 * d_oil_f - 0.05 * d_toe_f - 0.03 * d_long
 	var yaw := 0.08 * (d_oil_f + d_oil_r) + 0.06 * d_toe_f + 0.05 * d_toe_r + 0.03 * d_caster + 0.06 * d_long
+	if not belt: # (the track rod further along the steering arm turns the wheels less, and more gently)
+		response -= 0.03 * (float(s.steerHole) - 1.0)
 	if belt:
 		# (the diffs' oil, as on the touring car)
 		out.oneWay = float(s.diffFront) == ONE_WAY
@@ -1856,7 +1957,7 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	var stop := TC5_BRAKES * float(s.discBrake) / 100.0
 	out.brakeDecel = stop
 	out.dragDecel = 0.0
-	out.steerRate = float(setup.steeringRate) / 100.0
+	out.steerRate = float(setup.steeringRate) / 100.0 * (1.0 if belt else 1.0 - 0.05 * (float(s.steerHole) - 1.0))
 	if belt: # (which wheels do the stopping is up to the belt: see step_car)
 		out.brakeF = stop / 2.0
 		out.brakeR = stop / 2.0

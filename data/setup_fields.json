@@ -1621,27 +1621,48 @@
           }
         },
         {
-          "key": "shockFront",
-          "label": "Shock Position",
+          "key": "shockTopFront",
+          "label": "Shock Top Hole",
           "axle": false,
           "tc5": true,
           "options": [
             {
-              "value": "upright",
-              "label": "Upright"
+              "value": 1,
+              "label": "1"
             },
             {
-              "value": "middle",
-              "label": "Middle"
+              "value": 2,
+              "label": "2"
             },
             {
-              "value": "inclined",
-              "label": "Inclined"
+              "value": 3,
+              "label": "3"
             }
           ],
           "help": {
-            "up": "More upright: works like a harder spring.",
-            "down": "More inclined: works like a softer spring, with a gentler start to the turn."
+            "up": "The shock leans over more: softer, with more grip on low grip tracks.",
+            "down": "The shock stands up more: stiffer, and quicker to react.",
+            "note": "Hole 1 is the highest and furthest out."
+          }
+        },
+        {
+          "key": "shockLowFront",
+          "label": "Shock Bottom Hole",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            }
+          ],
+          "help": {
+            "up": "Further out along the arm: stiffer, and quicker to react.",
+            "down": "Further in: softer."
           }
         },
         {
@@ -1652,25 +1673,45 @@
           "tc5": true,
           "options": [
             {
-              "value": 0,
-              "label": "None"
-            },
-            {
               "value": 5.5,
               "label": "5.5"
             },
             {
               "value": 6,
               "label": "6.0"
-            },
-            {
-              "value": 6.4,
-              "label": "6.4"
             }
           ],
           "help": {
             "up": "Thicker: leans less, with less steering in the middle of the corner.",
             "down": "Thinner, or none: more front grip, slower to change direction."
+          }
+        },
+        {
+          "key": "barHoleFront",
+          "label": "Anti-Roll Bar Hole",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            },
+            {
+              "value": 3,
+              "label": "3"
+            },
+            {
+              "value": 4,
+              "label": "4"
+            }
+          ],
+          "help": {
+            "up": "Further out along the arm: the bar works harder, so this end leans less and grips less.",
+            "down": "Further in: the bar works less, for more grip at this end."
           }
         },
         {
@@ -1707,26 +1748,151 @@
           "unit": "°",
           "axle": false,
           "tc5": true,
-          "min": 2,
-          "max": 10,
-          "step": 1,
           "help": {
             "up": "More: steadier, with more steering on the power.",
             "down": "Less: more steering as you turn in off the power."
-          }
+          },
+          "options": [
+            {
+              "value": 6,
+              "label": "6"
+            },
+            {
+              "value": 8,
+              "label": "8"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            }
+          ]
         },
         {
-          "key": "rollFront",
-          "label": "Roll Centre Spacers",
+          "key": "shimA",
+          "label": "Upper Arm Shim A (Outer)",
           "unit": "mm",
           "axle": false,
           "tc5": true,
-          "min": 0,
-          "max": 3,
-          "step": 0.5,
+          "options": [
+            {
+              "value": 3,
+              "label": "3"
+            },
+            {
+              "value": 4,
+              "label": "4"
+            },
+            {
+              "value": 6,
+              "label": "6"
+            }
+          ],
           "help": {
-            "up": "More: higher, so the front leans less and reacts faster.",
-            "down": "Fewer: lower, so the front leans more and grips for longer."
+            "up": "Raises the roll centre: it leans less at the front and reacts sooner.",
+            "down": "Lowers the roll centre: it leans more, with more front grip.",
+            "note": "Under the outer end of the upper arm."
+          }
+        },
+        {
+          "key": "shimB",
+          "label": "Upper Arm Shim B (Front)",
+          "unit": "mm",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 3,
+              "label": "3"
+            },
+            {
+              "value": 4,
+              "label": "4"
+            },
+            {
+              "value": 6,
+              "label": "6"
+            }
+          ],
+          "help": {
+            "up": "Lowers the roll centre. Thicker than C, the nose dives less under braking.",
+            "down": "Raises the roll centre.",
+            "note": "Under the front of the upper arm, where it joins the chassis."
+          }
+        },
+        {
+          "key": "shimC",
+          "label": "Upper Arm Shim C (Back)",
+          "unit": "mm",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 3,
+              "label": "3"
+            },
+            {
+              "value": 4,
+              "label": "4"
+            },
+            {
+              "value": 6,
+              "label": "6"
+            }
+          ],
+          "help": {
+            "up": "Lowers the roll centre. Thicker than B, the nose dives more under braking.",
+            "down": "Raises the roll centre.",
+            "note": "Under the back of the upper arm, where it joins the chassis."
+          }
+        },
+        {
+          "key": "steerHole",
+          "label": "Steering Arm Hole",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            },
+            {
+              "value": 3,
+              "label": "3"
+            }
+          ],
+          "help": {
+            "up": "Further along the arm: the wheels turn less, and it's calmer.",
+            "down": "Nearer the wheel: more steering, and sharper."
+          }
+        },
+        {
+          "key": "spacerFront",
+          "label": "Wheel Spacer",
+          "unit": "mm",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            }
+          ],
+          "help": {
+            "up": "Wider at the front: steadier, and it leans less.",
+            "down": "Narrower: quicker to turn in.",
+            "note": "Behind each front wheel."
           }
         },
         {
@@ -1966,27 +2132,60 @@
           }
         },
         {
-          "key": "shockRear",
-          "label": "Shock Position",
+          "key": "shockTopRear",
+          "label": "Shock Top Hole",
           "axle": false,
           "tc5": true,
           "options": [
             {
-              "value": "upright",
-              "label": "Upright"
+              "value": 1,
+              "label": "1"
             },
             {
-              "value": "middle",
-              "label": "Middle"
+              "value": 2,
+              "label": "2"
             },
             {
-              "value": "inclined",
-              "label": "Inclined"
+              "value": 3,
+              "label": "3"
+            },
+            {
+              "value": 4,
+              "label": "4"
+            },
+            {
+              "value": 5,
+              "label": "5"
+            },
+            {
+              "value": 6,
+              "label": "6"
             }
           ],
           "help": {
-            "up": "More upright: works like a harder spring.",
-            "down": "More inclined: works like a softer spring, with more rear grip."
+            "up": "The shock stands up more: stiffer at the back, so it turns more.",
+            "down": "The shock leans over more: softer, with more rear grip.",
+            "note": "Hole 1 is the lowest and furthest in."
+          }
+        },
+        {
+          "key": "shockLowRear",
+          "label": "Shock Bottom Hole",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            }
+          ],
+          "help": {
+            "up": "Further out along the arm: stiffer.",
+            "down": "Further in: softer."
           }
         },
         {
@@ -1997,8 +2196,8 @@
           "tc5": true,
           "options": [
             {
-              "value": 0,
-              "label": "None"
+              "value": 3.5,
+              "label": "3.5"
             },
             {
               "value": 4,
@@ -2007,15 +2206,35 @@
             {
               "value": 4.5,
               "label": "4.5"
-            },
-            {
-              "value": 5,
-              "label": "5.0"
             }
           ],
           "help": {
             "up": "Thicker: leans less at the back, and turns more.",
             "down": "Thinner, or none: more rear grip."
+          }
+        },
+        {
+          "key": "barHoleRear",
+          "label": "Anti-Roll Bar Hole",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            },
+            {
+              "value": 3,
+              "label": "3"
+            }
+          ],
+          "help": {
+            "up": "Further out along the arm: the bar works harder, so this end leans less and grips less.",
+            "down": "Further in: the bar works less, for more grip at this end."
           }
         },
         {
@@ -2047,17 +2266,99 @@
           }
         },
         {
-          "key": "rollRear",
-          "label": "Roll Centre Spacers",
+          "key": "plateRear",
+          "label": "Lower Plate",
           "unit": "mm",
           "axle": false,
           "tc5": true,
-          "min": 0,
-          "max": 3,
-          "step": 0.5,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 1,
+              "label": "+1"
+            },
+            {
+              "value": 2,
+              "label": "+2"
+            }
+          ],
           "help": {
-            "up": "More: higher, so the back leans less and turns more.",
-            "down": "Fewer: lower, so the back leans more and grips better."
+            "up": "Raises the back's roll centre: it leans less, and turns more.",
+            "down": "Lowers it: more rear grip.",
+            "note": "A spacer under the lower arms' mount."
+          }
+        },
+        {
+          "key": "linkRear",
+          "label": "Upper Link Inner Hole",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            }
+          ],
+          "help": {
+            "up": "The lower hole raises the back's roll centre: it leans less, and turns more.",
+            "down": "The upper hole lowers it: more rear grip."
+          }
+        },
+        {
+          "key": "hubRear",
+          "label": "Upper Link on the Hub",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": "low",
+              "label": "Low"
+            },
+            {
+              "value": "center",
+              "label": "Centre"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            }
+          ],
+          "help": {
+            "up": "Raises the back's roll centre: it leans less, and turns more.",
+            "down": "Lowers it: more rear grip."
+          }
+        },
+        {
+          "key": "spacerRear",
+          "label": "Wheel Spacer",
+          "unit": "mm",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "0"
+            },
+            {
+              "value": 1,
+              "label": "1"
+            },
+            {
+              "value": 2,
+              "label": "2"
+            }
+          ],
+          "help": {
+            "up": "Wider at the back: steadier.",
+            "down": "Narrower: it turns more easily.",
+            "note": "Behind each back wheel."
           }
         },
         {
@@ -2255,31 +2556,148 @@
           }
         },
         {
-          "key": "ballastFront",
-          "label": "Weights at the Front",
+          "key": "weightA",
+          "label": "Weight A (Nose)",
           "unit": "g",
           "axle": false,
           "tc5": true,
-          "min": 0,
-          "max": 300,
-          "step": 50,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 50,
+              "label": "50"
+            },
+            {
+              "value": 100,
+              "label": "100"
+            },
+            {
+              "value": 150,
+              "label": "150"
+            },
+            {
+              "value": 200,
+              "label": "200"
+            },
+            {
+              "value": 250,
+              "label": "250"
+            },
+            {
+              "value": 300,
+              "label": "300"
+            }
+          ],
           "help": {
-            "up": "More weight on the front tyres: more steering, and the car is heavier.",
-            "down": "Lighter."
+            "up": "More weight on the front wheels: more steering.",
+            "down": "Less: the back holds better."
           }
         },
         {
-          "key": "ballastRear",
-          "label": "Weights at the Back",
+          "key": "weightB",
+          "label": "Weights B (Both Sides, Front)",
           "unit": "g",
           "axle": false,
           "tc5": true,
-          "min": 0,
-          "max": 300,
-          "step": 50,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 100,
+              "label": "100"
+            }
+          ],
           "help": {
-            "up": "More weight on the back tyres: more drive, and the car is heavier.",
-            "down": "Lighter."
+            "up": "More weight forward, and lower down.",
+            "down": "Lighter at the front.",
+            "note": "50 g each side."
+          }
+        },
+        {
+          "key": "weightC",
+          "label": "Weights C (Both Sides, Back)",
+          "unit": "g",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 150,
+              "label": "150"
+            }
+          ],
+          "help": {
+            "up": "More weight towards the back, and lower down: more drive.",
+            "down": "Less.",
+            "note": "75 g each side."
+          }
+        },
+        {
+          "key": "weightD",
+          "label": "Weight D (Right)",
+          "unit": "g",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 50,
+              "label": "50"
+            },
+            {
+              "value": 100,
+              "label": "100"
+            },
+            {
+              "value": 150,
+              "label": "150"
+            }
+          ],
+          "help": {
+            "up": "More weight on the right and towards the back: the right-hand tyres carry more.",
+            "down": "Less.",
+            "note": "Use D and E to balance the car from side to side."
+          }
+        },
+        {
+          "key": "weightE",
+          "label": "Weight E (Left)",
+          "unit": "g",
+          "axle": false,
+          "tc5": true,
+          "options": [
+            {
+              "value": 0,
+              "label": "None"
+            },
+            {
+              "value": 50,
+              "label": "50"
+            },
+            {
+              "value": 100,
+              "label": "100"
+            },
+            {
+              "value": 150,
+              "label": "150"
+            }
+          ],
+          "help": {
+            "up": "More weight on the left and towards the back: the left-hand tyres carry more.",
+            "down": "Less.",
+            "note": "Use D and E to balance the car from side to side."
           }
         },
         {
@@ -4282,7 +4700,7 @@
         "Steeper rear wing",
         "Longer wheelbase",
         "Softer rear tyres",
-        "Weights at the back"
+        "Weights C, D and E"
       ]
     },
     {
@@ -4554,8 +4972,6 @@
     },
     "tc5": {
       "longBase": 520,
-      "ballastFront": 0,
-      "ballastRear": 0,
       "rideFront": 8,
       "rideRear": 8,
       "droopFront": 7,
@@ -4564,8 +4980,6 @@
       "springRear": 7.5,
       "oilFront": 3000,
       "oilRear": 3000,
-      "shockFront": "middle",
-      "shockRear": "middle",
       "barFront": 6,
       "barRear": 4,
       "camberFront": -2,
@@ -4573,8 +4987,6 @@
       "toeFront": 0,
       "toeRear": 2,
       "casterFront": 6,
-      "rollFront": 1,
-      "rollRear": 1,
       "firstGear": 34,
       "secondGear": 24,
       "clutchSpring": "medium",
@@ -4591,7 +5003,27 @@
       "shoreRearFor": "medium",
       "wingAngle": "middle",
       "tread": "slick",
-      "diffFluid": "standard"
+      "diffFluid": "standard",
+      "weightA": 0,
+      "weightB": 0,
+      "weightC": 0,
+      "weightD": 0,
+      "weightE": 0,
+      "shockTopFront": 1,
+      "shockLowFront": 1,
+      "shockTopRear": 2,
+      "shockLowRear": 1,
+      "barHoleFront": 3,
+      "barHoleRear": 2,
+      "shimA": 4,
+      "shimB": 6,
+      "shimC": 6,
+      "steerHole": 1,
+      "spacerFront": 2,
+      "spacerRear": 1,
+      "plateRear": 0,
+      "linkRear": 1,
+      "hubRear": "center"
     },
     "hatch5": {
       "longBase": 510,

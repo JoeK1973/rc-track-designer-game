@@ -146,6 +146,25 @@ func _run() -> void:
 	var shared: Dictionary = load("res://scripts/shared_replay.gd").setup_of({"name": "x", "tc5": {"oilFront": 250.0, "diffPads": "high", "shoreFront": 50.0}}, "tc5").tc5
 	_check(shared.oilFront == 1500.0 and shared.diffPads == "medium" and shared.diffRamp == 3.0 and shared.shoreFront == 46.0, "and an older shared setup")
 
+	print("holes, shims and weights")
+	var holes: Dictionary = CarSetup.for_class({"tc5": {"shockFront": "upright", "shockRear": "inclined", "rollFront": 3.0, "rollRear": 0.0, "ballastFront": 150.0, "ballastRear": 200.0, "barFront": 0.0, "barRear": 5.0, "casterFront": 7.0}}, "tc5")
+	var h: Dictionary = holes.tc5
+	_check([h.shockLowFront, h.shockTopRear, h.shimA, h.shimB, h.hubRear, h.weightA, h.weightD, h.weightE, h.barFront, h.barRear] == [2.0, 1.0, 6.0, 3.0, "low", 150.0, 100.0, 100.0, 5.5, 4.5] and not h.has("rollFront") and not h.has("ballastRear"), "an older setup gets the nearest holes, shims and weights")
+	_check(CarSetup.for_class(holes, "tc5") == holes, "once only")
+	_check(CarSetup.derive(holes).tc5.hrf > f.hrf + 0.005, "and leans as it did")
+	_check(_with({"shockTopFront": 3.0}).tc5.kWheelF < f.kWheelF and _with({"shockLowRear": 2.0}).tc5.kWheelR > f.kWheelR and _with({"shockTopRear": 6.0}).tc5.cWheelR > f.cWheelR, "an upright shock is stiffer")
+	_check(_with({"barHoleFront": 4.0}).tc5.kBarF > f.kBarF and _with({"barHoleRear": 1.0}).tc5.kBarR < f.kBarR, "further out, a bar does more")
+	_check(_with({"shimA": 6.0}).tc5.hrf > f.hrf and _with({"shimB": 3.0, "shimC": 3.0}).tc5.hrf > f.hrf and _with({"hubRear": "low"}).tc5.hrr < f.hrr and _with({"plateRear": 2.0}).tc5.hrr > f.hrr, "the shims move the roll centres")
+	_check(_with({"shimC": 3.0}).tc5.antiDiveFactor < 1.0 and _with({"shimB": 3.0}).tc5.antiDiveFactor > 1.0, "and how much it dives")
+	_check(absf(_with({"spacerFront": 0.0}).tc5.tf - f.tf + 0.004) < 1e-6 and _with({"steerHole": 3.0}).tc5.steerRate < f.steerRate, "spacers widen it, and the steering arm's holes slow it")
+	_check(_with({"weightA": 300.0}).tc5.b > f.b and _with({"weightC": 150.0}).tc5.b < f.b and _with({"weightD": 100.0, "weightE": 100.0}).tc5.offside == 0.0 and _with({"weightD": 100.0}).tc5.offside > 0.0, "weights go where they are")
+	var right := _bend("tc5", 9.0, 0.5, 0.4, 0.0, _with({"weightD": 150.0}))
+	var left := _bend("tc5", 9.0, -0.5, 0.4, 0.0, _with({"weightD": 150.0}))
+	_check(right[1] < 10.0 and left[1] < 10.0, "one on one side doesn't upset it")
+	var diagram: Script = load("res://scripts/setup_diagram.gd")
+	var drawn: Array = CarSetup.DEFAULT_SETUP.tc5.keys().filter(func(k: String) -> bool: return not k.begins_with("tyre") and not k.ends_with("For"))
+	_check(drawn.all(func(k: String) -> bool: return diagram.HOLES.has(k) or diagram.PARTS.has(k)), "the diagram shows them all %s" % [drawn.filter(func(k: String) -> bool: return not diagram.HOLES.has(k) and not diagram.PARTS.has(k))])
+
 	print("setup")
 	var most := 0.0
 	for speed: float in [8.0, 13.0, 18.0]:

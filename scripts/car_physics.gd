@@ -975,6 +975,9 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 		load_rear += shift
 	var lat_transfer_f: float = (float(loads[0]) - float(loads[1])) / 2.0 + car.fyF * s.hrf / s.tf
 	var lat_transfer_r: float = (float(loads[2]) - float(loads[3])) / 2.0 + car.fyR * s.hrr / s.tr
+	if s.offside != 0.0: # (weights on one side: that side's tyres carry more)
+		lat_transfer_f -= load_front * s.offside / s.tf
+		lat_transfer_r -= load_rear * s.offside / s.tr
 	var ground := minf(1.0, (load_front + load_rear) / (m * G))
 
 	# Steering ----------------------------------------------------------------
