@@ -49,6 +49,7 @@ Register at https://rc-track-sim.vercel.app.
 | Ready to race (in a room) | Enter | A |
 | Watching: next marshal or spectator point | ↑ / ↓ | D-pad |
 | Racing line on/off | L | |
+| Controls overlay on/off (steering, throttle and brake) | I | |
 | Sound on/off | M | |
 | Show/hide help | H | |
 | Pause | Esc or Tab | Start |

@@ -41,6 +41,8 @@ var _people: TextureButton
 var _sectors: TextureButton
 var _sectors_at: PanelContainer
 var _hud_size: PanelContainer
+var _controls: TextureButton
+var _controls_row: HBoxContainer
 var _help: TextureButton
 var _help_row: HBoxContainer
 var _msaa: PanelContainer
@@ -144,6 +146,8 @@ func _build_graphics(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "Sector times", "While you drive. Off, they're still on the Lap times page", _sectors)
 	_sectors_at = UiStyle.segmented(["Under lap time", "Top right"], func(i: int) -> void: action.emit("sectors_at", SECTORS_AT[i]))
 	UiStyle.setting_row(g, "Sector times position", "Top right, they're above the race positions", _sectors_at)
+	_controls = UiStyle.switch(func(on: bool) -> void: action.emit("controls", on))
+	_controls_row = UiStyle.setting_row(g, "Controls overlay", "", _controls)
 	_help = UiStyle.switch(func(on: bool) -> void: action.emit("help", on))
 	_help_row = UiStyle.setting_row(g, "On-screen controls", "", _help)
 
@@ -591,6 +595,8 @@ func _show_state(s: Dictionary) -> void:
 	_sectors.set_pressed_no_signal(s.get("sectors", true))
 	UiStyle.segmented_select(_sectors_at, SECTORS_AT.find(s.get("sectors_at", "left")))
 	UiStyle.segmented_select(_hud_size, HUD_SIZES.find(s.get("hud_size", "normal")))
+	_controls.set_pressed_no_signal(s.get("controls", true))
+	UiStyle.set_note(_controls_row, "Your steering, throttle and brake, and in replays. Key: %s" % _keys_text("controls"))
 	_help.set_pressed_no_signal(s.get("help", true))
 	UiStyle.set_note(_help_row, "The list of keys along the bottom. Key: %s" % _keys_text("help"))
 	_colour.clear()

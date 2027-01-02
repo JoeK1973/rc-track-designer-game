@@ -73,7 +73,7 @@ const ReplayBar = preload("res://scripts/replay_bar.gd")
 const Telemetry = preload("res://scripts/telemetry.gd")
 const BestLaps = preload("res://scripts/best_laps.gd")
 const TraceView = preload("res://scripts/trace_view.gd")
-const PedalsView = preload("res://scripts/pedals_view.gd")
+const ControlsOverlay = preload("res://scripts/controls_overlay.gd")
 const People = preload("res://scripts/people.gd")
 const GrassTufts = preload("res://scripts/grass_tufts.gd")
 const CarDust = preload("res://scripts/car_dust.gd")
@@ -112,6 +112,7 @@ var xr_cam: XRCamera3D
 var left_ctrl: XRController3D
 var right_ctrl: XRController3D
 var vr_hud: Label3D
+var vr_controls: MeshInstance3D # the controls overlay, in the headset
 var hud: Label # the text one, on the desktop mirror in VR
 var race_hud: RaceHud # the monitor's: laps, clock and positions
 var fps_label: Label # the FPS counter (Options → Graphics), top right over everything
@@ -306,17 +307,17 @@ const MSAA_MODES := {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport
 ## two keys (0 = none). Esc (pause / back) and F11 (fullscreen) are fixed.
 const KEY_ACTIONS := [["throttle", "Throttle"], ["brake", "Brake / reverse"], ["left", "Steer left"],
 	["right", "Steer right"], ["reset", "Reset car"], ["camera", "Change camera"], ["marshal", "Marshal"],
-	["line", "Racing line"], ["sound", "Mute sound"], ["help", "Show / hide help"], ["pause", "Pause"],
+	["line", "Racing line"], ["controls", "Show / hide controls overlay"], ["sound", "Mute sound"], ["help", "Show / hide help"], ["pause", "Pause"],
 	["ready", "Ready to race (in a room)"],
 	["stand_left", "Move left on the rostrum"], ["stand_right", "Move right on the rostrum"]]
 const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "left": [KEY_A, 0],
 	"right": [KEY_D, 0], "reset": [KEY_R, 0], "camera": [KEY_C, 0], "marshal": [KEY_SPACE, 0],
 	"line": [KEY_L, 0], "sound": [KEY_M, 0], "help": [KEY_H, 0], "pause": [KEY_TAB, 0], "ready": [KEY_ENTER, 0],
-	"stand_left": [KEY_LEFT, 0], "stand_right": [KEY_RIGHT, 0]}
+	"stand_left": [KEY_LEFT, 0], "stand_right": [KEY_RIGHT, 0], "controls": [KEY_I, 0]}
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "resolution": "", "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "zoom": {},
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "resolution": "", "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "controls": true, "zoom": {},
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -674,6 +675,8 @@ func _load_settings() -> void:
 		if data.get("help") is bool:
 			settings.help = data.help
 			help_shown = data.help
+		if data.get("controls") is bool:
+			settings.controls = data.controls
 		if data.get("people") is bool:
 			settings.people = data.people
 		if data.get("vr_scale") is float:
@@ -689,6 +692,8 @@ func _load_settings() -> void:
 				var v = data.keys.get(k)
 				if v is Array and v.size() == 2:
 					settings.keys[k] = [int(v[0]), int(v[1])]
+			if not data.keys.has("controls") and settings.keys.keys().any(func(a) -> bool: return a != "controls" and settings.keys[a].has(KEY_I)):
+				settings.keys.controls = [0, 0] # (they'd chosen that key for something else before there was this)
 			if not data.keys.has("stand_left"):
 				# The arrows steered until they moved you along the rostrum. Anyone
 				# who chose their own steering keys keeps them.
@@ -1159,6 +1164,8 @@ func _build_scene_graph() -> void:
 	vr_hud.no_depth_test = true
 	vr_hud.visible = false
 	origin.add_child(vr_hud)
+	vr_controls = ControlsOverlay.in_headset()
+	origin.add_child(vr_controls)
 	vr_fps = Label3D.new()
 	vr_fps.font_size = 40
 	vr_fps.pixel_size = 0.0008
@@ -1209,9 +1216,9 @@ func _build_scene_graph() -> void:
 	replay_bar = ReplayBar.new()
 	replay_bar.request.connect(_on_replay_request)
 	replay_panel.add_child(replay_bar)
-	pedals = PedalsView.new()
-	pedals.visible = false
-	layer.add_child(pedals)
+	controls = ControlsOverlay.new()
+	controls.visible = false
+	layer.add_child(controls)
 	toast_label = Label.new()
 	toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toast_label.offset_top = 60
@@ -1246,6 +1253,32 @@ func _show_help(on: bool) -> void:
 	_save_settings()
 
 
+## The wheel and bars that show what the driver's doing: kept for next time.
+func _show_controls(on: bool) -> void:
+	settings.controls = on
+	_save_settings()
+
+
+## In the bottom right corner, clear of the list of keys.
+func _place_controls() -> void:
+	var window := get_viewport().get_visible_rect().size
+	var k := clampf(minf(window.y / RaceHud.HEIGHT, (window.x - race_hud.side * 2.0) / 1100.0), 0.6, 2.5)
+	if settings.hud_size == "small":
+		k *= RaceHud.SMALL
+	var bottom := window.y
+	if replay_panel.visible:
+		bottom = replay_panel.position.y
+	elif help_label.visible:
+		bottom -= help_label.get_line_count() * help_label.get_line_height() + 10.0
+	controls.place(window.x - race_hud.side, bottom, k)
+
+
+func _place_vr_controls(at: Vector3, rig_scale: float) -> void:
+	vr_controls.position = at * rig_scale
+	vr_controls.rotation = Vector3(-0.45, 0, 0)
+	vr_controls.scale = Vector3.ONE * rig_scale
+
+
 ## How the race display's laid out, before it's shown.
 func _lay_race_hud() -> void:
 	race_hud.right_drop = 30.0 if fps_label.visible else 0.0
@@ -1254,9 +1287,9 @@ func _lay_race_hud() -> void:
 
 
 func _update_help_text() -> void:
-	help_label.text = "%s pause · %s throttle · %s brake · %s %s steer · %s %s move on the rostrum · %s marshal · %s reset · %s camera · %s racing line · + - or the mouse wheel zoom · %s sound · %s hide help\n" % [
+	help_label.text = "%s pause · %s throttle · %s brake · %s %s steer · %s %s move on the rostrum · %s marshal · %s reset · %s camera · %s racing line · %s controls overlay · + - or the mouse wheel zoom · %s sound · %s hide help\n" % [
 			_keys_text("pause", "Esc"), _keys_text("throttle"), _keys_text("brake"), _keys_text("left"), _keys_text("right"), _keys_text("stand_left"), _keys_text("stand_right"),
-			_keys_text("marshal"), _keys_text("reset"), _keys_text("camera"), _keys_text("line"), _keys_text("sound"), _keys_text("help")] \
+			_keys_text("marshal"), _keys_text("reset"), _keys_text("camera"), _keys_text("line"), _keys_text("controls"), _keys_text("sound"), _keys_text("help")] \
 		+ "Gamepad: RT throttle, LT brake, left stick steer, B reset, Y camera, Start pause\n" \
 		+ "VR: right trigger throttle, left trigger brake, stick steer, A/X reset, B camera, left Y pause\n" \
 		+ "Watching a race: Up and Down (or the d-pad, or a VR stick) to watch from the track's marshal and spectator points"
@@ -1310,6 +1343,7 @@ func _apply_vr(on: bool) -> void:
 		get_window().content_scale_factor = get_window().content_scale_factor
 		origin.world_scale = 1.0
 		vr_hud.visible = false
+		vr_controls.visible = false
 		laser.visible = false
 	if settings.resolution != "":
 		_apply_fullscreen() # (a smaller picture is only for the monitor)
@@ -1634,7 +1668,7 @@ func _menu_state() -> Dictionary:
 		"show_fps": settings.show_fps,
 		"people": settings.people,
 		"sectors": settings.sectors,
-		"sectors_at": settings.sectors_at, "hud_size": settings.hud_size, "help": help_shown,
+		"sectors_at": settings.sectors_at, "hud_size": settings.hud_size, "help": help_shown, "controls": settings.controls,
 		"triple": settings.triple, "triple_bezel": float(settings.triple_bezel),
 		"triple_angle": float(settings.triple_angle), "triple_fov": float(settings.triple_fov),
 		"triple_rostrum": settings.triple_rostrum,
@@ -1871,6 +1905,9 @@ func _on_menu_action(what: String, arg) -> void:
 			menu.refresh(_menu_state())
 		"help":
 			_show_help(bool(arg) if arg != null else not help_shown)
+			menu.refresh(_menu_state())
+		"controls":
+			_show_controls(bool(arg))
 			menu.refresh(_menu_state())
 		"people":
 			settings.people = bool(arg) if arg != null else not settings.people
@@ -2781,6 +2818,7 @@ func _process(delta: float) -> void:
 	_update_session(dt)
 	if not test_input.is_empty():
 		input = test_input
+		_sticks = input
 	_grid_hold = _update_race()
 	if _grid_hold:
 		input = [0.0, 1.0, input[2]] # held on the grid until the lights go out
@@ -2812,6 +2850,14 @@ func _process(delta: float) -> void:
 	# The car waits while the menu is open, and on the grid until "GO".
 	# Online the race goes on while the menu is open (the car just coasts).
 	var watching: bool = (race.active and race.watching) or sidelined
+	var show_sticks: bool = settings.controls and driving and not menu_open and not watching
+	controls.visible = show_sticks and not in_vr
+	vr_controls.visible = show_sticks and in_vr
+	if controls.visible:
+		controls.show_controls(_sticks)
+		_place_controls()
+	elif vr_controls.visible:
+		ControlsOverlay.show_in_headset(vr_controls, _sticks)
 	var held := (menu_open and online == null) or session_state == "countdown" or session_mode == "none" or watching
 	accumulator = 0.0 if held else accumulator + dt
 	if menu_open and in_vr:
@@ -3037,6 +3083,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toast("Sound " + ("off" if float(settings.volume) <= 0.0 else "on"))
 			"help":
 				_show_help(not help_shown)
+			"controls":
+				if driving:
+					_show_controls(not settings.controls)
 			"pause":
 				_menu_key()
 
@@ -3230,7 +3279,8 @@ func _read_input(dt: float) -> Array:
 	if autopilot_driver != null: # development aid: a computer driver drives our car
 		autopilot_driver.car = car
 		var c: Array = autopilot_driver.control(dt)
-		return [c[0], c[1], c[2]]
+		_sticks = [c[0], c[1], c[2]]
+		return _sticks
 
 	for id in Input.get_connected_joypads():
 		# Set-up controllers (transmitter dongles, Arduino joysticks, ...): also
@@ -3298,8 +3348,8 @@ func _read_input(dt: float) -> Array:
 				# Right stick forward/back also works as throttle/brake.
 				throttle = maxf(throttle, maxf(0.0, -stick_y))
 				brake = maxf(brake, maxf(0.0, stick_y))
-	return [CarSetup.expo(throttle, float(setup.throttleExpo)), brake,
-		CarPhysics.slow_steer(speed_class, CarSetup.expo(steer, float(setup.steeringExpo)), car.forwardSpeed)]
+	_sticks = [CarSetup.expo(throttle, float(setup.throttleExpo)), brake, CarSetup.expo(steer, float(setup.steeringExpo))]
+	return [_sticks[0], brake, CarPhysics.slow_steer(speed_class, _sticks[2], car.forwardSpeed)]
 
 
 # --- Cameras -------------------------------------------------------------------------
@@ -3430,6 +3480,7 @@ func _update_camera(dt: float) -> void:
 			vr_hud.position = Vector3(0, 0.95, -0.75) * rig_scale
 			vr_hud.rotation = Vector3(-0.45, 0, 0)
 			vr_hud.scale = Vector3.ONE * rig_scale
+			_place_vr_controls(Vector3(0.36, 0.95, -0.75), rig_scale)
 		else:
 			origin.world_scale = 1.0
 			# Keep the driver's eyes 1.5–2 m above the deck (and well above the
@@ -3437,6 +3488,7 @@ func _update_camera(dt: float) -> void:
 			var real_eye := xr_cam.position.y
 			var eye_lift := clampf(real_eye, EYE_MIN, EYE_MAX) - real_eye if real_eye > 0.2 else 0.0
 			vr_hud.visible = false # (a replay's readout is on its page of the menu)
+			_place_vr_controls(Vector3(0.0, 0.95, -0.75), 1.0) # below where you look at the track: glance down
 			if not point.is_empty():
 				# On the floor there, facing the middle of the track.
 				origin.position = Vector3(point.x, eye_lift, point.y)
@@ -5510,6 +5562,7 @@ var _rec_laps: Array = [] # (a room's other drivers) laps recorded, and
 var _rec_cross: Array = [] # when the last one ended
 var _rec_clock := 0.0 # on your own: seconds of session (it stops with the menu open)
 var _rec_input: Array = [0.0, 0.0, 0.0] # your throttle, brake and steering this frame
+var _sticks: Array = [0.0, 0.0, 0.0] # the same as your sticks have them, for the controls overlay: before the 1:12 cars' own steering, and on the grid
 
 var replay := {} # the one being watched
 var replay_t := 0.0
@@ -5521,7 +5574,7 @@ var replay_visuals: Array = []
 var replay_back := "" # the menu page it was opened from
 var replay_panel: PanelContainer
 var replay_bar: ReplayBar
-var pedals: PedalsView # the followed car's controls, above the bar
+var controls: ControlsOverlay # the driver's wheel and bars: yours, or in a replay the followed car's
 var traces: TraceView # the charts (the monitor only), once opened
 var trace_ghost: CarVisual # the lap they're comparing with, on the track beside it
 
@@ -5596,6 +5649,8 @@ func _watch_key(event: InputEventKey) -> bool:
 			var action := _key_action(key)
 			if action == "camera":
 				_switch_place(1)
+			elif action == "controls":
+				_show_controls(not settings.controls)
 			return key != KEY_ESCAPE and not action in ["sound", "pause"]
 	return true
 
@@ -5930,7 +5985,7 @@ func _clear_replay() -> void:
 	if not _replaying():
 		return
 	_show_traces(false)
-	pedals.visible = false
+	controls.visible = false
 	replay = {}
 	_clear_dust()
 	if marks != null and is_instance_valid(marks):
@@ -6111,10 +6166,11 @@ func _play_replay(dt: float) -> void:
 	if in_vr and _tracing():
 		_show_traces(false)
 	race_hud.visible = not in_vr and not _tracing()
+	vr_controls.visible = false # (nothing in front of you as you watch in the headset)
 	help_label.visible = false
 	replay_panel.visible = not in_vr
 	var view := {"id": replay.id, "t": replay_t, "seconds": replay.seconds, "playing": replay_playing, "speed": replay_speed, "follow": replay_follow,
-		"cars": replay.cars, "place": watch_at, "places": watch_places, "kept": replay_kept, "close": "Replays" if replay_back == "replays" else "Leave the replay", "tracing": _tracing()}
+		"controls_key": _keys_text("controls"), "cars": replay.cars, "place": watch_at, "places": watch_places, "kept": replay_kept, "close": "Replays" if replay_back == "replays" else "Leave the replay", "tracing": _tracing()}
 	if replay_panel.visible:
 		replay_bar.show_view(view)
 		var window := get_viewport().get_visible_rect().size
@@ -6123,11 +6179,10 @@ func _play_replay(dt: float) -> void:
 		replay_panel.scale = Vector2(k, k)
 		replay_panel.position = Vector2((window.x - replay_panel.size.x * k) / 2.0, window.y - (replay_panel.size.y + 14.0) * k)
 		var now := Replay.fine_row(replay, _followed(), replay_t)
-		pedals.visible = not now.is_empty() and not _tracing()
-		if pedals.visible:
-			pedals.show_controls(now[F_THROTTLE], now[F_THROTTLE + 1], now[F_THROTTLE + 2])
-			pedals.scale = Vector2(k, k)
-			pedals.position = Vector2((window.x - pedals.size.x * k) / 2.0, replay_panel.position.y - (pedals.size.y + 10.0) * k)
+		controls.visible = settings.controls and not now.is_empty() and not _tracing()
+		if controls.visible:
+			controls.show_controls([now[F_THROTTLE], now[F_THROTTLE + 1], now[F_THROTTLE + 2]])
+			_place_controls()
 		if _tracing():
 			traces.fit(Rect2(race_hud.side, 0.0, window.x - race_hud.side * 2.0, replay_panel.position.y - 8.0))
 			traces.follow(_followed(), replay_t)

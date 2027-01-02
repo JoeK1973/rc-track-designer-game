@@ -128,7 +128,7 @@ func show_view(v: Dictionary) -> void:
 		_follow_label.visible = _follow.visible
 		_place.disabled = v.places.size() < 2
 		_place.tooltip_text = "Add marshal or spectator points to the track in the designer to watch from them" if _place.disabled else "Up and down arrows"
-		_keys.text = "Space: play or pause · ← →: back or on 5 seconds · , and .: a tiny step · T: traces%s%s · Esc: leave" % [
+		_keys.text = "Space: play or pause · ← →: back or on 5 seconds · , and .: a tiny step · T: traces · %s: controls%s%s · Esc: leave" % [v.controls_key,
 			"" if _place.disabled else " · ↑ ↓: camera", " · F: next car" if _follow.visible else ""]
 		_close.text = v.close
 	if _traces != null:
