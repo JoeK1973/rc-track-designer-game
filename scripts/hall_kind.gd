@@ -1,5 +1,5 @@
 ## Which hall an indoor track stands in (lib/hallKind.ts on the website is the
-## same thing). Saved with a track as `hall: "fod"`, "holbeach", "rugracers", "ews", "kettering", "umcc" or "crewe"; without one it's the
+## same thing). Saved with a track as `hall: "fod"`, "holbeach", "rugracers", "ews", "kettering", "umcc", "crewe" or "stoke"; without one it's the
 ## standard club hall, as it always was. Only what's seen and the walls' doors
 ## differ: the hall's size is still the track's and its gaps (HallMargins).
 extends RefCounted
@@ -14,8 +14,9 @@ const EWS := "ews"
 const KETTERING := "kettering"
 const UMCC := "umcc"
 const CREWE := "crewe"
-const KINDS := [CLUB, FOD, HOLBEACH, RUG, EWS, KETTERING, UMCC, CREWE]
-const LABELS := {CLUB: "Frome RCCC", FOD: "Forest of Dean", HOLBEACH: "Holbeach", RUG: "Rug Racers", EWS: "Essex Winter Series", KETTERING: "Kettering", UMCC: "UMCC Belfast", CREWE: "Crewe"}
+const STOKE := "stoke"
+const KINDS := [CLUB, FOD, HOLBEACH, RUG, EWS, KETTERING, UMCC, CREWE, STOKE]
+const LABELS := {CLUB: "Frome RCCC", FOD: "Forest of Dean", HOLBEACH: "Holbeach", RUG: "Rug Racers", EWS: "Essex Winter Series", KETTERING: "Kettering", UMCC: "UMCC Belfast", CREWE: "Crewe", STOKE: "Stoke"}
 ## The Forest of Dean hall between the gaps' ends (m): stage to far wall, and
 ## across. Measured from photos, with the club's 22 m track for the scale.
 const FOD_ROOM := Vector2(29.2, 25.6)
@@ -73,7 +74,16 @@ const CREWE_ROSTRUM := 1.0
 const CREWE_OUT := 2.55
 const CREWE_SPAN := 8.5
 const CREWE_SHIFT := 1.7
-const ROSTRUM_HEIGHT := {FOD: FOD_ROSTRUM, HOLBEACH: HOLBEACH_ROSTRUM, RUG: RUG_ROSTRUM, EWS: EWS_ROSTRUM, KETTERING: KETTERING_ROSTRUM, UMCC: UMCC_ROSTRUM, CREWE: CREWE_ROSTRUM}
+## The Stoke club's hall between the gaps' ends (m): the drivers' wall to the far one, and across,
+## from the club's own sizes (40 x 18 m) and photos. The track (25 x 16 m) all but fills it from
+## front to back, with the pits at the end on the drivers' left.
+const STOKE_ROOM := Vector2(17.87, 39.7)
+const STOKE_FAR := 0.1
+const STOKE_RIGHT := 3.4
+const STOKE_ROSTRUM := 1.0
+const STOKE_SPAN := 6.0
+const STOKE_SHIFT := -0.4 # (towards the drivers' right)
+const ROSTRUM_HEIGHT := {FOD: FOD_ROSTRUM, HOLBEACH: HOLBEACH_ROSTRUM, RUG: RUG_ROSTRUM, EWS: EWS_ROSTRUM, KETTERING: KETTERING_ROSTRUM, UMCC: UMCC_ROSTRUM, CREWE: CREWE_ROSTRUM, STOKE: STOKE_ROSTRUM}
 const LEFT_OF := {"top": "right", "bottom": "left", "left": "top", "right": "bottom"}
 
 
@@ -185,6 +195,21 @@ static func umcc_margins(rostrum: String, track_length: float, track_width: floa
 	return out
 
 
+## The same for the Stoke club's hall, with its pits at the end on the drivers' left.
+static func stoke_margins(rostrum: String, track_length: float, track_width: float) -> Dictionary:
+	var level := rostrum in ["top", "bottom"]
+	var free := STOKE_ROOM - (Vector2(track_width, track_length) if level else Vector2(track_length, track_width))
+	var out := HallMargins.none()
+	var left: String = LEFT_OF[rostrum]
+	var behind := clampf(free.x - STOKE_FAR, HallMargins.ROSTRUM_ROOM, HallMargins.MAX_GAP)
+	var pits := clampf(free.y - minf(STOKE_RIGHT, maxf(0.0, free.y / 2.0)), 0.0, HallMargins.MAX_GAP)
+	out[rostrum].gap = snappedf(behind, 0.01)
+	out[HallMargins.OPPOSITE[rostrum]].gap = snappedf(clampf(free.x - behind, 0.0, HallMargins.MAX_GAP), 0.01)
+	out[left] = {"gap": snappedf(pits, 0.01), "pitTables": pits >= HallMargins.TABLE_ROOM}
+	out[HallMargins.OPPOSITE[left]].gap = snappedf(clampf(free.y - pits, 0.0, HallMargins.MAX_GAP), 0.01)
+	return out
+
+
 ## How high the drivers stand: the track's own rostrum, but on the balcony at the
 ## Essex Winter Series.
 static func deck(kind: String, rostrum_height: float) -> float:
@@ -202,6 +227,8 @@ static func rostrum_out(kind: String, usual: float, gap: float) -> float:
 
 ## The gaps for whichever real hall this is (not the club's: that has its own).
 static func margins_for(kind: String, rostrum: String, track_length: float, track_width: float) -> Dictionary:
+	if kind == STOKE:
+		return stoke_margins(rostrum, track_length, track_width)
 	if kind == CREWE:
 		return crewe_margins(rostrum, track_length, track_width)
 	if kind == UMCC:
@@ -236,6 +263,9 @@ static func rostrum_spot(kind: String, shift: float, span: float, right: float, 
 	if kind == CREWE: # (longer, and towards the balcony; as much of each as there's room for)
 		span = maxf(0.9, minf(minf(CREWE_SPAN, (left + right) * 0.5), left + right - 2.0 * steps))
 		return [clampf(CREWE_SHIFT * minf(1.0, (left + right) / CREWE_ROOM.y), span / 2.0 + steps - right, left - span / 2.0 - steps), span]
+	if kind == STOKE: # (beside the green net)
+		span = maxf(0.9, minf(minf(STOKE_SPAN, (left + right) * 0.5), left + right - 2.0 * steps))
+		return [clampf(STOKE_SHIFT, span / 2.0 + steps - right, left - span / 2.0 - steps), span]
 	if kind == UMCC:
 		var least := span / 2.0 + steps - right
 		var most := left - span / 2.0 - steps
