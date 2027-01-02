@@ -16,7 +16,8 @@ and its engine and sound, with these differences:
 
 - 11.2 kg, 510 mm wheelbase, about 91 km/h (the 2WD does 95).
 - One belt joins an oil-filled diff at each end, with no centre diff. So power goes to whichever end grips, and the
-  brakes slow all four wheels alike: there's no front/rear bias, and hard enough all four lock together.
+  brakes slow all four wheels alike: at 50% bias, hard enough, all four lock together. Brake Bias to the
+  Front (35 to 85%, Joe, 2 Jan 2027) moves that: forwards the front lock first, backwards the back. How much the belt lets it (`BELT_BIAS`) is an estimate.
 - **Diffs** (from a racer, 1 Jan 2027): mostly standard grease at the back; up to 2,000,000 at the front, or a one-way, which locks on the power and runs free off it. We take grease as about 5,000 oil (an estimate), and the
   front's standard 10,000 is still a placeholder.
 - **Clutch** (Joe): a simple two-shoe one. It bogs: the engine drops below its power as the car pulls away, then picks up. How much (`BOGS`) is an estimate.

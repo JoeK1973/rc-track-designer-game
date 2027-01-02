@@ -71,7 +71,7 @@ func _motors() -> void:
 
 ## On the power out of a bend, in the front-wheel drive cars: the pull comes back steadily as the steering comes off.
 func _out_of_a_bend() -> void:
-	for cls: String in ["mtc", "frontie"]:
+	for cls: String in ["mtc", "frontie", "beginner", "club", "pro", "modified"]:
 		var its := CarSetup.derive(CarSetup.baseline(cls))
 		for speed: float in [5.0, 7.0]:
 			var c := CarPhysics.create_state(0.0, 0.0, 0.0)

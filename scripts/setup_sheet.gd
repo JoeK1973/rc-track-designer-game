@@ -29,7 +29,7 @@ const DATA_PATH := "res://data/setup_fields.json"
 const SAVED_PATH := "user://saved_setups.json"
 ## Settings shown as whole numbers, as the gears are: the punch, and each car's brakes and shocks.
 const SetupDiagram = preload("res://scripts/setup_diagram.gd")
-const WHOLE := ["punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "pistonHoles", "shockOil", "oilFront", "oilRear"]
+const WHOLE := ["punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "steeringExpo", "throttleExpo", "pistonHoles", "shockOil", "oilFront", "oilRear"]
 const CHANGED := Color(1.0, 0.68, 0.3)
 const NORMAL := Color(0.92, 0.92, 0.92)
 const DIM := Color(0.62, 0.64, 0.68)
