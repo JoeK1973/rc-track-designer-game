@@ -306,10 +306,9 @@ func _run() -> void:
 		var size: Dictionary = CarSetup.baseline(c).lmp12
 		var cut := _with(c, {"lmpFrontSize": size.lmpFrontSize - 1.5, "lmpRearSize": size.lmpRearSize - 1.5}).of(c)
 		return cut.gripF.mid > full.gripF.mid and cut.cornerF > full.cornerF and cut.gripR.mid > full.gripR.mid), "cut down, their tyres bite harder")
-	for cls: String in ["gt12evo", "mini"]:
-		var tall := 46.0 if cls == "mini" else 43.0
-		var foam: float = 40.0 if cls == "mini" else CarSetup.baseline(cls).lmp12.lmpFrontTyre # (its own 45s hold it)
-		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none", "lmpFrontTyre": foam}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "full" if cls == "mini" else "half", "lmpFrontTyre": foam}), "%s: on high grip, %d mm fronts and %d shore without glue, but not with it" % [cls, tall, foam])
+	_check(_rolls("mini", "high", {"lmpFrontSize": 46.0, "lmpFrontGlue": "none", "lmpFrontTyre": 40.0}) and not _rolls("mini", "high", {"lmpFrontSize": 46.0, "lmpFrontGlue": "full", "lmpFrontTyre": 40.0}), "the Mini: on high grip, 46 mm fronts and 40 shore without glue, but not with it")
+	for cls: String in ["lmgt3", "gt12evo"]: # (the same tyres, wide ones at the back)
+		_check(not _rolls(cls, "high", {"lmpFrontGlue": "none"}), "%s: not on its own tyres, even on high grip without glue" % cls)
 	# (a Mini driver's: at the Forest of Dean, where there's most grip, 43 mm is the biggest he goes to)
 	_check(not _rolls("mini", "high", {"lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontGlue": "none", "lmpFrontTyre": 40.0}) and not _rolls("mini", "high", {}), "the Mini doesn't on 43 mm tyres, nor as it comes")
 	var sheds := {}
