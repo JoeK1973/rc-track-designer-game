@@ -26,6 +26,7 @@ const STRAIGHT := 1.0
 const OUTSIDE := 2.5
 const INDOORS := 0.4 # indoors it's a flexible barrier there, which cars ride over: that much of those
 const BEND := 0.08 # 1/m: straighter than this is a straight
+const BEHIND := 1.0 # m: a car put down no further back than this from the last gate is still at it
 const MOST_STEP := 0.5 # m: a car that's moved further than this in a step was put there
 
 var ok := false
@@ -292,20 +293,24 @@ func round() -> bool:
 
 
 ## Where the marshal puts a car that would otherwise go back to p: null if that's in the
-## mini-sector it's in (or a bit behind), else the last gate it passed: {x, y, heading}.
-func back_to(p: Vector2):
+## mini-sector it's in (or just behind), else the last gate it passed: {x, y, heading}. However it got somewhere
+## else, forwards or back, that's as far round as it's really driven. field: what's track (LaneLine), as
+## the nearest part of the line may be another lane's, over a kerb or a barrier from it.
+func back_to(p: Vector2, field = null):
 	if not ok:
 		return null
 	if not cut:
 		var from := 0.0 if done == 0 else _along[at[done - 1]]
 		var to := _length if done >= at.size() else _along[at[done]]
-		var gone := fposmod(_along[_nearest(p)] - from, _length)
-		if gone <= to - from + 0.2 or gone > _length - 2.0 * _length / (at.size() + 1):
+		var by: int = _nearest(p) if field == null else field.line_by(points, p)
+		var gone := fposmod(_along[by] - from, _length) if by >= 0 else _length / 2.0
+		if gone <= to - from + 0.2 or gone > _length - BEHIND:
 			return null
 	# (just past it, so it isn't there to do again)
 	var i := start if done == 0 else at[done - 1]
 	i = (i + 2) % points.size()
-	return {"x": points[i].x, "y": points[i].y, "heading": _way(i).angle()}
+	return {"x": points[i].x, "y": points[i].y,
+		"heading": _way(i).angle() if field == null else field.facing(points, points[i], i, field.FAR_OUTDOORS if _outdoors else field.FAR)}
 
 
 ## The marshal's put the car down at p. If that's just past the next gate, it's been through it

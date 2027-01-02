@@ -69,6 +69,27 @@ func _motors() -> void:
 	_check(best["21.5T"][1] < best["17.5T"][1] - 0.02, "and the 21.5T over 40 m (%.2f s, 17.5T %.2f)" % [best["21.5T"][1], best["17.5T"][1]])
 
 
+## On the power out of a bend, in the front-wheel drive cars: the pull comes back steadily as the steering comes off.
+func _out_of_a_bend() -> void:
+	for cls: String in ["mtc", "frontie"]:
+		var its := CarSetup.derive(CarSetup.baseline(cls))
+		for speed: float in [5.0, 7.0]:
+			var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+			CarPhysics.fit_size(c, its.of(CarPhysics.car_of(cls)))
+			c.vx = speed
+			for i in 400:
+				CarPhysics.step_car(c, clampf((speed - Vector2(c.vx, c.vy).length()) * 2.0 + 0.2, 0.0, 1.0), 0.0, CarPhysics.slow_steer(cls, 0.8, c.forwardSpeed), cls, DT, open, its)
+			var pulls: Array = []
+			for i in 300: # (all of it let go over 0.4 s, and 0.2 s more)
+				if i % 50 == 0:
+					pulls.append(Vector2(c.vx, c.vy).length())
+				CarPhysics.step_car(c, 1.0, 0.0, CarPhysics.slow_steer(cls, 0.8 * maxf(0.0, 1.0 - i / 200.0), c.forwardSpeed), cls, DT, open, its)
+			var jump := 0.0
+			for i in range(2, pulls.size()):
+				jump = maxf(jump, (pulls[i] - 2.0 * pulls[i - 1] + pulls[i - 2]) / 0.1)
+			_check(jump < 3.5, "the %s pulls away steadily out of a bend at %.0f m/s (%.1f m/s² more in a tenth of a second)" % [cls, speed, jump])
+
+
 func _init() -> void:
 	_motors()
 	_run.call_deferred()
@@ -95,6 +116,7 @@ func _run() -> void:
 		for i in 5000:
 			CarPhysics.step_car(c, 1.0, 0.0, 0.0, cls, DT, open, s)
 		top[cls] = c.forwardSpeed
+	_out_of_a_bend()
 	_check(top.beginner < top.mtc and top.mtc < top.frontie, "quicker than Beginner, slower than the Frontie (%.0f, %.0f, %.0f km/h)" % [top.beginner * 3.6, top.mtc * 3.6, top.frontie * 3.6])
 	var most := 0.0
 	for speed: float in [4.0, 6.0, 8.5]:
@@ -124,7 +146,7 @@ func _run() -> void:
 			tyre = tyre.merge(mi.mesh.get_aabb()) if tyre.size != Vector3.ZERO else mi.mesh.get_aabb()
 		_check(absf(tyre.size.y / 2.0 - m.wheel) < 0.0005, "which are the right size")
 		for id: String in OnlineRace.LIVERY_IDS:
-			if Liveries.FWD_OWN.has(id) or Liveries.F1_OWN.has(id) or Liveries.CLASSIC_OWN.has(id) or Liveries.TC5_OWN.has(id) or Liveries.HATCH5_OWN.has(id) or Liveries.tour5_body(id) != "":
+			if Liveries.FWD_OWN.has(id) or Liveries.F1_OWN.has(id) or Liveries.CLASSIC_OWN.has(id) or Liveries.TC5_OWN.has(id) or Liveries.HATCH5_OWN.has(id) or Liveries.tour5_body(id) != "" or Liveries.extra_body(id) != "":
 				continue
 			car.set_livery(id)
 			var file := "mtc_%s.jpg" % id if not id.begins_with("b_") or id == "b_splash" else "frontie_%s.jpg" % id.substr(2)
@@ -177,6 +199,8 @@ func _run() -> void:
 	listed.append_array(Liveries.HATCH5_OWN.keys())
 	for own: Dictionary in Liveries.TOUR5_OWN.values():
 		listed.append_array(own.keys())
+	for extra: Dictionary in Liveries.EXTRA_BODIES.values():
+		listed.append_array(extra.liveries.keys())
 	_check(listed.size() == OnlineRace.LIVERY_IDS.size() and listed.all(func(id: String) -> bool: return id in OnlineRace.LIVERY_IDS and CarVisual.LIVERY_BASES.has(id)), "all %d on the list go online too" % listed.size())
 	_check(not Liveries.fits("riptide", "tc") and Liveries.fits("riptide", "mtc") and Liveries.is_stock("riptide"), "the paint jobs are the MTC's")
 	_check(Liveries.fits("b_splash", "mtc") and not Liveries.fits("b_splash", "fwd") and not Liveries.fits("b_blaze", "tc"), "and so is the second shell")

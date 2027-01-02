@@ -286,7 +286,7 @@ func step(dt: float, cars: Array) -> bool:
 func drove(dt: float) -> void:
 	var car = d.car
 	if not d.finished: # (once it has, there's enough to get back on)
-		fuel.burn(car.throttle, CarPhysics.engine_revs(car.forwardSpeed, car.throttle, _top, _part.engage, car.spin), dt)
+		fuel.burn(car.throttle, CarPhysics.engine_revs(car.forwardSpeed, car.throttle, _top, _part.engage, car.spin, car.bog), dt)
 	var speed := Vector2(car.vx, car.vy).length()
 	if state == "in":
 		if speed < Pits.STOPPED and _pits.near_box(Vector2(car.x, car.y), car.heading, _place):

@@ -124,12 +124,61 @@ func _run() -> void:
 	_check(after["low mixed"] < after["medium mixed"] and after["medium mixed"] < after["high mixed"] and after["medium mixed"] < after["medium aluminium"], "the clutch: harder launches from low to high, and with aluminium shoes %s" % after)
 	_check(_with({"firstGear": 35}).tc5.maxSpeedFactor > 1.02 and _with({"firstGear": 33}).tc5.maxSpeedFactor < 0.98 and _with({"secondGear": 25}).tc5.maxSpeedFactor > 1.03, "more teeth, a higher top speed")
 	var locks := []
-	for pads: String in ["wet", "low", "medium", "high"]:
-		locks.append(_with({"diffPads": pads}).tc5.lsdOn)
-	_check(locks[0] < 0.2 and locks[0] < locks[1] and locks[1] < locks[2] and locks[2] < locks[3] and locks[3] > 0.7, "the diff: from nearly open in the wet to tight for high grip %s" % [locks])
+	for pads: Array in [["rain", 1], ["wet", 1], ["low", 2], ["medium", 2], ["medium", 3]]:
+		locks.append(_with({"diffPads": pads[0], "diffRamp": pads[1]}).tc5.lsdOn)
+	_check(locks[0] < 0.1 and range(4).all(func(i: int) -> bool: return locks[i] < locks[i + 1]) and locks[2] == 0.35 and locks[3] == 0.55 and locks[4] == 0.8, "the diff: from nearly open in the rain to tight for high grip %s" % [locks])
+	_check(CarSetup.for_class({"tc5": {"diffPads": "wet", "diffRamp": 3.0}}, "tc5").tc5.diffRamp == 1.0 and CarSetup.for_class({"tc5": {"diffPads": "low", "diffRamp": 3.0}}, "tc5").tc5.diffRamp == 3.0, "rain and wet are only on ramp 1")
+	var thick := _with({"diffFluid": "thick"}).tc5
+	_check(thick.lsdOn > f.lsdOn and thick.lsdOff > f.lsdOff, "the thicker fluid drags more, pulling or not")
 	_check(_with({"diffRamp": 3}).tc5.lsdOn > f.lsdOn and f.lsdOn > _with({"diffRamp": 1}).tc5.lsdOn, "and a steeper ramp squeezes it harder")
 	var idle := CarPhysics.engine_revs(0.0, 0.0, 20.0, 12000.0)
 	_check(idle < 4000.0 and CarPhysics.engine_revs(1.0, 1.0, 20.0, 12000.0) == 12000.0 and CarPhysics.engine_revs(20.0, 1.0, 20.0, 12000.0) == CarPhysics.TOP_REVS, "the engine ticks over, waits for the clutch, then goes with the wheels")
+
+	print("tyres")
+	_tyres("tc5")
+	print("older setups")
+	var old: Dictionary = CarSetup.for_class({"car": "tc5", "tc5": {"oilFront": 500.0, "oilRear": 450.0, "diffPads": "high", "diffRamp": 1.0, "camberFront": -4.0, "shoreRear": 50.0}}, "tc5").tc5
+	_check(old.oilFront == 3000.0 and old.oilRear == 3000.0 and old.diffPads == "medium" and old.diffRamp == 3.0 and old.camberFront == -2.0 and old.shoreRear == 46.0 and old.tread == "slick", "an older setup gets the nearest to what it had")
+	_check(CarSetup.for_class({"tc5": {"oilFront": 1000.0}}, "tc5").tc5.oilFront == 6000.0 and CarSetup.for_class({"tc5": {"oilFront": 1000.0, "tread": "semi"}}, "tc5").tc5.oilFront == 1000.0, "1,000 oil is told from the old 1,000")
+	_check(CarSetup.for_class(CarSetup.for_class({"tc5": old}, "tc5"), "tc5").tc5 == old, "and it only happens once")
+	var report: Dictionary = load("res://scripts/tester.gd").with_changes({"tc5.oilFront": 250.0, "tc5.diffPads": "high"}, "tc5").tc5
+	_check(report.oilFront == 1500.0 and report.diffPads == "medium" and report.diffRamp == 3.0, "and so does an older test report")
+	var shared: Dictionary = load("res://scripts/shared_replay.gd").setup_of({"name": "x", "tc5": {"oilFront": 250.0, "diffPads": "high", "shoreFront": 50.0}}, "tc5").tc5
+	_check(shared.oilFront == 1500.0 and shared.diffPads == "medium" and shared.diffRamp == 3.0 and shared.shoreFront == 46.0, "and an older shared setup")
+
+	print("grass")
+	var field := Ground.new()
+	field.grass = true
+	field.hold = 0.38 # (as a track's: GRASS_DRAG, GRASS_GRIP, GRASS_SPIN in outdoor_track.gd)
+	field.grip = 0.8 * 0.38
+	open.terrain = field
+	for id: String in ["tc5", "hatch5", "tour5"]:
+		var off := CarPhysics.create_state(0.0, 0.0, 0.0)
+		for i in 1000:
+			CarPhysics.step_car(off, 0.6, 0.0, 0.0, id, DT, open, CarSetup.derive(CarSetup.baseline(id)))
+		_check(off.forwardSpeed > 1.2 and off.forwardSpeed < 6.0, "%s drives off the grass, slowly (%.1f m/s after 2 s)" % [id, off.forwardSpeed])
+	open.terrain = null
+
+	print("holes, shims and weights")
+	var holes: Dictionary = CarSetup.for_class({"tc5": {"shockFront": "upright", "shockRear": "inclined", "rollFront": 3.0, "rollRear": 0.0, "ballastFront": 150.0, "ballastRear": 200.0, "barFront": 0.0, "barRear": 5.0, "casterFront": 7.0}}, "tc5")
+	var h: Dictionary = holes.tc5
+	_check([h.shockLowFront, h.shockTopRear, h.shimA, h.shimB, h.hubRear, h.weightA, h.weightD, h.weightE, h.barFront, h.barRear] == [2.0, 1.0, 6.0, 3.0, "low", 150.0, 100.0, 100.0, 5.5, 4.5] and not h.has("rollFront") and not h.has("ballastRear"), "an older setup gets the nearest holes, shims and weights")
+	_check(CarSetup.for_class(holes, "tc5") == holes, "once only")
+	_check(CarSetup.derive(holes).tc5.hrf > f.hrf + 0.005, "and leans as it did")
+	_check(_with({"shockTopFront": 3.0}).tc5.kWheelF < f.kWheelF and _with({"shockLowRear": 2.0}).tc5.kWheelR > f.kWheelR and _with({"shockTopRear": 6.0}).tc5.cWheelR > f.cWheelR, "an upright shock is stiffer")
+	_check(_with({"barHoleFront": 4.0}).tc5.kBarF > f.kBarF and _with({"barHoleRear": 1.0}).tc5.kBarR < f.kBarR, "further out, a bar does more")
+	_check(_with({"shimA": 6.0}).tc5.hrf > f.hrf and _with({"shimB": 3.0, "shimC": 3.0}).tc5.hrf > f.hrf and _with({"hubRear": "low"}).tc5.hrr < f.hrr and _with({"plateRear": 2.0}).tc5.hrr > f.hrr, "the shims move the roll centres")
+	_check(_with({"shimC": 3.0}).tc5.antiDiveFactor < 1.0 and _with({"shimB": 3.0}).tc5.antiDiveFactor > 1.0, "and how much it dives")
+	_check(absf(_with({"spacerFront": 0.0}).tc5.tf - f.tf + 0.004) < 1e-6 and _with({"steerHole": 3.0}).tc5.steerRate < f.steerRate, "spacers widen it, and the steering arm's holes slow it")
+	_check(_with({"weightA": 300.0}).tc5.b > f.b and _with({"weightC": 150.0}).tc5.b < f.b and _with({"weightD": 100.0, "weightE": 100.0}).tc5.offside == 0.0 and _with({"weightD": 100.0}).tc5.offside > 0.0, "weights go where they are")
+	var right := _bend("tc5", 9.0, 0.5, 0.4, 0.0, _with({"weightD": 150.0}))
+	var left := _bend("tc5", 9.0, -0.5, 0.4, 0.0, _with({"weightD": 150.0}))
+	_check(right[1] < 10.0 and left[1] < 10.0, "one on one side doesn't upset it")
+	var diagram: Script = load("res://scripts/setup_diagram.gd")
+	var drawn: Array = CarSetup.DEFAULT_SETUP.tc5.keys().filter(func(k: String) -> bool: return not k.begins_with("tyre") and not k.ends_with("For"))
+	for id: String in ["hatch5", "tour5"]:
+		drawn.append_array(CarSetup.DEFAULT_SETUP[id].keys().filter(func(k: String) -> bool: return not k.begins_with("tyre") and not k.ends_with("For")))
+	_check(drawn.all(func(k: String) -> bool: return diagram.HOLES.has(k) or diagram.PARTS.has(k)), "the diagram shows them all %s" % [drawn.filter(func(k: String) -> bool: return not diagram.HOLES.has(k) and not diagram.PARTS.has(k))])
 
 	print("setup")
 	var most := 0.0
@@ -156,7 +205,7 @@ func _run() -> void:
 	var fields: Array = []
 	for section: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:
 		fields.append_array(section.fields.filter(func(x: Dictionary) -> bool: return x.get("tc5", false)))
-	var keys: Array = CarSetup.DEFAULT_SETUP.tc5.keys()
+	var keys: Array = CarSetup.DEFAULT_SETUP.tc5.keys().filter(func(k: String) -> bool: return not k.begins_with("tyre") and not k.ends_with("For")) # (those are for older versions)
 	_check(fields.size() == keys.size() and fields.all(func(x: Dictionary) -> bool: return x.key in keys), "all %d are on its setup sheet" % fields.size())
 	var bad: Array[String] = []
 	for x: Dictionary in fields:
@@ -282,6 +331,80 @@ func _run() -> void:
 	await process_frame
 	print("FAILED %d" % failed if failed else "all passed")
 	quit(1 if failed else 0)
+
+
+## Grass everywhere, or nowhere.
+class Ground:
+	var grass := false
+	var hold := 0.1
+	var grip := 1.0
+	var thick := false
+	func height_at(_x: float, _y: float) -> float: return 0.0
+	func ground(_x: float, _y: float, _vx: float, _vy: float) -> PackedFloat64Array: return PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+	func grip_at(_x: float, _y: float) -> float: return grip
+	func spin_grip_at(_x: float, _y: float) -> float: return 0.75
+	func front_grip_at(_x: float, _y: float) -> float: return 1.0
+	func drag_at(_x: float, _y: float) -> float: return hold if grass else 0.0
+
+
+## The most it corners at (g) at 9 m/s with its tyres like that, and how far it leans when it's thrown about.
+func _corner(cls: String, s: CarSetup.Derived, warm: float, dirty: float) -> Array:
+	var c := _at(9.0, s)
+	var most := 0.0
+	for i in 500:
+		c.warm = warm
+		c.dirty = dirty
+		CarPhysics.step_car(c, clampf((9.0 - c.forwardSpeed) * 0.8 + 0.25, 0.0, 0.7), 0.0, minf(1.0, i * DT / 0.6), cls, DT, open, s)
+		if i > 350:
+			most += absf(c.ay) / 9.81 / 149.0
+	var lean := 0.0
+	c = _at(13.0, s)
+	for i in 1500:
+		c.warm = warm
+		CarPhysics.step_car(c, 0.5, 0.0, 1.0 if i % 400 < 200 else -1.0, cls, DT, open, s)
+		lean = maxf(lean, rad_to_deg(absf(c.roll)))
+	return [most, lean]
+
+
+func _tyres(cls: String) -> void:
+	var got := {}
+	for grip: String in ["low", "medium", "high"]:
+		for tread: String in ["slick", "semi"]:
+			var s := CarSetup.default_setup()
+			s.trackGrip = grip
+			s[cls].tread = tread
+			var d := CarSetup.derive(s)
+			got[grip + " " + tread] = [_corner(cls, d, 1.0, 0.0), _corner(cls, d, 0.0, 0.0), _corner(cls, d, 1.0, 1.0)]
+			print("  %s %s: warm %.2f g leaning %.1f, cold %.2f g, after the grass %.2f g" % [grip, tread, got[grip + " " + tread][0][0], got[grip + " " + tread][0][1], got[grip + " " + tread][1][0], got[grip + " " + tread][2][0]])
+	_check(got["low semi"][1][0] > got["low slick"][1][0] * 1.03 and got["low semi"][0][0] > got["low slick"][0][0], "semi slicks grip better on a cold, slippery track")
+	_check(got["medium slick"][0][0] > got["medium semi"][0][0], "slicks steer more once they're warm")
+	_check(got["medium semi"][2][0] > got["medium slick"][2][0] * 1.03, "the grass spoils slicks more")
+	_check(got["high semi"][0][1] > got["high slick"][0][1] * 1.5 and got["medium semi"][0][1] < got["medium slick"][0][1] * 1.3, "semi slicks grip roll where there's a lot of grip, and only there")
+	var times := []
+	for tread: String in ["slick", "semi"]:
+		var s := CarSetup.default_setup()
+		s[cls].tread = tread
+		var d := CarSetup.derive(s)
+		var on := Ground.new()
+		open.terrain = on
+		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
+		var t := 0.0
+		while c.warm < 0.9 and t < 120.0:
+			CarPhysics.step_car(c, clampf(10.0 - c.forwardSpeed, 0.0, 1.0), 0.0, 0.3 if int(t / 3.0) % 2 else -0.3, cls, DT, open, d)
+			t += DT
+		on.grass = true
+		for i in 200:
+			CarPhysics.step_car(c, 0.5, 0.0, 0.0, cls, DT, open, d)
+		on.grass = false
+		_check(c.dirty > 0.95, "a trip onto the grass covers them")
+		var gone := 0.0
+		while c.dirty > 0.0 and gone < 1000.0:
+			CarPhysics.step_car(c, clampf(10.0 - c.forwardSpeed, 0.0, 1.0), 0.0, 0.0, cls, DT, open, d)
+			gone += absf(c.forwardSpeed) * DT
+		times.append([t, gone])
+		open.terrain = null
+	_check(times[0][0] > times[1][0] * 2.0 and times[0][0] > 15.0 and times[0][0] < 60.0, "semi slicks warm up much sooner (%.0f s, slicks %.0f s)" % [times[1][0], times[0][0]])
+	_check(times[0][1] > 200.0 and times[1][1] < 100.0, "and are clean again sooner (%.0f m, slicks %.0f m)" % [times[1][1], times[0][1]])
 
 
 ## Joe's rule: the petrol cars are only for eight of the outdoor tracks.

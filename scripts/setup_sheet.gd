@@ -28,6 +28,7 @@ signal others # see the ones other players have shared
 const DATA_PATH := "res://data/setup_fields.json"
 const SAVED_PATH := "user://saved_setups.json"
 ## Settings shown as whole numbers, as the gears are: the punch, and each car's brakes and shocks.
+const SetupDiagram = preload("res://scripts/setup_diagram.gd")
 const WHOLE := ["punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "pistonHoles", "shockOil", "oilFront", "oilRear"]
 const CHANGED := Color(1.0, 0.68, 0.3)
 const NORMAL := Color(0.92, 0.92, 0.92)
@@ -36,6 +37,7 @@ const DIM := Color(0.62, 0.64, 0.68)
 var data: Dictionary
 var cls := "club"
 var setups := CarSetup.baselines()
+var _behind := false # the setups have changed since they were last shown
 var setup: Dictionary: # the one shown
 	get:
 		return setups[cls]
@@ -59,6 +61,7 @@ var _delete: Button
 var _hint: Label
 var _sharing := [] # the buttons for it
 var _info: RichTextLabel
+var _diagram: SetupDiagram # the 1:5 cars'
 var _help_button: Button
 var _rollout: Label # the 1:12 cars', worked out from their gears and rear tyres
 var _own_rollouts := {} # and the formula cars': class -> Label
@@ -76,11 +79,11 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 8)
 
 	var top := UiStyle.header(self, "Setup Sheet", "tool")
-	_class = _label("", 22, UiStyle.ACCENT_TEXT)
+	_class = UiStyle.label("", 22, UiStyle.ACCENT_TEXT)
 	top.add_child(_class)
-	UiStyle.primary(_button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiStyle.primary(UiStyle.button("Done", func() -> void: done.emit(), top)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
-	var tools := _row(self)
+	var tools := UiStyle.row(self)
 	_name = LineEdit.new()
 	_name.max_length = 60
 	_name.placeholder_text = "Setup Name"
@@ -90,27 +93,27 @@ func _ready() -> void:
 		changed.emit(setup)
 		_refresh_tools())
 	tools.add_child(_name)
-	_button("Save", _save_current, tools).icon = UiStyle.icon("device-floppy")
+	UiStyle.button("Save", _save_current, tools).icon = UiStyle.icon("device-floppy")
 	_load = MenuButton.new()
 	_load.text = "Load…"
 	_load.flat = false
 	_load.get_popup().id_pressed.connect(_load_index)
 	tools.add_child(_load)
-	_delete = _button("Delete", _delete_current, tools)
-	_button("Baseline", func() -> void:
+	_delete = UiStyle.button("Delete", _delete_current, tools)
+	UiStyle.button("Baseline", func() -> void:
 		_apply(CarSetup.baseline(cls))
 		_last = {}
 		_flash("Back to the baseline setup"), tools)
 
-	_hint = _label("", 17, DIM)
+	_hint = UiStyle.label("", 17, DIM)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # (on one line it pushed the sheet wider than the menu)
 	_hint.max_lines_visible = 2
 	_hint.custom_minimum_size = Vector2(0, 48)
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var under := _row(self)
+	var under := UiStyle.row(self)
 	under.add_child(_hint)
 	for each: Array in [["Share…", share.emit, "Let other players use this setup"], ["Shared Setups…", others.emit, "The ones other players have shared"]]:
-		var b := _button(each[0], each[1], under)
+		var b := UiStyle.button(each[0], each[1], under)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.tooltip_text = each[2]
 		_sharing.append(b)
@@ -134,6 +137,8 @@ func _ready() -> void:
 	var aside := VBoxContainer.new()
 	aside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(aside)
+	_diagram = SetupDiagram.new()
+	aside.add_child(_diagram)
 	_info = RichTextLabel.new()
 	_info.bbcode_enabled = true
 	_info.fit_content = false
@@ -142,7 +147,7 @@ func _ready() -> void:
 	_info.add_theme_font_size_override("normal_font_size", 17)
 	_info.add_theme_font_size_override("bold_font_size", 18)
 	aside.add_child(_info)
-	_help_button = _button("Handling Help", func() -> void:
+	_help_button = UiStyle.button("Handling Help", func() -> void:
 		_show_help = not _show_help
 		_refresh_info(), aside)
 	show_class(cls)
@@ -156,29 +161,6 @@ func _process(_delta: float) -> void:
 
 # --- Layout helpers ---------------------------------------------------------------
 
-func _label(text: String, size := 20, color := NORMAL) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	return l
-
-
-func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
-func _row(parent: Control) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	parent.add_child(r)
-	return r
-
-
 func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 	var title := UiStyle.section(section.title, 20)
 	title.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
@@ -189,22 +171,22 @@ func _build_section(table: VBoxContainer, section: Dictionary) -> void:
 	for f in section.fields:
 		has_axle = has_axle or bool(f.get("axle", false))
 	if has_axle:
-		var head := _row(table)
+		var head := UiStyle.row(table)
 		heads.append(head)
 		var blank := Control.new()
 		blank.custom_minimum_size = Vector2(150, 0)
 		blank.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (as the labels under it)
 		head.add_child(blank)
 		for t in ["Front", "Rear"]:
-			var l := _label(t, 16, DIM)
+			var l := UiStyle.label(t, 16, DIM)
 			l.custom_minimum_size = Vector2(150, 0)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			head.add_child(l)
 	for f in section.fields:
-		var row := _row(table)
+		var row := UiStyle.row(table)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		var text: String = f.label + ("  " + f.unit if f.has("unit") else "")
-		var l := _label(text, 17)
+		var l := UiStyle.label(text, 17)
 		l.custom_minimum_size = Vector2(150, 0)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL # (on one line, if the panel's wide enough)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -243,10 +225,10 @@ func _build_rollout(table: VBoxContainer, why: String) -> Label:
 
 ## A row that's only shown.
 func _build_shown(table: VBoxContainer, title: String, tip: String) -> Label:
-	var row := _row(table)
+	var row := UiStyle.row(table)
 	row.tooltip_text = tip
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	var l := _label(title, 17)
+	var l := UiStyle.label(title, 17)
 	l.custom_minimum_size = Vector2(150, 0)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
@@ -255,7 +237,7 @@ func _build_shown(table: VBoxContainer, title: String, tip: String) -> Label:
 
 ## A figure that's only shown, where a setting has its buttons.
 func _figure(row: HBoxContainer) -> Label:
-	var l := _label("", 17)
+	var l := UiStyle.label("", 17)
 	l.custom_minimum_size = Vector2(308, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(l)
@@ -272,7 +254,7 @@ func _stepper(row: HBoxContainer, f: Dictionary, axle: String) -> void:
 	minus.custom_minimum_size = Vector2(36, 0)
 	_steps(minus, f, axle, -1)
 	box.add_child(minus)
-	var value := _label("", 17)
+	var value := UiStyle.label("", 17)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	value.clip_text = true
@@ -342,8 +324,12 @@ func _rank(f: Dictionary, v) -> float:
 				return 2.0 if v == "upright" else (1.0 if v == "middle" else 0.0)
 			"frontAxle":
 				return 1.0 if v == "spool" else 0.0
-			"tyre", "frontTyre", "rearTyre", "frontFoam", "rearFoam":
+			"frontTyre", "rearTyre", "frontFoam", "rearFoam":
 				return 2.0 if v == "soft" else (1.0 if v == "medium" else 0.0)
+			"shoreFront": # (the control tyre's among the others, not before them)
+				return CarSetup.hardness(CarSetup.rubber_of(cls), float(v))
+			"diffRear": # (the grease among the oils)
+				return CarSetup.big_lock(float(v))
 		for i in f.options.size():
 			if _same(f.options[i].value, v):
 				return float(i)
@@ -403,7 +389,14 @@ func _apply(s: Dictionary) -> void:
 func set_setups(all: Dictionary) -> void:
 	for c: String in CarSetup.CLASSES:
 		setups[c] = CarSetup.for_class(all[c], c)
-	_show()
+	_behind = not is_visible_in_tree()
+	if not _behind:
+		_show()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _behind and is_visible_in_tree():
+		_show()
 
 
 ## The class selected: the sheet is for that one.
@@ -431,6 +424,7 @@ func _has(f: Dictionary, which := cls) -> bool:
 func _show() -> void:
 	if not is_node_ready():
 		return
+	_behind = false
 	_class.text = CarPhysics.SPEED_CLASSES[cls].label
 	var base := CarSetup.baseline(cls)
 	for section in data.sections:
@@ -440,7 +434,9 @@ func _show() -> void:
 				var v = _read(setup, f, axle)
 				label.text = _format(f, v)
 				var plain: bool = absf(float(v) - float(_read(base, f, axle))) <= CarSetup.FDR_CLOSE if f.get("worked", false) else _same(v, _read(base, f, axle))
-				label.add_theme_color_override("font_color", NORMAL if plain else CHANGED)
+				var colour := NORMAL if plain else CHANGED
+				if label.get_theme_color("font_color") != colour: # (giving it one again takes as long as a new one)
+					label.add_theme_color_override("font_color", colour)
 	for each: Array in _all_rows:
 		each[1].visible = _has(each[0])
 		var own := _own(each[0])
@@ -496,8 +492,8 @@ func unsaved(which: String) -> bool:
 
 ## The main settings, as Single player lists them (each car has some of them).
 const MAIN := ["motor", "motorTiming", "firstGear", "secondGear", "gearPinion", "gearSpur", "fdr", "panPinion", "panSpur", "ratio", "pinion", "lmpPinion", "lmpSpur", "timing", "lmpTiming",
-	"frontAxle", "punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "diffPads", "diffFront", "diffRear",
-	"tyreKind", "frontTyre", "rearTyre", "lmpFrontTyre", "lmpRearTyre", "tyreFront", "tyreRear"]
+	"frontAxle", "punch", "brakeStrength", "dragBrake", "rearBrake", "rearDrag", "classicBrake", "classicDrag", "lmpRearBrake", "lmpRearDrag", "discBrake", "brakeBias", "diffPads", "diffRamp", "diffFront", "diffRear",
+	"tyreKind", "frontTyre", "rearTyre", "lmpFrontTyre", "lmpRearTyre", "tread", "shoreFront", "shoreRear"]
 
 
 ## What to say about the setup on a class's car: [[setting, value, the baseline's]] for all that's not the
@@ -592,6 +588,10 @@ func _effect(f: Dictionary, axle: String, dir: String) -> String:
 
 func _refresh_info() -> void:
 	var t := ""
+	_diagram.visible = cls in CarSetup.BIG
+	if _diagram.visible:
+		var on: Dictionary = _selected if not _selected.is_empty() else _last
+		_diagram.show_setting(setup[cls], on.field.key if not on.is_empty() else "")
 	if _show_help:
 		_help_button.text = "Back to Setting Help"
 		for item in data[{"f1": "panHelp", "classic": "classicHelp", "tc5": "tc5Help", "hatch5": "hatch5Help", "tour5": "hatch5Help", "lmp12": "lmp12Help", "gt12": "lmp12Help", "gt12evo": "lmp12Help", "lmgt3": "lmp12Help", "mini": "lmp12Help"}.get(CarSetup.same_as(cls), "handlingHelp")]:

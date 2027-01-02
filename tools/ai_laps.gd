@@ -109,7 +109,7 @@ func _drive(d, t, b, ground, derived, cls: String) -> String:
 		elif d.check_stuck(DT):
 			marshals += 1
 		if own.petrol and done >= 1:
-			fuel += Fuel.burn_rate(d.car.throttle, CarPhysics.engine_revs(d.car.forwardSpeed, d.car.throttle, float(CarPhysics.SPEED_CLASSES[cls].maxSpeed) * own.maxSpeedFactor, own.engage, d.car.spin)) * DT
+			fuel += Fuel.burn_rate(d.car.throttle, CarPhysics.engine_revs(d.car.forwardSpeed, d.car.throttle, float(CarPhysics.SPEED_CLASSES[cls].maxSpeed) * own.maxSpeedFactor, own.engage, d.car.spin, d.car.bog)) * DT
 		tick += 1
 		time += DT
 		var part := float((d.index - from + n) % n) / n

@@ -1,7 +1,8 @@
 ## The ghost car in practice: your best lap on this track (and speed class),
 ## replayed as a see-through car from the moment you cross the line. Every
 ## lap is recorded; a faster valid lap replaces the ghost, which is kept on
-## this computer (user://ghosts) so it is there next time.
+## this computer (user://ghosts) so it is there next time. It can be this session's
+## best instead: the kept one until there's a lap to show, then the one called out as your fastest.
 extends RefCounted
 
 const CarVisual = preload("res://scripts/car_visual.gd")
@@ -10,7 +11,9 @@ const DIR := "user://ghosts"
 const RATE := 30.0 # samples a second
 
 var key := ""
-var best_time := INF
+var best_time := INF # the one on show's
+var ever := INF # the kept one's
+var of_session := false
 var _best := PackedFloat32Array() # t, x, y, heading, steer, ...
 var _rec := PackedFloat32Array()
 var _rec_next := 0.0
@@ -31,8 +34,10 @@ static func key_for(track: Dictionary, speed_class: String) -> String:
 
 
 ## Loads the stored ghost for this key (none = no ghost until a lap is done).
-func open(new_key: String) -> void:
+func open(new_key: String, session := false) -> void:
 	key = new_key
+	of_session = session
+	ever = INF
 	best_time = INF
 	_best = PackedFloat32Array()
 	_rec = PackedFloat32Array()
@@ -41,7 +46,9 @@ func open(new_key: String) -> void:
 		return
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if data is Dictionary and data.get("samples") is Array and float(data.get("time", 0.0)) > 0.0:
-		best_time = float(data.time)
+		ever = float(data.time)
+		if not of_session:
+			best_time = ever
 		_best = PackedFloat32Array(data.samples)
 
 
@@ -72,6 +79,9 @@ func end_lap(time: float, valid: bool) -> bool:
 		return false
 	best_time = time
 	_best = rec
+	if time >= ever: # (only this session's best)
+		return true
+	ever = time
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var f := FileAccess.open("%s/%s.json" % [DIR, key], FileAccess.WRITE)
 	if f != null:
@@ -82,6 +92,7 @@ func end_lap(time: float, valid: bool) -> bool:
 ## Forgets this track's ghost (Options or a changed layout).
 func clear() -> void:
 	best_time = INF
+	ever = INF
 	_best = PackedFloat32Array()
 	DirAccess.remove_absolute("%s/%s.json" % [DIR, key])
 
@@ -108,9 +119,10 @@ func pose_at(t: float):
 		"heading": lerp_angle(_best[a + 3], _best[b + 3], k), "steer": lerpf(_best[a + 4], _best[b + 4], k)}
 
 
-## Makes (once) the see-through car that shows the ghost.
+## Makes (once for each track) the see-through car that shows the ghost. (A track just left goes at the end of
+## the frame, and its ghost with it, so one that's still there may be about to go.)
 func make_visual(parent: Node) -> CarVisual:
-	if visual != null and is_instance_valid(visual):
+	if visual != null and is_instance_valid(visual) and visual.get_parent() == parent:
 		return visual
 	visual = CarVisual.new()
 	visual.livery = "silver"

@@ -236,6 +236,9 @@ static func setup_of(got: Dictionary, cls: String) -> Dictionary:
 	if _fields.is_empty():
 		for section in JSON.parse_string(FileAccess.get_file_as_string("res://data/setup_fields.json")).sections:
 			_fields.append_array(section.fields)
+	if cls in CarSetup.BIG and got.get(cls) is Dictionary:
+		got = got.duplicate(true)
+		CarSetup.modern_big(got[cls], cls)
 	var out := CarSetup.default_setup()
 	for each: Dictionary in _fields:
 		var field := CarSetup.field_for(each, cls)

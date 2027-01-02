@@ -31,7 +31,7 @@ const TrackOrder = preload("res://scripts/track_order.gd")
 const Assets = preload("res://scripts/assets.gd")
 
 ## The smallest window it fits in at full size (a smaller one shrinks it).
-const LEAST := Vector2(1530, 860)
+const LEAST := Vector2(1536, 860)
 const BG := Color(0.055, 0.062, 0.078)
 const PANEL := UiStyle.CARD
 const DIM := Color(0.62, 0.64, 0.68)
@@ -119,6 +119,8 @@ var _open_tabs: TabContainer
 var _confirm: ConfirmationDialog
 var _file_dialog: FileDialog
 var _validation_index := 0
+var _page: ScrollContainer # all that's under the toolbar
+var _work: HBoxContainer # the pieces and the track, under the settings
 var _sets_loading := false
 var _website_lists := {"mine": null, "public": null}
 
@@ -139,16 +141,29 @@ func _ready() -> void:
 	root.add_theme_constant_override("separation", 8)
 	margin.add_child(root)
 	_build_toolbar(root)
-	_message = _label("", 15, WARN_COLOUR)
+	_message = UiStyle.label("", 15, WARN_COLOUR)
 	_message.visible = false
 	root.add_child(_message)
-	_build_settings(root)
-	var work := HBoxContainer.new()
-	work.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	work.add_theme_constant_override("separation", 10)
-	root.add_child(work)
-	_build_palette(work)
-	_build_area(work)
+	# All under the toolbar scrolls, where the settings and the track don't both fit.
+	_page = ScrollContainer.new()
+	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(_page)
+	var parts := VBoxContainer.new()
+	parts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parts.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parts.add_theme_constant_override("separation", 8)
+	_page.add_child(parts)
+	_build_settings(parts)
+	_work = HBoxContainer.new()
+	_work.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_work.add_theme_constant_override("separation", 10)
+	parts.add_child(_work)
+	_build_palette(_work)
+	_build_area(_work)
+	_page.resized.connect(_fit_page, CONNECT_DEFERRED)
+	parts.minimum_size_changed.connect(_fit_page, CONNECT_DEFERRED)
+	_settings.visibility_changed.connect(func() -> void: _page.scroll_vertical = 0)
 	_build_dialogs()
 	_build_comments()
 	model.changed.connect(_on_model_changed)
@@ -160,24 +175,23 @@ func _ready() -> void:
 	_load_profile()
 
 
+## Where the settings and the track don't both fit, the track has the whole of the page to itself once it's scrolled to,
+## as it does with the settings closed.
+func _fit_page() -> void:
+	var least := 0.0
+	for part: Control in _work.get_children():
+		least = maxf(least, part.get_combined_minimum_size().y)
+	var above := _settings.get_combined_minimum_size().y + 8.0 if _settings.visible else 0.0
+	_work.custom_minimum_size.y = 0.0 if above + least <= _page.size.y else _page.size.y
+
+
 # --- Building the screen ---------------------------------------------------------------------
 
-func _label(text: String, size := 16, color := Color(0.92, 0.92, 0.92)) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	return l
-
-
 func _button(text: String, on_press: Callable, parent: Control, tip := "") -> Button:
-	var b := Button.new()
-	b.text = text
+	var b := UiStyle.button(text, on_press, parent)
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 16)
-	b.pressed.connect(on_press)
-	parent.add_child(b)
 	return b
 
 
@@ -198,7 +212,7 @@ func _build_toolbar(root: VBoxContainer) -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(190, 64)
 	bar.add_child(logo)
-	_badge = _label("", 15, WARN_COLOUR)
+	_badge = UiStyle.label("", 15, WARN_COLOUR)
 	_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(_badge)
 	var gap := Control.new()
@@ -234,8 +248,8 @@ func _build_settings(root: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 18)
 	rows.add_child(row)
 	var info := VBoxContainer.new()
-	info.add_child(_label("Track settings", 20, Color.WHITE))
-	var about := _label("The racing area, and the hall round it.", 14, DIM)
+	info.add_child(UiStyle.label("Track settings", 20, Color.WHITE))
+	var about := UiStyle.label("The racing area, and the hall round it.", 14, DIM)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size = Vector2(172, 0)
 	info.add_child(about)
@@ -251,7 +265,7 @@ func _build_settings(root: VBoxContainer) -> void:
 		model.touch()
 		_mark_dirty())
 	var ros := VBoxContainer.new()
-	ros.add_child(_label("Rostrum position", 14, DIM))
+	ros.add_child(UiStyle.label("Rostrum position", 14, DIM))
 	var buttons := HBoxContainer.new()
 	ros.add_child(buttons)
 	for pos in ["top", "bottom", "left", "right"]:
@@ -279,7 +293,7 @@ func _build_settings(root: VBoxContainer) -> void:
 	var close := _button("×", func() -> void: _settings.visible = false, row, "Close settings")
 	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var row2 := _build_margins(rows)
-	_visibility_box.add_child(_label("Who can view this track?", 14, DIM))
+	_visibility_box.add_child(UiStyle.label("Who can view this track?", 14, DIM))
 	var vis := HBoxContainer.new()
 	_visibility_box.add_child(vis)
 	for v in ["private", "public"]:
@@ -293,7 +307,7 @@ func _build_settings(root: VBoxContainer) -> void:
 	_visibility_buttons.private.tooltip_text = "Only you can see this track"
 	_visibility_buttons.public.tooltip_text = "Other signed-in users can see this track"
 	_club_box = VBoxContainer.new()
-	_club_box.add_child(_label("Club publishing", 14, DIM))
+	_club_box.add_child(UiStyle.label("Club publishing", 14, DIM))
 	var club_row := HBoxContainer.new()
 	club_row.add_theme_constant_override("separation", 10)
 	_club_box.add_child(club_row)
@@ -303,7 +317,7 @@ func _build_settings(root: VBoxContainer) -> void:
 		official.club_id = str(_club_pick.get_item_metadata(i))
 		_refresh_all())
 	club_row.add_child(_club_pick)
-	_club_fixed = _label("", 15)
+	_club_fixed = UiStyle.label("", 15)
 	_club_fixed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	club_row.add_child(_club_fixed)
 	_official_check = CheckBox.new()
@@ -312,7 +326,7 @@ func _build_settings(root: VBoxContainer) -> void:
 	_official_check.focus_mode = Control.FOCUS_NONE
 	_official_check.toggled.connect(func(on: bool) -> void: _set_official(on))
 	club_row.add_child(_official_check)
-	var club_help := _label("Making a track official automatically makes it public. Club Reps can only publish for their assigned club.", 13, DIM)
+	var club_help := UiStyle.label("Making a track official automatically makes it public. Club Reps can only publish for their assigned club.", 13, DIM)
 	club_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	club_help.custom_minimum_size = Vector2(300, 0)
 	_club_box.add_child(club_help)
@@ -330,12 +344,12 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 	row.add_child(box)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
-	head.add_child(_label("Hall", 14, DIM))
+	head.add_child(UiStyle.label("Hall", 14, DIM))
 	_hall = OptionButton.new()
 	_hall.add_theme_font_size_override("font_size", 15)
 	_hall.focus_mode = Control.FOCUS_NONE
 	_hall.allow_reselect = true
-	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach, Rug Racers, Essex Winter Series, Kettering, UMCC Belfast and Crewe ones come at their real size: change the track's size and pick it again to make it fit"
+	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach, Rug Racers, Essex Winter Series, Kettering, UMCC Belfast, Crewe and Stoke ones come at their real size: change the track's size and pick it again to make it fit"
 	for kind: String in HallKind.KINDS:
 		_hall.add_item(HallKind.LABELS[kind])
 	_hall.item_selected.connect(func(i: int) -> void:
@@ -344,8 +358,8 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 		_mark_dirty()
 		_refresh_all())
 	head.add_child(_hall)
-	head.add_child(_label("Margins between the track and the walls", 14, DIM))
-	_margin_note = _label("", 13, UiStyle.ACCENT)
+	head.add_child(UiStyle.label("Margins between the track and the walls", 14, DIM))
+	_margin_note = UiStyle.label("", 13, UiStyle.ACCENT)
 	head.add_child(_margin_note)
 	box.add_child(head)
 	var sides := HBoxContainer.new()
@@ -395,7 +409,7 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 		model.remove_view_point(_hall_plan.point)
 		_hall_plan.pick_point(-1)
 		_mark_dirty(), points, "Takes away the marshal or spectator point picked on the plan")
-	_point_note = _label("", 13, DIM)
+	_point_note = UiStyle.label("", 13, DIM)
 	_point_note.custom_minimum_size = Vector2(300, 0)
 	_point_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_point_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -421,7 +435,7 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 		model.remove_pit_table(_hall_plan.selected)
 		_hall_plan.pick(-1)
 		_mark_dirty(), line, "Takes away the table picked on the plan")
-	_table_note = _label("", 13, DIM)
+	_table_note = UiStyle.label("", 13, DIM)
 	_table_note.custom_minimum_size = Vector2(190, 0)
 	_table_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tables.add_child(_table_note)
@@ -566,7 +580,7 @@ func _refresh_margins() -> void:
 
 func _spin(caption: String, parent: Control) -> SpinBox:
 	var box := VBoxContainer.new()
-	box.add_child(_label(caption, 14, DIM))
+	box.add_child(UiStyle.label(caption, 14, DIM))
 	var s := SpinBox.new()
 	s.min_value = 1.0
 	s.max_value = 50.0
@@ -592,10 +606,10 @@ func _build_palette(work: HBoxContainer) -> void:
 	var pieces_head := UiStyle.section("Track pieces", 15)
 	pieces_head.add_theme_color_override("font_color", UiStyle.ACCENT_TEXT)
 	col.add_child(pieces_head)
-	var avail := _label("Available pieces", 24, Color.WHITE)
+	var avail := UiStyle.label("Available pieces", 24, Color.WHITE)
 	avail.add_theme_font_override("font", UiStyle.FONT_BOLD)
 	col.add_child(avail)
-	col.add_child(_label("Track set", 14, DIM))
+	col.add_child(UiStyle.label("Track set", 14, DIM))
 	_sets = OptionButton.new()
 	_sets.add_theme_font_size_override("font_size", 15)
 	_sets.fit_to_longest_item = false
@@ -607,13 +621,13 @@ func _build_palette(work: HBoxContainer) -> void:
 		_mark_dirty()
 		_refresh_all())
 	col.add_child(_sets)
-	_set_note = _label("", 14, DIM)
+	_set_note = UiStyle.label("", 14, DIM)
 	_set_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_set_note)
 	_palette = VBoxContainer.new()
 	_palette.add_theme_constant_override("separation", 6)
 	col.add_child(_palette)
-	var hint := _label("Drag a piece onto the track area. Click a piece to select it, drag to move it (it snaps to nearby ends and walls), Ctrl/Shift-click or drag a box to select several.\n\nKeys: arrows rotate (←/→) and change length (↑/↓), Delete removes, L locks, Ctrl+Z / Ctrl+Y undo and redo.", 13, DIM)
+	var hint := UiStyle.label("Drag a piece onto the track area. Click a piece to select it, drag to move it (it snaps to nearby ends and walls), Ctrl/Shift-click or drag a box to select several.\n\nKeys: arrows rotate (←/→) and change length (↑/↓), Delete removes, L locks, Ctrl+Z / Ctrl+Y undo and redo.", 13, DIM)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(hint)
 
@@ -636,12 +650,12 @@ func _build_area(work: HBoxContainer) -> void:
 	work.add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	_area_title = _label("", 16, DIM)
+	_area_title = UiStyle.label("", 16, DIM)
 	_area_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_area_title)
-	_validation_bar = _label("", 16, OK_COLOUR)
+	_validation_bar = UiStyle.label("", 16, OK_COLOUR)
 	head.add_child(_validation_bar)
-	_placed = _label("", 15, DIM)
+	_placed = UiStyle.label("", 15, DIM)
 	_placed.custom_minimum_size = Vector2(110, 0)
 	_placed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(_placed)
@@ -671,7 +685,7 @@ func _build_area(work: HBoxContainer) -> void:
 		_refresh_tools())
 	g.add_child(_snap_mode)
 	_angle_box = HBoxContainer.new()
-	_angle_value = _label("", 16)
+	_angle_value = UiStyle.label("", 16)
 	_angle_value.custom_minimum_size = Vector2(70, 0)
 	_angle_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_angle_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -758,7 +772,7 @@ func _build_area(work: HBoxContainer) -> void:
 		_refresh_tools(), g, "Click where the front position goes: the rest line up behind it. Finals start from these, place 1 at the front (12 at most). Drag them to move; Ctrl/Shift-click or drag a box to select several")
 	_grid_count = _grid_spin(g, 1, TrackGeometry.MAX_GRID, 1, "How many to place at a time", func(v: float) -> void: if canvas != null: canvas.grid_count = int(v))
 	_grid_count.value = 1
-	g.add_child(_label("spaced", 15, DIM))
+	g.add_child(UiStyle.label("spaced", 15, DIM))
 	_grid_gap = _grid_spin(g, 0.5, 10.0, 0.1, "How far apart they are, front to front", func(v: float) -> void: if canvas != null: canvas.grid_spacing = v)
 	_grid_gap.suffix = "m"
 	_grid_gap.value = 1.1
@@ -789,11 +803,11 @@ func _build_area(work: HBoxContainer) -> void:
 	msg_panel.add_child(msg_col)
 	var mh := HBoxContainer.new()
 	msg_col.add_child(mh)
-	var mt := _label("Messages", 19, Color.WHITE)
+	var mt := UiStyle.label("Messages", 19, Color.WHITE)
 	mt.add_theme_font_override("font", UiStyle.FONT_BOLD)
 	mt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mh.add_child(mt)
-	_message_count = _label("", 14, DIM)
+	_message_count = UiStyle.label("", 14, DIM)
 	mh.add_child(_message_count)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -861,7 +875,7 @@ func _build_dialogs() -> void:
 		page.add_child(list)
 		var row := HBoxContainer.new()
 		page.add_child(row)
-		var status := _label("", 14, DIM)
+		var status := UiStyle.label("", 14, DIM)
 		status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(status)
@@ -1193,10 +1207,10 @@ func _build_comments() -> void:
 	_comments_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_comments_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_comments_list)
-	_comment_status = _label("", 14, WARN_COLOUR)
+	_comment_status = UiStyle.label("", 14, WARN_COLOUR)
 	_comment_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_comment_status)
-	col.add_child(_label("Add a comment", 14, DIM))
+	col.add_child(UiStyle.label("Add a comment", 14, DIM))
 	_comment_text = TextEdit.new()
 	_comment_text.placeholder_text = "Share a thought about this track…"
 	_comment_text.custom_minimum_size = Vector2(0, 90)
@@ -1208,7 +1222,7 @@ func _build_comments() -> void:
 	col.add_child(_comment_text)
 	var foot := HBoxContainer.new()
 	col.add_child(foot)
-	_comment_as = _label("", 14, DIM)
+	_comment_as = UiStyle.label("", 14, DIM)
 	_comment_as.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(_comment_as)
 	_comment_post = _button("Post comment", _post_comment, foot)
@@ -1255,7 +1269,7 @@ func _render_comments() -> void:
 	_comment_as.text = "Commenting as " + (_username() if _username() != "" else "Racer")
 	_comment_post.disabled = busy or _comment_text.text.strip_edges() == ""
 	if _comments.is_empty():
-		_comments_list.add_child(_label("No comments yet. Be the first to comment." if _comment_status.text == "" else "", 15, DIM))
+		_comments_list.add_child(UiStyle.label("No comments yet. Be the first to comment." if _comment_status.text == "" else "", 15, DIM))
 		return
 	for c in _comments:
 		var card := _panel(_comments_list, Color(0.17, 0.18, 0.22))
@@ -1263,7 +1277,7 @@ func _render_comments() -> void:
 		card.add_child(col)
 		var head := HBoxContainer.new()
 		col.add_child(head)
-		var who := _label("%s   ·   %s" % [str(c.get("authorUsername", "Racer")) if str(c.get("authorUsername", "")) != "" else "Racer", _comment_date(c.get("createdAt"))], 15, Color.WHITE)
+		var who := UiStyle.label("%s   ·   %s" % [str(c.get("authorUsername", "Racer")) if str(c.get("authorUsername", "")) != "" else "Racer", _comment_date(c.get("createdAt"))], 15, Color.WHITE)
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(who)
 		var own: bool = str(c.get("authorId", "")) == client.uid
@@ -1286,7 +1300,7 @@ func _render_comments() -> void:
 				_render_comments(), row).disabled = busy
 			_button("Save changes", func() -> void: _save_comment(c, edit.text), row).disabled = busy
 		else:
-			var text := _label(str(c.get("text", "")), 15)
+			var text := UiStyle.label(str(c.get("text", "")), 15)
 			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			col.add_child(text)
 
@@ -1968,7 +1982,7 @@ func _refresh_tools() -> void:
 
 func _message_row(text: String, colour: Color, button_text := "", on_press = null) -> void:
 	var row := HBoxContainer.new()
-	var l := _label(text, 15, colour)
+	var l := UiStyle.label(text, 15, colour)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
@@ -2018,17 +2032,17 @@ func _refresh_picking() -> void:
 		return
 	var rows := model.picking_list(_connector_types())
 	if rows.is_empty():
-		_picking.add_child(_label("Add track pieces to build the picking list.", 14, DIM))
+		_picking.add_child(UiStyle.label("Add track pieces to build the picking list.", 14, DIM))
 		return
 	for section in ["Track Pieces", "Markers", "Connectors"]:
 		var part := rows.filter(func(r) -> bool: return r.section == section)
 		if part.is_empty():
 			continue
-		_picking.add_child(_label(section, 14, Color.WHITE))
+		_picking.add_child(UiStyle.label(section, 14, Color.WHITE))
 		for r in part:
 			var row := HBoxContainer.new()
-			var l := _label(r.label, 14, DIM)
+			var l := UiStyle.label(r.label, 14, DIM)
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(l)
-			row.add_child(_label(str(r.quantity), 14, Color.WHITE))
+			row.add_child(UiStyle.label(str(r.quantity), 14, Color.WHITE))
 			_picking.add_child(row)
