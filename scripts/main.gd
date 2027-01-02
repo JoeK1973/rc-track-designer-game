@@ -339,7 +339,7 @@ var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high",
 	"gt12evo_livery": "venom", # and the GT12 Evo's
 	"lmgt3_livery": "scarlet", # and the LMGT3's
 	"mini_livery": "sunburst", # and the Mini's
-	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false, "track": ""},
+	"single": {"source": "local", "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "ghost_of": "session", "ai": 3, "skill": "medium", "race_laps": 5, "race_minutes": 0, "fuel": 0, "battery": false, "track": ""},
 	"fuel_reminders": Fuel.REMINDERS.duplicate(true)}
 
 # Session -----------------------------------------------------------------------
@@ -389,6 +389,8 @@ var _held_key := "" # the meeting's limits our setups are held to
 
 # Ghost car and computer drivers (single player) ------------------------------------
 var ghost := Ghost.new()
+var put_down = null # where the marshal button last put the car (x, y, heading), and when
+var put_at := 0.0
 var ai_grid_ahead := false # the race against the computer starts past the line
 var ghost_on := false
 var ai_cars: Array = [] # Ai.AiDriver, in a race against the computer
@@ -1765,7 +1767,7 @@ func _on_menu_action(what: String, arg) -> void:
 			_reset_car()
 			_set_menu(false)
 		"marshal":
-			_marshal()
+			_ask_marshal()
 			_set_menu(false)
 		"start":
 			from_designer = false
@@ -2652,11 +2654,11 @@ func _reset_pressed() -> void:
 		return
 	if race.active:
 		if RoomConnection.now_ms() >= race.release_at:
-			_marshal()
+			_ask_marshal()
 		return
 	if session_mode == "race":
 		if session_state == "running":
-			_marshal()
+			_ask_marshal()
 		return
 	_reset_car()
 	battery = null # (practice: a fresh one)
@@ -2666,6 +2668,16 @@ func _reset_pressed() -> void:
 		else:
 			_fresh_tank(fuel_minutes)
 	_toast("Reset")
+
+
+## The marshal button. Once the car's been put back, it does nothing more until the car's been driven (or knocked) from there.
+func _ask_marshal() -> void:
+	if put_down != null and Vector2(car.x - put_down.x, car.y - put_down.y).length() < 0.05 and absf(angle_difference(put_down.z, car.heading)) < 0.1 \
+			and (car.throttle < 0.05 or sim_time - put_at < 0.5):
+		return
+	_marshal()
+	put_down = Vector3(car.x, car.y, car.heading)
+	put_at = sim_time
 
 
 func _marshal() -> void:
@@ -2684,7 +2696,7 @@ func _marshal() -> void:
 	var pose := field.marshal_pose(car.x, car.y, car.heading, travel) if line == null else field.marshal_to_line(car.x, car.y, car.heading, line.points, outdoor == null)
 	# Over a barrier, or round the back of one: back to the last mini-sector it finished.
 	_take_gates()
-	var back = gates.back_to(Vector2(pose.x, pose.y)) if lap_start != null else null
+	var back = gates.back_to(Vector2(pose.x, pose.y), field) if lap_start != null else null
 	if back != null:
 		pose = back
 		gates.cut = false
@@ -2797,6 +2809,7 @@ func _process(delta: float) -> void:
 			accumulator -= PHYSICS_DT
 			continue
 		var gas: float = input[0] if fuel == null else fuel.feed(input[0], PHYSICS_DT)
+		car.charge = _charge(own)
 		CarPhysics.step_car(car, gas, input[1], input[2], speed_class, PHYSICS_DT, colliders, own)
 		if CarPhysics.update_tipped(car, PHYSICS_DT):
 			_marshal()
@@ -2985,7 +2998,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_cycle_camera()
 			"marshal":
 				if driving:
-					_marshal()
+					_ask_marshal()
 			"ready":
 				if driving:
 					_say_ready()
@@ -3542,10 +3555,21 @@ func _race_clock() -> float:
 func _step_battery(own: CarSetup.Derived) -> void:
 	if not Battery.has(speed_class) or _grid_hold:
 		return
-	if battery == null or battery.speed_class != speed_class:
-		battery = Battery.new(speed_class)
-	var part := own.of(CarPhysics.feel_of(speed_class))
-	battery.use(car.throttle, absf(car.forwardSpeed) / maxf(0.1, float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * part.maxSpeedFactor), PHYSICS_DT)
+	var fit := Battery.fitted(speed_class, setup.get("battery", 0.0), setup.get("batteryIr", 0.0))
+	if battery == null or battery.speed_class != speed_class or (Battery.fades(speed_class) and [battery.mah, battery.ir] != fit):
+		battery = Battery.new(speed_class, fit[0], fit[1]) # (a different pack: a full one)
+	battery.use(car.throttle, _motor_turning(own), PHYSICS_DT)
+
+
+## How fast the motor's turning, against the most it could do.
+func _motor_turning(own: CarSetup.Derived) -> float:
+	return absf(car.forwardSpeed) / maxf(0.1, float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * own.of(CarPhysics.feel_of(speed_class)).maxSpeedFactor)
+
+
+## What the battery's volts do to the motor (CarPhysics.State.charge): with battery usage on, but not in a room,
+## where everybody's is the same.
+func _charge(own: CarSetup.Derived) -> float:
+	return battery.share(car.throttle, _motor_turning(own)) if _battery_shown() and online == null else 1.0
 
 
 ## Whether there's a battery to show: an electric car's, with battery usage on (Single player's page; in a room it's as
@@ -4147,6 +4171,7 @@ func _keep_test_laps_out() -> void:
 	record_track = ""
 	if ghost_on:
 		ghost_on = false
+		_toast("No ghost or lap records with test settings on")
 		if ghost.visual != null and is_instance_valid(ghost.visual):
 			ghost.visual.visible = false
 
@@ -4200,7 +4225,8 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 		_load_record.call_deferred(record_track, speed_class)
 	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line
 	if ghost_on:
-		ghost.open(Ghost.key_for(current_track, speed_class))
+		# (by its leaderboard, so a class whose motor's changed doesn't chase a lap from before)
+		ghost.open(Ghost.key_for(current_track, CarPhysics.board_of(speed_class)), str(cfg.get("ghost_of", "session")) == "session")
 		ghost.make_visual(world).set_car(CarPhysics.car_of(speed_class))
 	if session_mode == "race" and not _start_ai_race(cfg):
 		session_mode = "open"

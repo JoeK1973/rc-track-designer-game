@@ -165,6 +165,8 @@ Then:
 - A change to a car's standard feel means its Test mode numbers in `car_feel.gd` change with it.
 - The feel is settled by someone driving it, not by the numbers. Joe's test drivers and Jon's club racing both count;
   when they disagree, say so and don't average them.
+- Cars are made up to their class's weight with ballast on the chassis (Jon). A smaller battery doesn't make one lighter:
+  it's thinner, and the lead lies flat, so the weight's lower down.
 - Hitting things: a glancing touch slides along, clipping a board's end is a nudge, square on stops the car.
 
 ### Real figures for the 1:12 cars
@@ -176,7 +178,7 @@ Then:
 | GT12 Evo | 17.5T, 2300, 1S | 46/72 (estimate) | 40.5 / 41.5, 38 shore | 1.2 m |
 | LMGT3 | 25.5T, 1650, 2S | 40/77 | 43 / 43, 38 shore | 1.2 m |
 | Mini Sport | 25.5T, 1650, 2S | 22/40 | 46 / 48; a regular Mini racer runs 41.5 to 44.5 | 1.24 m |
-| Mini Clubman | 30.5T, 1200 (estimate), 2S | 24/40 | as the Sport | 1.24 m |
+| Mini Clubman | 30.5T, 1300 (one read 1314), 2S | 24/40 | as the Sport | 1.24 m |
 
 The two Minis always handle the same (Jon): only their motors and gears differ, so a change to one's handling is a change to both.
 The LMGT3, GT12 and GT12 Evo have the same shell, so the same drag and downforce. The LMGT3 is the class Jon knows best: what he says about its
@@ -260,4 +262,4 @@ sentences. The setup sheet's labels come from the website (above), so change the
 
 - `tester_test`'s "60 cars at the ends of the sliders" fails and has for a while.
 - The other 1:12 cars slow very little with no drag brake set. Nobody has checked that against real ones.
-- Real figures wanted: a GT12's rear axle, brake strength, a rated 30.5T kv, GT12 and Evo gearing.
+- Real figures wanted: a GT12's rear axle, brake strength, GT12 and Evo gearing.

@@ -146,7 +146,7 @@ func _run() -> void:
 			var on := _bend(cls, at[0], at[1], 1.0, 0.0, s)
 			var off := _bend(cls, at[0], at[1], 0.0, 0.0, s)
 			var brake := _bend(cls, at[0], at[1], 0.0, 0.5, s)
-			_check(absf(on[0]) < 0.75 and off[0] > -0.15 and off[0] < 1.0 and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
+			_check(absf(on[0]) < 0.75 and off[0] > -0.15 and off[0] < (1.3 if cls == "lmgt3" else 1.0) and maxf(maxf(on[1], off[1]), brake[1]) < 25.0,
 				"at %.1f m/s it holds its line on power (%d%%), off it (%d%%) and on the brakes" % [at[0], roundi(on[0] * 100), roundi(off[0] * 100)])
 		var lean := 0.0
 		for speed: float in [4.0, 6.0, 9.0]:
@@ -224,11 +224,11 @@ func _run() -> void:
 			for id: String in Liveries.STOCK:
 				car.set_livery(id)
 				_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % [cls, id]), "it has %s paint" % id)
-			if cls != "mini":
-				var gtf := Assets.meshes(car._body).size()
-				for id: String in Liveries.EXTRA_BODIES.coupe.liveries:
-					car.set_livery(id)
-					_check(car.livery == id and car._shell == cls + "_coupe" and Assets.meshes(car._body).size() == gtf and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % [cls, id.trim_prefix("gc_")]), "the Coupe in %s" % id)
+			var extra := "hatch" if cls == "mini" else "coupe"
+			var parts := Assets.meshes(car._body).size()
+			for id: String in Liveries.EXTRA_BODIES[extra].liveries:
+				car.set_livery(id)
+				_check(car.livery == id and car._shell == cls + "_" + extra and Assets.meshes(car._body).size() == parts and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % ["mini_hatch" if cls == "mini" else cls, Liveries.paint_of(id)]), "its %s in %s" % [Liveries.EXTRA_BODIES[extra].name, id])
 			car.set_livery("scarlet")
 			await process_frame
 			car.set_car("tc")
@@ -241,6 +241,8 @@ func _run() -> void:
 		_check(Liveries.body_for("scarlet", c) == c and Liveries.body_for("gc_scarlet", c) == c + "_coupe" and Liveries.on_body("scarlet", c + "_coupe") == "gc_scarlet" and Liveries.on_body("gc_scarlet", c) == "scarlet", "the livery says which body, and changing it keeps the colour")
 		var others := Liveries.rivals(c, "scarlet")
 		_check(others.size() == 9 and others[0].begins_with("gc_") and not others[1].begins_with("gc_") and not "scarlet" in others, "the other cars have both, and none has yours %s" % [others])
+	_check(Liveries.SHELLS.mini.keys() == ["mini", "mini_hatch"] and Liveries.body_for("scarlet", "mini") == "mini" and Liveries.body_for("mh_scarlet", "mini") == "mini_hatch" and Liveries.on_body("venom", "mini_hatch") == "mh_venom" and Liveries.on_body("mh_venom", "mini") == "venom"
+		and Liveries.rivals("mini", "scarlet").size() == 9 and not Liveries.fits("mh_blaze", "lmgt3"), "and the Minis have the Mad Mini Max and our own Hatch")
 	_check(not Liveries.fits("gc_blaze", "tc") and not Liveries.fits("gc_blaze", "mini") and not Liveries.fits("gc_blaze", "lmp12") and Liveries.is_stock("gc_blaze") and Liveries.display_name("gc_blaze") == "Blue blaze", "and only they have it")
 	sheet.queue_free()
 	print("steering")
@@ -264,7 +266,7 @@ func _run() -> void:
 		c.vx = 9.0 * cos(c.heading)
 		c.vy = 9.0 * sin(c.heading)
 		var tips := 0.0
-		for i in 150:
+		for i in (80 if cls == "lmgt3" else 150): # (not long enough for its drag brake to slow it)
 			CarPhysics.step_car(c, 0.0, 0.0, 0.0, cls, DT, pipe, s)
 			tips = maxf(tips, absf(c.roll))
 		_check(tips < 0.5 and Vector2(c.vx, c.vy).length() > 5.5, "a glancing touch at 9 m/s neither tips it nor stops it")

@@ -58,6 +58,8 @@ const GEARS := 0.95 # and one with only a pinion and a spur gear
 ## How much harder the Mini Sport and the LMGT3 (the same motor) pull in a straight line than the Clubman: half way to all their
 ## motor has, which made the Sport twitchy when slow (Jon's, 31 Dec 2026). In a bend they pull as it does (BENDS).
 const MINI_PUNCH := 1.1
+## The Clubman's pull at a standstill (m/s²), as it was settled by driving it at 58 W and 1200 kv: its kv only changes its top speed.
+const CLUBMAN_PULL := 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0)
 const SPEED_CLASSES := {
 	"beginner": {"label": "Beginner (25.5T)", "kv": 1600.0, "volts": 8.05, "maxSpeed": 1600.0 * 8.05 * WHEEL_PER_KV, "drive": 4.0 * 86.0 * BELTS * 8.05 / (RATED * 1.3 * 1600.0 * WHEEL_PER_KV), "steer": 0.88, "front": 0.92, "board": "beginner2"},
 	"club": {"label": "Novice (21.5T)", "kv": 2600.0, "volts": 7.9, "maxSpeed": 2600.0 * 7.9 * WHEEL_PER_KV, "drive": 4.0 * 166.0 * BELTS * 7.9 / (RATED * 1.3 * 2600.0 * WHEEL_PER_KV), "steer": 1.0, "front": 1.0, "board": "club2"},
@@ -93,16 +95,16 @@ const SPEED_CLASSES := {
 	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 3150.0, "volts": 3.95, "maxSpeed": 3150.0 * 3.95 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 4.0 * 213.0 * GEARS * 3.95 / (RATED * 0.8 * 3150.0 / 60.0 * PI * 0.0415 * 46.0 / 72.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 39/76 gears (Jon's, 30 Dec 2026), 69.3 mm a turn.
 	# It pulls as the Mini Sport does, with the same motor (Jon's, 31 Dec 2026).
-	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": MINI_PUNCH * 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
+	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": MINI_PUNCH * CLUBMAN_PULL, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
 	# The 1:12 Mini, as Mini Masters' Sport class: 25.5 turns on
 	# two cells, on 32 pitch gears, 76.0 mm a turn (44 mm tyres), as most ran at the Mini Masters.
 	# It pulls away a little harder than the Clubman (MINI_PUNCH), then goes on to more speed: with all its motor's pull (28 m/s²) it was
 	# twitchy when slow and ran wide when quick, and the Clubman is how a Mini should drive (Jon's, 31 Dec 2026).
-	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": MINI_PUNCH * 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
-	# The Clubman class: the same car with 30.5 turns, and 2 teeth more on the pinion (82.9 mm a turn). 1200 kv
-	# (Jon's, 30 Dec 2026): Hobbywing don't list one, and scaling theirs gives about 1340, but at the Mini Masters they were further
-	# behind the Sports than that makes them. More turns pull about a tenth less, so it makes 58 W.
-	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1200.0, "volts": 8.15, "maxSpeed": 1200.0 * 8.15 / 60.0 * PI * 0.044 * 24.0 / 40.0, "drive": 4.0 * 58.0 * GEARS * 8.15 / (RATED * 0.85 * 1200.0 / 60.0 * PI * 0.044 * 24.0 / 40.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	"mini": {"label": "Mini Sport (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.044 * 22.0 / 40.0, "drive": MINI_PUNCH * CLUBMAN_PULL, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
+	# The Clubman class: the same car with 30.5 turns, and 2 teeth more on the pinion (82.9 mm a turn). 1300 kv
+	# (Jon's, 1 Jan 2027): a Battcave 30.5T read 1314 on a motor analyser (8 V, no load, 32° of timing), and scaling
+	# Hobbywing's 25.5T gives about 1340. It was 1200 before.
+	"miniclub": {"label": "Mini Clubman (30.5T 2S)", "kv": 1300.0, "volts": 8.15, "maxSpeed": 1300.0 * 8.15 / 60.0 * PI * 0.044 * 24.0 / 40.0, "drive": CLUBMAN_PULL, "steer": 1.0, "front": 1.0, "rwd": true, "car": "mini", "trial": true},
 }
 ## What each pulls with while it's turning: [pull at a standstill (m/s²), top speed (m/s)], as "drive" and "maxSpeed" are, which
 ## the setup's gears scale the same way. Hobbywing's motors pull up to four times what the cars' handling was settled with, and
@@ -126,18 +128,30 @@ const BENDS := {
 ## it's held flat out round a bend: the difference comes off its pull there (Joe, 1 Jan 2027). It was 0.012; the rest makes up
 ## for the grip its front lost when the downforce was measured.
 const BENDS_AIR := 0.015
+## How far it's turned before that starts to count, and when it counts in full: [its wheels (of their lock), its tyres (of their grip)].
+## The 1:12 cars' comes in over more of it, all of them as the LMGT3's does: over as little as the others' the power went away at every
+## small correction, which felt like it was hesitating (Jon's, 1 Jan 2027). The Minis' is over a little less, or they surge with the steering held on.
+const BENDS_FROM := [0.08, 0.3, 0.12, 0.4]
+const BENDS_FROM_OWN := {"lmp12": [0.1, 0.8, 0.2, 0.9], "gt12": [0.1, 0.8, 0.2, 0.9], "gt12evo": [0.1, 0.8, 0.2, 0.9], "lmgt3": [0.1, 0.8, 0.2, 0.9],
+	"mini": [0.1, 0.7, 0.15, 0.7], "miniclub": [0.1, 0.7, 0.15, 0.7]}
+## And how long the front-wheel drive cars take to let it back in as the driver straightens up (s): it came back in a tenth of a second,
+## like a turbo cutting in (a player's, 1 Jan 2027). They turn as they did: their front tyres drive and steer, so with any more pull in
+## the bend itself they'd run straight on. (The touring cars have the same jump, which is Joe's to settle.)
+const BENDS_BACK := {"mtc": 0.4, "frontie": 0.4}
+const BENDS_IN := 0.1 # and it's held back over this long as they turn in
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4
+const MINI_CENTRE := 0.36 # (the same turn for it as the LMGT3, being shorter)
 ## How much of a 1:12 car's steering a driver gets when it's slow (slow_steer).
-const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.74} # (the Mini's shorter, and turns in tighter for it)
+const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.69} # (the Mini's shorter, so it needs less to turn as they do)
 ## At a crawl, what turns them as tightly as the real ones, outside edge to outside edge (Jon's, 29 Dec
 ## 2026): 1.2 m for the LMP12 and GTs (a Schumacher Eclipse 3 set to 30°), 1.24 m for the Mini (a
 ## Mardave Assassin set to 28°). Real wheels turn less than the angle they're set to.
 const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.75} # (the Mini a little more than the real one's, a third of the way to the LMGT3: Jon's, 31 Dec 2026)
 ## And at speed: the LMP12 has the most grip and was twitchy with as much as the others (Jon's, 30 Dec 2026).
-const FAST_STEER := {"lmp12": 0.77, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.2} # (its wheels turn 28 degrees, not 30)
+const FAST_STEER := {"lmp12": 0.77, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.05} # (with 1.2 the Mini was far too quick to answer, and hard to get straight: Jon's, 1 Jan 2027)
 ## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
 const IDLE_REVS := 3300.0
@@ -225,8 +239,9 @@ static func wheel_places(s: CarSetup.Derived, car: String) -> Array:
 static func slow_steer(speed_class: String, steer: float, speed: float) -> float:
 	if not CarSetup.TWELFTHS.has(car_of(speed_class)):
 		return steer
-	steer *= SOFT_CENTRE + (1.0 - SOFT_CENTRE) * absf(steer)
 	var car := car_of(speed_class)
+	var soft := MINI_CENTRE if car == "mini" else SOFT_CENTRE
+	steer *= soft + (1.0 - soft) * absf(steer)
 	var slow := lerpf(CRAWL_STEER[car], SLOW_STEER[car], _smooth(1.0, 3.0, absf(speed)))
 	return steer * lerpf(slow, FAST_STEER[car], _smooth(4.0, 8.0, absf(speed)))
 
@@ -383,11 +398,13 @@ class State:
 	## Collision spheres in the body frame: x, y, z (down), radius.
 	var sph := PackedFloat64Array()
 	var steer := 0.0
+	var turned := 0.0 # how much of its motor's pull is held back for a bend (BENDS_BACK's cars)
 	var steer_most := MAX_STEER # as far as the front wheels go at this speed (the outdoor computer drivers read it)
 	var forwardSpeed := 0.0
 	var wheelSpin := 0.0
 	var impact := 0.0
 	var slip := 0.0
+	var charge := 1.0 # its battery's volts, against its class's usual ones (Battery.share)
 	var throttle := 0.0
 	var ax := 0.0
 	var ay := 0.0
@@ -601,7 +618,7 @@ static func _mu_at(mu0: float, fz: float, nominal: float, feel: CarFeel.Feel) ->
 
 ## Grip of one axle with a given total load and lateral load transfer.
 static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel: float, camber_factor: float, feel: CarFeel.Feel) -> AxleGrip:
-	var nominal := (feel.mass * G) / 4.0
+	var nominal := ((feel.tyres_for if feel.tyres_for > 0.0 else feel.mass) * G) / 4.0 # (loaded past it a tyre grips less for its load)
 	var outer := load / 2.0 + absf(transfer)
 	var inner := load / 2.0 - absf(transfer)
 	if inner < 0.0:
@@ -1026,7 +1043,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var rear := axle_grip(load_rear, lat_transfer_r, mu_r, s.cornerR, camber_r * _phase_grip(s.gripR, on_power, off_power, brake * s.rearBrakeGrip), feel)
 
 	# Longitudinal forces -------------------------------------------------------
-	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor
+	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor * car.charge
 	var drive_front := 0.0
 	var drive_rear := 0.0
 	# (a one-way front diff lets go off the power)
@@ -1044,16 +1061,26 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				car.bog = 1.0 - s.bogs * throttle * (1.0 - minf(1.0, turning / s.engage)) * (1.0 - exp(-car.dragged / 0.1)) * exp(-car.dragged / 0.9)
 			headroom = torque_at(turning) if turning > s.engage else torque_at(s.engage * car.bog) * s.grab
 		elif cls.has("most_revs"):
-			headroom *= under_limit(cls, maxf(0.0, u) / max_speed)
-		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
+			headroom *= under_limit(cls, maxf(0.0, u) / max_speed * car.charge) # (its revs, whatever the volts)
+		var pull: float = throttle * float(cls.drive) * s.driveFactor * car.charge * m * headroom
 		if BENDS.has(speed_class):
 			# Turning: its wheels are turned, or it's leaning on its tyres.
 			var bends: Array = BENDS[speed_class]
-			var held: float = throttle * float(bends[0]) * s.driveFactor * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor))
+			var held: float = throttle * float(bends[0]) * s.driveFactor * car.charge * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor * car.charge))
 			if touring:
 				held = maxf(0.0, held - throttle * maxf(0.0, BENDS_AIR - feel.drag) * u * absf(u))
-			var turning := maxf(_smooth(0.08, 0.3, absf(car.steer) / maxf(1e-6, steer_limit)),
-				_smooth(0.12, 0.4, absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)))
+			var counts: Array = BENDS_FROM_OWN.get(speed_class, BENDS_FROM)
+			# (In a 1:12, the MTC and the Frontie, as the driver lets the steering go the power's back with it, not once the car's finished turning: Jon's, 1 Jan 2027.)
+			var wheels := absf(car.steer) / maxf(1e-6, steer_limit)
+			var held_at := wheels
+			var lets_go := CarSetup.TWELFTHS.has(car_of(speed_class)) or BENDS_BACK.has(speed_class)
+			if lets_go:
+				held_at = minf(wheels, absf(steer_in)) if steer_in * car.steer >= 0.0 else 0.0
+			var turning := maxf(_smooth(counts[0], counts[1], held_at),
+				_smooth(counts[2], counts[3], absf(car.fyF + car.fyR) / maxf(1.0, front.peak + rear.peak)) * (_smooth(0.02, 0.2, held_at) if lets_go else 1.0))
+			if BENDS_BACK.has(speed_class):
+				car.turned = move_toward(car.turned, turning, dt / (BENDS_IN if turning > car.turned else float(BENDS_BACK[speed_class])))
+				turning = car.turned
 			pull = lerpf(pull, minf(pull, held), turning)
 		var ahead := 1.0 if fwd else feel.drive_front
 		if touring:
