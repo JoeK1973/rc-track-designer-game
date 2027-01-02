@@ -94,6 +94,13 @@ jobs:
           python3 tools/release/build_mac.py --godot "$GODOT" --version "$VERSION" --out build/mac
           ls -l build/mac
 
+      - name: Verify the universal executable
+        run: |
+          exe="build/mac/$APP.app/Contents/MacOS/$APP"
+          archs="$(lipo -archs "$exe")"
+          echo "Exported architectures: $archs"
+          [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+
       - name: Keep the build
         uses: actions/upload-artifact@v7
         with:
