@@ -1,26 +1,24 @@
-## Finds the quickest line round an outdoor track, starting from any way round it
+## Finds the quickest line round a track, starting from any way round it
 ## (RacingLine.build's). It pushes stretches of the line sideways, long ones first
 ## and then shorter and shorter, and keeps whatever makes the lap quicker: a corner
 ## is taken wide and straight even where that's further round. Speeds are worked out
 ## as OutdoorDriver.plan does, more simply: cornering, banking, the motor and the
-## brakes, for an ordinary club car.
+## brakes, for an ordinary club car. Outdoors that's on asphalt, and with a terrain;
+## indoors on carpet, flat, among barriers and hairpins.
 extends RefCounted
 
 const Outdoor = preload("res://scripts/outdoor_track.gd")
 
-const STEP := 0.4 # m between the points it moves
 const G := 9.81
-## The car: grip (g on asphalt), braking and pulling (m/s²), top speed, drag.
-const GRIP := 1.75
-const BRAKE := 6.8
-const DRIVE := 14.0
-const TOP := 18.5
+## step: m between the points it moves. The car: grip (g), braking and pulling (m/s²) and top
+## speed (m/s). margin: how near its middle may go to the edge, or to a barrier (m).
+## reach: half the length of the stretches moved, in points.
+const ASPHALT := {"step": 0.4, "grip": 1.75, "brake": 6.8, "drive": 14.0, "top": 18.5, "margin": 0.2, "reach": [30, 18, 11, 7, 4, 2]}
+const CARPET := {"step": 0.3, "grip": 2.0, "brake": 9.0, "drive": 16.0, "top": 14.9, "margin": 0.23, "reach": [24, 14, 9, 5, 3, 2]}
 const AIR := 0.0092
 const ROLLING := 0.27
 ## What cornering itself costs: the tyres run at a slip angle (rad).
 const SCRUB := 0.09
-## How near the car's middle may go to the edge (m).
-const MARGIN := 0.2
 ## Kerbs shake a car about: worse than their grip says.
 const KERB_CARE := 0.7
 ## A step this high (m) beside the car, up to BESIDE from its middle, throws it if a
@@ -31,8 +29,6 @@ const RISK := 0.03
 ## The same two for the 1:5 car, twice the size.
 const WIDE_MARGIN := 0.36
 const WIDE_BESIDE := 0.4
-## Half the length of the stretches moved, in points.
-const REACH := [30, 18, 11, 7, 4, 2]
 const SWEEPS := 9
 
 var n := 0
@@ -45,22 +41,33 @@ var _r := PackedFloat32Array() # steps beside it (1: there is one)
 var _v := PackedFloat32Array()
 var _asphalt := 0.8
 var _beside := BESIDE
+var _step := 0.4
+var _grip := 1.75
+var _brake := 6.8
+var _drive := 14.0
+var _top := 18.5
 
 
-## The line's points, 10 cm apart.
+## The line's points, 10 cm apart. terrain: the ground outdoors, null on a flat carpet.
 static func find(points: PackedVector2Array, field, terrain, wide := false) -> PackedVector2Array:
 	var f := new()
 	f._beside = WIDE_BESIDE if wide else BESIDE
-	return f._run(points, field, terrain, WIDE_MARGIN if wide else MARGIN)
+	var on: Dictionary = CARPET if terrain == null else ASPHALT
+	f._step = on.step
+	f._grip = on.grip
+	f._brake = on.brake
+	f._drive = on.drive
+	f._top = on.top
+	return f._run(points, field, terrain, WIDE_MARGIN if wide else float(on.margin), on.reach)
 
 
-func _run(points: PackedVector2Array, field, terrain, margin: float) -> PackedVector2Array:
+func _run(points: PackedVector2Array, field, terrain, margin: float, reaches: Array) -> PackedVector2Array:
 	_asphalt = Outdoor.ASPHALT_GRIP
-	_p = even(points, STEP)
+	_p = even(points, _step)
 	for round_ in 2:
 		_measure(terrain)
 		var best := _time()
-		for reach: int in REACH:
+		for reach: int in reaches:
 			var every := maxi(1, reach / 2)
 			var count := n / every
 			var moves := PackedFloat32Array()
@@ -80,7 +87,7 @@ func _run(points: PackedVector2Array, field, terrain, margin: float) -> PackedVe
 						moves[c] *= -0.5
 				if gained < 0.002 and sweep > 3:
 					break
-		_p = even(_p, STEP)
+		_p = even(_p, _step)
 	return even(_p, 0.1)
 
 
@@ -151,12 +158,15 @@ func _measure_at(i: int, terrain) -> void:
 	var lb := bc.length()
 	_d[i] = lb
 	_k[i] = 2.0 * ab.cross(bc) / maxf(1e-9, ab.length() * lb * a.distance_to(c))
+	if terrain == null:
+		_g[i] = _grip * G
+		return # (nothing banks it or shakes it)
 	var t := (c - a).normalized()
 	var side := Vector2(-t.y, t.x) * 0.1
 	var l := p - side
 	var r := p + side
 	var grip: float = (terrain.grip_at(l.x, l.y) + terrain.grip_at(r.x, r.y)) * 0.5 / _asphalt
-	_g[i] = GRIP * G * (grip if grip > 0.995 else grip * KERB_CARE)
+	_g[i] = _grip * G * (grip if grip > 0.995 else grip * KERB_CARE)
 	_b[i] = G * (terrain.height_at(l.x, l.y) - terrain.height_at(r.x, r.y)) / 0.2
 	_r[i] = 0.0
 	var here: float = terrain.height_at(p.x, p.y)
@@ -180,7 +190,7 @@ func _time() -> float:
 		last = k
 		risks += _r[i]
 		var most := (_g[i] + (_b[i] if k > 0.0 else -_b[i])) / maxf(absf(k), 1e-3)
-		var s := minf(TOP * TOP, maxf(1.0, most)) # (v², here)
+		var s := minf(_top * _top, maxf(1.0, most)) # (v², here)
 		v[i] = s
 		if s < least:
 			least = s
@@ -193,7 +203,7 @@ func _time() -> float:
 		var side := s * _k[i] - _b[i]
 		var used := side / _g[i]
 		var left := sqrt(maxf(0.02, 1.0 - used * used))
-		var a := DRIVE * minf(left, 1.0 - sqrt(s) / TOP) - AIR * s - ROLLING - SCRUB * absf(side)
+		var a := _drive * minf(left, 1.0 - sqrt(s) / _top) - AIR * s - ROLLING - SCRUB * absf(side)
 		s += 2.0 * a * _d[i]
 		if s < v[to]:
 			v[to] = maxf(1.0, s)
@@ -206,7 +216,7 @@ func _time() -> float:
 		i = i - 1 if i > 0 else n - 1
 		var s := v[to]
 		var used := (s * _k[to] - _b[to]) / _g[to]
-		var a := BRAKE * sqrt(maxf(0.02, 1.0 - used * used)) + AIR * s + ROLLING
+		var a := _brake * sqrt(maxf(0.02, 1.0 - used * used)) + AIR * s + ROLLING
 		s += 2.0 * a * _d[i]
 		if s < v[i]:
 			v[i] = s

@@ -1,25 +1,26 @@
 ## The racing line drawn on the carpet (toggled with a key, L by default):
-## the computer drivers' line, coloured by what to do along it (red brake,
-## blue coast, green power) or in one colour.
+## the computer drivers' line, coloured by what to do along it (yellow to red
+## and wider: brake, harder and harder; blue: off the power; green: power) or
+## in one colour.
 ##
-## What to do comes from a speed plan for the player's car along the line:
-## the fastest each point can be taken (corner grip), how fast the car can
-## get there from behind (the motor's pull, which fades towards top speed)
-## and how fast it can be and still stop in time for what's ahead (brakes).
-## Where braking for what's ahead sets the speed: brake. Everywhere else:
-## power (held at a corner's limit is still throttle, just not all of it).
-## Like a quick driver, it only coasts briefly into slow corners reached
-## from a long run on full power, between the brakes and the apex.
+## What to do comes from OutdoorDriver's speed plan for the player's own car as
+## it's set up: how hard it corners, pulls and stops, and how much its drag brake
+## slows it. Braking eases off as the car turns in, as the tyres have less left for
+## it. Where losing speed takes no more than lifting off: blue. Held at a
+## corner's limit is still power, just not all of it.
 extends MeshInstance3D
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
+const OutdoorDriver = preload("res://scripts/outdoor_driver.gd")
 
-const BRAKE := 0
-const COAST := 1
-const POWER := 2
+## What to do at a point: this, or how much of the brakes to use (over 0, up to 1).
+const COAST := -1.0
+const POWER := 0.0
 
-## Colours for the "multi" style, and the plain choices.
-const PHASE_COLOURS := [Color(0.95, 0.16, 0.12), Color(0.2, 0.55, 1.0), Color(0.15, 0.9, 0.3)]
+## Colours for the "multi" style (the brakes: a touch, half and all of them), and the plain choices.
+const COAST_COLOUR := Color(0.2, 0.55, 1.0)
+const POWER_COLOUR := Color(0.15, 0.9, 0.3)
+const BRAKE_COLOURS := [Color(1.0, 0.9, 0.1), Color(1.0, 0.45, 0.05), Color(0.9, 0.05, 0.1)]
 const STYLES := ["multi", "white", "yellow", "cyan", "magenta", "orange"]
 const STYLE_LABELS := {"multi": "Brake / coast / power", "white": "White", "yellow": "Yellow",
 	"cyan": "Cyan", "magenta": "Magenta", "orange": "Orange"}
@@ -27,91 +28,81 @@ const STYLE_COLOURS := {"white": Color(0.95, 0.95, 0.95), "yellow": Color(1.0, 0
 	"cyan": Color(0.1, 0.9, 1.0), "magenta": Color(1.0, 0.25, 0.85), "orange": Color(1.0, 0.5, 0.05)}
 
 const WIDTH := 0.05 # m
+const WIDER := 0.8 # how much wider it is with the brakes all the way on
 const HEIGHT := 0.0025 # m above the carpet (clear of the rubber)
-const GRIP_G := 1.85 # cornering the plan allows (the car manages about 2.1 g)
-const BRAKE_DECEL := 9.0 # m/s² the plan brakes at
-const COAST_SLOW := 0.6 # a corner is slow if its apex is under this share of the speed in
-const COAST_RUN := 2.0 # m of power before it that makes it worth a coast
-const COAST_TIME := 0.12 # s of coasting
+const GRIP_SHARE := 0.85 # of the most the car can corner at: nobody holds it there all the way round (an estimate)
+const EVEN := 3 # points (10 cm) either side that what to do is averaged over
+const SLOWING := 0.7 # m/s²: losing less than this is still on the power
+const SHORTEST := 5 # points (10 cm): anything shorter is a fleck, not something to do
 
 
-## What to do at each point of line (BRAKE, COAST or POWER) for a car with
-## this top speed (m/s) and standing-start pull (m/s²).
-static func phases(line, top_speed: float, drive: float) -> PackedByteArray:
-	var pts: PackedVector2Array = line.points
-	var n := pts.size()
-	var out := PackedByteArray()
+## What to do at each point of a line (COAST, POWER or how much brake).
+## car: OutdoorDriver.Car; on: its Ground.
+static func to_do(car, on) -> PackedFloat32Array:
+	var v: PackedFloat32Array = OutdoorDriver.plan(on, car, GRIP_SHARE)
+	var n := v.size()
+	var need := PackedFloat32Array() # m/s² to lose, past what the air and the corner take
+	need.resize(n)
+	for i in n:
+		var to := v[(i + 1) % n]
+		var side := absf(v[i] * v[i] * on.bend[i] - CarPhysics.G * on.bank[i])
+		need[i] = (v[i] * v[i] - to * to) / (2.0 * maxf(0.02, on.ds[i])) \
+			- car.drag(v[i]) - CarPhysics.G * on.climb[i] - OutdoorDriver.SCRUB * side
+	var out := PackedFloat32Array()
 	out.resize(n)
-	if n < 3:
-		return out
-	var ds := PackedFloat32Array()
-	ds.resize(n)
-	var limit := PackedFloat32Array()
-	limit.resize(n)
-	var a_lat := GRIP_G * CarPhysics.G
 	for i in n:
-		ds[i] = pts[i].distance_to(pts[(i + 1) % n])
-		limit[i] = minf(top_speed, sqrt(a_lat / maxf(float(line.curvature[i]), 1e-3)))
-	# Forward: how fast the car can get there under power. Backward: how fast
-	# it can be and still brake in time. Two laps each so the loop closes.
-	var fwd := limit.duplicate()
-	var bwd := limit.duplicate()
-	for lap in 2:
-		for k in n:
-			var i := (k + 1) % n
-			var j := k
-			var a := drive * maxf(0.0, 1.0 - fwd[j] / top_speed)
-			fwd[i] = minf(limit[i], sqrt(fwd[j] * fwd[j] + 2.0 * a * ds[j]))
-		for k in n:
-			var i := n - 1 - k
-			var j := (i + 1) % n
-			bwd[i] = minf(limit[i], sqrt(bwd[j] * bwd[j] + 2.0 * BRAKE_DECEL * ds[i]))
-	var v := PackedFloat32Array()
-	v.resize(n)
-	for i in n:
-		v[i] = minf(fwd[i], bwd[i])
-	for i in n:
-		var v_next := v[(i + 1) % n]
-		out[i] = BRAKE if bwd[i] < fwd[i] - 0.05 and v_next < v[i] - 1e-4 else POWER
-	# A short coast after the brakes into a slow corner reached from a long
-	# run on power: from where braking ends towards the apex.
-	var marks := out.duplicate()
-	for e in n:
-		if out[e] != BRAKE or out[(e + 1) % n] == BRAKE:
-			continue
-		var s := e
-		while out[(s - 1 + n) % n] == BRAKE and s > e - n:
-			s -= 1
-		var run := 0.0
-		var k := s - 1
-		while out[(k + n) % n] == POWER and run < COAST_RUN and k > s - n:
-			run += ds[(k + n) % n]
-			k -= 1
-		# The apex: the slowest point after the brakes.
-		var apex := e + 1
-		while v[(apex + 1) % n] < v[apex % n] and apex < e + n:
-			apex += 1
-		if run < COAST_RUN or v[apex % n] > COAST_SLOW * v[(s + n) % n]:
-			continue
-		var want := maxf(0.15, v[apex % n] * COAST_TIME)
-		var d := 0.0
-		var i := e + 1
-		while d < want and i <= apex:
-			marks[i % n] = COAST
-			d += ds[i % n]
-			i += 1
-	return marks
+		var sum := 0.0
+		for j in range(-EVEN, EVEN + 1):
+			sum += need[(i + j + n) % n]
+		var a := sum / (2 * EVEN + 1)
+		if a < SLOWING:
+			out[i] = POWER
+		elif a <= car.lift:
+			out[i] = COAST
+		else:
+			out[i] = clampf(a / maxf(0.1, car.pedal), 0.01, 1.0)
+	return _without_flecks(out)
+
+
+## Anything too short to do anything about becomes what's before it.
+static func _without_flecks(what: PackedFloat32Array) -> PackedFloat32Array:
+	var n := what.size()
+	var from := 0
+	while from < n and signf(what[from]) == signf(what[(from - 1 + n) % n]):
+		from += 1
+	var i := 0
+	while i < n:
+		var many := 1
+		while i + many < n and signf(what[(from + i + many) % n]) == signf(what[(from + i) % n]):
+			many += 1
+		if many < SHORTEST:
+			for j in many:
+				what[(from + i + j) % n] = what[(from + i - 1 + n) % n]
+		i += many
+	return what
+
+
+static func colour_of(what: float) -> Color:
+	if what == COAST:
+		return COAST_COLOUR
+	if what == POWER:
+		return POWER_COLOUR
+	var at := clampf(what, 0.0, 1.0) * 2.0
+	return BRAKE_COLOURS[0].lerp(BRAKE_COLOURS[1], at) if at < 1.0 else BRAKE_COLOURS[1].lerp(BRAKE_COLOURS[2], at - 1.0)
 
 
 ## Builds the ribbon for line in style ("multi" or a STYLE_COLOURS name).
+## car: what the player's can do (OutdoorDriver.car_for).
 ## Outdoors, `terrain` (OutdoorTrack.Terrain) lifts it onto the ground.
-func build(line, top_speed: float, drive: float, style: String, terrain = null) -> void:
+func build(line, car, style: String, terrain = null) -> void:
 	var pts: PackedVector2Array = line.points
 	var n := pts.size()
 	if n < 3:
 		mesh = null
 		return
-	var phase := phases(line, top_speed, drive)
+	var what := PackedFloat32Array()
+	if style == "multi":
+		what = to_do(car, OutdoorDriver.Ground.new(pts, terrain))
 	var plain: Color = STYLE_COLOURS.get(style, Color.WHITE)
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -120,7 +111,7 @@ func build(line, top_speed: float, drive: float, style: String, terrain = null) 
 		var k := i % n
 		var p := pts[k]
 		var d := (pts[(k + 1) % n] - pts[(k - 1 + n) % n]).normalized()
-		var side := Vector2(-d.y, d.x) * (WIDTH / 2.0)
+		var side := Vector2(-d.y, d.x) * (WIDTH / 2.0 * (1.0 + WIDER * (maxf(0.0, what[k]) if style == "multi" else 0.0)))
 		var y0 := HEIGHT
 		var y1 := HEIGHT
 		if terrain != null:
@@ -128,7 +119,7 @@ func build(line, top_speed: float, drive: float, style: String, terrain = null) 
 			y1 = terrain.height_at(p.x - side.x, p.y - side.y) + 0.02
 		verts.append(Vector3(p.x + side.x, y0, p.y + side.y))
 		verts.append(Vector3(p.x - side.x, y1, p.y - side.y))
-		var c: Color = PHASE_COLOURS[phase[k]] if style == "multi" else plain
+		var c: Color = colour_of(what[k]) if style == "multi" else plain
 		cols.append(c)
 		cols.append(c)
 		if i < n:

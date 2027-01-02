@@ -4058,8 +4058,8 @@ func _toggle_racing_line(announce: bool) -> void:
 		_toast("Racing line on")
 
 
-## Shows, hides and (re)builds the line: it depends on the track, the car's
-## top speed (class and gearing) and the colour style.
+## Shows, hides and (re)builds the line: it depends on the track, the car (its class
+## and how it's set up) and the colour style.
 func _update_racing_line() -> void:
 	var ready: bool = ai_line != null and ai_line_built == built and ai_line.ok
 	var show: bool = settings.line_on and session_mode != "none" and ready and world != null
@@ -4069,17 +4069,14 @@ func _update_racing_line() -> void:
 		if line_view != null:
 			line_view.visible = false
 		return
-	var cls: Dictionary = CarPhysics.SPEED_CLASSES[speed_class]
-	var top := float(cls.maxSpeed) * _own_part().maxSpeedFactor
-	var drive := float(cls.drive) * _own_part().driveFactor
-	var key := "%d %s %.4f %.4f %s" % [ai_line.get_instance_id(), speed_class, top, drive, settings.line_style]
+	var key := "%d %s %d %s" % [ai_line.get_instance_id(), speed_class, _own_car().get_instance_id(), settings.line_style]
 	if line_view == null or line_view.get_parent() != world:
 		line_view = RacingLineView.new()
 		line_view.name = "RacingLine"
 		world.add_child(line_view)
 		line_view_for = ""
 	if key != line_view_for:
-		line_view.build(_line_for_class(), top, drive, settings.line_style, colliders.terrain)
+		line_view.build(_line_for_class(), OutdoorDriver.car_for(_own_car(), speed_class, outdoor == null), settings.line_style, colliders.terrain)
 		line_view_for = key
 	line_view.visible = true
 
