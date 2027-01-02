@@ -721,7 +721,7 @@ func _build_session() -> void:
 	_fuel_row.tooltip_text = "How long a full tank lasts when you're racing (longer if you drive gently). Refuel by stopping in the box in the pit lane"
 	_battery = UiStyle.switch(func(on: bool) -> void: _set_pref("battery", on))
 	_battery_row = _option_row(col, "Battery usage", _battery)
-	_battery_row.tooltip_text = "Shows the battery's volts as you drive, and the mAh used. Every session starts on a full one, and so does Reset in practice"
+	_battery_row.tooltip_text = "The car starts strong and fades as its battery runs down: punch first, then top speed. Shows the volts and the mAh used. Every session starts on a full one, and so does Reset in practice. Pick your pack on the setup sheet"
 	_ghost = UiStyle.switch(func(on: bool) -> void: _set_pref("ghost", on))
 	_ghost_row = _option_row(col, "Ghost car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap on this track"

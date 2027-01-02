@@ -2797,6 +2797,7 @@ func _process(delta: float) -> void:
 			accumulator -= PHYSICS_DT
 			continue
 		var gas: float = input[0] if fuel == null else fuel.feed(input[0], PHYSICS_DT)
+		car.charge = _charge(own)
 		CarPhysics.step_car(car, gas, input[1], input[2], speed_class, PHYSICS_DT, colliders, own)
 		if CarPhysics.update_tipped(car, PHYSICS_DT):
 			_marshal()
@@ -3542,10 +3543,21 @@ func _race_clock() -> float:
 func _step_battery(own: CarSetup.Derived) -> void:
 	if not Battery.has(speed_class) or _grid_hold:
 		return
-	if battery == null or battery.speed_class != speed_class:
-		battery = Battery.new(speed_class)
-	var part := own.of(CarPhysics.feel_of(speed_class))
-	battery.use(car.throttle, absf(car.forwardSpeed) / maxf(0.1, float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * part.maxSpeedFactor), PHYSICS_DT)
+	var fit := Battery.fitted(speed_class, setup.get("battery", 0.0), setup.get("batteryIr", 0.0))
+	if battery == null or battery.speed_class != speed_class or (Battery.fades(speed_class) and [battery.mah, battery.ir] != fit):
+		battery = Battery.new(speed_class, fit[0], fit[1]) # (a different pack: a full one)
+	battery.use(car.throttle, _motor_turning(own), PHYSICS_DT)
+
+
+## How fast the motor's turning, against the most it could do.
+func _motor_turning(own: CarSetup.Derived) -> float:
+	return absf(car.forwardSpeed) / maxf(0.1, float(CarPhysics.SPEED_CLASSES[speed_class].maxSpeed) * own.of(CarPhysics.feel_of(speed_class)).maxSpeedFactor)
+
+
+## What the battery's volts do to the motor (CarPhysics.State.charge): with battery usage on, but not in a room,
+## where everybody's is the same.
+func _charge(own: CarSetup.Derived) -> float:
+	return battery.share(car.throttle, _motor_turning(own)) if _battery_shown() and online == null else 1.0
 
 
 ## Whether there's a battery to show: an electric car's, with battery usage on (Single player's page; in a room it's as

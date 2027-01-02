@@ -404,6 +404,7 @@ class State:
 	var wheelSpin := 0.0
 	var impact := 0.0
 	var slip := 0.0
+	var charge := 1.0 # its battery's volts, against its class's usual ones (Battery.share)
 	var throttle := 0.0
 	var ax := 0.0
 	var ay := 0.0
@@ -617,7 +618,7 @@ static func _mu_at(mu0: float, fz: float, nominal: float, feel: CarFeel.Feel) ->
 
 ## Grip of one axle with a given total load and lateral load transfer.
 static func axle_grip(load: float, transfer: float, mu0: float, corner_per_wheel: float, camber_factor: float, feel: CarFeel.Feel) -> AxleGrip:
-	var nominal := (feel.mass * G) / 4.0
+	var nominal := ((feel.tyres_for if feel.tyres_for > 0.0 else feel.mass) * G) / 4.0 # (loaded past it a tyre grips less for its load)
 	var outer := load / 2.0 + absf(transfer)
 	var inner := load / 2.0 - absf(transfer)
 	if inner < 0.0:
@@ -1042,7 +1043,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	var rear := axle_grip(load_rear, lat_transfer_r, mu_r, s.cornerR, camber_r * _phase_grip(s.gripR, on_power, off_power, brake * s.rearBrakeGrip), feel)
 
 	# Longitudinal forces -------------------------------------------------------
-	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor
+	var max_speed: float = float(cls.maxSpeed) * s.maxSpeedFactor * car.charge
 	var drive_front := 0.0
 	var drive_rear := 0.0
 	# (a one-way front diff lets go off the power)
@@ -1060,12 +1061,12 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 				car.bog = 1.0 - s.bogs * throttle * (1.0 - minf(1.0, turning / s.engage)) * (1.0 - exp(-car.dragged / 0.1)) * exp(-car.dragged / 0.9)
 			headroom = torque_at(turning) if turning > s.engage else torque_at(s.engage * car.bog) * s.grab
 		elif cls.has("most_revs"):
-			headroom *= under_limit(cls, maxf(0.0, u) / max_speed)
-		var pull: float = throttle * float(cls.drive) * s.driveFactor * m * headroom
+			headroom *= under_limit(cls, maxf(0.0, u) / max_speed * car.charge) # (its revs, whatever the volts)
+		var pull: float = throttle * float(cls.drive) * s.driveFactor * car.charge * m * headroom
 		if BENDS.has(speed_class):
 			# Turning: its wheels are turned, or it's leaning on its tyres.
 			var bends: Array = BENDS[speed_class]
-			var held: float = throttle * float(bends[0]) * s.driveFactor * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor))
+			var held: float = throttle * float(bends[0]) * s.driveFactor * car.charge * m * maxf(BENDS_LEAST, 1.0 - maxf(0.0, u) / (float(bends[1]) * s.maxSpeedFactor * car.charge))
 			if touring:
 				held = maxf(0.0, held - throttle * maxf(0.0, BENDS_AIR - feel.drag) * u * absf(u))
 			var counts: Array = BENDS_FROM_OWN.get(speed_class, BENDS_FROM)

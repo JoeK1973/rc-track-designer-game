@@ -4221,6 +4221,186 @@
           }
         },
         {
+          "key": "battery",
+          "label": "Battery",
+          "unit": "mAh",
+          "axle": false,
+          "onlyClass": [
+            "beginner",
+            "club",
+            "pro",
+            "modified",
+            "frontie",
+            "mtc"
+          ],
+          "options": [
+            {
+              "value": 4000,
+              "label": "4000"
+            },
+            {
+              "value": 4400,
+              "label": "4400"
+            },
+            {
+              "value": 4800,
+              "label": "4800"
+            },
+            {
+              "value": 5200,
+              "label": "5200"
+            },
+            {
+              "value": 5600,
+              "label": "5600"
+            },
+            {
+              "value": 6000,
+              "label": "6000"
+            },
+            {
+              "value": 6400,
+              "label": "6400"
+            }
+          ],
+          "help": {
+            "up": "Bigger: fades less over a race, but the car's heavier and its weight's higher up, so it's slower to pull away, stop and turn.",
+            "down": "Smaller: fades sooner. The car's made up to its class's weight with ballast on the chassis, so its weight's lower down and it rolls less.",
+            "note": "The weight always counts. The fade only happens with Battery Usage on."
+          },
+          "own": {
+            "lmp12": {
+              "options": [
+                {
+                  "value": 7600,
+                  "label": "7600"
+                },
+                {
+                  "value": 8000,
+                  "label": "8000"
+                },
+                {
+                  "value": 8400,
+                  "label": "8400"
+                },
+                {
+                  "value": 8800,
+                  "label": "8800"
+                },
+                {
+                  "value": 9200,
+                  "label": "9200"
+                }
+              ]
+            },
+            "gt12": {
+              "options": [
+                {
+                  "value": 7600,
+                  "label": "7600"
+                },
+                {
+                  "value": 8000,
+                  "label": "8000"
+                },
+                {
+                  "value": 8400,
+                  "label": "8400"
+                },
+                {
+                  "value": 8800,
+                  "label": "8800"
+                },
+                {
+                  "value": 9200,
+                  "label": "9200"
+                }
+              ]
+            },
+            "gt12evo": {
+              "options": [
+                {
+                  "value": 7600,
+                  "label": "7600"
+                },
+                {
+                  "value": 8000,
+                  "label": "8000"
+                },
+                {
+                  "value": 8400,
+                  "label": "8400"
+                },
+                {
+                  "value": 8800,
+                  "label": "8800"
+                },
+                {
+                  "value": 9200,
+                  "label": "9200"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "key": "batteryIr",
+          "label": "Battery IR",
+          "unit": "mΩ/cell",
+          "axle": false,
+          "onlyClass": [
+            "beginner",
+            "club",
+            "pro",
+            "modified",
+            "frontie",
+            "mtc"
+          ],
+          "options": [
+            {
+              "value": 0.8,
+              "label": "0.8"
+            },
+            {
+              "value": 1.0,
+              "label": "1.0"
+            },
+            {
+              "value": 1.3,
+              "label": "1.3"
+            },
+            {
+              "value": 1.6,
+              "label": "1.6"
+            },
+            {
+              "value": 2.0,
+              "label": "2.0"
+            },
+            {
+              "value": 2.5,
+              "label": "2.5"
+            },
+            {
+              "value": 3.0,
+              "label": "3.0"
+            },
+            {
+              "value": 4.0,
+              "label": "4.0"
+            },
+            {
+              "value": 5.0,
+              "label": "5.0"
+            }
+          ],
+          "help": {
+            "up": "Higher: an older, tired pack. Its volts sag when you pull away, so it loses punch first.",
+            "down": "Lower: a fresh pack that holds its volts under load, for the most punch.",
+            "note": "Internal resistance, as your charger reads it. The best packs are about 0.8 to 1.2 and most are 1.3 to 2. It only counts with Battery Usage on."
+          }
+        },
+        {
           "key": "gearPinion",
           "label": "Pinion",
           "unit": "T",
@@ -4912,6 +5092,8 @@
     "mtcBase": 225,
     "motor": "21.5T",
     "motorTiming": 40,
+    "battery": 0,
+    "batteryIr": 0,
     "punch": 6,
     "brakeStrength": 85,
     "dragBrake": 18,
