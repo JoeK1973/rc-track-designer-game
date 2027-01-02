@@ -71,18 +71,18 @@ func _init() -> void:
 	var car := Node3D.new()
 	root.add_child(car)
 
-	# On carpet (indoors).
+	# Hard and flat all over.
 	var m = fresh(null, null)
 	drive(m, car, path(m, 2.0, 2.0, Vector2(5.0, 0.0), 0.0, 1.0))
-	check("carpet, straight: no marks", total(m) == 0.0)
+	check("hard, straight: no marks", total(m) == 0.0)
 	var slide := path(m, 2.0, 4.0, Vector2(3.0, 2.5), 0.0, 0.6) # sideways at 2.5 m/s
 	drive(m, car, slide)
 	var once := total(m)
-	check("carpet, sliding: rubber (%.1f)" % once, once > 5.0)
+	check("hard, sliding: rubber (%.1f)" % once, once > 5.0)
 	var spin := path(m, 6.0, 6.0, Vector2(0.3, 0.0), 9.0, 1.0)
 	m._live_prev.clear()
 	drive(m, car, spin)
-	check("carpet, spinning on the spot: rubber", total(m) > once + 2.0)
+	check("hard, spinning on the spot: rubber", total(m) > once + 2.0)
 	m._live_prev.clear()
 	var before := total(m)
 	drive(m, car, path(m, 2.0, 8.0, Vector2(3.0, 2.5), 0.0, 0.6, 0.1))
