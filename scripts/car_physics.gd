@@ -337,6 +337,27 @@ const TYRE_SCRAPE := 0.14
 const LIGHT_LIFT := 2.6
 const HARD_LIFT := 0.0
 const LIFT_SPEED := 2.0
+## Every car's knocks (Feel.layered) are worked out from what's really there, one thing behind another, so how far they're thrown
+## back comes from how fast, how heavy, which way and which part of the car (Jon's, 1 Jan 2027): the 0.7 mm lexan shell slides on its posts (the holes
+## are 0.5 to 2 mm oversize), bends until it meets what's behind it, and that squashes while the pipe shifts on its hook and loop.
+## Distances in m, stiffness in N/m. The gaps in front, and the bumpers, are each car's (car_feel.gd): measured for
+## the GTF over Jon's LMGT3 and the Mad Mini Max over his Mini. The stiffnesses are
+## estimates, set so that an LMGT3 comes back about 5 cm from a square hit, and runs along a pipe it meets at a shallow angle (Jon's).
+const POST_PLAY := 0.0015
+const SHELL_K := 3000.0
+const BUMPER_SQUASH := 0.012 # as far as it and the pipe go before they're solid
+const ARMS_GAP := 0.020 # the nose's corners: back to the front arms and wheels
+const ARMS_K := 40000.0
+const SIDE_K := 60000.0
+const TYRE_FOAM_K := 30000.0
+const PIPE_K := 250000.0 # the pipe, moving a few mm on its hook and loop
+const SOLID_K := 400000.0
+const MOST_PARTS := 40 # to work a knock out in. If it'd need more, everything's softer.
+const MOST_BOUNCE := 2.5 # m/s: a knock never gives a car more than it came with, or this (the springs giving back what they took)
+## Lexan against PVC: sticking, and sliding (Jon's figures: lexan 0.2 to 0.45 and 0.2 to 0.4, PVC 0.4 to 0.5 and 0.23). Foam tyres grip more.
+const PIPE_STICK := 0.35
+const PIPE_SLIDE := 0.22
+const TYRE_ON_PIPE := 1.4 # times that
 ## Tall walls (brick, boards) neither give nor slide like that.
 const WALL_BOUNCE := 0.25
 const WALL_FRICTION := 0.25
@@ -1381,10 +1402,15 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 	car.y += car.vy * dt
 	car.z += car.vz * dt
 	_integrate_orientation(car, dt)
-	resolve_collisions(car, colliders)
+	resolve_collisions(car, colliders, dt)
 
 	car.forwardSpeed = car.vx * cos(car.heading) + car.vy * sin(car.heading)
 	car.wheelSpin += (car.forwardSpeed / s.wheel_back) * dt
+
+
+## Whether it's still somewhere real. (If its sums ever run away they can't come back by themselves.)
+static func is_sane(car: State) -> bool:
+	return is_finite(car.x + car.y + car.z + car.vx + car.vy + car.vz + car.wx + car.wy + car.yawRate + car.qw + car.heading + car.forwardSpeed)
 
 
 static func _integrate_orientation(car: State, dt: float) -> void:
@@ -1422,7 +1448,7 @@ static func barrier_height(radius: float) -> float:
 	return BEAM_HEIGHT
 
 
-static func resolve_collisions(car: State, colliders) -> void:
+static func resolve_collisions(car: State, colliders, dt := 1.0 / 500.0) -> void:
 	var candidates: PackedInt32Array = colliders.near(car.x, car.y)
 	if candidates.is_empty():
 		return
@@ -1430,6 +1456,7 @@ static func resolve_collisions(car: State, colliders) -> void:
 	var circs: PackedFloat64Array = colliders.circles
 	var seg_count: int = colliders.seg_count
 	var R := PackedFloat64Array()
+	var touching: Array = [] # (Feel.layered: see _give)
 	for ci in candidates.size():
 		var idx: int = candidates[ci]
 		var is_seg := idx < seg_count
@@ -1502,6 +1529,13 @@ static func resolve_collisions(car: State, colliders) -> void:
 			# (weighted by depth), so a square hit stays square instead of
 			# whichever sphere is handled first twisting the car.
 			var pen := sr - dist
+			if car.feel.layered and hc <= top:
+				if car.feel.clip_give > 0.0 and top < TALL_HEIGHT and (not is_seg or _at_end(segs, k, float(p[0]), float(p[1]))):
+					var aside := _glance(car, ax - nx * sr, ay - ny * sr, nx, ny)
+					nx = aside.x
+					ny = aside.y
+				_touch(touching, car, si, ax - nx * sr, ay - ny * sr, az, nx, ny, pen, top >= TALL_HEIGHT)
+				continue
 			w += pen
 			max_pen = maxf(max_pen, pen)
 			mx += (ax - nx * sr) * pen
@@ -1527,6 +1561,160 @@ static func resolve_collisions(car: State, colliders) -> void:
 		car.y += mny * max_pen
 		car.z -= mnz * max_pen
 		_barrier_impulse(car, R, mx / w, my / w, mz / w, mnx, mny, mnz, mmu / w, top >= TALL_HEIGHT)
+	if not touching.is_empty():
+		_give(car, R, touching, dt)
+
+
+## One place a car with layers touches a barrier (pushed along (nx, ny), pen deep): [sphere, arm x, y, z, nx, ny, pen, play, gap, stiffness
+## behind it, how much of that's energy comes back, friction]. Where two pipes meet, a sphere that touches both the same way counts once.
+static func _touch(touching: Array, car: State, si: int, ax: float, ay: float, az: float, nx: float, ny: float, pen: float, wall: bool) -> void:
+	for i in touching.size():
+		var t: Array = touching[i]
+		if t[0] == si and t[4] * nx + t[5] * ny > 0.8:
+			if t[6] >= pen:
+				return
+			touching.remove_at(i)
+			break
+	var n := car.sph.size() / 4
+	var fx := cos(car.heading)
+	var fy := sin(car.heading)
+	var ahead := ax * fx + ay * fy
+	var side := absf(ay * fx - ax * fy)
+	var along := nx * fx + ny * fy # (below 0: its nose is being pushed back)
+	var front: float = car.sph[(n - 4) * 4]
+	var rear: float = car.sph[(n - 2) * 4]
+	# What's behind the shell there: beside a wheel its tyre, between them the side links...
+	var broad := 2.0 if car.feel.solid > 1.0 else 1.0
+	var by_wheel := 1.0 - _smooth(0.016 * broad, 0.030 * broad, minf(absf(ahead - front), absf(ahead - rear)))
+	var gap := lerpf(car.feel.side_gap, car.feel.tyre_gap, by_wheel)
+	var k := lerpf(SIDE_K, TYRE_FOAM_K, by_wheel)
+	# ... and at the ends the bumper, or the arms outside it, or the pod.
+	var end := along * along
+	if along < 0.0:
+		var past := _smooth(car.feel.bumper_half, car.feel.bumper_half + 0.012, side)
+		gap = lerpf(gap, lerpf(car.feel.nose_gap + car.feel.nose_ends * minf(1.0, side / car.feel.bumper_half), ARMS_GAP, past), end)
+		k = lerpf(k, lerpf(car.feel.bumper_k, ARMS_K, past), end)
+	else:
+		gap = lerpf(gap, car.feel.tail_gap, end)
+		k = lerpf(k, SIDE_K, end)
+	var play := POST_PLAY
+	var mu := 1.0
+	if si >= n - 4: # (a tyre itself)
+		play = 0.0
+		gap = 0.0
+		k = TYRE_FOAM_K
+		mu = TYRE_ON_PIPE
+	if not wall:
+		k = k * PIPE_K / (k + PIPE_K)
+	k *= car.feel.solid
+	touching.append([si, ax, ay, az, nx, ny, pen, play, gap, k, car.feel.hard_bounce * car.feel.hard_bounce, mu * car.feel.scrape])
+
+
+## Pushes a car with layers off what it's touching, over one step (in as many parts as it needs: it's all over in a few).
+static func _give(car: State, R: PackedFloat64Array, touching: Array, dt: float) -> void:
+	var m := car.feel.mass
+	var soft := car.feel.light_bounce * car.feel.light_bounce
+	var vx := car.vx
+	var vy := car.vy
+	var wx := car.wx
+	var wy := car.wy
+	var yaw := car.yawRate
+	var fastest := 0.0
+	var pens := PackedFloat64Array()
+	var turns: Array = [] # how each turns it, pushed 1 N s off and along
+	var shell_k := SHELL_K * car.feel.solid
+	var solid_k := SOLID_K * car.feel.solid
+	var stiff := 0.0 # all of them together, as hard as they might get, for each kg they move
+	for t: Array in touching:
+		var into: float = -((vx + wy * t[3] - yaw * t[2]) * t[4] + (vy + yaw * t[1] - wx * t[3]) * t[5])
+		fastest = maxf(fastest, into)
+		# How high it pushes: a light knock on the shell, a hard one down on the bumper.
+		var lift := maxf(0.0, into) / LIFT_SPEED
+		t[3] *= HARD_LIFT + (LIGHT_LIFT * car.feel.roll_hit - HARD_LIFT) / (1.0 + lift * lift)
+		pens.append(float(t[6]) - into * dt) # (from where it was at the start of the step)
+		var a := _inv_inertia(car.feel, R, -t[3] * t[5], t[3] * t[4], t[1] * t[5] - t[2] * t[4])
+		var b := _inv_inertia(car.feel, R, -t[3] * t[4], -t[3] * t[5], t[1] * t[4] + t[2] * t[5])
+		turns.append([a[0], a[1], a[2], b[0], b[1], b[2]])
+		var far: float = float(t[6]) + maxf(0.0, into) * dt - float(t[7]) - float(t[8])
+		stiff += (shell_k + (float(t[9]) if far > 0.0 else 0.0) + (solid_k if far > BUMPER_SQUASH else 0.0)) \
+			* (1.0 / m + t[3] * (t[4] * a[1] - t[5] * a[0]) + (t[1] * t[5] - t[2] * t[4]) * a[2])
+	car.impact = maxf(car.impact, fastest)
+	# Small enough steps that what's pushing never overshoots: in a corner or a gap a lot of it pushes at once, and with
+	# steps too big for that each one throws the car further than the last, until it's gone.
+	var parts := mini(MOST_PARTS, maxi(clampi(ceili(fastest * 4.0), 2, 10), ceili(dt * sqrt(stiff))))
+	var h := dt / parts
+	var softer := minf(1.0, 1.0 / maxf(1e-9, stiff * h * h))
+	var had := _knock_energy(car.feel, m, vx, vy, wx, wy, yaw)
+	var dx := 0.0
+	var dy := 0.0
+	var turned := 0.0
+	for part in parts:
+		for i in touching.size():
+			var t: Array = touching[i]
+			var ax: float = t[1]
+			var ay: float = t[2]
+			var az: float = t[3]
+			var nx: float = t[4]
+			var ny: float = t[5]
+			var px := vx + wy * az - yaw * ay
+			var py := vy + yaw * ax - wx * az
+			var into := -(px * nx + py * ny)
+			pens[i] += into * h
+			var deep: float = pens[i] - float(t[7])
+			if deep <= 0.0:
+				continue
+			# The shell, then what's behind it, then nothing more gives.
+			var shell := shell_k * deep
+			var behind := 0.0
+			deep -= float(t[8])
+			if deep > 0.0:
+				behind = float(t[9]) * deep + solid_k * maxf(0.0, deep - BUMPER_SQUASH)
+			# Coming back out, they only give some of it back.
+			var out := clampf(0.5 - into / 0.08, 0.0, 1.0)
+			var j := (shell * lerpf(1.0, soft, out) + behind * lerpf(1.0, float(t[10]), out)) * h * softer
+			# Rubbing along it (its tangent's (-ny, nx)).
+			var turn: Array = turns[i]
+			var vt := py * nx - px * ny
+			var size := absf(vt)
+			var mu: float = (PIPE_SLIDE + (PIPE_STICK - PIPE_SLIDE) / (1.0 + size * size / 0.01)) * float(t[11])
+			var give: float = 1.0 / m + (ax * nx + ay * ny) * float(turn[5]) - az * (float(turn[3]) * nx + float(turn[4]) * ny)
+			var jt := -signf(vt) * minf(size / give, mu * j)
+			vx += (j * nx - jt * ny) / m
+			vy += (j * ny + jt * nx) / m
+			wx += j * float(turn[0]) + jt * float(turn[3])
+			wy += j * float(turn[1]) + jt * float(turn[4])
+			yaw += j * float(turn[2]) + jt * float(turn[5])
+		dx += (vx - car.vx) * h
+		dy += (vy - car.vy) * h
+		turned += (yaw - car.yawRate) * h
+	var has := _knock_energy(car.feel, m, vx, vy, wx, wy, yaw)
+	var most := maxf(had, 0.5 * m * MOST_BOUNCE * MOST_BOUNCE)
+	if has > most:
+		var less := sqrt(most / has)
+		vx *= less
+		vy *= less
+		wx *= less
+		wy *= less
+		yaw *= less
+		dx *= less
+		dy *= less
+		turned *= less
+	car.wx = 0.0
+	car.wy = 0.0
+	car.yawRate = turned
+	_integrate_orientation(car, 1.0)
+	car.vx = vx
+	car.vy = vy
+	car.wx = wx
+	car.wy = wy
+	car.yawRate = yaw
+	car.x += dx
+	car.y += dy
+
+
+## How much energy it has, moving and turning (J), near enough.
+static func _knock_energy(feel: CarFeel.Feel, m: float, vx: float, vy: float, wx: float, wy: float, yaw: float) -> float:
+	return 0.5 * (m * (vx * vx + vy * vy) + feel.inertia * yaw * yaw + feel.pitch_inertia * (wx * wx + wy * wy))
 
 
 ## Whether that closest point is one of the barrier's ends.
