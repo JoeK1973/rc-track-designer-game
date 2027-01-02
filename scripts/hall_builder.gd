@@ -20,6 +20,7 @@ const EwsHall = preload("res://scripts/ews_hall.gd")
 const KetteringHall = preload("res://scripts/kettering_hall.gd")
 const CreweHall = preload("res://scripts/crewe_hall.gd")
 const StokeHall = preload("res://scripts/stoke_hall.gd")
+const StAustellHall = preload("res://scripts/st_austell_hall.gd")
 const UmccHall = preload("res://scripts/umcc_hall.gd")
 const HallKind = preload("res://scripts/hall_kind.gd")
 const HallMargins = preload("res://scripts/hall_margins.gd")
@@ -96,6 +97,8 @@ var kettering := false
 var crewe := false
 ## It's the Stoke club's.
 var stoke := false
+## It's the St Austell club's.
+var st_austell := false
 ## It's the Ulster Model Car Club's.
 var umcc := false
 ## The tables placed one at a time, as they stand (PitTables.placed).
@@ -129,7 +132,8 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	umcc = hall_kind == HallKind.UMCC
 	crewe = hall_kind == HallKind.CREWE
 	stoke = hall_kind == HallKind.STOKE
-	var club: ClubHall = FodHall.new() if fod else (HolbeachHall.new() if holbeach else (RugHall.new() if rug else (EwsHall.new() if ews else (KetteringHall.new() if kettering else (UmccHall.new() if umcc else (CreweHall.new() if crewe else (StokeHall.new() if stoke else ClubHall.new())))))))
+	st_austell = hall_kind == HallKind.ST_AUSTELL
+	var club: ClubHall = FodHall.new() if fod else (HolbeachHall.new() if holbeach else (RugHall.new() if rug else (EwsHall.new() if ews else (KetteringHall.new() if kettering else (UmccHall.new() if umcc else (CreweHall.new() if crewe else (StokeHall.new() if stoke else (StAustellHall.new() if st_austell else ClubHall.new()))))))))
 	hall = Node3D.new()
 	hall.name = "Hall"
 	parent.add_child(hall)
@@ -197,6 +201,10 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 			floor_mat.set_shader_parameter("tile", 1.25)
 			floor_mat.set_shader_parameter("saturation", 0.75)
 			floor_mat.set_shader_parameter("tint", Vector3(1.55, 1.62, 1.42))
+		if st_austell: # tan, in small squares
+			floor_mat.set_shader_parameter("tile", 1.1)
+			floor_mat.set_shader_parameter("saturation", 0.85)
+			floor_mat.set_shader_parameter("tint", Vector3(1.3, 1.22, 0.92))
 		if kettering: # golden maple, in narrow strips
 			floor_mat.set_shader_parameter("tile", 1.25)
 			floor_mat.set_shader_parameter("tint", Vector3(1.36, 1.28, 0.80))
@@ -207,7 +215,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	# Court markings on the wood (only the parts outside the carpet show).
 	var line_cols := [Color8(0xf5, 0xf5, 0xf0), Color8(0x25, 0x63, 0xeb), Color8(0xdc, 0x26, 0x26)]
 	var insets := [0.9, 1.6, 2.2]
-	for n in (0 if fod or rug or ews or kettering or umcc or crewe or stoke else (1 if holbeach else 3)):
+	for n in (0 if fod or rug or ews or kettering or umcc or crewe or stoke or st_austell else (1 if holbeach else 3)):
 		var mat := _plain(line_cols[n], 0.4)
 		var x0: float = bounds.minX + insets[n]
 		var x1: float = bounds.maxX - insets[n]
@@ -232,6 +240,8 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		_mark_sports_floor(ahead)
 	if stoke:
 		_mark_stoke_floor(ahead)
+	if st_austell:
+		_mark_st_austell_floor(ahead)
 
 	# The club's hall round it: walls, roof and everything on them.
 	# Too close behind the drivers, the hoop is folded up out of their way.
@@ -239,7 +249,7 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 	club.hoop_folded = behind < 1.3
 	# (the side the hall itself faces from)
 	var from_side: String = HallMargins.OPPOSITE[rostrum_side] if turned else rostrum_side
-	if fod or holbeach or rug or ews or kettering or umcc or crewe or stoke:
+	if fod or holbeach or rug or ews or kettering or umcc or crewe or stoke or st_austell:
 		var right: String = TrackGeometry.RIGHT_OF[from_side]
 		club.gaps = {"a": margins[HallMargins.OPPOSITE[from_side]].gap, "b": margins[right].gap, "c": margins[from_side].gap, "d": margins[HallMargins.OPPOSITE[right]].gap}
 	if ews:
@@ -437,6 +447,16 @@ func build(parent: Node3D, track, track_length: float, track_width: float, rostr
 		carpet_mat.set_shader_parameter("patches", 0.8)
 		carpet_mat.set_shader_parameter("brightness", 0.95)
 		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.98))
+	elif st_austell:
+		# Dark grey, in 2 m rolls along the hall from the drivers' edge, with blue tape over the joins.
+		carpet_mat.set_shader_parameter("roll_turned", 0.0 if rostrum_side in ["top", "bottom"] else 1.0)
+		carpet_mat.set_shader_parameter("roll_origin", {"bottom": track_width, "right": track_length}.get(rostrum_side, 0.0))
+		carpet_mat.set_shader_parameter("seam_tape", 1.0)
+		carpet_mat.set_shader_parameter("tape_colour", Vector3(0.10, 0.33, 0.66))
+		carpet_mat.set_shader_parameter("roll_shades", 0.05)
+		carpet_mat.set_shader_parameter("patches", 0.7)
+		carpet_mat.set_shader_parameter("brightness", 1.0)
+		carpet_mat.set_shader_parameter("tint", Vector3(1.03, 1.0, 0.98))
 	elif umcc:
 		# Black, in 3 m rolls along the hall, the first join 2 m from the drivers' edge, with
 		# thin pale joins.
@@ -591,6 +611,8 @@ func _build_perimeter(track_length: float, track_width: float) -> void:
 	var plastic := StandardMaterial3D.new()
 	plastic.albedo_texture = Assets.texture(TEX + ("downpipe/pipe_umcc.jpg" if umcc else "downpipe/pipe_kettering.jpg" if kettering else "downpipe/pipe_ews.jpg" if ews else "downpipe/pipe_rug.jpg" if rug else ("downpipe/pipe_worn.jpg" if holbeach else "downpipe/pipe_diff.jpg")))
 	plastic.roughness = 0.38
+	if st_austell: # (black)
+		plastic.albedo_color = Color8(0x2a, 0x2a, 0x2c)
 	plastic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var wood := StandardMaterial3D.new()
 	wood.albedo_texture = Assets.texture(TEX + "downpipe/pine_diff.jpg")
@@ -1794,6 +1816,24 @@ func _mark_stoke_floor(ahead: Vector2) -> void:
 		return [corner + right * a.x + ahead * a.y, corner + right * b.x + ahead * b.y, 0.05, colours[p[0]]]), -0.002, 0.4)
 
 
+## The white lines on the St Austell hall's floor, from its photos: two badminton courts across it
+## and a line all round. Only what's outside the carpet shows.
+func _mark_st_austell_floor(ahead: Vector2) -> void:
+	var real := Vector2(StAustellHall.ST_AUSTELL_SIZE.y, StAustellHall.ST_AUSTELL_SIZE.x)
+	var right := Vector2(-ahead.y, ahead.x)
+	var size := Vector2(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+	var whole := Vector2(absf(right.dot(size)), absf(ahead.dot(size)))
+	var corner := Vector2(bounds.minX + bounds.maxX, bounds.minZ + bounds.maxZ) / 2.0 - ahead * whole.y / 2.0 - right * whole.x / 2.0
+	var plan: Array = [[0.5, 1.45, 16.1, 1.45], [0.5, 15.15, 16.1, 15.15], [0.5, 1.45, 0.5, 15.15], [16.1, 1.45, 16.1, 15.15]]
+	for x0: float in [1.5, 9.0]: # the courts, out from the drivers' wall
+		for e: float in [0.0, 0.46, 3.05, 5.64, 6.1]:
+			plan.append([x0 + e, 1.6, x0 + e, 15.0])
+	_lines_on_floor(plan.map(func(p: Array) -> Array:
+		var a := Vector2(p[0], p[1]) / real * whole
+		var b := Vector2(p[2], p[3]) / real * whole
+		return [corner + right * a.x + ahead * a.y, corner + right * b.x + ahead * b.y, 0.05, Color8(0xee, 0xec, 0xe4)]), -0.002, 0.4)
+
+
 ## The Ulster Model Car Club's floor markings, from its photos: white badminton courts, and
 ## yellow, red and black lines round it with the basketball courts' ends. Only what's outside
 ## the carpet shows. Places are [along from the drivers' left, out from their wall] in the
@@ -1986,7 +2026,7 @@ func _build_rostrum(placement: Dictionary, bay: Node3D, steps: Node3D) -> void:
 			for x in [-0.6, 0.6]:
 				_tube(group, alu, 0.024, Vector3(x, 0, z), Vector3(x, deck_height - 0.06, z))
 
-	if crewe or stoke: # (their banners were the makers' own)
+	if crewe or stoke or st_austell: # (their banners were the makers' own)
 		return
 	# The club's banner on the front rail, facing the track; plain back
 	# (tools/make_club_banner.py draws it).

@@ -242,6 +242,19 @@ func _run() -> void:
 		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
 		var pits: Dictionary = m.real_margins()[HallKind.LEFT_OF[side]]
 		check("its rostrum is 6 m long, with the pits on the drivers' left", is_equal_approx(spot.span, 6.0) and pits.gap > 11.0 and pits.pitTables, [spot, pits])
+		# And the St Austell club's, with the pits facing the drivers.
+		m.track_length = 16.0 if side in ["top", "bottom"] else 12.0
+		m.track_width = 12.0 if side in ["top", "bottom"] else 16.0
+		m.set_hall(HallKind.ST_AUSTELL)
+		n.load_dict(JSON.parse_string(JSON.stringify(m.to_dict())))
+		check("St Austell round trip", n.hall == "staustell" and TrackLoader.normalise(JSON.parse_string(JSON.stringify(m.to_dict()))).hall == "staustell", n.hall)
+		room = n.hall_bounds()
+		ends = Vector2(room.maxX - room.minX, room.maxZ - room.minZ)
+		check("the St Austell hall is its real size with the rostrum at the %s" % side, ends.distance_to(Vector2(16.6, 16.6)) < 0.02, ends)
+		check("no crash mats at St Austell", m.mats_side() == "")
+		spot = TrackGeometry.rostrum_placement(side, m.track_length, m.track_width, m.real_margins(), [], m.hall)
+		pits = m.real_margins()[HallMargins.OPPOSITE[side]]
+		check("its rostrum is 4.1 m long and 75 cm high, with the pits facing it", is_equal_approx(spot.span, 4.1) and is_equal_approx(m.rostrum_height, 0.75) and pits.gap > 2.0 and pits.pitTables, [spot, pits])
 		# And the Ulster Model Car Club's, whose track all but fills it.
 		m.track_length = 27.0 if side in ["top", "bottom"] else 14.3
 		m.track_width = 14.3 if side in ["top", "bottom"] else 27.0

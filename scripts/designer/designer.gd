@@ -349,7 +349,7 @@ func _build_margins(rows: VBoxContainer) -> HFlowContainer:
 	_hall.add_theme_font_size_override("font_size", 15)
 	_hall.focus_mode = Control.FOCUS_NONE
 	_hall.allow_reselect = true
-	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach, Rug Racers, Essex Winter Series, Kettering, UMCC Belfast, Crewe and Stoke ones come at their real size: change the track's size and pick it again to make it fit"
+	_hall.tooltip_text = "Which hall the track is in. The Forest of Dean, Holbeach, Rug Racers, Essex Winter Series, Kettering, UMCC Belfast, Crewe, Stoke and St Austell ones come at their real size: change the track's size and pick it again to make it fit"
 	for kind: String in HallKind.KINDS:
 		_hall.add_item(HallKind.LABELS[kind])
 	_hall.item_selected.connect(func(i: int) -> void:
