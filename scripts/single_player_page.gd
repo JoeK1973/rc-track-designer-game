@@ -83,6 +83,8 @@ var _picked_key := "" # "<list>/<which>" (_key)
 var _wanted := "" # the one to pick as soon as it's listed
 var _wanted_read := false # last time's has been looked for
 var _shown: Array = [] # tracks in the list, in order
+var _cards: Array[PicCard] = [] # one each, as far as they've been made
+var _abroad := -1 # where the ones outside the UK start in it (-1: it isn't in two parts)
 var _made := "" # what the cards were made for
 var _loading := ""
 var _status_text := ""
@@ -290,7 +292,7 @@ func _build_track() -> void:
 func _shape_cards() -> void:
 	var wide := (_grid.size.x - 9.0 * (ACROSS - 1)) / ACROSS
 	var high := maxf(106.0, roundf(wide * 0.6))
-	for c: Control in _grid.get_children():
+	for c in _cards:
 		if c.custom_minimum_size.y != high:
 			c.custom_minimum_size.y = high
 
@@ -299,17 +301,19 @@ func _shape_cards() -> void:
 func _more_cards() -> void:
 	if not is_visible_in_tree():
 		return
-	while _grid.get_child_count() < _shown.size():
-		var have := _grid.get_child_count()
-		var high: float = (_grid.get_child(0).custom_minimum_size.y + 9.0) * ceilf(float(have) / ACROSS) if have > 0 else 0.0
+	while _cards.size() < _shown.size():
+		var have := _cards.size()
+		var high: float = (_cards[0].custom_minimum_size.y + 9.0) * ceilf(float(have) / ACROSS) if have > 0 else 0.0
 		if have > 0 and high > _scroll.scroll_vertical + _scroll.size.y + 400.0:
 			return
 		_make_cards(have + AT_ONCE)
 
 
 func _make_cards(up_to: int) -> void:
-	for i in range(_grid.get_child_count(), mini(up_to, _shown.size())):
+	for i in range(_cards.size(), mini(up_to, _shown.size())):
 		var t: Dictionary = _shown[i]
+		if _abroad >= 0 and (i == 0 or i == _abroad):
+			_add_heading("International" if i == _abroad else "UK")
 		var c := PicCard.new("track")
 		c.title = _track_name(t)
 		c.tooltip_text = c.title
@@ -324,11 +328,25 @@ func _make_cards(up_to: int) -> void:
 			c.by = "shared"
 		elif t.get("official", false) and str(t.get("outdoor", "")) == "":
 			c.by = "★ official"
+		elif prefs.source == "local":
+			c.by = TrackLoader.country(t)
 		c.pressed.connect(func() -> void: _pick(t))
 		c.picked = _key(t) == _picked_key
 		_grid.add_child(c)
+		_cards.append(c)
 		_grey(c, t)
 	_shape_cards()
+
+
+## A row of its own over the cards that come next.
+func _add_heading(text: String) -> void:
+	while _grid.get_child_count() % ACROSS > 0: # (the last row's empty places)
+		_grid.add_child(Control.new())
+	var l := UiStyle.section(text, 16)
+	l.name = text
+	_grid.add_child(l)
+	for i in ACROSS - 1:
+		_grid.add_child(Control.new())
 
 
 ## With a 1:5 car chosen, the tracks it can't run on can't be picked (as its card can't be on those).
@@ -358,8 +376,8 @@ func _show_picked() -> void:
 	_make_cards(at + 1)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if at < _grid.get_child_count():
-		_scroll.ensure_control_visible(_grid.get_child(at))
+	if at < _cards.size():
+		_scroll.ensure_control_visible(_cards[at])
 
 
 # --- 2 Car -----------------------------------------------------------------------------
@@ -389,9 +407,7 @@ func _build_car() -> void:
 	var l := UiStyle.section("Livery", 16)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(l)
-	_body_row = HBoxContainer.new()
-	_body_row.add_theme_constant_override("separation", 8)
-	row.add_child(_body_row)
+	_body_row = UiStyle.row(row)
 	var viewer := UiStyle.button("Livery Viewer", func() -> void: request.emit("liveries", null), row)
 	viewer.name = "viewer"
 	viewer.icon = UiStyle.icon("brush")
@@ -1315,6 +1331,13 @@ func _fill_list() -> void:
 		text = "Nothing called that here."
 	_order.offer_newest(prefs.source != "local")
 	_shown = _order.sorted(_shown, _track_name)
+	# The tracks that come with the game: those in the UK, then the rest, with a heading over each.
+	_abroad = -1
+	if prefs.source == "local":
+		var away: Array = _shown.filter(func(t) -> bool: return TrackLoader.country(t) != "")
+		if not away.is_empty():
+			_abroad = _shown.size() - away.size()
+			_shown = _shown.filter(func(t) -> bool: return TrackLoader.country(t) == "") + away
 	_status.text = text
 	_status.visible = prefs.source != "local" or host_mode or _shown.is_empty()
 	# Made again only when something in it's different: this is called for every choice.
@@ -1324,11 +1347,12 @@ func _fill_list() -> void:
 		for c in _grid.get_children():
 			_grid.remove_child(c)
 			c.queue_free()
+		_cards.clear()
 		_more_cards.call_deferred()
 	else:
-		for i in _grid.get_child_count():
-			_grid.get_child(i).picked = _key(_shown[i]) == _picked_key
-			_grey(_grid.get_child(i), _shown[i])
+		for i in _cards.size():
+			_cards[i].picked = _key(_shown[i]) == _picked_key
+			_grey(_cards[i], _shown[i])
 	_show_track()
 	_show_tabs()
 
@@ -1352,6 +1376,8 @@ func _show_track() -> void:
 		var bits: PackedStringArray = []
 		if str(t.get("owner", "")) != "":
 			bits.append("by " + str(t.owner))
+		if TrackLoader.country(t) != "":
+			bits.append(TrackLoader.country(t))
 		if t.get("official", false):
 			bits.append("★ official" + (" (%s)" % t.club if str(t.get("club", "")) != "" else ""))
 		bits.append(_size_text(t) + " m")

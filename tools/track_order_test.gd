@@ -5,6 +5,7 @@
 extends SceneTree
 
 const TrackOrder = preload("res://scripts/track_order.gd")
+const TrackLoader = preload("res://scripts/track_loader.gd")
 const OutdoorLayout = preload("res://scripts/outdoor_layout.gd")
 
 var failed := 0
@@ -116,25 +117,32 @@ func _single() -> void:
 	p._make_cards(99)
 	await _frames()
 	var listed := func() -> Array: return p._shown.map(func(t) -> String: return t.name)
-	check("outdoor tracks start A to Z (%d)" % p._shown.size(), _in_order(listed.call()) and p._shown.size() == p.local_tracks.size(), listed.call())
-	check("and the rows say the same", range(p._shown.size()).all(func(i) -> bool: return p._grid.get_child(i).title == p._track_name(p._shown[i])))
+	# (each group in order, the UK's first)
+	var grouped := func(down: bool) -> bool:
+		var home: Array = p._shown.filter(func(t) -> bool: return TrackLoader.country(t) == "")
+		var abroad: Array = p._shown.filter(func(t) -> bool: return TrackLoader.country(t) != "")
+		return p._shown == home + abroad and [home, abroad].all(func(g: Array) -> bool: return _in_order(g.map(func(t) -> String: return t.name), down))
+	check("outdoor tracks start A to Z (%d)" % p._shown.size(), grouped.call(false) and p._shown.size() == p.local_tracks.size(), listed.call())
+	check("and the cards say the same, with the country of those abroad", range(p._shown.size()).all(func(i) -> bool: return p._cards[i].title == p._track_name(p._shown[i]) and p._cards[i].by == TrackLoader.country(p._shown[i])))
+	var headings: Array = p._grid.get_children().filter(func(c) -> bool: return c is Label)
+	check("headings over the UK's and the rest, if there are any abroad", headings.map(func(c) -> String: return str(c.name)) == (["UK", "International"] if p._abroad >= 0 else []) and headings.all(func(c) -> bool: return c.get_index() % p.ACROSS == 0), headings)
 	check("no Newest there", not p._order._newest.visible)
 	check("several rows show", p._scroll.size.y > 200.0, p._scroll.size)
 	await _shot("1-single-a-to-z")
 	await _click(p._order._name)
-	check("a click: Z to A", _in_order(listed.call(), true) and p._order._name.get_node("arrow").down, listed.call())
+	check("a click: Z to A", grouped.call(true) and p._order._name.get_node("arrow").down, listed.call())
 	check("the same track is still picked", str(p._selected_track().name) == first, p._selected_track().name)
 	check("and it shows the top of the list", p._scroll.scroll_vertical == 0, p._scroll.scroll_vertical)
 	await _shot("2-single-z-to-a")
 	check("remembered", JSON.parse_string(FileAccess.get_file_as_string(TrackOrder.PATH)) == {"single": "za"})
 	TrackOrder._saved = null
 	p.refresh()
-	check("and still so when the game's next opened", _in_order(listed.call(), true))
+	check("and still so when the game's next opened", grouped.call(true))
 	p._make_cards(1)
-	p._grid.get_child(0).pressed.emit()
+	p._cards[0].pressed.emit()
 	check("a click on a card picks what it says", str(p._selected_track().name) == str(p._shown[0].name) and p._name.text == p._track_name(p._shown[0]), p._name.text)
 	await _click(p._order._name)
-	check("again: A to Z", _in_order(listed.call()))
+	check("again: A to Z", grouped.call(false))
 
 
 func _layouts() -> void:
@@ -197,7 +205,9 @@ func _layouts() -> void:
 	s._delete_layout.text = "Delete"
 	await _shot("7-layouts")
 	s._set_pref("source", "local")
-	check("the outdoor tracks have no dates, so A to Z", _in_order(mine.call()), mine.call())
+	var here: Array = s._shown.filter(func(t) -> bool: return TrackLoader.country(t) == "").map(func(t) -> String: return t.name)
+	var abroad: Array = s._shown.filter(func(t) -> bool: return TrackLoader.country(t) != "").map(func(t) -> String: return t.name)
+	check("the outdoor tracks have no dates, so A to Z, the UK's first", mine.call() == here + abroad and _in_order(here) and _in_order(abroad), mine.call())
 
 
 func _designer() -> void:

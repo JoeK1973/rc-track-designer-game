@@ -19,7 +19,30 @@ const TrackGeometry = preload("res://scripts/track_geometry.gd")
 const ArcPiece = preload("res://scripts/arc_piece.gd")
 const FlexPiece = preload("res://scripts/flex_piece.gd")
 ## Outdoor tracks that come with the sim (their track.json files).
-const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json", "res://tracks/snetterton/track.json", "res://tracks/cotswold/track.json", "res://tracks/aldershot/track.json", "res://tracks/mendip/track.json", "res://tracks/wlrc/track.json", "res://tracks/adur/track.json", "res://tracks/stafford/track.json", "res://tracks/eastbourne/track.json", "res://tracks/ulster/track.json", "res://tracks/bedworth/track.json", "res://tracks/carlisle/track.json", "res://tracks/craigavon/track.json", "res://tracks/brookland/track.json", "res://tracks/wombwell/track.json", "res://tracks/stannes/track.json", "res://tracks/coastal/track.json", "res://tracks/stonehaven/track.json", "res://tracks/stalbans/track.json", "res://tracks/southend/track.json", "res://tracks/shmcc/track.json", "res://tracks/bedold/track.json"]
+const BUILT_IN_OUTDOOR := ["res://tracks/tibshelf/track.json", "res://tracks/ashby/track.json", "res://tracks/cmcc/track.json", "res://tracks/crystal_palace/track.json", "res://tracks/snetterton/track.json", "res://tracks/cotswold/track.json", "res://tracks/aldershot/track.json", "res://tracks/mendip/track.json", "res://tracks/wlrc/track.json", "res://tracks/adur/track.json", "res://tracks/stafford/track.json", "res://tracks/eastbourne/track.json", "res://tracks/ulster/track.json", "res://tracks/bedworth/track.json", "res://tracks/carlisle/track.json", "res://tracks/craigavon/track.json", "res://tracks/brookland/track.json", "res://tracks/wombwell/track.json", "res://tracks/stannes/track.json", "res://tracks/coastal/track.json", "res://tracks/stonehaven/track.json", "res://tracks/stalbans/track.json", "res://tracks/southend/track.json", "res://tracks/jordan_valley/track.json", "res://tracks/tin_shui_wai/track.json", "res://tracks/slovakia_arena/track.json", "res://tracks/aliso_viejo/track.json", "res://tracks/scor/track.json", "res://tracks/welkom/track.json", "res://tracks/huge_rc/track.json", "res://tracks/tunnel_approach/track.json", "res://tracks/hongyu/track.json", "res://tracks/trc_new/track.json", "res://tracks/trc_old/track.json", "res://tracks/homestead/track.json", "res://tracks/takahashi/track.json", "res://tracks/shmcc/track.json", "res://tracks/bedold/track.json"]
+
+## Where the ones outside the UK are, by folder. The track lists have them under
+## International, with their country after their name. Add yours here if it isn't in the UK.
+const COUNTRIES := {
+	"jordan_valley": "Hong Kong",
+	"tin_shui_wai": "Hong Kong",
+	"slovakia_arena": "Slovakia",
+	"aliso_viejo": "USA",
+	"scor": "USA",
+	"welkom": "South Africa",
+	"huge_rc": "Thailand",
+	"tunnel_approach": "Hong Kong",
+	"hongyu": "China",
+	"homestead": "USA",
+	"takahashi": "Japan",
+	"trc_new": "Hong Kong",
+	"trc_old": "Hong Kong",
+}
+
+
+## The country of a track that comes with the sim, "" if that's the UK (or for any other track).
+static func country(t) -> String:
+	return str(COUNTRIES.get(str(t.get("outdoor", "")).get_base_dir().get_file(), ""))
 
 
 ## The built-in outdoor tracks, as track entries (missing ones left out),

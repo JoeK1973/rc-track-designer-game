@@ -23,7 +23,7 @@ const CarSetup = preload("res://scripts/car_setup.gd")
 const CarFeel = preload("res://scripts/car_feel.gd")
 
 ## The only tracks the 1:5 cars race at (Joe's list, 30 Dec 2026).
-const BIG_TRACKS := ["brookland", "cotswold", "craigavon", "crystal_palace", "mendip", "snetterton", "stannes", "wombwell"]
+const BIG_TRACKS := ["brookland", "cotswold", "craigavon", "crystal_palace", "homestead", "mendip", "snetterton", "stannes", "wombwell"]
 
 ## Wheel speed (m/s) per motor kV: a 2S LiPo under load (7.7 V), the setup sheet's
 ## default 5.5:1 final drive and 64 mm tyres. A class's maxSpeed is the

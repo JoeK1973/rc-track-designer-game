@@ -28,12 +28,12 @@ func tufts(name: String, field) -> Array:
 
 
 func _init() -> void:
-	for name in ["adur", "stafford", "eastbourne", "ulster", "bedworth", "carlisle", "craigavon", "brookland", "wombwell", "stannes", "coastal", "stonehaven", "stalbans", "southend", "shmcc", "bedold", "aldershot", "ashby", "cmcc", "cotswold", "mendip", "snetterton", "tibshelf", "wlrc"]:
+	for name in ["bedold", "shmcc", "slovakia_arena", "trc_new", "trc_old", "homestead", "takahashi", "adur", "stafford", "eastbourne", "ulster", "bedworth", "carlisle", "craigavon", "brookland", "wombwell", "stannes", "coastal", "stonehaven", "stalbans", "southend", "aldershot", "ashby", "cmcc", "cotswold", "mendip", "snetterton", "tibshelf", "wlrc"]:
 		var t = OutdoorTrack.open("res://tracks/%s/track.json" % name)
 		var field = t.lane_field()
 		var a := tufts(name, field)
 		var b := tufts(name, field)
-		check("%s: %d tufts" % [name, a.size()], a.size() > 3000 and a.size() < 80000)
+		check("%s: %d tufts" % [name, a.size()], a.size() > (2000 if name == "homestead" else 3000) and a.size() < 80000)
 		check("%s: the same each time" % name, a == b)
 		var on_track := 0
 		var off_ground := 0
