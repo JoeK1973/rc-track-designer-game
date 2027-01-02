@@ -5,6 +5,7 @@
 extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
+const ControlsOverlay = preload("res://scripts/controls_overlay.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
 const Fuel = preload("res://scripts/fuel.gd")
 
@@ -43,6 +44,7 @@ var _sectors_at: PanelContainer
 var _hud_size: PanelContainer
 var _controls: TextureButton
 var _controls_row: HBoxContainer
+var _controls_at: PanelContainer
 var _help: TextureButton
 var _help_row: HBoxContainer
 var _msaa: PanelContainer
@@ -148,6 +150,8 @@ func _build_graphics(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "Sector times position", "Top right, they're above the race positions", _sectors_at)
 	_controls = UiStyle.switch(func(on: bool) -> void: action.emit("controls", on))
 	_controls_row = UiStyle.setting_row(g, "Controls overlay", "", _controls)
+	_controls_at = UiStyle.segmented(["Left", "Middle", "Right"], func(i: int) -> void: action.emit("controls_at", ControlsOverlay.PLACES[i]))
+	UiStyle.setting_row(g, "Controls overlay position", "Along the bottom of the monitor", _controls_at)
 	_help = UiStyle.switch(func(on: bool) -> void: action.emit("help", on))
 	_help_row = UiStyle.setting_row(g, "On-screen controls", "", _help)
 
@@ -596,6 +600,7 @@ func _show_state(s: Dictionary) -> void:
 	UiStyle.segmented_select(_sectors_at, SECTORS_AT.find(s.get("sectors_at", "left")))
 	UiStyle.segmented_select(_hud_size, HUD_SIZES.find(s.get("hud_size", "normal")))
 	_controls.set_pressed_no_signal(s.get("controls", true))
+	UiStyle.segmented_select(_controls_at, ControlsOverlay.PLACES.find(s.get("controls_at", "right")))
 	UiStyle.set_note(_controls_row, "Your steering, throttle and brake, and in replays. Key: %s" % _keys_text("controls"))
 	_help.set_pressed_no_signal(s.get("help", true))
 	UiStyle.set_note(_help_row, "The list of keys along the bottom. Key: %s" % _keys_text("help"))

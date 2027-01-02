@@ -56,6 +56,10 @@ func _clear_of_others(what: String) -> void:
 	var window := Rect2(Vector2.ZERO, root.get_visible_rect().size)
 	var box := Rect2(main.controls.position, ControlsOverlay.SIZE * main.controls.scale)
 	_check(window.encloses(box), "%s: it's inside the window" % what, box)
+	var hud: Control = main.race_hud
+	for p: Control in [hud._laps_panel, hud._sectors_panel]:
+		if hud.visible and p.visible:
+			_check(not box.intersects(p.get_global_rect()), "%s: clear of the lap times" % what, [box, p.get_global_rect()])
 	var bar: Control = main.replay_panel
 	if bar.visible:
 		_check(not box.intersects(Rect2(bar.position, bar.size * bar.scale)), "%s: clear of the replay's bar" % what)
@@ -94,11 +98,17 @@ func _driving() -> void:
 	_clear_of_others("driving")
 	await _shot("controls-driving")
 	var was := root.size
-	for small: Vector2i in [Vector2i(1024, 600), Vector2i(3440, 1440)]:
-		root.size = small
-		await _frames(6)
-		_clear_of_others("%d x %d" % [small.x, small.y])
-	root.size = was
+	for place: String in ControlsOverlay.PLACES:
+		main._on_menu_action("controls_at", place)
+		for window: Vector2i in [Vector2i(1024, 600), Vector2i(3440, 1440)]:
+			root.size = window
+			await _frames(6)
+			_clear_of_others("%s, %d x %d" % [place, window.x, window.y])
+			var mid: float = main.controls.position.x + ControlsOverlay.SIZE.x * main.controls.scale.x / 2.0
+			_check(ControlsOverlay.PLACES[int(3.0 * mid / root.get_visible_rect().size.x)] == place, "%s: that's where it is" % place, mid)
+		root.size = was
+		await _shot("controls-" + place)
+	_check(main.settings.controls_at == "right" and FileAccess.get_file_as_string("user://settings.json").contains("controls_at"), "and it's kept")
 	await _frames(6)
 	for i in 60:
 		main.test_input = [0.5, 0.0, -0.4]
@@ -138,7 +148,10 @@ func _in_replay() -> void:
 	main.replay_t = r.seconds - 0.2
 	await _frames(5)
 	_check(_shows([0.6, 0.0, 0.5]), "in a replay: what was recorded", [main.controls.visible, main.controls._now])
-	_clear_of_others("in a replay")
+	for place: String in ControlsOverlay.PLACES:
+		main._on_menu_action("controls_at", place)
+		await _frames(4)
+		_clear_of_others("in a replay, %s" % place)
 	await _shot("controls-replay")
 	var key: int = main.DEFAULT_KEYS.controls[0]
 	await _press(key)
@@ -156,6 +169,7 @@ func _headset() -> void:
 	ControlsOverlay.show_in_headset(on, [0.8, 0.45, -0.5])
 	var c: Vector3 = on.mesh.material.get_shader_parameter("controls")
 	_check(c.is_equal_approx(Vector3(0.8, 0.45, -0.5 * ControlsOverlay.LOCK)), "the headset's shows the same", c)
+	_check(on.get_child(0).text == "80%" and on.get_child(1).text == "45%", "and the percentages")
 	if out == "":
 		return
 	var view := SubViewport.new()

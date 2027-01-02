@@ -313,11 +313,11 @@ const KEY_ACTIONS := [["throttle", "Throttle"], ["brake", "Brake / reverse"], ["
 const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "left": [KEY_A, 0],
 	"right": [KEY_D, 0], "reset": [KEY_R, 0], "camera": [KEY_C, 0], "marshal": [KEY_SPACE, 0],
 	"line": [KEY_L, 0], "sound": [KEY_M, 0], "help": [KEY_H, 0], "pause": [KEY_TAB, 0], "ready": [KEY_ENTER, 0],
-	"stand_left": [KEY_LEFT, 0], "stand_right": [KEY_RIGHT, 0], "controls": [KEY_I, 0]}
+	"stand_left": [KEY_LEFT, 0], "stand_right": [KEY_RIGHT, 0], "controls": [KEY_O, 0]}
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "resolution": "", "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "controls": true, "zoom": {},
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "resolution": "", "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "controls": true, "controls_at": "right", "zoom": {},
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -677,6 +677,8 @@ func _load_settings() -> void:
 			help_shown = data.help
 		if data.get("controls") is bool:
 			settings.controls = data.controls
+		if data.get("controls_at") in ControlsOverlay.PLACES:
+			settings.controls_at = data.controls_at
 		if data.get("people") is bool:
 			settings.people = data.people
 		if data.get("vr_scale") is float:
@@ -692,7 +694,7 @@ func _load_settings() -> void:
 				var v = data.keys.get(k)
 				if v is Array and v.size() == 2:
 					settings.keys[k] = [int(v[0]), int(v[1])]
-			if not data.keys.has("controls") and settings.keys.keys().any(func(a) -> bool: return a != "controls" and settings.keys[a].has(KEY_I)):
+			if not data.keys.has("controls") and settings.keys.keys().any(func(a) -> bool: return a != "controls" and settings.keys[a].has(KEY_O)):
 				settings.keys.controls = [0, 0] # (they'd chosen that key for something else before there was this)
 			if not data.keys.has("stand_left"):
 				# The arrows steered until they moved you along the rostrum. Anyone
@@ -1259,7 +1261,7 @@ func _show_controls(on: bool) -> void:
 	_save_settings()
 
 
-## In the bottom right corner, clear of the list of keys.
+## Along the bottom, clear of the list of keys and the replay's bar.
 func _place_controls() -> void:
 	var window := get_viewport().get_visible_rect().size
 	var k := clampf(minf(window.y / RaceHud.HEIGHT, (window.x - race_hud.side * 2.0) / 1100.0), 0.6, 2.5)
@@ -1270,7 +1272,7 @@ func _place_controls() -> void:
 		bottom = replay_panel.position.y
 	elif help_label.visible:
 		bottom -= help_label.get_line_count() * help_label.get_line_height() + 10.0
-	controls.place(window.x - race_hud.side, bottom, k)
+	controls.place(settings.controls_at, race_hud.side, window.x - race_hud.side, bottom, k)
 
 
 func _place_vr_controls(at: Vector3, rig_scale: float) -> void:
@@ -1668,7 +1670,7 @@ func _menu_state() -> Dictionary:
 		"show_fps": settings.show_fps,
 		"people": settings.people,
 		"sectors": settings.sectors,
-		"sectors_at": settings.sectors_at, "hud_size": settings.hud_size, "help": help_shown, "controls": settings.controls,
+		"sectors_at": settings.sectors_at, "hud_size": settings.hud_size, "help": help_shown, "controls": settings.controls, "controls_at": settings.controls_at,
 		"triple": settings.triple, "triple_bezel": float(settings.triple_bezel),
 		"triple_angle": float(settings.triple_angle), "triple_fov": float(settings.triple_fov),
 		"triple_rostrum": settings.triple_rostrum,
@@ -1898,7 +1900,7 @@ func _on_menu_action(what: String, arg) -> void:
 			settings.sectors = bool(arg) if arg != null else not settings.sectors
 			_save_settings()
 			menu.refresh(_menu_state())
-		"sectors_at", "hud_size":
+		"sectors_at", "hud_size", "controls_at":
 			settings[what] = str(arg)
 			_size_hud_text()
 			_save_settings()
