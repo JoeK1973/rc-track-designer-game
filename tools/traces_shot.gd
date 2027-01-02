@@ -150,6 +150,6 @@ func _run() -> void:
 	await _shot("6-older")
 	main._stop_replay()
 	await _frames()
-	check("nothing's left behind", not main._tracing() and main.trace_ghost == null and not main.pedals.visible)
+	check("nothing's left behind", not main._tracing() and main.trace_ghost == null and not main.controls.visible)
 	print("%d failure%s" % [failures, "" if failures == 1 else "s"])
 	main._quit()

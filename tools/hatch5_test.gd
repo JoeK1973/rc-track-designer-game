@@ -121,6 +121,10 @@ func _run() -> void:
 	_check(hard[1] > 0.9 and hard[2] > 0.9, "too much locks all four together (%.1f m)" % hard[0])
 	var spin := _bend("hatch5", 11.0, 0.5, 0.0, 1.0, _with({"discBrake": 100.0}))
 	_check(spin[1] < 45.0, "and it slides on rather than spinning round (%d°)" % roundi(spin[1]))
+	# The bias moves what each end is asked for: in the middle, it's as it was before there was one.
+	var front := _stop(_with({"discBrake": 70.0, "brakeBias": 75.0}), 1.0)
+	var back := _stop(_with({"discBrake": 70.0, "brakeBias": 35.0}), 1.0)
+	_check(front[1] > front[2] + 0.2 and back[2] > back[1] + 0.2, "brake bias: forwards the front locks first, backwards the back (%s, %s)" % [front, back])
 	open.terrain = null
 
 	print("belt")
