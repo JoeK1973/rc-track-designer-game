@@ -1,6 +1,6 @@
 ## Tyre marks that build up as the cars race: black rubber where a tyre slides
-## on the tarmac or the carpet, and worn, flattened grass where cars run
-## across it (a little each time, more when they slide).
+## on the tarmac, and worn, flattened grass where cars run across it (a little
+## each time, more when they slide). Outdoors only.
 ##
 ## Marks come from how each car is seen to move, sampled 20 times a second,
 ## so every car leaves them: yours, the computer's and other people's
@@ -39,8 +39,6 @@ var wheels: Array = WHEELS
 const SLIDE_FROM := 0.5
 const SLIDE_FULL := 2.0
 const RUBBER := 1.0
-## Carpet (indoors) only scuffs: this much of it.
-const CARPET := 0.12
 ## Grass worn a sample: a little from rolling over it at speed, more sliding.
 const WEAR_ROLL := 0.09
 const WEAR_SLIDE := 0.4
@@ -109,8 +107,8 @@ class Tile:
 			dirty = true
 
 
-var _kind: GroundKind # null indoors: all carpet
-var _terrain = null # OutdoorTrack.Terrain, or null (flat carpet)
+var _kind: GroundKind # (null: all hard)
+var _terrain = null # OutdoorTrack.Terrain, or null (flat)
 var _cell := CELL
 var _level := "high"
 var _in_vr := false
@@ -145,8 +143,7 @@ var _replaying := false
 const BIG := 1500 * EV
 
 
-## Outdoors: the ground's kinds (GroundKind) and terrain (OutdoorTrack.Terrain).
-## Indoors: both null (flat carpet).
+## The ground's kinds (GroundKind) and terrain (OutdoorTrack.Terrain): both null for flat and hard all over. Indoor tracks have no marks.
 func setup(kind: GroundKind, terrain) -> void:
 	_kind = kind
 	_terrain = terrain
@@ -209,8 +206,6 @@ func _marks_between(p0: Vector3, q0: Quaternion, p1: Vector3, q1: Quaternion, dt
 			s = WEAR_ROLL * clampf(v.length() / 3.0, 0.0, 1.0) + WEAR_SLIDE * clampf((lat - 0.3) / 2.0, 0.0, 1.0)
 		else:
 			s = RUBBER * clampf((lat - SLIDE_FROM) / (SLIDE_FULL - SLIDE_FROM), 0.0, 1.0) * (1.0 if w < 2 else 0.6)
-			if _kind == null:
-				s *= CARPET
 		if s > 0.002:
 			out.append_array([a.x, a.z, b.x, b.z, WEAR_KIND if grass else RUBBER_KIND, s, frame])
 

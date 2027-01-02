@@ -166,7 +166,7 @@ var outdoor = null
 ## Its grass tufts (GrassTufts), else null.
 var grass = null
 var dust = null # CarDust: what the cars throw up (outdoor tracks)
-var marks = null # TyreMarks: the marks they leave
+var marks = null # TyreMarks: the marks they leave, outdoors only
 var scuffs = null # BarrierScuffs: and on the barriers
 var outdoor_tracks: Array = [] # the built-in outdoor tracks, for the menus
 ## Height of the rostrum's deck (the hall's, or an outdoor track's).
@@ -2304,11 +2304,7 @@ func _build_world(track: Dictionary) -> void:
 	builder.build(world, built, track_length, track_width, rostrum_side, track.get("hallMargins"), track.get("pitTables", []), rostrum_deck, HallKind.normalise(track.get("hall")), track.get("hallTurned") == true)
 	carpet_material = builder.carpet_material
 	placement = builder.rostrum
-	marks = TyreMarks.new()
-	world.add_child(marks)
-	marks.setup(null, null)
-	marks.set_level(settings.quality, in_vr)
-	_add_scuffs()
+	_add_scuffs() # (no tyre marks: real cars hardly leave any on carpet. Jon's, 2 Jan 2027)
 	var hb: Dictionary = builder.bounds
 	var points := ViewPoints.normalise(track.get("viewPoints"))
 	watch_places.append_array(ViewPoints.labels(points))

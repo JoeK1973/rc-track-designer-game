@@ -13,6 +13,7 @@ const DT := 1.0 / 500.0
 var failed := 0
 # A 6 m square box to bump into.
 var walls := TrackColliders.new(PackedFloat64Array([-3, -3, 3, -3, 0.02, 3, -3, 3, 3, 0.02, 3, 3, -3, 3, 0.02, -3, 3, -3, -3, 0.02]), PackedFloat64Array())
+var close := TrackColliders.new(PackedFloat64Array([-2.5, 0.4, 0, 0.4, 0.02, 0, 0.4, 0, 2.3, 0.02, 0, 2.3, -2.5, 2.3, 0.02, -2.5, 2.3, -2.5, 0.4, 0.02]), PackedFloat64Array()) # (a 1:12 can miss the others all the way through its drive)
 
 
 func _check(ok: bool, what: String) -> void:
@@ -122,7 +123,7 @@ func _init() -> void:
 				if d.key == "drag_brake" and not is_equal_approx(_coast(cls, CarSetup.derive(base, {car: {d.key: most[0]}})), _coast(cls, standard)):
 					continue # (the 1:5 car's engine only slows it while the clutch holds: faster than the box allows)
 				if CarSetup.TWELFTHS.has(car) or d.key == "brakes": # (small and slow away, or quick, they can be stopped at a wall when the brakes come on)
-					var room = walls if d.group == 5 else TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
+					var room = close if d.group == 5 else TrackColliders.new(PackedFloat64Array(), PackedFloat64Array())
 					var ends := [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v, "brakes": 300.0}}), 3000, false, room)[0]) \
 							if d.key == "lock_grip" else [most[0], most[1]].map(func(v: float) -> CarPhysics.State: return _drive(cls, CarSetup.derive(base, {car: {d.key: v}}), 3000, false, room)[0])
 					if not _same(ends[0], ends[1]):

@@ -75,10 +75,10 @@ var car := "tc"
 var _shell := "tc"
 ## The bodies' models, the cars' chassis and the bodies' stock liveries' names.
 const MODELS := {"tc": "touring_car", "fwd": "frontie_car", "mtc": "mtc_car", "mtc_b": "mtc_b_car", "f1": "f1_car", "classic": "classic_car", "tc5": "tc5_car", "hatch5": "hatch5_car",
-	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "gt12evo_car", "lmgt3": "lmgt3_car", "mini": "mini_car",
-	"gt12_coupe": "gt12_coupe_car", "gt12evo_coupe": "gt12evo_coupe_car", "lmgt3_coupe": "lmgt3_coupe_car", "mini_hatch": "mini_hatch_car"}
+	"tour5_sport": "tour5_sport_car", "tour5_vee": "tour5_vee_car", "lmp12": "lmp12_car", "gt12": "gt12_car", "gt12evo": "lmgt3_car", "lmgt3": "lmgt3_car", "mini": "mini_car",
+	"gt12_coupe": "gt12_coupe_car", "gt12evo_coupe": "lmgt3_coupe_car", "lmgt3_coupe": "lmgt3_coupe_car", "mini_hatch": "mini_hatch_car"}
 const CHASSIS := {"tc": "4wd_tc_car", "fwd": "frontie_chassis", "mtc": "mtc_chassis", "f1": "f1_chassis", "classic": "classic_chassis", "tc5": "tc5_chassis", "hatch5": "hatch5_chassis", "tour5": "tour5_chassis",
-	"lmp12": "lmp12_chassis", "gt12": "gt12_chassis", "gt12evo": "gt12evo_chassis", "lmgt3": "lmgt3_chassis"}
+	"lmp12": "lmp12_chassis", "gt12": "gt12_chassis", "gt12evo": "lmgt3_chassis", "lmgt3": "lmgt3_chassis"}
 ## The 1:12 ones, and those with only the one body so far: no detailed one.
 const TWELFTHS := ["lmp12", "gt12", "gt12evo", "lmgt3", "mini"]
 const STAND_INS := ["gt12", "gt12evo", "lmgt3", "mini", "gt12_coupe", "gt12evo_coupe", "lmgt3_coupe", "mini_hatch"]

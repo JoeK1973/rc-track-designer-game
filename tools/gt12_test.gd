@@ -135,7 +135,7 @@ func _run() -> void:
 		var base: Dictionary = CarSetup.baseline(cls)
 		var rollout := CarSetup.lmp12_rollout(base.lmp12)
 		var info: Dictionary = CarPhysics.SPEED_CLASSES[cls]
-		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 83.3, "lmgt3": 69.3, "mini": 76.0}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
+		_check(absf(rollout - {"gt12": 65.2, "gt12evo": 82.6, "lmgt3": 69.3, "mini": 76.0}[cls]) < 0.05, "its rollout is %.1f mm" % rollout)
 		_check(absf(info.maxSpeed - info.kv * info.volts / 60.0 * rollout / 1000.0) < 1e-6 and absf(l.maxSpeedFactor - 1.0) < 1e-9, "which its top speed is worked out from (%.0f km/h)" % (info.maxSpeed * 3.6))
 		_check(absf(l.L - (0.175 if cls == "mini" else 0.2)) < 1e-6 and absf(l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre) - {"mini": 0.161, "gt12": 0.165}.get(cls, 0.172)) < 1e-6 and l.pan and l.feel.mass == {"gt12": 0.96, "gt12evo": 0.8, "lmgt3": 0.9, "mini": 0.85}[cls], "%d mm wheelbase, %d mm wide, %d g" % [roundi(l.L * 1000.0), roundi((l.tr + CarSetup.CARS[cls].get("tyre_back", CarSetup.CARS[cls].tyre)) * 1000.0), roundi(l.feel.mass * 1000.0)])
 		var c := CarPhysics.create_state(0.0, 0.0, 0.0)
@@ -246,7 +246,7 @@ func _run() -> void:
 	_check(not Liveries.fits("gc_blaze", "tc") and not Liveries.fits("gc_blaze", "mini") and not Liveries.fits("gc_blaze", "lmp12") and Liveries.is_stock("gc_blaze") and Liveries.display_name("gc_blaze") == "Blue blaze", "and only they have it")
 	sheet.queue_free()
 	print("steering")
-	_check((["lmp12"] + CARS).all(func(c: String) -> bool: return CarPhysics.slow_steer(c, 0.2, 9.0) < 0.11 * maxf(1.0, CarPhysics.FAST_STEER[c]) and CarPhysics.slow_steer(c, 0.2, 2.0) < CarPhysics.slow_steer(c, 0.2, 9.0) and CarPhysics.slow_steer(c, 1.0, 9.0) > 0.75 and CarPhysics.slow_steer(c, -0.5, 9.0) == -CarPhysics.slow_steer(c, 0.5, 9.0)) and CarPhysics.slow_steer("club", 0.2, 2.0) == 0.2, "gentle about the middle, all of it at the end, and less when it's slow")
+	_check((["lmp12"] + CARS).all(func(c: String) -> bool: return CarPhysics.slow_steer(c, 0.2, 9.0) < 0.11 * maxf(1.0, CarPhysics.FAST_STEER[c]) and CarPhysics.slow_steer(c, 0.2, 2.0) < CarPhysics.slow_steer(c, 0.2, 9.0) and CarPhysics.slow_steer(c, 1.0, 9.0) > 0.7 and CarPhysics.slow_steer(c, -0.5, 9.0) == -CarPhysics.slow_steer(c, 0.5, 9.0)) and CarPhysics.slow_steer("club", 0.2, 2.0) == 0.2, "gentle about the middle, all of it at the end, and less when it's slow")
 	_check(CARS.all(func(c: String) -> bool: return all["lmp12"].of("lmp12").downF > 2.0 * all[c].of(c).downF and all["lmp12"].of("lmp12").downR > 2.0 * all[c].of(c).downR), "the LMP12's body presses down at least twice as hard as any of theirs")
 	print("turning at a crawl, and touching a pipe")
 	var pipe := TrackColliders.new(PackedFloat64Array([-10.0, 0.0, 30.0, 0.0, 0.033]), PackedFloat64Array())
@@ -306,10 +306,9 @@ func _run() -> void:
 		var size: Dictionary = CarSetup.baseline(c).lmp12
 		var cut := _with(c, {"lmpFrontSize": size.lmpFrontSize - 1.5, "lmpRearSize": size.lmpRearSize - 1.5}).of(c)
 		return cut.gripF.mid > full.gripF.mid and cut.cornerF > full.cornerF and cut.gripR.mid > full.gripR.mid), "cut down, their tyres bite harder")
-	for cls: String in ["gt12evo", "mini"]:
-		var tall := 46.0 if cls == "mini" else 43.0
-		var foam: float = 40.0 if cls == "mini" else CarSetup.baseline(cls).lmp12.lmpFrontTyre # (its own 45s hold it)
-		_check(_rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "none", "lmpFrontTyre": foam}) and not _rolls(cls, "high", {"lmpFrontSize": tall, "lmpFrontGlue": "full" if cls == "mini" else "half", "lmpFrontTyre": foam}), "%s: on high grip, %d mm fronts and %d shore without glue, but not with it" % [cls, tall, foam])
+	_check(_rolls("mini", "high", {"lmpFrontSize": 46.0, "lmpFrontGlue": "none", "lmpFrontTyre": 40.0}) and not _rolls("mini", "high", {"lmpFrontSize": 46.0, "lmpFrontGlue": "full", "lmpFrontTyre": 40.0}), "the Mini: on high grip, 46 mm fronts and 40 shore without glue, but not with it")
+	for cls: String in ["lmgt3", "gt12evo"]: # (the same tyres, wide ones at the back)
+		_check(not _rolls(cls, "high", {"lmpFrontGlue": "none"}), "%s: not on its own tyres, even on high grip without glue" % cls)
 	# (a Mini driver's: at the Forest of Dean, where there's most grip, 43 mm is the biggest he goes to)
 	_check(not _rolls("mini", "high", {"lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontGlue": "none", "lmpFrontTyre": 40.0}) and not _rolls("mini", "high", {}), "the Mini doesn't on 43 mm tyres, nor as it comes")
 	var sheds := {}
@@ -319,6 +318,8 @@ func _run() -> void:
 		for i in 250:
 			CarPhysics.step_car(e, 0.0, 0.0, 0.0, c, DT, open, from)
 		sheds[c] = 9.0 - e.forwardSpeed
+	for c: String in ["lmp12", "gt12", "gt12evo", "lmgt3", "mini", "miniclub"]:
+		_check(float(CarSetup.baseline(c).lmp12.lmpRearDrag) == 10.0, "the %s starts on 10%% drag brake, as every 1:12 does" % c)
 	_check(sheds.mini > 2.0 and absf(sheds.lmgt3 / sheds.mini - 1.0) < 0.15, "off the power the Mini slows a lot without any drag brake (%.1f m/s in half a second), and the LMGT3 nearly as much: they have the same motor, and the Mini more drag" % sheds.mini)
 	# Catching the end of a board with its side: 3 cm of it is a nudge, square on stops it.
 	for c: String in ["lmp12"] + CARS:

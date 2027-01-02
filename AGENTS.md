@@ -175,7 +175,7 @@ Then:
 |---|---|---|---|---|
 | LMP12 | 13.5T, 3200, 1S | 39/76 (45/72 run at the 2026 Schumacher GP) | 40.5 / 41.5 | 1.2 m |
 | GT12 | 13.5T, 3200, 1S | 38/76 (estimate) | 40.5 / 41.5 | 1.2 m |
-| GT12 Evo | 17.5T, 2300, 1S | 46/72 (estimate) | 40.5 / 41.5, 38 shore | 1.2 m |
+| GT12 Evo | 17.5T, 2300, 1S | 44/72 (estimate) | 43 / 43, 38 shore | 1.2 m |
 | LMGT3 | 25.5T, 1650, 2S | 40/77 | 43 / 43, 38 shore | 1.2 m |
 | Mini Sport | 25.5T, 1650, 2S | 22/40 | 46 / 48; a regular Mini racer runs 41.5 to 44.5 | 1.24 m |
 | Mini Clubman | 30.5T, 1300 (one read 1314), 2S | 24/40 | as the Sport | 1.24 m |
@@ -183,6 +183,7 @@ Then:
 The two Minis always handle the same (Jon): only their motors and gears differ, so a change to one's handling is a change to both.
 The LMGT3, GT12 and GT12 Evo have the same shell, so the same drag and downforce. The LMGT3 is the class Jon knows best: what he says about its
 handling usually goes for the GT12 and the Evo too.
+The GT12 Evo is on the LMGT3's tyres, wide at the back. Its motor and battery are its own, and it starts on a diff, as GT12 drivers tend to (Jon).
 The LMGT3 has the Mini Sport's motor, so it pulls and slows as the Sport does. An LMP12 is only a little quicker than a GT12 or an LMGT3 on a
 straight: it makes its time on the infield, with more grip.
 The order never changes: LMP12, then LMGT3, then Mini Sport. The last two share a motor; the Mini's boxy shell and simpler chassis separate them.
@@ -261,5 +262,6 @@ sentences. The setup sheet's labels come from the website (above), so change the
 ## Still open
 
 - `tester_test`'s "60 cars at the ends of the sliders" fails and has for a while.
-- The other 1:12 cars slow very little with no drag brake set. Nobody has checked that against real ones.
+- An LMP12 slows very little with no drag brake set. The GT12 and the Evo slow as the LMGT3 does, so that they steer alike. Nobody has
+  checked either against real ones.
 - Real figures wanted: a GT12's rear axle, brake strength, GT12 and Evo gearing.

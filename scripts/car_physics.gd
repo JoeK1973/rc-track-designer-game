@@ -91,8 +91,8 @@ const SPEED_CLASSES := {
 	"lmp12": {"label": "LMP12 (13.5T 1S)", "kv": 4100.0, "volts": 3.9, "maxSpeed": 4100.0 * 3.9 / 60.0 * PI * 0.0415 * 39.0 / 76.0, "drive": 4.0 * 297.0 * GEARS * 3.9 / (RATED * 0.87 * 4100.0 / 60.0 * PI * 0.0415 * 39.0 / 76.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmp12", "trial": true},
 	# The GT12: the LMP12's motor and cell in a heavier car, on any tyres, 65.2 mm a turn.
 	"gt12": {"label": "GT12 (13.5T 1S)", "kv": 4100.0, "volts": 3.9, "maxSpeed": 4100.0 * 3.9 / 60.0 * PI * 0.0415 * 38.0 / 76.0, "drive": 4.0 * 297.0 * GEARS * 3.9 / (RATED * 0.96 * 4100.0 / 60.0 * PI * 0.0415 * 38.0 / 76.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12", "trial": true},
-	# The GT12 Evo: 17.5 turns on one cell, on control tyres, 83.3 mm a turn.
-	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 3150.0, "volts": 3.95, "maxSpeed": 3150.0 * 3.95 / 60.0 * PI * 0.0415 * 46.0 / 72.0, "drive": 4.0 * 213.0 * GEARS * 3.95 / (RATED * 0.8 * 3150.0 / 60.0 * PI * 0.0415 * 46.0 / 72.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
+	# The GT12 Evo: 17.5 turns on one cell, on the LMGT3's tyres, 82.6 mm a turn.
+	"gt12evo": {"label": "GT12 Evo (17.5T 1S)", "kv": 3150.0, "volts": 3.95, "maxSpeed": 3150.0 * 3.95 / 60.0 * PI * 0.043 * 44.0 / 72.0, "drive": 4.0 * 213.0 * GEARS * 3.95 / (RATED * 0.8 * 3150.0 / 60.0 * PI * 0.043 * 44.0 / 72.0), "steer": 1.0, "front": 1.0, "rwd": true, "car": "gt12evo", "trial": true},
 	# The LMGT3 (as Hednesford run it): a fixed 25.5 turns on two cells, 39/76 gears (Jon's, 30 Dec 2026), 69.3 mm a turn.
 	# It pulls as the Mini Sport does, with the same motor (Jon's, 31 Dec 2026).
 	"lmgt3": {"label": "LMGT3 (25.5T 2S)", "kv": 1600.0, "volts": 8.15, "maxSpeed": 1600.0 * 8.15 / 60.0 * PI * 0.043 * 39.0 / 76.0, "drive": MINI_PUNCH * CLUBMAN_PULL, "steer": 1.0, "front": 1.0, "rwd": true, "car": "lmgt3", "trial": true},
@@ -144,14 +144,15 @@ const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, 
 ## How much a 1:12 car's steering does about the middle, against a straight line (slow_steer).
 const SOFT_CENTRE := 0.4
 const MINI_CENTRE := 0.36 # (the same turn for it as the LMGT3, being shorter)
+const LMP12_CENTRE := 0.25 # (it has the most grip, so it was too quick to answer: Jon's, 2 Jan 2027)
 ## How much of a 1:12 car's steering a driver gets when it's slow (slow_steer).
-const SLOW_STEER := {"lmp12": 0.7, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.69} # (the Mini's shorter, so it needs less to turn as they do)
+const SLOW_STEER := {"lmp12": 0.65, "gt12": 0.7, "gt12evo": 0.7, "lmgt3": 0.7, "mini": 0.69} # (the Mini's shorter, so it needs less to turn as they do)
 ## At a crawl, what turns them as tightly as the real ones, outside edge to outside edge (Jon's, 29 Dec
 ## 2026): 1.2 m for the LMP12 and GTs (a Schumacher Eclipse 3 set to 30°), 1.24 m for the Mini (a
 ## Mardave Assassin set to 28°). Real wheels turn less than the angle they're set to.
 const CRAWL_STEER := {"lmp12": 0.785, "gt12": 0.785, "gt12evo": 0.785, "lmgt3": 0.785, "mini": 0.75} # (the Mini a little more than the real one's, a third of the way to the LMGT3: Jon's, 31 Dec 2026)
 ## And at speed: the LMP12 has the most grip and was twitchy with as much as the others (Jon's, 30 Dec 2026).
-const FAST_STEER := {"lmp12": 0.77, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.05} # (with 1.2 the Mini was far too quick to answer, and hard to get straight: Jon's, 1 Jan 2027)
+const FAST_STEER := {"lmp12": 0.72, "gt12": 1.0, "gt12evo": 1.0, "lmgt3": 1.0, "mini": 1.05} # (with 1.2 the Mini was far too quick to answer, and hard to get straight: Jon's, 1 Jan 2027)
 ## The 1:5 cars' engine (rpm): where a class's top speed is, and ticking over.
 const TOP_REVS := 19500.0
 const IDLE_REVS := 3300.0
@@ -240,7 +241,7 @@ static func slow_steer(speed_class: String, steer: float, speed: float) -> float
 	if not CarSetup.TWELFTHS.has(car_of(speed_class)):
 		return steer
 	var car := car_of(speed_class)
-	var soft := MINI_CENTRE if car == "mini" else SOFT_CENTRE
+	var soft: float = {"mini": MINI_CENTRE, "lmp12": LMP12_CENTRE}.get(car, SOFT_CENTRE)
 	steer *= soft + (1.0 - soft) * absf(steer)
 	var slow := lerpf(CRAWL_STEER[car], SLOW_STEER[car], _smooth(1.0, 3.0, absf(speed)))
 	return steer * lerpf(slow, FAST_STEER[car], _smooth(4.0, 8.0, absf(speed)))
