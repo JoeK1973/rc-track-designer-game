@@ -28,6 +28,9 @@ uniform float lamps = 2.2;
 // Forest of Dean hall).
 uniform float painted = 0.0;
 uniform vec3 paint = vec3(0.83, 0.82, 0.795);
+// St Austell's: painted this other colour from here up.
+uniform float upper_from = 1000.0;
+uniform vec3 upper_paint = vec3(0.8, 0.75, 0.6);
 // Holbeach's: a painted band from here to there up the wall, and smooth
 // boards above it with a strip over each join.
 uniform vec2 stripe = vec2(1000.0, 1000.0);
@@ -129,7 +132,7 @@ void fragment() {
 
 	vec3 mortar_colour = vec3(0.62, 0.55, 0.43) * (0.85 + 0.3 * grain);
 	vec3 albedo = mix(base, mortar_colour, mortar) * brick_tint;
-	vec3 white = paint * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar * joints);
+	vec3 white = mix(paint, upper_paint, step(upper_from, p.y)) * (0.955 + 0.05 * h1 + 0.05 * (big - 0.5)) * (1.0 - 0.07 * mortar * joints);
 	albedo = mix(albedo, white, max(painted, 1.0 - step(dado, p.y)));
 	float clad = cladding * step(0.5, tint.g);
 	float rib_w = max(fwidth(p.x), 1e-4) / 0.2;
