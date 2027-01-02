@@ -620,10 +620,10 @@ const MINI_GRIP := {"front": 0.155, "front_on": 0.27, "front_off": 0.08, "rear":
 ## coast: the drag brake (%) it's like with none set; sized: the tyres (mm, front and back) its handling was settled on, if not what it starts on.
 const TWELFTHS := {
 	"lmp12": {"setup": {}, "fixed": [], "grip": LMP12_GRIP, "low": 0.0125, "high": 0.6, "down": [0.012, 0.022], "damp": [0.6, 0.7, 0.5], "tuck": 5.95},
-	# The GTs steer as the LMGT3 does, whose shell they have: its rear grip, and slowing as much off the power, which is most of what
-	# turns it in. Without those they ran up to a quarter wider (Jon's, 2 Jan 2027).
-	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "rear": 0.8, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "coast": 25.0, "tuck": 2.84},
-	"gt12evo": {"setup": {"lmpKingpinCaster": 6.0, "lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "rear": 0.8, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "coast": 25.0, "tuck": 3.08},
+	# The GTs steer as the LMGT3 does, whose shell they have: slowing as much off the power, which is most of what
+	# turns it in, and a tenth more rear grip than it has. Before that they ran up to a quarter wider (Jon's, 2 Jan 2027).
+	"gt12": {"setup": {"lmpKingpinCaster": 6.0, "lmpFrontWidth": 165.0, "lmpRearWidth": 165.0, "lmpAxleDiff": 1000.0, "lmpPinion": 38.0, "lmpFrontTyre": 40.0}, "fixed": [], "grip": DIFF_GRIP, "rear": 0.88, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "coast": 25.0, "tuck": 2.84},
+	"gt12evo": {"setup": {"lmpKingpinCaster": 6.0, "lmpAxleDiff": 1000.0, "lmpPinion": 46.0, "lmpSpur": 72.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre"], "grip": DIFF_GRIP, "rear": 0.88, "low": 0.0135, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "coast": 25.0, "tuck": 3.08},
 	# The LMGT3 has the Mini Sport's motor, and it's the next class up for a Mini driver: on and off the power, and on the
 	# brakes, it does what the Mini's does (Jon's, 31 Dec 2026). rear: its back tyres grip that much, so that it turns in as the real one does (Jon's, 1 Jan 2027). Every 1:12 starts on 10% drag brake: on 20% this one all but stopped if it was lifted in a bend (Jon's, 2 Jan 2027).
 	"lmgt3": {"setup": {"lmpTiming": 30.0, "lmpPinion": 39.0, "lmpSpur": 76.0, "lmpFrontSize": 43.0, "lmpRearSize": 43.0, "lmpFrontTyre": 38.0, "lmpRearTyre": 38.0, "lmpRearBrake": 40.0, "lmpRearDrag": 10.0}, "fixed": ["lmpFrontTyre", "lmpRearTyre", "lmpTiming"], "grip": SOLID_GRIP, "rear": 0.8, "low": 0.013625, "high": 0.8, "down": [0.0035, 0.006], "damp": [0.6, 0.7, 0.5], "tuck": 4.2, "coast": 25.0},
