@@ -224,11 +224,11 @@ func _run() -> void:
 			for id: String in Liveries.STOCK:
 				car.set_livery(id)
 				_check(car.livery == id and car._body_material.albedo_texture != null and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % [cls, id]), "it has %s paint" % id)
-			if cls != "mini":
-				var gtf := Assets.meshes(car._body).size()
-				for id: String in Liveries.EXTRA_BODIES.coupe.liveries:
-					car.set_livery(id)
-					_check(car.livery == id and car._shell == cls + "_coupe" and Assets.meshes(car._body).size() == gtf and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % [cls, id.trim_prefix("gc_")]), "the Coupe in %s" % id)
+			var extra := "hatch" if cls == "mini" else "coupe"
+			var parts := Assets.meshes(car._body).size()
+			for id: String in Liveries.EXTRA_BODIES[extra].liveries:
+				car.set_livery(id)
+				_check(car.livery == id and car._shell == cls + "_" + extra and Assets.meshes(car._body).size() == parts and car._body_material.albedo_texture.resource_path.ends_with("/%s_%s.jpg" % ["mini_hatch" if cls == "mini" else cls, Liveries.paint_of(id)]), "its %s in %s" % [Liveries.EXTRA_BODIES[extra].name, id])
 			car.set_livery("scarlet")
 			await process_frame
 			car.set_car("tc")
@@ -241,6 +241,8 @@ func _run() -> void:
 		_check(Liveries.body_for("scarlet", c) == c and Liveries.body_for("gc_scarlet", c) == c + "_coupe" and Liveries.on_body("scarlet", c + "_coupe") == "gc_scarlet" and Liveries.on_body("gc_scarlet", c) == "scarlet", "the livery says which body, and changing it keeps the colour")
 		var others := Liveries.rivals(c, "scarlet")
 		_check(others.size() == 9 and others[0].begins_with("gc_") and not others[1].begins_with("gc_") and not "scarlet" in others, "the other cars have both, and none has yours %s" % [others])
+	_check(Liveries.SHELLS.mini.keys() == ["mini", "mini_hatch"] and Liveries.body_for("scarlet", "mini") == "mini" and Liveries.body_for("mh_scarlet", "mini") == "mini_hatch" and Liveries.on_body("venom", "mini_hatch") == "mh_venom" and Liveries.on_body("mh_venom", "mini") == "venom"
+		and Liveries.rivals("mini", "scarlet").size() == 9 and not Liveries.fits("mh_blaze", "lmgt3"), "and the Minis have the Mad Mini Max and our own Hatch")
 	_check(not Liveries.fits("gc_blaze", "tc") and not Liveries.fits("gc_blaze", "mini") and not Liveries.fits("gc_blaze", "lmp12") and Liveries.is_stock("gc_blaze") and Liveries.display_name("gc_blaze") == "Blue blaze", "and only they have it")
 	sheet.queue_free()
 	print("steering")

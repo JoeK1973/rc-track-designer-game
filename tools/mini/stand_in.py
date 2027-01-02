@@ -1,9 +1,9 @@
-"""The 1:12 Mini's stand-in body: a small, upright hatchback racer of our own, the right size,
-until a proper shell and chassis are made.
+"""The 1:12 Mini's second body, the Hatch: a small, upright hatchback racer of our own, the right size.
+(mad_mini_max.py makes its first.)
 
     python tools/mini/stand_in.py      (needs numpy and Pillow; run from the project)
 
-Writes assets/models/mini_car.glb and assets/textures/livery/mini_<colour>.jpg. It shares its
+Writes assets/models/mini_hatch_car.glb and assets/textures/livery/mini_hatch_<colour>.jpg. It shares its
 making with tools/gt12/stand_in.py and tools/lmp12/stand_in.py. The Wheel nodes must match
 CarSetup.derive().mini.
 """
@@ -38,7 +38,7 @@ if __name__ == "__main__":
     base.WHEEL = WHEEL_F
     front = base.wheel(WIDE)
     zf, zr = 0.080 - WIDE / 2, 0.0805 - WIDE / 2
-    base.save(base.ROOT / "assets/models/mini_car.glb", {"Body": body, "Floor": floor, "Wheel": front, "WheelRear": back},
+    base.save(base.ROOT / "assets/models/mini_hatch_car.glb", {"Body": body, "Floor": floor, "Wheel": front, "WheelRear": back},
               {"WheelFR": (FRONT, WHEEL_F, zf), "WheelFL": (FRONT, WHEEL_F, -zf), "WheelRR": (REAR, WHEEL_R, zr), "WheelRL": (REAR, WHEEL_R, -zr)})
     for colour in gt.COLOURS:
-        base.paint(*colour, car="mini")
+        base.paint(*colour, car="mini_hatch")
