@@ -11,7 +11,7 @@ const about = (replay, more = {}) => ({ replay, driven: 1798459743905, what: "Ra
   setup: true, test: false, version: "0.58.0", ...more });
 
 // Small limits, so they can all be reached.
-const s = await start(8791, { MOST_ONE: 5000, MOST_EACH: 10000, MOST_IN_ALL: 18000, MOST_A_DAY: 8, SETUPS_EACH: 3, SETUPS_IN_ALL: 5, SETUPS_A_DAY: 7 });
+const s = await start(8791, { MOST_ONE: 5000, MOST_EACH: 10000, MOST_IN_ALL: 18000, MOST_A_DAY: 8, SETUPS_EACH: 3, SETUPS_IN_ALL: 5, SETUPS_A_DAY: 7, REPORTS_A_DAY: 4, REPORTS_IN_ALL: 105 });
 async function ask(who, method, path, { body, d, auth, headers = {} } = {}) {
   const r = await fetch(s.url + path, { method, body, headers: { Authorization: `Bearer ${auth ?? token(who)}`,
     ...(d ? { "X-Replay": Buffer.from(typeof d === "string" ? d : JSON.stringify(d)).toString("base64") } : {}), ...headers } });
@@ -164,6 +164,39 @@ try {
     from = r.data.next;
   } while (from && all.length < 200);
   check("setups: 65 in pages, none twice", all.length === 65 && new Set(all).size === 65, all.length);
+
+  // Test mode's reports.
+  const moved = (key, value, more = {}) => ({ key, label: "Grip", value, standard: 100, span: 120, unit: "%", ...more });
+  const tested = (more = {}) => ({ class: "club", car: "tc", label: "Novice", name: "More\u202e bite", notes: "Turns in\nbetter", version: "0.80.0", drives: "6.8", track: "cotswold", title: "Cotswold",
+    best: 21.5, laps: 9, base: 3, moved: [moved("grip", 110)], setup: { "front.camber": 1.5, tyre: "soft" }, rubbish: 1, ...more });
+  const report = (who, more) => ask(who, "POST", "/reports", { body: JSON.stringify(tested(more)) });
+  check("reports: refused without signing in", (await ask("", "POST", "/reports", { auth: "", body: "{}" })).code === 401);
+  check("reports: sent", (await report("ann")).code === 200);
+  for (const [what, more] of [["a made-up class", { class: "../x" }], ["no sliders", { moved: null }], ["a slider that isn't a number", { moved: [moved("grip", "x")] }],
+    ["too many sliders", { moved: Array(101).fill(moved("grip", 1)) }], ["an odd setting", { setup: { "a b": 1 } }], ["a nested setting", { setup: { a: {} } }], ["odd physics", { drives: "x" }]]) {
+    check(`reports: refused: ${what}`, (await report("bob", more)).code === 400);
+  }
+  check("reports: only administrators see them", (await ask("ann", "GET", "/reports")).code === 403 && (await ask("bob", "DELETE", `/reports/${uuid(1)}`)).code === 403);
+  const all2 = (await ask("boss", "GET", "/reports")).data.reports;
+  const one = all2[0];
+  check("reports: they see it whole, tidied", all2.length === 1 && one.owner === "Ann" && one.who === "ann" && one.name === "More bite" && one.notes === "Turns inbetter" && one.moved[0].value === 110 &&
+    one.setup["front.camber"] === 1.5 && one.best === 21.5 && !("rubbish" in one), one);
+  check("reports: with no lap and nothing moved is fine", (await report("ann", { best: null, laps: 0, track: "", moved: [] })).code === 200);
+  await report("ann"); await report("ann");
+  r = await report("ann");
+  check("reports: four a day", r.code === 429, r);
+  check("reports: a browser may ask, and read the answer", await (async () => {
+    const before = await fetch(s.url + "/reports", { method: "OPTIONS" });
+    const answer = await fetch(s.url + "/reports");
+    return before.status === 204 && before.headers.get("Access-Control-Allow-Headers").includes("Authorization") && answer.status === 401 && answer.headers.get("Access-Control-Allow-Origin") === "*" &&
+      (await fetch(s.url + "/setups")).headers.get("Access-Control-Allow-Origin") === null;
+  })());
+  s.sql(`INSERT INTO reports VALUES ${Array.from({ length: 101 }, (_, i) => `('${uuid(i)}','zed','Z',${1000 + (i >> 2)},'mtc','1.1','{}')`).join()}`);
+  const two = [(await ask("boss", "GET", "/reports")).data];
+  two.push((await ask("boss", "GET", `/reports?after=${two[0].next}`)).data);
+  check("reports: 105 in two pages, none twice", new Set(two.flatMap((p) => p.reports.map((x) => x.id))).size === 105 && two[1].next === "", two.map((p) => p.reports.length));
+  check("reports: full", (await report("bob")).code === 507);
+  check("reports: an administrator can delete one", (await ask("boss", "DELETE", `/reports/${one.id}`)).code === 200 && (await ask("boss", "DELETE", `/reports/${one.id}`)).code === 404 && (await report("bob")).code === 200);
 } catch (e) {
   check("no errors", false, e.stack);
   console.log(s.log().slice(-3000));

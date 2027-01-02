@@ -17,6 +17,7 @@ func _init() -> void:
 	_swing_past()
 	_wrong_first()
 	_widen()
+	_deadband()
 	print("ALL PASSED" if failures == 0 else "%d FAILED" % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -119,3 +120,12 @@ func _widen() -> void:
 		Config.widen_one_way(row.call(v), pull)
 	check("throttle's end moves out, its own way only", pull.full == -0.5, pull)
 	Config.widen_one_way(row.call(1.0), null)
+
+
+## The throttle's own deadband: nothing until it's past it, and still all of it at the end.
+func _deadband() -> void:
+	var cal := {"channel": 1, "rest": 0.0, "full": 1.0}
+	var at := func(v: float, dz: float) -> float: return Config.one_way_value(PackedFloat64Array([0.0, v]), cal, dz)
+	check("a knock inside the throttle's deadband does nothing", at.call(0.14, 0.15) == 0.0 and at.call(0.14, 0.04) > 0.0)
+	check("past it the throttle starts from nothing", at.call(0.16, 0.15) > 0.0 and at.call(0.16, 0.15) < 0.05, at.call(0.16, 0.15))
+	check("and full is still full", is_equal_approx(at.call(1.0, 0.15), 1.0))

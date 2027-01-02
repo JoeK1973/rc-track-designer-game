@@ -23,7 +23,7 @@ const PicCard = preload("res://scripts/pic_card.gd")
 ## "start" ({track, mode, minutes, speed_class, ghost, ai, skill, race_laps, race_minutes (0: it's over laps),
 ## leaderboard (a website track: laps count for its lap records)}), "leaderboard" (track), "host" (the same, to host an
 ## online room), "change_track" (the same, for the room we're hosting), "prefs" (the choices, to remember), "open_file", "sign_in",
-## "setup", "shared_setups", "lap_times", "back", "home", "layout" ({track, mine}: make or change an outdoor layout),
+## "setup", "shared_setups", "tests" (Test mode's settings), "lap_times", "back", "home", "layout" ({track, mine}: make or change an outdoor layout),
 ## "car_livery" ({car, id}), "liveries" (the Livery Viewer).
 signal request(what: String, arg)
 
@@ -67,6 +67,9 @@ var meeting := false
 ## ... for the room we're already hosting, which moves to it.
 var changing := false
 var tab := TRACK
+## Test mode: the same, with its settings a press away, and laps that don't count.
+var testing := false
+var tester # Tester
 
 var _online := {"mine": null, "public": null} # fetched lists (null = not yet)
 ## Outdoor layouts, as tracks: your own (here and in your profile) and
@@ -143,12 +146,14 @@ var _battery_row: HBoxContainer
 var _battery: TextureButton
 var _ghost_row: HBoxContainer
 var _ghost: PanelContainer
+var _tests_note: Label
 var _sum_track: PicCard
 var _sum_car: PicCard
 var _sum_title: Label
 var _sum_text: Label
 # Bottom
 var _back: Button
+var _tests: Button
 var _next: Button
 var _start: Button
 
@@ -759,6 +764,9 @@ func _build_session() -> void:
 		_set_pref("ghost_of", "ever" if i == 2 else ("session" if i == 1 else prefs.ghost_of)))
 	_ghost_row = _option_row(col, "Ghost Car", _ghost)
 	_ghost_row.tooltip_text = "Race a see-through replay of your best lap: this session's, or the best you've ever done on this track. Until you've done a lap this session, it's your best ever"
+	_tests_note = UiStyle.wrapped("Laps in Test mode don't count for the leaderboards, and there's no ghost car. Test settings and setups you change here "
+		+ "stay here.", 16, DIM)
+	col.add_child(_tests_note)
 	# What's been chosen.
 	card = UiStyle.card(both, 14)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -802,7 +810,8 @@ func _show_session() -> void:
 	_ai_row.visible = racing
 	_skill_row.visible = racing
 	_minutes_row.visible = prefs.mode == "timed"
-	_ghost_row.visible = not racing
+	_ghost_row.visible = not racing and not testing
+	_tests_note.visible = testing
 	_length.select(_length_at())
 	_ai_count.text = "%d car%s" % [int(prefs.ai), "" if int(prefs.ai) == 1 else "s"]
 	_minutes.set_value_no_signal(int(prefs.minutes))
@@ -986,6 +995,11 @@ func _build_bottom() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(gap)
+	_tests = UiStyle.button("", func() -> void: request.emit("tests", null), bottom)
+	_tests.name = "tests"
+	_tests.icon = UiStyle.icon("adjustments-horizontal")
+	_tests.custom_minimum_size = Vector2(0, 54)
+	_tests.tooltip_text = "Sliders for how the car drives, and reports of what you think"
 	_next = UiStyle.button("Next", func() -> void: go_tab(tab + 1), bottom)
 	_next.custom_minimum_size = Vector2(0, 54)
 	_start = UiStyle.primary(UiStyle.button("Start", _start_pressed, bottom), "player-play")
@@ -1007,7 +1021,7 @@ func refresh() -> void:
 		if SOURCES.has("layouts" if _layouts_public else list):
 			prefs.source = "layouts" if _layouts_public else list
 	tab = mini(tab, _tabs_used() - 1)
-	UiStyle.set_title(_top, ("Race meeting: pick the track" if meeting else ("Move the room: pick the track" if changing else "Host a room: pick the track")) if host_mode else "Single player")
+	UiStyle.set_title(_top, ("Race meeting: pick the track" if meeting else ("Move the room: pick the track" if changing else "Host a room: pick the track")) if host_mode else ("Test mode" if testing else "Single player"))
 	_leave.text = "Back" if host_mode else "Main menu"
 	UiStyle.segmented_select(_sources, SOURCES.keys().find(prefs.source))
 	_start.text = ("Open the meeting" if meeting else ("Move the room here" if changing else "Host room")) if host_mode else ("Race" if prefs.mode == "race" else "Drive")
@@ -1040,6 +1054,10 @@ func _show_tabs() -> void:
 	var said := [_track_name(_picked) if _picked != null else "None yet", _car_text(cls), _setup_text(cls), _session_text()]
 	for i in TABS.size():
 		_tab_buttons[i].get_meta("sub").text = said[i]
+	_tests.visible = testing
+	if testing:
+		var moved := 0 if tester == null or not tester.on else (tester.values[CarPhysics.feel_of(cls)] as Dictionary).size()
+		_tests.text = "Test settings" + (" (%d)" % moved if moved > 0 else "")
 	_back.visible = tab > 0
 	_next.visible = tab < _tabs_used() - 1
 	if tab > 0:
@@ -1379,7 +1397,7 @@ func _show_track() -> void:
 	_delete_layout.visible = mine and prefs.source == "layouts" and not host_mode
 	_delete_layout.disabled = t == null
 	_delete_layout.text = "Delete"
-	_board.visible = _picked_list() in ["mine", "public"] and not host_mode
+	_board.visible = _picked_list() in ["mine", "public"] and not host_mode and not testing
 	_board.disabled = t == null or str(t.get("id", "")) == ""
 
 
@@ -1408,6 +1426,10 @@ static func type_of(c: String) -> int:
 func _class_of_type(i: int) -> String:
 	var classes: Array = TYPES[i][2]
 	return _last_class.get(i, "club" if classes.has("club") else classes[0])
+
+
+func pick_class(c: String) -> void:
+	_set_pref("speed_class", c)
 
 
 func _pick_type(i: int) -> void:
@@ -1453,6 +1475,6 @@ func _start_pressed() -> void:
 		return
 	_minutes.apply() # a number typed but not entered yet
 	request.emit(("change_track" if changing else "host") if host_mode else "start", {"track": t, "mode": prefs.mode, "minutes": int(prefs.minutes), "speed_class": speed_class(), "meeting": host_mode and meeting,
-		"leaderboard": _picked_list() in ["mine", "public"] and str(t.get("id", "")) != "",
+		"test": testing and not host_mode, "leaderboard": _picked_list() in ["mine", "public"] and str(t.get("id", "")) != "",
 		"ghost": bool(prefs.ghost), "ghost_of": str(prefs.ghost_of), "ai": int(prefs.ai), "skill": str(prefs.skill), "race_laps": int(prefs.race_laps), "race_minutes": int(prefs.race_minutes),
 		"fuel": int(prefs.fuel) if _has_tank() else 0})

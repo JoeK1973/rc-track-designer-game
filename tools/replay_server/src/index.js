@@ -12,7 +12,13 @@
 //   GET    /setups?track=&class=&mine=1&after=   the newest first, each whole
 //   POST   /setups       {name, class, track, title, note, setup, version}: your one of that name is replaced
 //   DELETE /setups/:id   yours, or anyone's for an administrator
+//
+// Test mode's reports, which the website's Admin page compares:
+//   POST   /reports      one (see readReport for what's in it)
+//   GET    /reports?after=   the newest first, each whole: administrators only
+//   DELETE /reports/:id  administrators only
 const PAGE = 30;
+const REPORTS_PAGE = 100;
 const HOUR = 3600_000;
 
 class Refused extends Error {
@@ -22,25 +28,41 @@ class Refused extends Error {
   }
 }
 
+// The Admin page is on the website, so a browser asks first. (Who's asking is in the token, not a cookie.)
+const FROM_WEBSITE = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
 export default {
   async fetch(request, env) {
-    try {
-      return await answer(request, env);
-    } catch (e) {
-      if (e instanceof Refused) return Response.json({ error: e.message }, { status: e.status });
-      console.error(e.stack || String(e));
-      return Response.json({ error: "Something went wrong with sharing. Try again later." }, { status: 500 });
-    }
+    if (!/^\/reports(\/|$)/.test(new URL(request.url).pathname)) return tried(request, env);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: FROM_WEBSITE });
+    const r = await tried(request, env);
+    return new Response(r.body, { status: r.status, headers: { ...Object.fromEntries(r.headers), ...FROM_WEBSITE } });
   },
 };
+
+async function tried(request, env) {
+  try {
+    return await answer(request, env);
+  } catch (e) {
+    if (e instanceof Refused) return Response.json({ error: e.message }, { status: e.status });
+    console.error(e.stack || String(e));
+    return Response.json({ error: "Something went wrong with sharing. Try again later." }, { status: 500 });
+  }
+}
 
 async function answer(request, env) {
   const url = new URL(request.url);
   const [first, id, more] = url.pathname.split("/").filter(Boolean);
-  if ((first !== "replays" && first !== "setups") || more !== undefined) throw new Refused(404, "There's nothing here.");
+  if (!["replays", "setups", "reports"].includes(first) || more !== undefined) throw new Refused(404, "There's nothing here.");
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
   const uid = await whoIs(token, env);
   if (first === "setups") return setups(request, id, url.searchParams, uid, token, env);
+  if (first === "reports") return reports(request, id, url.searchParams, uid, token, env);
   if (id === undefined && request.method === "GET") return list(url.searchParams, uid, env);
   if (id === undefined && request.method === "POST") return share(request, uid, token, env);
   if (id !== undefined && !/^[0-9a-f-]{36}$/.test(id)) throw new Refused(404, "That replay isn't shared any more.");
@@ -325,4 +347,79 @@ async function removeSetup(id, uid, token, env) {
   if (r.uid !== uid && !(await profile(uid, token, env)).admin) throw new Refused(403, "Only its owner can delete that one.");
   await env.DB.prepare("DELETE FROM setups WHERE id = ?").bind(id).run();
   return Response.json({ id });
+}
+
+// --- Test mode's reports ----------------------------------------------------
+
+async function reports(request, id, q, uid, token, env) {
+  if (id === undefined && request.method === "POST") return sendReport(request, uid, token, env);
+  if (!["GET", "DELETE"].includes(request.method) || (id === undefined) !== (request.method === "GET")) throw new Refused(405, "That can't be done.");
+  if (!(await profile(uid, token, env)).admin) throw new Refused(403, "Only administrators can see the test reports.");
+  if (request.method === "GET") return listReports(q, env);
+  const gone = await env.DB.prepare("DELETE FROM reports WHERE id = ?").bind(id).run();
+  if (!gone.meta.changes) throw new Refused(404, "That report isn't there any more.");
+  return Response.json({ id });
+}
+
+// uid is given, as "who", so that one driver's reports can be told from another's whatever they're called.
+async function listReports(q, env) {
+  const after = /^(\d{1,15})_([0-9a-f-]{36})$/.exec(q.get("after") || "");
+  const where = after ? "WHERE created < ?1 OR (created = ?1 AND id < ?2)" : "";
+  const found = await env.DB.prepare(`SELECT id, uid AS who, owner, created, report FROM reports ${where} ORDER BY created DESC, id DESC LIMIT ${REPORTS_PAGE + 1}`)
+    .bind(...(after ? [+after[1], after[2]] : [])).all();
+  const some = found.results.slice(0, REPORTS_PAGE).map(({ report, ...e }) => ({ ...JSON.parse(report), ...e }));
+  const last = some[some.length - 1];
+  return Response.json({ reports: some, next: found.results.length > REPORTS_PAGE ? `${last.created}_${last.id}` : "" });
+}
+
+// Only what's known to be in one is kept (Tester.sent in the game's scripts/tester.gd).
+function readReport(text) {
+  const bad = new Refused(400, "That report couldn't be read.");
+  const need = (ok) => { if (!ok) throw bad; };
+  const number = (v, least = -1e9, most = 1e9) => { need(typeof v === "number" && v >= least && v <= most); return v; };
+  const word = (v) => { need(typeof v === "string" && /^[a-z0-9_-]{1,40}$/.test(v)); return v; };
+  let d;
+  try {
+    d = JSON.parse(text);
+  } catch {
+    throw bad;
+  }
+  const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  need(isObject(d) && Array.isArray(d.moved) && d.moved.length <= 100 && isObject(d.setup) && Object.keys(d.setup).length <= 200);
+  need(typeof d.drives === "string" && /^[0-9.]{1,12}$/.test(d.drives));
+  const setup = {};
+  for (const [k, v] of Object.entries(d.setup)) {
+    need(/^[a-zA-Z0-9_.]{1,60}$/.test(k) && k !== "__proto__");
+    setup[k] = typeof v === "string" ? tidy(v, 40) : typeof v === "boolean" ? v : number(v);
+  }
+  return {
+    class: word(d.class), car: word(d.car), label: tidy(d.label, 60), name: tidy(d.name, 60), notes: tidy(d.notes, 600), version: tidy(d.version, 30),
+    drives: d.drives, track: d.track ? word(d.track) : "", title: tidy(d.title, 90), best: d.best == null ? null : number(d.best, 0.1, 86400),
+    laps: Math.round(number(d.laps ?? 0, 0, 1e6)), base: Math.round(number(d.base ?? 0, 0, 1e6)), setup,
+    moved: d.moved.map((m) => {
+      need(isObject(m));
+      return { key: word(m.key), label: tidy(m.label, 60), value: number(m.value), standard: number(m.standard), span: number(m.span, 0), unit: tidy(m.unit, 12) };
+    }),
+  };
+}
+
+async function sendReport(request, uid, token, env) {
+  const bytes = Number(request.headers.get("Content-Length") || 0);
+  if (!(bytes > 0 && bytes <= 30000)) throw new Refused(400, "That report couldn't be read.");
+  const d = readReport(await request.text());
+  const now = Date.now();
+  const day = Math.floor(now / (24 * HOUR));
+  const { name } = await profile(uid, token, env);
+  const [, today, put] = await env.DB.batch([
+    env.DB.prepare("DELETE FROM reports_sent WHERE day < ?").bind(day - 1),
+    env.DB.prepare("INSERT INTO reports_sent VALUES (?, ?, 1) ON CONFLICT (uid, day) DO UPDATE SET n = n + 1 RETURNING n").bind(uid, day),
+    env.DB.prepare(`INSERT INTO reports (id, uid, owner, created, class, drives, report) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+      WHERE (SELECT n FROM reports_sent WHERE uid = ?2 AND day = ?8) <= ?9 AND (SELECT count(*) FROM reports) < ?10`)
+      .bind(crypto.randomUUID(), uid, name || "A driver", now, d.class, d.drives, JSON.stringify(d), day, +env.REPORTS_A_DAY, +env.REPORTS_IN_ALL),
+  ]);
+  if (!put.meta.changes) {
+    if (today.results[0].n > +env.REPORTS_A_DAY) throw new Refused(429, `You can send ${env.REPORTS_A_DAY} reports a day. Try again tomorrow.`);
+    throw new Refused(507, "There's no room for more reports for now. Try again later.");
+  }
+  return Response.json({ ok: true });
 }

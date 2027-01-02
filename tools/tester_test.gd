@@ -1,4 +1,4 @@
-## Test mode: every slider, the lock, saved sets and reports.
+## Test mode: every slider, its own setups, saved sets and reports.
 ##   godot --headless --path . --script res://tools/tester_test.gd
 extends SceneTree
 
@@ -7,6 +7,7 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const TrackColliders = preload("res://scripts/track_colliders.gd")
 const Tester = preload("res://scripts/tester.gd")
+const TestMode = preload("res://scripts/test_mode.gd")
 const DT := 1.0 / 500.0
 
 var failed := 0
@@ -226,15 +227,9 @@ func _init() -> void:
 			worst = maxf(worst, r[1])
 	_check(broke == 0, "60 cars at the ends of the sliders all stay in one piece (wildest %.0f)" % worst)
 
-	# The lock.
+	# Saving and reports.
 	var t := Tester.new()
 	t.path = "user://tester_test.json"
-	_check(not t.unlocked() and not t.unlock("not it") and not t.unlock("") and not t.unlocked(), "a wrong password doesn't open it")
-	_check(Tester.hash_password(" Two Words ", "ab", 50) == Tester.hash_password("two words", "ab", 50), "capitals and end spaces don't matter")
-	t._opened_with = str(Tester._lock().hash)
-	_check(t.unlocked(), "the right one does, until it's changed")
-
-	# Saving and reports.
 	t.car = "fwd"
 	t.set_value("mass", 1.5)
 	t.set_value("front_on", -25.5)
@@ -251,9 +246,14 @@ func _init() -> void:
 	var again := Tester.new()
 	again.path = t.path
 	again.load_from_disk()
-	_check(again.values == t.values and again.saved.size() == 1 and again.unlocked() and again.car == "fwd", "they're there next time")
+	_check(again.values == t.values and again.saved.size() == 1 and again.car == "fwd", "they're there next time")
 	var text := t.report(sheet, "Frontie (17.5T)", "1.2.3", 9.876, "Sample")
 	_check(text.contains("Weight of the car: 1.50 kg (standard 1.30 kg)") and text.contains("front spring: 2.8") and text.contains("9.876"), "a report says what changed in plain words")
+	var sent := t.sent(sheet, "Frontie (17.5T)", "1.2.3", "6.8", {"best": 9.876, "laps": 4, "track": "cmcc", "title": "Colchester"})
+	var mass: Dictionary = sent.moved.filter(func(m: Dictionary) -> bool: return m.key == "mass")[0]
+	_check(sent["class"] == "frontie" and sent.moved.size() == 3 and mass.value == 1.5 and mass.standard == 1.3 and mass.span > 0.0 and mass.label == "Weight of the car"
+		and sent.setup["front.spring"] == 2.8 and sent.best == 9.876 and sent.drives == "6.8", "one that's sent says what was standard too")
+	_check(t.sent(sheet, "", "", "1.1", {}).best == null, "with no lap if there wasn't one")
 	var folded := ""
 	for i in text.length():
 		folded += text[i] + ("\r\n" if i % 60 == 59 and i > text.rfind("RCTEST1:") + 8 and i < text.length() - 6 else "")
@@ -274,5 +274,27 @@ func _init() -> void:
 	DirAccess.remove_absolute(file)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://reports_test"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(t.path))
+	_own_setups()
 	print("FAILED %d" % failed if failed else "all passed")
 	quit(1 if failed else 0)
+
+
+## Test mode's setups are its own: what's done in it doesn't reach the player's.
+func _own_setups() -> void:
+	var paths := CarPhysics.SPEED_CLASSES.keys().map(func(c: String) -> String: return TestMode.PATH % c)
+	if paths.any(func(p: String) -> bool: return FileAccess.file_exists(p)):
+		print("      (Test mode's setups not tried: there are real ones here)")
+		return
+	var own := CarSetup.baselines()
+	own.club.punch = 3.0
+	var mode := TestMode.new()
+	var there := mode.enter(own)
+	_check(mode.on and there.size() == own.size() and there.club.punch == 3.0, "Test mode starts from your own setups")
+	there.club.punch = 9.0
+	there.club.front.camber = -3.0
+	mode.keep("club", there.club)
+	var back := mode.leave()
+	_check(not mode.on and back.club.punch == 3.0 and back.club.front.camber != -3.0, "and yours are as they were when you come out")
+	var again := TestMode.new().enter(own)
+	_check(again.club.punch == 9.0 and again.mtc == own.mtc, "but Test mode's are there next time")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TestMode.PATH % "club"))

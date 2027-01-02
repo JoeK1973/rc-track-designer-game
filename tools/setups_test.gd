@@ -315,5 +315,30 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SetupSheet.SAVED_PATH))
 	sheet.queue_free()
 	await process_frame
+	_exponential()
 	print("FAILED %d" % failed if failed else "all passed")
 	quit(1 if failed else 0)
+
+
+## A transmitter's exponential, on every class's sheet.
+func _exponential() -> void:
+	_check(CarSetup.expo(0.37, 0.0) == 0.37 and CarSetup.expo(-0.37, 0.0) == -0.37, "no exponential changes nothing")
+	_check(CarSetup.expo(0.3, -50.0) < 0.3 and CarSetup.expo(0.3, 50.0) > 0.3, "below 0 is gentler near the middle, above 0 sharper")
+	var fine := true
+	for percent: float in [-100.0, -40.0, 0.0, 40.0, 100.0]:
+		var last := -1.0
+		for i in range(-20, 21):
+			var v := CarSetup.expo(i / 20.0, percent)
+			fine = fine and v >= last and is_equal_approx(v, -CarSetup.expo(-i / 20.0, percent))
+			last = v
+		fine = fine and is_equal_approx(CarSetup.expo(1.0, percent), 1.0) and CarSetup.expo(0.0, percent) == 0.0
+	_check(fine, "it's the same both ways, never goes back on itself, and full is always full")
+	var without := CarPhysics.SPEED_CLASSES.keys().filter(func(c: String) -> bool:
+		var sheet := SetupSheet.new()
+		root.add_child(sheet)
+		sheet.show_class(c)
+		var has: Array = sheet.data.sections.reduce(func(all: Array, s: Dictionary) -> Array: return all + s.fields, []).filter(
+			func(f: Dictionary) -> bool: return f.key in ["steeringExpo", "throttleExpo"] and sheet._has(f, c))
+		sheet.free()
+		return has.size() != 2)
+	_check(without.is_empty(), "both are on every class's sheet %s" % [without])

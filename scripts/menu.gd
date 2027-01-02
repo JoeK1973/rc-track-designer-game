@@ -40,12 +40,13 @@ static var FONT_BOLD: Font = UiStyle.FONT_BOLD
 
 ## Asks the main scene to do something: "resume", "reset", "marshal",
 ## "restart", "main_menu", "start" (session dict), "prefs" (single player
-## choices), "open_file", "camera" (mode), "colour", "vr_scale", "msaa", "quality", "upscaling", "foveation", "vr_runtime", "fullscreen", "show_fps", "people", "sectors", "sectors_at" ("left" or "right"), "hud_size" ("normal" or "small"), "help", "volume", "line_toggle", "line_style" (each with the new value, or null to step to the next), "bind_key" ([action, slot, keycode or 0]), "keys_default",
+## choices), "open_file", "camera" (mode), "colour", "vr_scale", "msaa", "quality", "upscaling", "foveation", "vr_runtime", "fullscreen", "resolution", "show_fps", "people", "sectors", "sectors_at" ("left" or "right"), "hud_size" ("normal" or "small"), "help", "volume", "line_toggle", "line_style" (each with the new value, or null to step to the next), "bind_key" ([action, slot, keycode or 0]), "keys_default",
 ## "vr", "vr_drive", "recentre", "setup" (setup dictionary, after every change
 ## on the setup sheet), "quit"; online rooms: "online_host" (session dict),
 ## "online_join" (code), "online_leave",
 ## "online_lobby", "online_drive"; "liveries" (open the Livery Viewer);
-## "tester_changed", "tester_drive", "tester_setup", "tester_report" (see tester_page.gd);
+## "tester_changed", "tester_drive", "tester_setup", "tester_send", "tester_copy" (see tester_page.gd),
+## "test_mode" (going in or out of it);
 ## "replay" (watch the session so far, or the one just finished), "replay_file"
 ## (a saved one's id), "welcome" (which of a new player's pop-ups is next),
 ## "tutorial_seen" (its sections), "tutorial_drive", "replay_control" ([what, arg], see replay_bar.gd).
@@ -146,6 +147,8 @@ var _test_summary: Label
 var _invert: CheckBox
 var _deadzone: HSlider
 var _deadzone_label: Label
+var _throttle_deadzone: HSlider
+var _throttle_deadzone_label: Label
 
 
 func _ready() -> void:
@@ -198,6 +201,7 @@ func _ready() -> void:
 	_single = SinglePlayerPage.new()
 	_single.request.connect(_on_single_request)
 	_single.sheet = sheet
+	_single.tester = tester_store
 	_add_page(stack, "single", _single)
 	_layouts = LayoutsPage.new()
 	_layouts.request.connect(_on_layouts_request)
@@ -306,11 +310,37 @@ func _on_tutorial_request(what: String, arg) -> void:
 func _on_tester_request(what: String, arg) -> void:
 	match what:
 		"back":
+			_follow_tester()
 			back()
 		"sheet":
 			_go_setup(tester.tester.speed_class())
 		_:
 			action.emit("tester_" + what, arg)
+
+
+## Test mode's page has the car its settings are for.
+func _follow_tester() -> void:
+	var cls: String = tester.tester.speed_class()
+	var now: String = _single.speed_class()
+	if CarPhysics.feel_of(now) != CarPhysics.feel_of(cls) or (tester.tester.car == "tc" and now != cls):
+		_single.pick_class(cls)
+
+
+## Starts Test mode's session, as its page has it, in a class. Not if that class can't go on the track picked.
+func start_test(cls: String) -> bool:
+	if not _single.testing:
+		return false
+	_follow_tester()
+	if CarPhysics.feel_of(_single.speed_class()) != CarPhysics.feel_of(cls) or _single._picked == null:
+		return false
+	_single._start_pressed()
+	return true
+
+
+func _go_tester(cls: String) -> void:
+	tester.tester.show_class(cls)
+	tester.refresh()
+	go("tester")
 
 
 func _add_page(stack: Control, page_name: String, page: Control) -> void:
@@ -399,7 +429,10 @@ func go(page_name: String) -> void:
 	_show_page(page_name)
 
 
-func _go_single() -> void:
+## test: Test mode, which is the same page.
+func _go_single(test := false) -> void:
+	action.emit("test_mode", test)
+	_single.testing = test
 	_single.host_mode = false
 	_single.changing = false
 	_single.meeting = false
@@ -465,7 +498,7 @@ func _spacer(p: Control) -> void:
 # --- Main menu ---------------------------------------------------------------------
 
 ## Logo, picture tiles (single player, multiplayer, and on the desktop the
-## track designer and the outdoor layout editor),
+## track designer and the outdoor layout editor, then Test mode),
 ## then options, results and quit, and the account.
 func _build_home(p: VBoxContainer) -> void:
 	p.add_theme_constant_override("separation", 0)
@@ -478,15 +511,16 @@ func _build_home(p: VBoxContainer) -> void:
 	p.add_child(logo)
 	_gap(p, 14)
 	var tiles := HBoxContainer.new()
-	tiles.add_theme_constant_override("separation", 19)
+	tiles.add_theme_constant_override("separation", 10) # (five of them: _fit_home)
 	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(tiles)
-	_tile(tiles, "Single player", "Open or timed practice", "steering-wheel", "tile_single", _go_single)
-	_tile(tiles, "Multiplayer", "Rooms and race meetings", "users", "tile_multi", func() -> void: go("multi"))
+	_tile(tiles, "Single player", "Open or timed practice", "steering-wheel", "tile_single", func() -> void: _go_single())
+	_tile(tiles, "Multiplayer", "Rooms and meetings", "users", "tile_multi", func() -> void: go("multi"))
 	_tile(tiles, "Track designer", "Build your club's layout", "route", "tile_designer",
 		func() -> void: action.emit("designer", null))
 	_tile(tiles, "Layout editor", "Change outdoor tracks", "road", "tile_layouts",
 		func() -> void: go("layouts"))
+	_tile(tiles, "Test mode", "Change how cars drive", "adjustments-horizontal", "tile_test", func() -> void: _go_single(true))
 	_home_tiles = tiles.get_children()
 	_gap(p, 20)
 	# What players have shared.
@@ -573,10 +607,6 @@ func _build_home(p: VBoxContainer) -> void:
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	version.autowrap_mode = TextServer.AUTOWRAP_OFF
 	foot.add_child(version)
-	var test := _button("Test mode", func() -> void: go("tester"), foot)
-	test.flat = true
-	test.add_theme_font_size_override("font_size", 15)
-	test.add_theme_color_override("font_color", DIM)
 
 
 ## The main menu has no panel round it, so it can be wider than the other pages.
@@ -585,7 +615,7 @@ func _fit_home() -> void:
 	_pages.home.offset_left = -wide
 	_pages.home.offset_right = wide
 	for t: Button in _home_tiles:
-		t.custom_minimum_size.x = 232
+		t.custom_minimum_size.x = 200
 	_setups_button.visible = replay_cloud.ready_to_use()
 	var across := 785 # (what the two of them have)
 	for b: Button in [_public_button, _setups_button]:
@@ -641,6 +671,7 @@ func _on_public_layouts_request(what: String, arg) -> void:
 			_single.host_mode = false
 			_single.changing = false
 			_single.meeting = false
+			_single.testing = false
 			go("single")
 			_single.show_public_layout(arg.layouts, arg.id)
 		"edit":
@@ -796,6 +827,8 @@ func _on_single_request(what: String, arg) -> void:
 			_go_setup(_single.speed_class())
 		"shared_setups":
 			_go_shared_setups(_single.speed_class())
+		"tests":
+			_go_tester(_single.speed_class())
 		"lap_times":
 			_go_lap_times()
 		"leaderboard":
@@ -867,6 +900,7 @@ func _on_multi_request(what: String, arg) -> void:
 			go("signin")
 		"host", "host_meeting", "change_track":
 			_single.host_mode = true
+			_single.testing = false
 			_single.meeting = what == "host_meeting"
 			_single.changing = what == "change_track"
 			go("single")
@@ -944,10 +978,7 @@ func _build_pause(p: VBoxContainer) -> void:
 		_button("Shared Setups…", func() -> void: _go_shared_setups(str(state.get("speed_class", "club"))), r)]
 	_spacer(p)
 	r = UiStyle.row(p, 10)
-	_pause_tester = _button("Test mode…", func() -> void:
-		tester.tester.show_class(str(state.get("speed_class", "")))
-		tester.refresh()
-		go("tester"), r)
+	_pause_tester = _button("Test settings…", func() -> void: _go_tester(str(state.get("speed_class", ""))), r)
 	_button("Options…", func() -> void: go("options"), r)
 	_button("Lap times…", _go_lap_times, r)
 	_replay_buttons.append(_button("Watch replay", func() -> void: action.emit("replay", null), r))
@@ -1049,10 +1080,9 @@ func refresh(s: Dictionary) -> void:
 	for b: Button in _replay_buttons:
 		b.visible = not online
 		b.disabled = not s.get("can_replay", false)
-	tester.online = online
 	tester.setups = s.get("setups", {})
 	tester.refresh()
-	_pause_tester.visible = tester.tester != null and tester.tester.unlocked()
+	_pause_tester.visible = s.get("testing", false)
 	_pause_main.text = "Leave room" if online else "Main menu"
 	_pause_designer.visible = s.get("from_designer", false)
 	_pause_designer.text = "Back to the layout" if s.get("from_layouts", false) else "Back to designer"
@@ -1129,6 +1159,7 @@ func _start_setup(id: int) -> void:
 	var existing: Dictionary = bindings.get(ControllerConfig.device_key(id), {})
 	_invert.button_pressed = bool(existing.get("invertSteer", false))
 	_deadzone.value = float(existing.get("steerDeadzone", 0.03))
+	_throttle_deadzone.value = float(existing.get("throttleDeadzone", ControllerConfig.THROTTLE_DEADZONE))
 	_message.text = ""
 	var ch := ControllerConfig.read_channels(id)
 	if _has_reported(ch):
@@ -1308,26 +1339,35 @@ func _build_test(p: VBoxContainer) -> void:
 	_invert = CheckBox.new()
 	_invert.text = "Invert steering"
 	p.add_child(_invert)
-	var r := UiStyle.row(p, 10)
 	_deadzone_label = _label("", 20)
-	_deadzone_label.custom_minimum_size = Vector2(260, 0)
-	r.add_child(_deadzone_label)
-	_deadzone = HSlider.new()
-	_deadzone.min_value = 0.0
-	_deadzone.max_value = 0.2
-	_deadzone.step = 0.01
-	_deadzone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_deadzone.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.add_child(_deadzone)
+	_deadzone = _deadband(p, _deadzone_label)
+	_throttle_deadzone_label = _label("", 20)
+	_throttle_deadzone = _deadband(p, _throttle_deadzone_label)
+	p.add_child(_label("How far each control moves before the car does anything. Raise it if the car creeps or won't run straight with your hands off.", 17, DIM))
 	_test_summary = _label("", 17, Color(0.7, 0.72, 0.76))
 	p.add_child(_test_summary)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	p.add_child(spacer)
-	r = UiStyle.row(p, 10)
+	var r := UiStyle.row(p, 10)
 	_button("Save", _save_draft, r)
 	_button("Start again", func() -> void: _start_setup(_pad), r)
 	_button("Cancel", _back_to_controls, r)
+
+
+func _deadband(p: VBoxContainer, label: Label) -> HSlider:
+	var r := UiStyle.row(p, 10)
+	label.custom_minimum_size = Vector2(290, 0)
+	r.add_child(label)
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 0.2
+	s.step = 0.01
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	OptionsPage.style_slider(s)
+	r.add_child(s)
+	return s
 
 
 func _update_test(ch: PackedFloat64Array) -> void:
@@ -1336,9 +1376,10 @@ func _update_test(ch: PackedFloat64Array) -> void:
 	ControllerConfig.widen_one_way(ch, _draft.get("brake"))
 	var steer := ControllerConfig.steer_value(ch, _draft.steer, _deadzone.value, _invert.button_pressed)
 	_steer_bar.value = steer
-	_throttle_bar.value = ControllerConfig.one_way_value(ch, _draft.throttle)
-	_brake_bar.value = ControllerConfig.one_way_value(ch, _draft.get("brake"))
-	_deadzone_label.text = "Steering deadzone %d%%" % roundi(_deadzone.value * 100)
+	_throttle_bar.value = ControllerConfig.one_way_value(ch, _draft.throttle, _throttle_deadzone.value)
+	_brake_bar.value = ControllerConfig.one_way_value(ch, _draft.get("brake"), _throttle_deadzone.value)
+	_deadzone_label.text = "Steering deadband %d%%" % roundi(_deadzone.value * 100)
+	_throttle_deadzone_label.text = "Throttle/brake deadband %d%%" % roundi(_throttle_deadzone.value * 100)
 	var brake = _draft.get("brake")
 	_test_summary.text = "Steering %s · Throttle %s · Brake %s · Reset %s · Camera %s" % [
 		ControllerConfig.channel_label(int(_draft.steer.channel)),
@@ -1365,6 +1406,7 @@ func _save_draft() -> void:
 		"resetButton": _draft.get("resetButton"),
 		"cameraButton": _draft.get("cameraButton"),
 		"steerDeadzone": _deadzone.value,
+		"throttleDeadzone": _throttle_deadzone.value,
 		"invertSteer": _invert.button_pressed,
 	}
 	_save()
