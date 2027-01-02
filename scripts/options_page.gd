@@ -5,6 +5,7 @@
 extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui_style.gd")
+const ControlsOverlay = preload("res://scripts/controls_overlay.gd")
 const ControllerConfig = preload("res://scripts/controller_config.gd")
 const Fuel = preload("res://scripts/fuel.gd")
 
@@ -34,12 +35,16 @@ var _behind := false # _state has changed since it was last shown
 
 # Graphics
 var _fullscreen: TextureButton
+var _resolution: OptionButton
 var _colour: OptionButton
 var _fps: TextureButton
 var _people: TextureButton
 var _sectors: TextureButton
 var _sectors_at: PanelContainer
 var _hud_size: PanelContainer
+var _controls: TextureButton
+var _controls_row: HBoxContainer
+var _controls_at: PanelContainer
 var _help: TextureButton
 var _help_row: HBoxContainer
 var _msaa: PanelContainer
@@ -127,6 +132,8 @@ func _build_graphics(p: VBoxContainer) -> void:
 	var g := UiStyle.group(p, "Display", "device-desktop")
 	_fullscreen = UiStyle.switch(func(on: bool) -> void: action.emit("fullscreen", on))
 	UiStyle.setting_row(g, "Fullscreen", "F11 switches it any time", _fullscreen)
+	_resolution = UiStyle.select(func(i: int) -> void: action.emit("resolution", _state.resolutions[i][0]), 320)
+	UiStyle.setting_row(g, "Resolution", "On the monitor. Lower is faster, but less sharp", _resolution)
 	_colour = UiStyle.select(func(i: int) -> void: action.emit("colour", _state.colour_modes[i]))
 	UiStyle.setting_row(g, "Colours", "Tone mapping", _colour)
 	_fps = UiStyle.switch(func(on: bool) -> void: action.emit("show_fps", on))
@@ -141,6 +148,10 @@ func _build_graphics(p: VBoxContainer) -> void:
 	UiStyle.setting_row(g, "Sector times", "While you drive. Off, they're still on the Lap times page", _sectors)
 	_sectors_at = UiStyle.segmented(["Under lap time", "Top right"], func(i: int) -> void: action.emit("sectors_at", SECTORS_AT[i]))
 	UiStyle.setting_row(g, "Sector times position", "Top right, they're above the race positions", _sectors_at)
+	_controls = UiStyle.switch(func(on: bool) -> void: action.emit("controls", on))
+	_controls_row = UiStyle.setting_row(g, "Controls overlay", "", _controls)
+	_controls_at = UiStyle.segmented(["Left", "Middle", "Right"], func(i: int) -> void: action.emit("controls_at", ControlsOverlay.PLACES[i]))
+	UiStyle.setting_row(g, "Controls overlay position", "Along the bottom of the monitor", _controls_at)
 	_help = UiStyle.switch(func(on: bool) -> void: action.emit("help", on))
 	_help_row = UiStyle.setting_row(g, "On-screen controls", "", _help)
 
@@ -578,11 +589,19 @@ func _show_state(s: Dictionary) -> void:
 	if not _key_rows_built and s.has("key_actions"):
 		_build_key_rows(s.key_actions)
 	_fullscreen.set_pressed_no_signal(s.get("fullscreen", false))
+	_resolution.clear()
+	for each: Array in s.get("resolutions", []):
+		_resolution.add_item(each[1])
+		if each[0] == s.resolution:
+			_resolution.select(_resolution.item_count - 1)
 	_fps.set_pressed_no_signal(s.get("show_fps", false))
 	_people.set_pressed_no_signal(s.get("people", true))
 	_sectors.set_pressed_no_signal(s.get("sectors", true))
 	UiStyle.segmented_select(_sectors_at, SECTORS_AT.find(s.get("sectors_at", "left")))
 	UiStyle.segmented_select(_hud_size, HUD_SIZES.find(s.get("hud_size", "normal")))
+	_controls.set_pressed_no_signal(s.get("controls", true))
+	UiStyle.segmented_select(_controls_at, ControlsOverlay.PLACES.find(s.get("controls_at", "right")))
+	UiStyle.set_note(_controls_row, "Your steering, throttle and brake, and in replays. Key: %s" % _keys_text("controls"))
 	_help.set_pressed_no_signal(s.get("help", true))
 	UiStyle.set_note(_help_row, "The list of keys along the bottom. Key: %s" % _keys_text("help"))
 	_colour.clear()

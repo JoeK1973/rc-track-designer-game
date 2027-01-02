@@ -197,17 +197,20 @@ func _pages() -> void:
 		await _look("options %d" % (i + 1), menu)
 	for page in ["signin", "pause", "session_results", "multi", "layouts", "public_layouts", "results", "leaderboard", "lap_times", "replays", "shared_replays", "share_replay", "shared_setups", "share_setup", "tester"]:
 		await _page(page)
-	# Test mode, unlocked, for each car.
+	# Test mode: each of its tabs, and its settings for each car.
+	main._set_menu(true, "home")
+	menu._go_single(true)
+	for i in 4:
+		menu._single.go_tab(i)
+		await _look("test mode tab %d" % (i + 1), menu)
 	var t = menu.tester.tester
-	var locked: String = t._opened_with
-	t._opened_with = str(t._lock().get("hash", ""))
 	for i in menu.tester.CarFeel.CARS.size():
 		menu.tester._car.select(i)
 		menu.tester._car.item_selected.emit(i)
 		_check(t.car == menu.tester.CarFeel.CARS[i], "the drop-down picks the %s" % menu.tester._car.text)
 		await _page("tester", "test mode %d" % (i + 1))
 	menu.tester._car.item_selected.emit(0)
-	t._opened_with = locked
+	main._set_menu(true, "home")
 	menu._start_setup(0)
 	await _look("wizard", menu)
 	menu._back_to_controls()
