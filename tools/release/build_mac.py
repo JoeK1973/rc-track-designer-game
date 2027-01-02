@@ -1,4 +1,4 @@
-"""Builds the Mac's part of a release (M1 or newer), on a Mac:
+"""Builds the universal Mac release (Intel and Apple Silicon), on a Mac:
 
     python3 tools/release/build_mac.py --godot PATH_TO_GODOT --version 0.62.0 [--out build/mac]
 
