@@ -49,7 +49,9 @@ const PRESS := 0.55
 ## What a car can do on flat tarmac.
 class Car:
 	var grip := 1.5 # g, the hardest it corners
-	var brake := 9.0 # m/s², flat out
+	var brake := 9.0 # m/s², the hardest it stops
+	var pedal := 12.0 # m/s² with the brake all the way on, if its tyres can take it
+	var lift := 0.0 # m/s², its drag brake: just off the power
 	var pulling := 1.0 # its cornering grip while it's on the power, against without
 	var top := 15.0 # m/s, where its motor stops pulling
 	var drive := 16.0 # m/s² from a standstill
@@ -92,7 +94,8 @@ class Flat:
 		return 0.0
 
 
-static func car_for(derived, speed_class: String) -> Car:
+## indoors: on carpet, not tarmac.
+static func car_for(derived, speed_class: String, indoors := false) -> Car:
 	var cls: Dictionary = Physics.SPEED_CLASSES[speed_class]
 	var part = derived.of(Physics.feel_of(speed_class))
 	var feel = part.feel
@@ -104,7 +107,7 @@ static func car_for(derived, speed_class: String) -> Car:
 	out.drive = float(cls.drive) * part.driveFactor
 	out.air = (feel.drag + (part.wingDrag * 2.0 if part.petrol else 0.0)) / feel.mass
 	out.rolling = feel.rolling / feel.mass
-	out.grip = _try_corner(derived, part, speed_class)
+	out.grip = _try_corner(derived, part, speed_class, indoors)
 	var most := out.grip * Physics.G
 	var driven := 1.0
 	if cls.get("fwd", false):
@@ -113,7 +116,9 @@ static func car_for(derived, speed_class: String) -> Car:
 		driven = part.a / part.L * 0.95
 	out.traction = most * driven
 	out.pulling = 1.0 + minf(0.0, part.gripF.on)
-	out.brake = minf((part.brakeF + part.brakeR) if part.petrol else part.brakeDecel, most * 0.9)
+	out.pedal = part.brakeF + part.brakeR if part.petrol else part.brakeDecel
+	out.lift = 0.0 if part.petrol else part.dragDecel
+	out.brake = minf(out.pedal, most * 0.9)
 	if cls.get("fwd", false):
 		out.brake = minf(out.brake, most * 0.6)
 	elif part.petrol: # (its discs can lock the wheels)
@@ -129,18 +134,20 @@ static func car_for(derived, speed_class: String) -> Car:
 
 
 ## The hardest (g) it corners: turned in harder and harder at a middling speed.
-static func _try_corner(derived, part, speed_class: String) -> float:
+static func _try_corner(derived, part, speed_class: String, indoors: bool) -> float:
 	const DT := 1.0 / 500.0
+	var speed := 5.0 if indoors else 8.0 # m/s
 	var ground := TrackColliders.new(PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array())
-	ground.terrain = Flat.new()
 	var car := Physics.create_state(0.0, 0.0, 0.0)
-	Physics.find_ground(car, ground.terrain, part)
-	car.vx = 8.0
+	if not indoors:
+		ground.terrain = Flat.new()
+		Physics.find_ground(car, ground.terrain, part)
+	car.vx = speed
 	car.warm = 1.0 # (a 1:5's tyres, up to heat)
 	var best := 0.0
 	var now := 0.0
 	for i in 500:
-		Physics.step_car(car, clampf((8.0 - car.forwardSpeed) * 0.8 + 0.25, 0.0, 0.7), 0.0, minf(1.0, i * DT / 0.7), speed_class, DT, ground, derived)
+		Physics.step_car(car, clampf((speed - car.forwardSpeed) * 0.8 + 0.25, 0.0, 0.7), 0.0, minf(1.0, i * DT / 0.7), speed_class, DT, ground, derived)
 		now += (absf(car.ay) - now) * 0.04
 		best = maxf(best, now)
 	return best / Physics.G
@@ -156,6 +163,7 @@ class Ground:
 	var rough := 0.0 # mm: how uneven the tarmac is from one 5 cm to the next, on average
 	var dip := PackedFloat32Array() # 1/m: + a hollow (presses down), - a crest
 
+	## terrain: null on a flat carpet.
 	func _init(pts: PackedVector2Array, terrain) -> void:
 		var n := pts.size()
 		ds.resize(n)
@@ -172,6 +180,9 @@ class Ground:
 			var a := pts[(i - 3 + n) % n]
 			var c := pts[(i + 3) % n]
 			bend[i] = 2.0 * (p - a).cross(c - p) / maxf(1e-9, p.distance_to(a) * c.distance_to(p) * c.distance_to(a))
+			if terrain == null:
+				grip[i] = 1.0
+				continue
 			var side := -(c - a).normalized().orthogonal() # towards + steer
 			var l := p - side * 0.09
 			var r := p + side * 0.09
@@ -182,6 +193,8 @@ class Ground:
 			h[i] = (hl + hr) * 0.5
 			var ahead := (c - a).normalized() * 0.05
 			rough += absf(terrain.height_at(p.x + ahead.x, p.y + ahead.y) + terrain.height_at(p.x - ahead.x, p.y - ahead.y) - 2.0 * terrain.height_at(p.x, p.y)) * 1000.0 / n
+		if terrain == null:
+			return
 		# Cars hop on uneven tarmac (Ashby's): it holds them less.
 		for i in n:
 			grip[i] *= 1.0 - clampf(rough * 0.2, 0.0, 0.15)

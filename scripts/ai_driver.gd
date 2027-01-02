@@ -1,7 +1,7 @@
 ## Computer drivers for single player races. RacingLine finds the way round
 ## the track once (a route search over the marshal's distance field), then
-## pulls it tight inside the lane and shapes it for the quickest lap (wide
-## entries, late apexes). Each AiDriver steers along it (the line's bend plus
+## pulls it tight inside the lane, and LineFinder shapes it for the quickest lap
+## (wide entries, late apexes). Each AiDriver steers along it (the line's bend plus
 ## corrections for being off it) and brakes for the speed ahead, driving the
 ## same car physics as the player. Drivers have an ability within their
 ## level: the best are quicker and make fewer, smaller mistakes.
@@ -9,18 +9,11 @@ extends RefCounted
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
+const LineFinder = preload("res://scripts/line_finder.gd")
 const OutdoorTrackGrip = preload("res://scripts/outdoor_track.gd")
 
 const GRID := 0.1 # m, the route search's grid
 const MIN_CLEAR := 0.14 # m from a barrier: room for half the car
-## The car the line is optimised for: a quick club car (cornering g,
-## braking m/s², standing pull m/s², top speed m/s) and how close to a
-## barrier the line may go (half the car's width plus a little).
-const OPT_GRIP := 2.0
-const OPT_BRAKE := 9.0
-const OPT_DRIVE := 16.0
-const OPT_TOP := 14.9
-const OPT_MARGIN := 0.23
 ## Steering: how much of the line's bend to steer for up front, then per
 ## metre off the line and per radian of travel across it (at a standstill;
 ## gentler as the speed rises).
@@ -231,7 +224,7 @@ class RacingLine:
 		points.remove_at(points.size() - 1)
 		_tighten(field)
 		if not quick:
-			_optimise(field)
+			points = LineFinder.find(points, field, null)
 		_measure()
 		ok = points.size() > 20
 		return ok
@@ -266,116 +259,6 @@ class RacingLine:
 
 	static func made_for(field, b) -> int:
 		return hash([hash(field.grid), "%.3f %.3f %.3f %.3f %.3f %.3f" % [b.line_ax, b.line_ay, b.line_bx, b.line_by, b.line_dx, b.line_dy]])
-
-	## Lap time (s) round a closed line of points for a car that corners at
-	## grip_g, brakes at BRAKE and pulls like a club car: the speed plan's
-	## forward (power) and backward (braking) passes.
-	static func lap_time(pts: PackedVector2Array, curv: PackedFloat32Array) -> float:
-		var n := pts.size()
-		var ds := PackedFloat32Array()
-		ds.resize(n)
-		var v := PackedFloat32Array()
-		v.resize(n)
-		for i in n:
-			ds[i] = pts[i].distance_to(pts[(i + 1) % n])
-			v[i] = minf(OPT_TOP, sqrt(OPT_GRIP * CarPhysics.G / maxf(curv[i], 1e-3)))
-		var lim := v.duplicate()
-		# Start the passes from the slowest point so one lap closes the loop.
-		var slow := 0
-		for i in n:
-			if lim[i] < lim[slow]:
-				slow = i
-		for k in n:
-			var j := (slow + k) % n
-			var i := (j + 1) % n
-			var a := OPT_DRIVE * maxf(0.0, 1.0 - v[j] / OPT_TOP)
-			v[i] = minf(lim[i], sqrt(v[j] * v[j] + 2.0 * a * ds[j]))
-		for k in n:
-			var i := (slow - k + n) % n
-			var j := (i + 1) % n
-			v[i] = minf(v[i], sqrt(v[j] * v[j] + 2.0 * OPT_BRAKE * ds[i]))
-		var t := 0.0
-		for i in n:
-			t += ds[i] / maxf(0.3, v[i])
-		return t
-
-	static func curvatures(pts: PackedVector2Array, span: int) -> PackedFloat32Array:
-		var n := pts.size()
-		var out := PackedFloat32Array()
-		out.resize(n)
-		for i in n:
-			out[i] = _menger(pts[(i - span + n) % n], pts[i], pts[(i + span) % n])
-		return out
-
-	static func _menger(a: Vector2, b: Vector2, c: Vector2) -> float:
-		var ab := a.distance_to(b)
-		var bc := b.distance_to(c)
-		var ca := c.distance_to(a)
-		var area2 := absf((b - a).cross(c - a))
-		return 0.0 if ab * bc * ca < 1e-9 else 2.0 * area2 / (ab * bc * ca)
-
-	## Moves the line sideways, a bump at a time, wherever that makes the lap
-	## quicker: wide entries, late apexes and straighter exits, the way a
-	## fast driver goes round, rather than the shortest way. Works on a
-	## coarse copy (30 cm) and resamples back to 10 cm.
-	func _optimise(field) -> void:
-		var coarse := PackedVector2Array()
-		for i in range(0, points.size(), 3):
-			coarse.append(points[i])
-		var n := coarse.size()
-		if n < 20:
-			return
-		var curv := curvatures(coarse, 1)
-		var best := lap_time(coarse, curv)
-		var weights := [1.0, 0.8, 0.45, 0.15]
-		var step := 0.06
-		for sweep in 40:
-			var improved := false
-			for c in n:
-				var p0 := coarse[(c - 1 + n) % n]
-				var p1 := coarse[(c + 1) % n]
-				var t := (p1 - p0).normalized()
-				var nrm := Vector2(-t.y, t.x)
-				for dir in [1.0, -1.0]:
-					var trial := coarse.duplicate()
-					var clear := true
-					for k in range(-3, 4):
-						var i := (c + k + n) % n
-						var q: Vector2 = trial[i] + nrm * (step * dir * float(weights[absi(k)]))
-						if field.at(q.x, q.y) < OPT_MARGIN:
-							clear = false
-							break
-						trial[i] = q
-					if not clear:
-						continue
-					var tc := curv.duplicate()
-					for k in range(-4, 5):
-						var i := (c + k + n) % n
-						tc[i] = _menger(trial[(i - 1 + n) % n], trial[i], trial[(i + 1) % n])
-					var lt := lap_time(trial, tc)
-					if lt < best - 1e-5:
-						best = lt
-						coarse = trial
-						curv = tc
-						improved = true
-						break
-			if not improved:
-				if step < 0.02:
-					break
-				step *= 0.5
-		coarse.append(coarse[0])
-		var fine := _resample(coarse, 0.1)
-		fine.remove_at(fine.size() - 1)
-		# Smooth out the coarse corners for the curvature estimate.
-		var m := fine.size()
-		for it in 6:
-			var next := fine.duplicate()
-			for i in m:
-				var q := (fine[(i - 1 + m) % m] + fine[i] * 2.0 + fine[(i + 1) % m]) * 0.25
-				if field.at(q.x, q.y) >= OPT_MARGIN - 0.02:
-					next[i] = q
-			fine = next
-		points = fine
 
 	static func _cell(p: Vector2, gx0: float, gy0: float, w: int, h: int) -> int:
 		var i := roundi((p.x - gx0) / GRID)

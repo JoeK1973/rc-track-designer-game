@@ -23,7 +23,7 @@ const SECTIONS := [
 		["The controls", "Keyboard: {throttle} for throttle, {brake} to brake and reverse, {left} and {right} to steer.\nGamepad: right trigger for throttle, left trigger to brake, left stick to steer.\nAn RC transmitter needs setting up once: Options, then Controls."],
 		["Choose your view", "{camera} changes the view. Rostrum is where a real driver stands, and {stand_left} and {stand_right} walk you along it. Chase follows the car, Onboard rides in it, and Top looks straight down (on a monitor only). There, + and - or the mouse wheel zoom any view in and out."],
 		["Getting unstuck", "{marshal} calls a marshal, who puts the car back on the track near where it stopped. Cut a corner and the lap won't count, unless you call the marshal: you go back to where you left the track. {reset} takes it back to the start. In a race, both call the marshal."],
-		["Help on the way", "{pause} pauses: the setup sheet, lap times, views and Restart are all there. {line} shows the racing line, coloured for where to brake, coast and use the power. {help} hides or shows the list of keys."]]},
+		["Help on the way", "{pause} pauses: the setup sheet, lap times, views and Restart are all there. {line} shows the racing line, green for power, blue for lifting off, and yellow to red for how hard to brake. {help} hides or shows the list of keys."]]},
 	{"id": "single", "title": "Practice and racing", "note": "Single player: the track, the car, its setup and the session", "icon": "flag",
 		"try": ["Open Single player", "single"], "steps": [
 		["Pick a track", "The first of its four tabs has the real outdoor circuits, layouts made from them, and your own designs. Sign in and you also get your tracks from the website, and everyone's public ones."],
