@@ -81,7 +81,10 @@ static func steer_value(ch: PackedFloat64Array, cal: Dictionary, dz: float, inve
 	return -s if invert else s
 
 
-static func one_way_value(ch: PackedFloat64Array, cal) -> float:
+## How far the throttle and brake move before they do anything, unless it's been set.
+const THROTTLE_DEADZONE := 0.04
+
+static func one_way_value(ch: PackedFloat64Array, cal, dz := THROTTLE_DEADZONE) -> float:
 	if cal == null:
 		return 0.0
 	var c := int(cal.channel)
@@ -89,7 +92,7 @@ static func one_way_value(ch: PackedFloat64Array, cal) -> float:
 	var span: float = float(cal.full) - float(cal.rest)
 	if absf(span) < 1e-3:
 		return 0.0
-	return _apply_deadzone(clampf((v - float(cal.rest)) / span, 0.0, 1.0), 0.04)
+	return _apply_deadzone(clampf((v - float(cal.rest)) / span, 0.0, 1.0), dz)
 
 
 ## {steer, throttle, brake, reset, camera} for a bound device.
@@ -97,10 +100,11 @@ static func read_bound(id: int, b: Dictionary) -> Dictionary:
 	var ch := read_channels(id)
 	var reset_button = b.get("resetButton")
 	var camera_button = b.get("cameraButton")
+	var dz := float(b.get("throttleDeadzone", THROTTLE_DEADZONE))
 	return {
 		"steer": steer_value(ch, b.steer, float(b.get("steerDeadzone", 0.03)), bool(b.get("invertSteer", false))),
-		"throttle": one_way_value(ch, b.throttle),
-		"brake": one_way_value(ch, b.get("brake")),
+		"throttle": one_way_value(ch, b.throttle, dz),
+		"brake": one_way_value(ch, b.get("brake"), dz),
 		"reset": (reset_button != null and Input.is_joy_button_pressed(id, int(reset_button))) or _key(b.get("resetKey")),
 		"camera": (camera_button != null and Input.is_joy_button_pressed(id, int(camera_button))) or _key(b.get("cameraKey")),
 	}

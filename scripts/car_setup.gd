@@ -61,6 +61,8 @@ const DEFAULT_SETUP := {
 	"dragBrake": 18.0,
 	"steeringRate": 100.0,
 	"steeringAngle": 0.0, # (0: as far as the class's car usually goes, which for_class fills in)
+	"steeringExpo": 0.0, # how the steering and the throttle answer near the middle (expo)
+	"throttleExpo": 0.0,
 	# The F1 car's own settings (see _derive_pan): it isn't built like a touring car.
 	"pan": {
 		"frontRide": 4.5,
@@ -201,6 +203,7 @@ const DEFAULT_SETUP := {
 		"diffFront": 10000.0,
 		"diffRear": 0.0, # (GREASE)
 		"discBrake": 60.0,
+		"brakeBias": 50.0,
 		"tyreFront": "medium", # (what older versions have: see RUBBER)
 		"tyreRear": "medium",
 		"shoreFront": 42.0,
@@ -239,6 +242,7 @@ const DEFAULT_SETUP := {
 		"diffFront": 10000.0,
 		"diffRear": 0.0, # (GREASE)
 		"discBrake": 60.0,
+		"brakeBias": 50.0,
 		"tyreFront": "medium", # (what older versions have: see RUBBER)
 		"tyreRear": "medium",
 		"shoreFront": 42.0,
@@ -441,6 +445,7 @@ class Derived:
 	## Its disc brakes, front and rear (m/s² each).
 	var brakeF := 0.0
 	var brakeR := 0.0
+	var brakeShift := 0.0 # how much of a 4WD's braking its bias moves to the front (below 0: the back)
 	## What the air presses on each end (N at 1 m/s), and the wing's drag.
 	var downF := 0.0
 	var downR := 0.0
@@ -583,12 +588,15 @@ const CLASSES := {"beginner": "Beginner", "club": "Novice", "pro": "Club Racer",
 const FRONT_DRIVE := ["frontie", "mtc"]
 ## Those whose car has settings that are a part of their own, and these (the flat formula
 ## cars and the 1:5 one).
-const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle", "battery", "batteryIr"]
+const PAN_SHARED := ["name", "trackGrip", "punch", "steeringRate", "steeringAngle", "steeringExpo", "throttleExpo", "battery", "batteryIr"]
 const PAN := {"f1": "pan", "classic": "classic", "tc5": "tc5", "hatch5": "hatch5", "tour5": "tour5", "lmp12": "lmp12", "gt12": "lmp12", "gt12evo": "lmp12", "lmgt3": "lmp12", "mini": "lmp12", "miniclub": "lmp12"}
 ## The 1:5 petrol cars (their classes' ids and their cars' are the same).
 const BIG := ["tc5", "hatch5", "tour5"]
 ## ... and the four-wheel drive ones, with a belt between the ends.
 const BELTED := ["hatch5", "tour5"]
+## How much of their brake bias gets past the belt, which shares the work between both ends (an estimate: Joe asked for the
+## setting, 2 Jan 2027). At 50 they brake as they did before they had one.
+const BELT_BIAS := 0.6
 ## The 1:12 pan cars' balance: the F1 car's kind, on foam tyres. With a solid axle they're
 ## steadier off the power and drive harder on it, and turn less (as _derive_pan_car has it
 ## for a change of diff, measured from what each starts with). They turn in hard, and harder
@@ -746,6 +754,16 @@ static func twelfth_baseline(cls: String) -> Dictionary:
 	if cls == "miniclub": # (a slower motor, so geared 2 teeth taller)
 		out.lmpPinion = 24.0
 	return out
+
+
+## A control's reading (-1 to 1) with its exponential (-100 to 100 %) on it, as on a transmitter: below 0 it does less near the
+## middle, above 0 more, and all the way over it always does all it did. Only what a person drives with: computer
+## drivers don't have it. Keep the same as the website's expo in carSetup.ts.
+static func expo(v: float, percent: float) -> float:
+	var much := clampf(percent / 100.0, -1.0, 1.0)
+	var a := minf(absf(v), 1.0)
+	var curve := a * a * a if much < 0.0 else 1.0 - (1.0 - a) ** 3
+	return signf(v) * lerpf(a, curve, absf(much))
 
 
 ## The settings such a class shares with the rest (an engine has no speed controller, and the formula cars no choice of battery).
@@ -1982,15 +2000,14 @@ static func _derive_big(setup: Dictionary, car: String) -> Derived:
 	out.brakeDecel = stop
 	out.dragDecel = 0.0
 	out.steerRate = float(setup.steeringRate) / 100.0 * (1.0 if belt else 1.0 - 0.05 * (float(s.steerHole) - 1.0))
-	if belt: # (which wheels do the stopping is up to the belt: see step_car)
-		out.brakeF = stop / 2.0
-		out.brakeR = stop / 2.0
+	out.brakeF = stop * clampf(float(s.brakeBias), 0.0, 100.0) / 100.0
+	out.brakeR = stop - out.brakeF
+	if belt: # (which wheels do the stopping is partly up to the belt: see step_car)
+		out.brakeShift = BELT_BIAS * (out.brakeF - out.brakeR) / maxf(1e-6, 2.0 * stop)
 		return out
 	var ramps: Array = DIFF_LOCKS.get(s.diffPads, DIFF_LOCKS.medium)
 	var thick := THICK_FLUID if s.diffFluid == "thick" else 0.0
 	out.lsdOn = minf(0.95, float(ramps[clampi(int(s.diffRamp), 1, ramps.size()) - 1]) + thick)
 	out.lsdOff = 0.6 * (out.lsdOn - thick) + thick
 	out.rearLock = out.lsdOn
-	out.brakeF = stop * float(s.brakeBias) / 100.0
-	out.brakeR = stop - out.brakeF
 	return out

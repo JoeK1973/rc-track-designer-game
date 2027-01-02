@@ -18,6 +18,7 @@ const Ghost = preload("res://scripts/ghost.gd")
 var failures := 0
 var out := ""
 var main
+var _store_url := ""
 var ended := false # (a script error stops a part of it without a word)
 
 
@@ -239,6 +240,7 @@ func _game(store: Dictionary) -> void:
 	await process_frame
 	check("hidden until there's somewhere to share", not menu._replays._shared.visible)
 	cloud.url = store.url
+	_store_url = store.url
 	var be := func(who: String, name: String, boss := false) -> void:
 		var c := FakeClient.new()
 		c.uid = who
@@ -388,6 +390,7 @@ func _game(store: Dictionary) -> void:
 	await _shot("9-offline")
 	menu._pages.setup.saved = menu._pages.setup.saved.filter(func(s) -> bool: return not str(s.name).begins_with("Ann,"))
 	menu._pages.setup._store_saved()
+	await _reports(be)
 	ended = true
 
 
@@ -516,3 +519,29 @@ func _run() -> void:
 		main.queue_free()
 		await process_frame
 	quit(1 if failures > 0 else 0)
+
+
+## Test mode's reports go to the store, and only an administrator can read them.
+func _reports(be: Callable) -> void:
+	var url: String = main.menu.replay_cloud.url
+	main.menu.replay_cloud.url = _store_url
+	main.menu._go_single(true)
+	main.menu._go_tester("club")
+	main.tester.set_value("mass", 1.5)
+	main.tester.notes.tc = "Lazy, but steady"
+	be.call("", "")
+	await main._tester_send()
+	check("a report needs signing in, and says so", main.menu.tester._status.text.begins_with("Not sent. Sign in"), main.menu.tester._status.text)
+	be.call("ann", "Ann")
+	await main._tester_send()
+	check("then it's sent", main.menu.tester._status.text.begins_with("Sent"), main.menu.tester._status.text)
+	var refused: Dictionary = await main.menu.replay_cloud._ask(HTTPClient.METHOD_GET, "/reports")
+	be.call("boss", "Boss", true)
+	var got: Dictionary = await main.menu.replay_cloud._ask(HTTPClient.METHOD_GET, "/reports")
+	var all: Array = JSON.parse_string(got.body.get_string_from_utf8()).reports
+	check("she can't read them, but an administrator can", refused.error != "" and all.size() == 1 and all[0].owner == "Ann" and all[0].notes == "Lazy, but steady"
+		and all[0].moved[0].value == 1.5 and all[0].moved[0].standard == 1.3, all)
+	main.tester.values.tc = {}
+	main.tester.notes.tc = ""
+	main.menu.open("home")
+	main.menu.replay_cloud.url = url

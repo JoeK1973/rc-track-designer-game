@@ -17,7 +17,10 @@
     // Setup sheets, about 2 KB each, in the database (free up to 500 MB).
     "SETUPS_IN_ALL": 20000,
     "SETUPS_EACH": 50,
-    "SETUPS_A_DAY": 60
+    "SETUPS_A_DAY": 60,
+    // Test mode's reports, a few KB each, in the database too.
+    "REPORTS_IN_ALL": 10000,
+    "REPORTS_A_DAY": 30
   },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "rc-shared-replays" }],
   "d1_databases": [{ "binding": "DB", "database_name": "rc-shared-replays", "database_id": "12ebfeff-2e9f-4d28-927a-cdba2d187975", "migrations_dir": "migrations" }]

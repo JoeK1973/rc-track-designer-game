@@ -134,10 +134,10 @@ const BENDS_AIR := 0.015
 const BENDS_FROM := [0.08, 0.3, 0.12, 0.4]
 const BENDS_FROM_OWN := {"lmp12": [0.1, 0.8, 0.2, 0.9], "gt12": [0.1, 0.8, 0.2, 0.9], "gt12evo": [0.1, 0.8, 0.2, 0.9], "lmgt3": [0.1, 0.8, 0.2, 0.9],
 	"mini": [0.1, 0.7, 0.15, 0.7], "miniclub": [0.1, 0.7, 0.15, 0.7]}
-## And how long the front-wheel drive cars take to let it back in as the driver straightens up (s): it came back in a tenth of a second,
+## And how long the front-wheel drive and touring cars take to let it back in as the driver straightens up (s): it came back in a tenth of a second,
 ## like a turbo cutting in (a player's, 1 Jan 2027). They turn as they did: their front tyres drive and steer, so with any more pull in
-## the bend itself they'd run straight on. (The touring cars have the same jump, which is Joe's to settle.)
-const BENDS_BACK := {"mtc": 0.4, "frontie": 0.4}
+## the bend itself they'd run straight on. The touring cars had the same jump (Joe's, 2 Jan 2027).
+const BENDS_BACK := {"mtc": 0.4, "frontie": 0.4, "beginner": 0.4, "club": 0.4, "pro": 0.4, "modified": 0.55}
 const BENDS_IN := 0.1 # and it's held back over this long as they turn in
 const BENDS_LEAST := 0.25 # and never less than this much of its standing pull, or past its old top speed it would have none
 
@@ -1091,7 +1091,7 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			if touring:
 				held = maxf(0.0, held - throttle * maxf(0.0, BENDS_AIR - feel.drag) * u * absf(u))
 			var counts: Array = BENDS_FROM_OWN.get(speed_class, BENDS_FROM)
-			# (In a 1:12, the MTC and the Frontie, as the driver lets the steering go the power's back with it, not once the car's finished turning: Jon's, 1 Jan 2027.)
+			# (In all but the formula cars, as the driver lets the steering go the power's back with it, not once the car's finished turning: Jon's, 1 Jan 2027.)
 			var wheels := absf(car.steer) / maxf(1e-6, steer_limit)
 			var held_at := wheels
 			var lets_go := CarSetup.TWELFTHS.has(car_of(speed_class)) or BENDS_BACK.has(speed_class)
@@ -1160,9 +1160,14 @@ static func step_car(car: State, throttle_in_raw: float, brake_raw: float, steer
 			# One disc on the gears, one on each front hub, and the belt between: they stop all four
 			# together, each end doing what it can hold, until all four lock.
 			var total := disc_f + disc_r
-			car.lock = _locking(car.lock, total, front.peak + rear.peak, absf(car.fyF) + absf(car.fyR), u, dt)
-			car.lockF = car.lock
-			disc_f = clampf(total * load_front / maxf(1e-9, load_front + load_rear), minf(total - 0.98 * rear.peak, 0.98 * front.peak), 0.98 * front.peak)
+			if s.brakeShift == 0.0:
+				car.lock = _locking(car.lock, total, front.peak + rear.peak, absf(car.fyF) + absf(car.fyR), u, dt)
+				car.lockF = car.lock
+			else: # (the end its bias favours locks first)
+				var share := clampf(front.peak / maxf(1e-9, front.peak + rear.peak) + s.brakeShift, 0.0, 1.0)
+				car.lockF = _locking(car.lockF, total * share, front.peak, car.fyF, u, dt)
+				car.lock = _locking(car.lock, total * (1.0 - share), rear.peak, car.fyR, u, dt)
+			disc_f = clampf(total * clampf(load_front / maxf(1e-9, load_front + load_rear) + s.brakeShift, 0.0, 1.0), minf(total - 0.98 * rear.peak, 0.98 * front.peak), 0.98 * front.peak)
 			disc_r = total - disc_f
 		else:
 			car.lockF = _locking(car.lockF, disc_f, front.peak, car.fyF, u, dt)

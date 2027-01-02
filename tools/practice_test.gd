@@ -37,6 +37,7 @@ func _run() -> void:
 	_indoors(main)
 	await _ghost(main, outdoor[0])
 	await _cards(main)
+	_test_mode(main, outdoor[0])
 	var t = main.tester
 	for cls: String in ["lmgt3", "miniclub", "beginner", "modified", "pro", "frontie"]:
 		t.show_class(cls)
@@ -212,3 +213,26 @@ func _cards(main) -> void:
 
 func _card(page, i: int) -> BaseButton:
 	return page._cards[i] if "_cards" in page else page._grid.get_child(i)
+
+
+## Test mode's sliders are only on the car there, and its laps count for nothing.
+func _test_mode(main, track: Dictionary) -> void:
+	var moved: Dictionary = main.tester.values.tc
+	main.tester.values.tc = {"mass": 1.6}
+	main._tester_changed()
+	_open(main, track)
+	_check(not main._testing() and main._own_car() == main.derived and main.ghost_on, "in Single player the sliders do nothing")
+	main._start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": "club", "ghost": true, "leaderboard": true, "test": true})
+	_check(main._testing() and main._own_car().of("tc").feel.mass == 1.6, "in Test mode they're on the car")
+	_check(not main.ghost_on and main.record_track == "", "with no ghost, and no lap records")
+	main._on_menu_action("setup", main.setups.club.merged({"punch": 2.0}, true))
+	_check(main.setups.club.punch == 2.0, "the setup sheet can be changed there")
+	main._on_menu_action("main_menu", null)
+	main.menu._go_single()
+	_check(not main.test_mode.on and main.setups.club.punch != 2.0, "and Single player's is as it was")
+	main.menu._go_single(true)
+	_check(main.test_mode.on and main.setups.club.punch == 2.0 and main.menu._single._tests.visible, "Test mode's is there next time")
+	main._set_test_mode(false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(main.TestMode.PATH % "club"))
+	main.tester.values.tc = moved
+	main._tester_changed()
