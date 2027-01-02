@@ -82,42 +82,17 @@ func _store_now() -> void:
 	_store_at = 0
 
 
-func _label(text: String, size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	return l
-
-
-func _button(text: String, parent: Control, on_press: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_ALL
-	b.pressed.connect(on_press)
-	parent.add_child(b)
-	return b
-
-
-func _row(parent: Control) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	parent.add_child(r)
-	return r
-
-
 func _build_lock() -> void:
-	_lock.add_child(_label("For the test drivers: change how the cars drive with sliders, then send back what you think. Enter the password you were given.", 20, UiStyle.TEXT))
-	var r := _row(_lock)
+	_lock.add_child(UiStyle.wrapped("For the test drivers: change how the cars drive with sliders, then send back what you think. Enter the password you were given.", 20, UiStyle.TEXT))
+	var r := UiStyle.row(_lock)
 	_password = LineEdit.new()
 	_password.secret = true
 	_password.placeholder_text = "Password"
 	_password.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_password.text_submitted.connect(func(_t: String) -> void: _unlock())
 	r.add_child(_password)
-	UiStyle.primary(_button("Open", r, _unlock))
-	_wrong = _label("", 18, MOVED)
+	UiStyle.primary(UiStyle.button("Open", _unlock, r))
+	_wrong = UiStyle.wrapped("", 18, MOVED)
 	_lock.add_child(_wrong)
 
 
@@ -132,7 +107,7 @@ func _unlock() -> void:
 
 
 func _build_open() -> void:
-	var top := _row(_open)
+	var top := UiStyle.row(_open)
 	_car = UiStyle.select(func(i: int) -> void:
 		tester.car = CarFeel.CARS[i]
 		_changed()
@@ -149,7 +124,7 @@ func _build_open() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
-	var l := _label("Use my changes", 19, UiStyle.TEXT)
+	var l := UiStyle.wrapped("Use my changes", 19, UiStyle.TEXT)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(l)
@@ -165,7 +140,7 @@ func _build_open() -> void:
 	for b: Button in _tabs.get_meta("buttons"):
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_open.add_child(_tabs)
-	_about = _label("", 16, UiStyle.DIM)
+	_about = UiStyle.wrapped("", 16, UiStyle.DIM)
 	_open.add_child(_about)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -183,7 +158,7 @@ func _build_open() -> void:
 		tester.notes[tester.car] = t
 		_store_soon())
 	_open.add_child(_notes)
-	var r := _row(_open)
+	var r := UiStyle.row(_open)
 	_name = LineEdit.new()
 	_name.placeholder_text = "Name for these settings"
 	_name.max_length = Tester.NAME_MAX
@@ -193,39 +168,39 @@ func _build_open() -> void:
 		_refresh_saved()
 		_store_soon())
 	r.add_child(_name)
-	_button("Save", r, func() -> void:
+	UiStyle.button("Save", func() -> void:
 		var n := tester.save_current(setups[tester.speed_class()])
 		refresh()
-		say("Saved \"%s\"" % n))
+		say("Saved \"%s\"" % n), r)
 	_load = MenuButton.new()
 	_load.flat = false
 	_load.get_popup().id_pressed.connect(func(i: int) -> void:
 		if i < tester.saved.size():
 			_use(tester.saved[i].duplicate(true), "Loaded"))
 	r.add_child(_load)
-	_delete = _button("Delete", r, func() -> void:
+	_delete = UiStyle.button("Delete", func() -> void:
 		var n := str(tester.names[tester.car]).strip_edges()
 		tester.delete_saved(n)
 		_refresh_saved()
-		say("Deleted \"%s\"" % n))
-	r = _row(_open)
-	_drive = UiStyle.primary(_button("Drive", r, func() -> void:
+		say("Deleted \"%s\"" % n), r)
+	r = UiStyle.row(_open)
+	_drive = UiStyle.primary(UiStyle.button("Drive", func() -> void:
 		_store_now()
-		request.emit("drive", tester.speed_class())), "steering-wheel")
-	_button("Setup Sheet…", r, func() -> void: request.emit("sheet", null))
-	_button("Copy report", r, func() -> void: request.emit("report", null))
-	_button("Paste", r, func() -> void:
+		request.emit("drive", tester.speed_class()), r), "steering-wheel")
+	UiStyle.button("Setup Sheet…", func() -> void: request.emit("sheet", null), r)
+	UiStyle.button("Copy report", func() -> void: request.emit("report", null), r)
+	UiStyle.button("Paste", func() -> void:
 		var e := Tester.read_report(DisplayServer.clipboard_get())
 		if e.is_empty():
 			say("There's no test report on the clipboard: copy one first")
 		else:
-			_use(e, "Loaded"))
-	_button("All to standard", r, func() -> void:
+			_use(e, "Loaded"), r)
+	UiStyle.button("All to standard", func() -> void:
 		tester.values[tester.car] = {}
 		_changed()
 		refresh()
-		say("The %s is back to standard" % CarFeel.CAR_NAMES[tester.car].to_lower()))
-	_status = _label("", 16, UiStyle.DIM)
+		say("The %s is back to standard" % CarFeel.CAR_NAMES[tester.car].to_lower()), r)
+	_status = UiStyle.wrapped("", 16, UiStyle.DIM)
 	_open.add_child(_status)
 
 
@@ -315,8 +290,8 @@ func _slider(f: Dictionary) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	panel.add_child(col)
-	var line := _row(col)
-	var title := _label(f.label, 20, UiStyle.TEXT)
+	var line := UiStyle.row(col)
+	var title := UiStyle.wrapped(f.label, 20, UiStyle.TEXT)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.add_theme_font_override("font", UiStyle.FONT_SEMIBOLD)
 	title.custom_minimum_size = Vector2(262, 0)
@@ -332,7 +307,7 @@ func _slider(f: Dictionary) -> void:
 	s.custom_minimum_size = Vector2(150, 26)
 	OptionsPage.style_slider(s)
 	line.add_child(s)
-	var value := _label("", 20, UiStyle.TEXT)
+	var value := UiStyle.wrapped("", 20, UiStyle.TEXT)
 	value.autowrap_mode = TextServer.AUTOWRAP_OFF
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value.add_theme_font_override("font", UiStyle.FONT_BOLD)
@@ -343,7 +318,7 @@ func _slider(f: Dictionary) -> void:
 	back.tooltip_text = "Back to standard: " + Tester.number(f, standard)
 	back.focus_mode = Control.FOCUS_ALL
 	line.add_child(back)
-	col.add_child(_label("More: %s  Less: %s" % [f.up, f.down], 15, UiStyle.DIM))
+	col.add_child(UiStyle.wrapped("More: %s  Less: %s" % [f.up, f.down], 15, UiStyle.DIM))
 	var show := func() -> void:
 		var moved: bool = tester.values[tester.car].has(key)
 		value.text = Tester.number(f, tester.value(key))

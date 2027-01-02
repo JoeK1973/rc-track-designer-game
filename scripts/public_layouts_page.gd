@@ -139,11 +139,8 @@ func _ready() -> void:
 
 
 func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
+	var b := UiStyle.button(text, on_press, parent)
 	b.add_theme_font_size_override("font_size", 18)
-	b.pressed.connect(on_press)
-	parent.add_child(b)
 	return b
 
 

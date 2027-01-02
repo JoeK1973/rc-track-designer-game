@@ -38,7 +38,7 @@ static func speed_text(speed: float) -> String:
 ## menu: on the menu's panel (bigger, over more lines) rather than along the bottom.
 func _init(menu := false) -> void:
 	add_theme_constant_override("separation", 14 if menu else 8)
-	var row := _row(self)
+	var row := UiStyle.row(self, 10)
 	_play = _button("Play", func() -> void: request.emit("play", null), row)
 	_play.custom_minimum_size.x = 92
 	_at = _text("0:00", row)
@@ -51,7 +51,7 @@ func _init(menu := false) -> void:
 	_slider.value_changed.connect(func(v: float) -> void: request.emit("seek", v))
 	row.add_child(_slider)
 	_length = _text("0:00", row)
-	row = _row(self)
+	row = UiStyle.row(self, 10)
 	_text("Speed", row)
 	_speed = _choice(row, 90, func(i: int) -> void: request.emit("speed", SPEEDS[i]))
 	for s in SPEEDS:
@@ -59,7 +59,7 @@ func _init(menu := false) -> void:
 	_follow_label = _text("Follow", row)
 	_follow = _choice(row, 170, func(i: int) -> void: request.emit("follow", i - 1))
 	if menu:
-		row = _row(self)
+		row = UiStyle.row(self, 10)
 	_text("Watch from", row)
 	_place = _choice(row, 160, func(i: int) -> void: request.emit("place", i))
 	if not menu: # (they're for the monitor)
@@ -71,7 +71,7 @@ func _init(menu := false) -> void:
 	_keep.toggle_mode = true
 	_keep.tooltip_text = "Only the last 10 replays are there, besides the ones you save"
 	if menu:
-		row = _row(self)
+		row = UiStyle.row(self, 10)
 		_button("From the beginning", func() -> void: request.emit("seek", 0.0), row)
 	_close = _button("Leave", func() -> void: request.emit("close", null), row)
 	_button("Main menu", func() -> void: request.emit("main_menu", null), row)
@@ -85,13 +85,6 @@ func _init(menu := false) -> void:
 	_keys.visible = not menu
 
 
-func _row(parent: Control) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 10)
-	parent.add_child(r)
-	return r
-
-
 func _text(text: String, parent: Control) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -103,11 +96,8 @@ func _text(text: String, parent: Control) -> Label:
 
 ## (None of them take the keyboard: the arrow keys and the space bar are the replay's.)
 func _button(text: String, on_press: Callable, parent: Control) -> Button:
-	var b := Button.new()
-	b.text = text
+	var b := UiStyle.button(text, on_press, parent)
 	b.focus_mode = FOCUS_NONE
-	b.pressed.connect(on_press)
-	parent.add_child(b)
 	return b
 
 

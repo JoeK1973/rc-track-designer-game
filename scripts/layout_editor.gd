@@ -86,23 +86,11 @@ func _ready() -> void:
 	add_child(_confirm)
 
 
-func _label(text: String, size: int, colour: Color, parent: Control) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", colour)
-	parent.add_child(l)
-	return l
-
-
 func _button(text: String, on_press: Callable, parent: Control, icon := "") -> Button:
-	var b := Button.new()
-	b.text = text
+	var b := UiStyle.button(text, on_press, parent)
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(on_press)
 	if icon != "":
 		b.icon = UiStyle.icon(icon)
-	parent.add_child(b)
 	return b
 
 
@@ -110,7 +98,7 @@ func _build_bar(root: VBoxContainer) -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
 	root.add_child(bar)
-	_title = _label("", 26, Color.WHITE, bar)
+	_title = UiStyle.label("", 26, Color.WHITE, bar)
 	_title.add_theme_font_override("font", UiStyle.FONT_BOLD)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -159,7 +147,7 @@ func _build_side(work: HBoxContainer) -> void:
 		_check_soon(0.0))
 	_reverse.name = "reverse"
 	way.add_child(_reverse)
-	_label("Run it in reverse", 17, Color.WHITE, way)
+	UiStyle.label("Run it in reverse", 17, Color.WHITE, way)
 	var picked := _card(side, "Barriers")
 	_count = _wrapped("", 16, Color.WHITE, picked)
 	var row := HBoxContainer.new()
@@ -182,7 +170,7 @@ func _build_side(work: HBoxContainer) -> void:
 		layout.public = on
 		_touched())
 	line.add_child(_public)
-	_label("Share this layout", 17, Color.WHITE, line)
+	UiStyle.label("Share this layout", 17, Color.WHITE, line)
 	_public_note = _wrapped("", 15, DIM, share)
 	_message = _wrapped("", 17, GOOD, column) # (always in sight)
 
@@ -197,7 +185,7 @@ func _card(parent: Control, title: String) -> VBoxContainer:
 
 
 func _wrapped(text: String, size: int, colour: Color, parent: Control) -> Label:
-	var l := _label(text, size, colour, parent)
+	var l := UiStyle.label(text, size, colour, parent)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(290, 0)
 	return l

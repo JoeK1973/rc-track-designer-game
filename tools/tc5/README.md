@@ -21,7 +21,18 @@ What they make: `assets/models/tc5_car.glb` (also the website's `public/models/`
 
 - 10.5 kg, 520 mm wheelbase (500, 505, 510 or 520 on the sheet), about 95 km/h on the standard gears. Its grip, power, speed and a few smaller numbers were raised on 28 Dec 2026 from two test drivers' reports: the changes both had made (`TC5_GRIP` in `car_setup.gd`, `WAS` in `car_feel.gd`).
 - The engine pulls by its revs (`TORQUE`), through a clutch that takes up at 10,000 to 13,500 rpm.
-- The diff's pads (wet, low, medium, high) and ramp (1 to 3) set how tightly it holds the back wheels together.
+- **Diff** (from a racer's guide, 1 Jan 2027): Rain, Wet, Low Grip and Medium Grip, each a set of pads and friction discs, with ramps 1 to 3 on the last two.
+  The order is theirs; how tightly each holds (`DIFF_LOCKS`), and what the thicker fluid adds (`THICK_FLUID`), are estimates. The old "high" became Medium Grip on ramp 3.
+- **Tyres** (all three 1:5 cars): Slick or Semi Slick, each in every shore. A racer's words: semi slicks come in sooner, grip better when it's cold or dirty and feel steadier, but grip roll when there's
+  a lot of grip; slicks steer more, and a trip over the grass spoils them for about a lap. The amounts (`TREADS`) are estimates.
+- **Shock oil** is 1,000 to 8,000 cSt and the front camber -2 to +2 degrees (Joe).
+- **Holes, shims and weights** (1 Jan 2027, from two pages of a racer's setup sheet): the shocks' top and bottom holes, the bars' holes, shims A, B and C under the front upper arm, the steering arm's holes, wheel spacers,
+  the rear lower plate, the rear upper link's holes at each end, and weights A to E. Which there are, and the standard ones, come from the sheet. How much each does (`SHOCK_TOPS`, `SHOCK_LOWS`, `BAR_HOLES`, `WEIGHTS`, `roll_mm`) is an estimate.
+  The standard ones change nothing, so the car drives as it did. Left out until we know what they do: the 0, 1 or 2 mm at the front lower ball joint, the rear hub's +1, +2, +3 spacer, the front arm's inside or outside ball joint,
+  four holes by the front arm's mounts, and the shock pistons' holes.
+- **Grass** slows all three 1:5 cars but lets go at a crawl (`GRASS_CRAWL`, `GRASS_FULL` in `car_physics.gd`; estimates): the 2WD couldn't get off it at all (Joe, 1 Jan 2027).
+- `scripts/setup_diagram.gd` draws the car beside its setup sheet and lights up the part being changed, the 4WDs' too: our own drawing, not to scale. A new setting needs its place in `HOLES` or `PARTS` there.
+- Older setups are brought up to date by `modern_big` in `car_setup.gd`.
 - Disc brakes on all four wheels, shared out by the bias. Either end can lock (`_locking`).
 - A crash of something this heavy could throw it about faster and faster, so `MOST_RUB`, `MOST_SPIN` and `MOST_CLIMB` limit that.
 
