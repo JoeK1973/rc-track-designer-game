@@ -1556,7 +1556,23 @@
           "help": {
             "up": "Stops harder. Too much locks all four wheels, and locked wheels slide and don't steer.",
             "down": "Gentler, and harder to lock up.",
-            "note": "A disc on each front wheel and one on the gears. The belt shares the work between all four wheels, so there's no brake bias to set."
+            "note": "A disc on each front wheel and one on the gears, with a belt between the two ends."
+          }
+        },
+        {
+          "key": "brakeBias",
+          "label": "Brake Bias to the Front",
+          "unit": "%",
+          "axle": false,
+          "hatch5": true,
+          "tour5": true,
+          "min": 35,
+          "max": 85,
+          "step": 1,
+          "help": {
+            "up": "More on the front: stable, but the front wheels lock first and it runs straight on.",
+            "down": "More on the back: it turns in under braking, but too much locks the back wheels and spins it.",
+            "note": "The belt shares the work between the two ends, so it does less here than on the 2WD. At 50 all four wheels lock together."
           }
         }
       ]
@@ -3364,6 +3380,34 @@
             "up": "More steering throw: tighter turning at low speed.",
             "down": "Less steering throw: smoother, less twitchy."
           }
+        },
+        {
+          "key": "steeringExpo",
+          "label": "Steering Exponential",
+          "unit": "%",
+          "axle": false,
+          "min": -100,
+          "max": 100,
+          "step": 5,
+          "help": {
+            "up": "Above 0: sharper around the centre, so small movements do more.",
+            "down": "Below 0: softer around the centre, so small corrections are easier.",
+            "note": "How the steering answers near the middle, as on your transmitter. Full lock is always the same. If your transmitter already has some set, the two add up."
+          }
+        },
+        {
+          "key": "throttleExpo",
+          "label": "Throttle Exponential",
+          "unit": "%",
+          "axle": false,
+          "min": -100,
+          "max": 100,
+          "step": 5,
+          "help": {
+            "up": "Above 0: more power from the first bit of trigger.",
+            "down": "Below 0: gentler as you start to squeeze, for smoother corner exits.",
+            "note": "How the throttle answers near the middle. Full throttle is always full, and the brake isn't changed."
+          }
         }
       ]
     },
@@ -5099,6 +5143,8 @@
     "dragBrake": 18,
     "steeringRate": 100,
     "steeringAngle": 0,
+    "steeringExpo": 0,
+    "throttleExpo": 0,
     "pan": {
       "frontRide": 4.5,
       "frontDroop": 1,
@@ -5235,6 +5281,7 @@
       "diffFront": 10000,
       "diffRear": 0,
       "discBrake": 60,
+      "brakeBias": 50,
       "tyreFront": "medium",
       "tyreRear": "medium",
       "shoreFront": 42,
@@ -5272,6 +5319,7 @@
       "diffFront": 10000,
       "diffRear": 0,
       "discBrake": 60,
+      "brakeBias": 50,
       "tyreFront": "medium",
       "tyreRear": "medium",
       "shoreFront": 42,

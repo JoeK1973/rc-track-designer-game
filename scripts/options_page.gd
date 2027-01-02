@@ -34,6 +34,7 @@ var _behind := false # _state has changed since it was last shown
 
 # Graphics
 var _fullscreen: TextureButton
+var _resolution: OptionButton
 var _colour: OptionButton
 var _fps: TextureButton
 var _people: TextureButton
@@ -127,6 +128,8 @@ func _build_graphics(p: VBoxContainer) -> void:
 	var g := UiStyle.group(p, "Display", "device-desktop")
 	_fullscreen = UiStyle.switch(func(on: bool) -> void: action.emit("fullscreen", on))
 	UiStyle.setting_row(g, "Fullscreen", "F11 switches it any time", _fullscreen)
+	_resolution = UiStyle.select(func(i: int) -> void: action.emit("resolution", _state.resolutions[i][0]), 320)
+	UiStyle.setting_row(g, "Resolution", "On the monitor. Lower is faster, but less sharp", _resolution)
 	_colour = UiStyle.select(func(i: int) -> void: action.emit("colour", _state.colour_modes[i]))
 	UiStyle.setting_row(g, "Colours", "Tone mapping", _colour)
 	_fps = UiStyle.switch(func(on: bool) -> void: action.emit("show_fps", on))
@@ -578,6 +581,11 @@ func _show_state(s: Dictionary) -> void:
 	if not _key_rows_built and s.has("key_actions"):
 		_build_key_rows(s.key_actions)
 	_fullscreen.set_pressed_no_signal(s.get("fullscreen", false))
+	_resolution.clear()
+	for each: Array in s.get("resolutions", []):
+		_resolution.add_item(each[1])
+		if each[0] == s.resolution:
+			_resolution.select(_resolution.item_count - 1)
 	_fps.set_pressed_no_signal(s.get("show_fps", false))
 	_people.set_pressed_no_signal(s.get("people", true))
 	_sectors.set_pressed_no_signal(s.get("sectors", true))

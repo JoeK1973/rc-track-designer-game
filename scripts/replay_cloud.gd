@@ -121,6 +121,11 @@ func share_setup(setup: Dictionary, cls: String, called: String, track: String, 
 	return (await _ask(HTTPClient.METHOD_POST, "/setups", ["Content-Type: application/json"], JSON.stringify(what).to_utf8_buffer())).error
 
 
+## Sends a Test mode report (Tester.sent). "" or why it couldn't.
+func send_report(report: Dictionary) -> String:
+	return (await _ask(HTTPClient.METHOD_POST, "/reports", ["Content-Type: application/json"], JSON.stringify(report).to_utf8_buffer())).error
+
+
 ## "" or why it couldn't.
 func delete_setup(id: String) -> String:
 	return (await _ask(HTTPClient.METHOD_DELETE, "/setups/" + id.validate_filename())).error
@@ -143,12 +148,14 @@ func _on_thread(what: Callable) -> void:
 
 ## {error, body}. into: a file to put the answer in.
 func _ask(method: int, path: String, headers := [], body := PackedByteArray(), into := "") -> Dictionary:
-	var them := "hared setups" if path.begins_with("/setups") else "hared replays"
+	var them := "shared setups" if path.begins_with("/setups") else "shared replays"
+	if path.begins_with("/reports"):
+		them = "test reports"
 	if not ready_to_use():
-		return {"error": "S" + them + " aren't set up in this version.", "body": PackedByteArray()}
+		return {"error": _cap(them) + " aren't set up in this version.", "body": PackedByteArray()}
 	var token: String = await client.token() if signed_in() else ""
 	if token == "":
-		return {"error": "Sign in to use s%s." % them if not signed_in() else "Couldn't reach your account: check the internet connection.", "body": PackedByteArray()}
+		return {"error": ("Sign in to send it." if them == "test reports" else "Sign in to use %s." % them) if not signed_in() else "Couldn't reach your account: check the internet connection.", "body": PackedByteArray()}
 	var http := HTTPRequest.new()
 	http.timeout = 300.0 if into != "" or not body.is_empty() else 20.0
 	http.max_redirects = 0 # (who you are goes nowhere else)
@@ -158,7 +165,7 @@ func _ask(method: int, path: String, headers := [], body := PackedByteArray(), i
 	var err := http.request_raw(url + path, PackedStringArray(headers + ["Authorization: Bearer " + token]), method, body)
 	if err != OK:
 		http.queue_free()
-		return {"error": "Couldn't reach s%s: check the internet connection." % them, "body": PackedByteArray()}
+		return {"error": "Couldn't reach %s: check the internet connection." % them, "body": PackedByteArray()}
 	var result := []
 	http.request_completed.connect(func(a: int, b: int, _c, d: PackedByteArray) -> void: result.assign([a, b, d]))
 	while result.is_empty():
@@ -168,11 +175,15 @@ func _ask(method: int, path: String, headers := [], body := PackedByteArray(), i
 	http.queue_free()
 	if result[0] != HTTPRequest.RESULT_SUCCESS:
 		print("Shared replays: failed to connect (HTTPRequest result %d)" % result[0])
-		return {"error": "Couldn't reach s%s: check the internet connection." % them, "body": PackedByteArray()}
+		return {"error": "Couldn't reach %s: check the internet connection." % them, "body": PackedByteArray()}
 	if result[1] == 200:
 		return {"error": "", "body": result[2]}
 	# (an answer that isn't the file has gone into it)
 	var said = JSON.parse_string((FileAccess.get_file_as_string(into) if into != "" and FileAccess.file_exists(into) else result[2].get_string_from_utf8()).left(2000))
-	var why := str(said.error).left(200) if said is Dictionary and said.get("error") is String else "S%s aren't answering (%d). Try again later." % [them, result[1]]
+	var why := str(said.error).left(200) if said is Dictionary and said.get("error") is String else "%s aren't answering (%d). Try again later." % [_cap(them), result[1]]
 	print("Shared replays: HTTP %d %s" % [result[1], why])
 	return {"error": why, "body": PackedByteArray()}
+
+
+static func _cap(words: String) -> String:
+	return words[0].to_upper() + words.substr(1)

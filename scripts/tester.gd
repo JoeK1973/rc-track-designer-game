@@ -1,10 +1,7 @@
 ## Test mode: the test drivers' own adjustments to the car's physics, their
-## saved sets, and the text they copy to report them.
-##
-## Opened with a password (only its salted hash is in data/tester.json; set
-## another with tools/tester/set_password.gd). The lock keeps ordinary
-## players from wandering in; it isn't secrecy, as anyone could build the game
-## without it. The adjustments only ever change your own car, offline.
+## saved sets, and the reports they send. Open to everyone (Joe, 2 Jan 2027).
+## The adjustments only ever change your own car, and only in Test mode
+## (test_mode.gd).
 extends RefCounted
 
 const CarPhysics = preload("res://scripts/car_physics.gd")
@@ -12,7 +9,6 @@ const CarFeel = preload("res://scripts/car_feel.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 
 const PATH := "user://tester.json"
-const LOCK := "res://data/tester.json"
 const CODE := "RCTEST1:" # starts the part of a report the game can read back
 const CODE_END := ":END"
 const NAME_MAX := 60
@@ -29,9 +25,6 @@ var values := {"tc": {}, "pro": {}, "fwd": {}, "mtc": {}, "f1": {}, "classic": {
 var names := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": "", "hatch5": "", "tour5": "", "lmp12": "", "gt12": "", "gt12evo": "", "lmgt3": "", "mini": ""}
 var notes := {"tc": "", "pro": "", "fwd": "", "mtc": "", "f1": "", "classic": "", "tc5": "", "hatch5": "", "tour5": "", "lmp12": "", "gt12": "", "gt12evo": "", "lmgt3": "", "mini": ""}
 var saved: Array = [] # {name, car, class, notes, values, setup}
-## unlocked(), kept by the main scene so it needn't read the lock every frame.
-var unlocked_now := false
-var _opened_with := ""
 
 
 func load_from_disk() -> void:
@@ -40,7 +33,6 @@ func load_from_disk() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not (d is Dictionary):
 		return
-	_opened_with = str(d.get("opened", ""))
 	on = str(d.get("on", true)) == "true"
 	car = _car(d.get("car"))
 	tc_class = _tc_class(d.get("class"))
@@ -59,7 +51,7 @@ func load_from_disk() -> void:
 func store() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"base": CarFeel.BASE, "opened": _opened_with, "on": on, "car": car, "class": tc_class,
+		f.store_string(JSON.stringify({"base": CarFeel.BASE, "on": on, "car": car, "class": tc_class,
 			"values": values, "names": names, "notes": notes, "saved": saved}, "  "))
 
 
@@ -83,32 +75,6 @@ static func _class_for(which: String, tc) -> String:
 
 static func _tc_class(v) -> String:
 	return v if v is String and v in ["beginner", "club", "modified"] else "club"
-
-
-# --- The lock ----------------------------------------------------------------------
-
-static func _lock() -> Dictionary:
-	return _dict(JSON.parse_string(FileAccess.get_file_as_string(LOCK))) if FileAccess.file_exists(LOCK) else {}
-
-
-static func hash_password(password: String, salt: String, rounds: int) -> String:
-	var h := (salt + password.strip_edges().to_lower()).sha256_text()
-	for i in rounds:
-		h = (salt + h).sha256_text()
-	return h
-
-
-func unlocked() -> bool:
-	return _opened_with != "" and _opened_with == str(_lock().get("hash", ""))
-
-
-func unlock(password: String) -> bool:
-	var lock := _lock()
-	if lock.is_empty() or hash_password(password, str(lock.salt), int(lock.rounds)) != str(lock.hash):
-		return false
-	_opened_with = str(lock.hash)
-	store()
-	return true
 
 
 # --- The settings now ---------------------------------------------------------------
@@ -296,6 +262,21 @@ func report(setup: Dictionary, label: String, version: String, best := 0.0, trac
 	out.append("Game version %s. To load it: copy all of this, then Test mode > Paste." % version)
 	out.append(CODE + Marshalls.utf8_to_base64(JSON.stringify(e)) + CODE_END)
 	return "\n".join(out)
+
+
+## A report as it's sent (tools/replay_server): each slider moved, with what it's called and what was standard, so that it can be
+## compared with others' without knowing this version. drives: which physics it was. here: {best, laps, track, title} of this
+## session, or {}.
+func sent(setup: Dictionary, label: String, version: String, drives: String, here: Dictionary) -> Dictionary:
+	var e := entry(setup)
+	var moved := []
+	for f: Dictionary in CarFeel.FIELDS:
+		if e.values.has(f.key):
+			var ends := CarFeel.limits(f, car)
+			moved.append({"key": f.key, "label": f.label, "value": e.values[f.key], "standard": f[car], "unit": f.unit, "span": ends[1] - ends[0]})
+	return {"class": e["class"], "car": car, "label": label, "name": e.name, "notes": e.notes, "version": version, "drives": drives,
+		"track": str(here.get("track", "")), "title": str(here.get("title", "")), "best": here.get("best"), "laps": int(here.get("laps", 0)),
+		"moved": moved, "setup": e.setup, "base": e.base}
 
 
 ## The settings in a report (or just its code line), or {} if there aren't any.

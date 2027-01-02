@@ -78,6 +78,8 @@ added together, from every lap that counted. The Lap times page and its files ha
   five computer cars. Choose Beginner, Novice, Club Racer or Modified speed. In practice, a
   ghost car shows your best lap. Tibshelf, Ashby, Colchester, Crystal
   Palace, Snetterton, Cotswold, Aldershot, Mendip, West London, Adur, Stafford, Eastbourne, Ulster, Bedworth, Carlisle, Craigavon, Brookland, Wombwell, St Anne's Park, Coastal (Ipswich), Stonehaven, St Albans, Southend, South Hants (New Milton) and Bedworth (Old) are built in.
+- **Test mode**: Single player with sliders for how the car drives, and reports to send of what you think.
+  Nothing in it reaches Single player, Multiplayer or the leaderboards.
 - **Multiplayer**: host a room (with a password if you like), or join one from the list. Players
   on the website can join in too. The host can also run a whole race meeting,
   with qualifying heats and finals. Everyone sees who's ready; a race waits for

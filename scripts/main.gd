@@ -11,6 +11,7 @@ const CarPhysics = preload("res://scripts/car_physics.gd")
 const CarSetup = preload("res://scripts/car_setup.gd")
 const CarFeel = preload("res://scripts/car_feel.gd")
 const Tester = preload("res://scripts/tester.gd")
+const TestMode = preload("res://scripts/test_mode.gd")
 const XrRuntimes = preload("res://scripts/xr_runtimes.gd")
 const LaneLine = preload("res://scripts/lane_line.gd")
 const LapGates = preload("res://scripts/lap_gates.gd")
@@ -187,6 +188,7 @@ var derived: CarSetup.Derived:
 		return _derived[speed_class]
 ## Test mode: the test driver's own numbers, and your car with them (see _own_car).
 var tester := Tester.new()
+var test_mode := TestMode.new()
 var _derived_test := _derived
 var derived_test: CarSetup.Derived:
 	get:
@@ -293,6 +295,7 @@ const COLOUR_LOOKS := {
 const ProgramUpdate = preload("res://scripts/program_update.gd")
 const TrackPacks = preload("res://scripts/track_packs.gd")
 const GraphicsQuality = preload("res://scripts/graphics_quality.gd")
+const ScreenSize = preload("res://scripts/screen_size.gd")
 const RaceEnd = preload("res://scripts/race_end.gd")
 const VR_SCALES := [1.0, 1.25, 1.5, 1.75]
 ## Multisample anti-aliasing (smooths the edges of small, distant things like
@@ -313,7 +316,7 @@ const DEFAULT_KEYS := {"throttle": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], 
 const FIXED_KEYS := [KEY_ESCAPE, KEY_F11]
 ## Triple monitor settings' ranges (Options → Graphics).
 const TRIPLE_LIMITS := {"triple_bezel": [0.0, 400.0], "triple_angle": [0.0, 90.0], "triple_fov": [0.0, 120.0]}
-var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "zoom": {},
+var settings := {"colour": "agx", "vr_scale": 1.0, "msaa": 2, "quality": "high", "upscaling": "off", "foveation": "off", "vr_runtime": "", "vr_drive": false, "volume": 1.0, "voice": "", "say_laps": false, "say_best": false, "fullscreen": false, "resolution": "", "show_fps": false, "people": true, "sectors": true, "sectors_at": "left", "hud_size": "normal", "help": true, "zoom": {},
 	"line_on": false, "line_style": "multi", "keys": DEFAULT_KEYS.duplicate(true),
 	# Triple monitors: bezel gap in pixels (both bezels), side screens' angle and
 	# vertical field of view in degrees (0 = each camera's own).
@@ -618,6 +621,9 @@ func _read_json(path: String):
 
 func _load_settings() -> void:
 	var data = _read_json(SETTINGS_PATH) if FileAccess.file_exists(SETTINGS_PATH) else null
+	# Nobody's chosen a resolution yet: it starts filling the monitor, at its own (Joe, 2 Jan 2027). Not when it's run from
+	# the project, where the tests open window after window.
+	var first_size: bool = not (data is Dictionary and data.has("resolution")) and not OS.has_feature("editor")
 	settings.merge(GraphicsQuality.defaults(), true)
 	if data is Dictionary:
 		for k in [["quality", GraphicsQuality.LEVELS], ["upscaling", GraphicsQuality.UPSCALING], ["foveation", GraphicsQuality.FOVEATION]]:
@@ -655,6 +661,8 @@ func _load_settings() -> void:
 			settings.vr_drive = data.vr_drive
 		if data.get("fullscreen") is bool:
 			settings.fullscreen = data.fullscreen
+		if ScreenSize.read(data.get("resolution")) != Vector2i.ZERO:
+			settings.resolution = data.resolution
 		if data.get("show_fps") is bool:
 			settings.show_fps = data.show_fps
 		if data.get("sectors") is bool:
@@ -729,11 +737,17 @@ func _load_settings() -> void:
 	elif _new_player():
 		settings.welcome = 0
 		settings.gears_moved = true
+	if first_size:
+		settings.fullscreen = true
+	if first_size or not data is Dictionary:
 		_save_settings()
 
 
 ## A class's current setup, for next time.
 func _keep_setup(c: String) -> void:
+	if test_mode.on:
+		test_mode.keep(c, setups[c])
+		return
 	var f := FileAccess.open(CURRENT_SETUP_PATH % c, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(setups[c], "  "))
@@ -768,6 +782,7 @@ func _apply_fullscreen() -> void:
 	# of them (fullscreen would only cover one).
 	var span := _span_rect()
 	if span.has_area():
+		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
@@ -782,9 +797,9 @@ func _apply_fullscreen() -> void:
 		var win := Vector2i(1600, 900)
 		DisplayServer.window_set_size(win)
 		DisplayServer.window_set_position(screen.position + (screen.size - win) / 2)
-	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-	if DisplayServer.window_get_mode() != want:
-		DisplayServer.window_set_mode(want)
+	if OS.has_feature("editor") and not settings.fullscreen and settings.resolution == "" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		return # (run from the project: the size it was asked to be)
+	ScreenSize.apply(get_window(), settings.resolution, settings.fullscreen, in_vr)
 
 
 ## The FPS counter, refreshed four times a second (also shown on the VR HUD).
@@ -1296,6 +1311,8 @@ func _apply_vr(on: bool) -> void:
 		origin.world_scale = 1.0
 		vr_hud.visible = false
 		laser.visible = false
+	if settings.resolution != "":
+		_apply_fullscreen() # (a smaller picture is only for the monitor)
 	cam_initialised = false
 	if menu != null:
 		_host_menu()
@@ -1613,7 +1630,7 @@ func _menu_state() -> Dictionary:
 		"msaa": "Off" if int(settings.msaa) == 0 else "%d×" % int(settings.msaa),
 		"vr_runtime": _runtime_text(),
 		"runtime_mismatch": _xr_ready() and _runtime_mismatch(),
-		"fullscreen": settings.fullscreen,
+		"fullscreen": settings.fullscreen, "resolution": settings.resolution, "resolutions": ScreenSize.choices(ScreenSize.monitor()),
 		"show_fps": settings.show_fps,
 		"people": settings.people,
 		"sectors": settings.sectors,
@@ -1643,7 +1660,7 @@ func _menu_state() -> Dictionary:
 		"prefs": settings.single, "liveries": _liveries(),
 		"session_text": _session_text(),
 		"here": _here(),
-		"online": online != null,
+		"online": online != null, "testing": test_mode.on and online == null,
 		"lap_log": lap_log,
 		"can_replay": online == null and (recorder.worth_it() or not last_replay.is_empty()),
 		"from_designer": from_designer, "from_layouts": from_layouts,
@@ -1836,6 +1853,11 @@ func _on_menu_action(what: String, arg) -> void:
 		"fullscreen":
 			if arg == null or bool(arg) != settings.fullscreen:
 				_toggle_fullscreen()
+		"resolution":
+			settings.resolution = str(arg)
+			_apply_fullscreen()
+			_save_settings()
+			menu.refresh(_menu_state())
 		"show_fps":
 			settings.show_fps = bool(arg) if arg != null else not settings.show_fps
 		"sectors":
@@ -1970,18 +1992,24 @@ func _on_menu_action(what: String, arg) -> void:
 			menu.refresh(_menu_state())
 		"tester_drive":
 			_tester_drive(str(arg))
-		"tester_report":
-			_tester_report()
+		"tester_send":
+			_tester_send()
+		"tester_copy":
+			_tester_copy()
+		"test_mode":
+			_set_test_mode(bool(arg))
 		"recentre":
 			_recentre()
 			_set_menu(true)
 		"quit":
 			_quit()
 		"online_host":
+			_set_test_mode(false)
 			_host_room(arg)
 		"online_change_track":
 			_change_room_track(arg)
 		"online_join":
+			_set_test_mode(false)
 			_join_room(arg)
 		"online_leave":
 			_leave_room()
@@ -2789,10 +2817,6 @@ func _process(delta: float) -> void:
 	if menu_open and in_vr:
 		_update_vr_pointer()
 	var own := _own_car()
-	if own != derived:
-		_keep_test_laps_out()
-		if recorder.on():
-			recorder.info.test = true
 	while accumulator >= PHYSICS_DT:
 		prev_x = car.x
 		prev_y = car.y
@@ -3274,7 +3298,8 @@ func _read_input(dt: float) -> Array:
 				# Right stick forward/back also works as throttle/brake.
 				throttle = maxf(throttle, maxf(0.0, -stick_y))
 				brake = maxf(brake, maxf(0.0, stick_y))
-	return [throttle, brake, CarPhysics.slow_steer(speed_class, steer, car.forwardSpeed)]
+	return [CarSetup.expo(throttle, float(setup.throttleExpo)), brake,
+		CarPhysics.slow_steer(speed_class, CarSetup.expo(steer, float(setup.steeringExpo)), car.forwardSpeed)]
 
 
 # --- Cameras -------------------------------------------------------------------------
@@ -4093,10 +4118,19 @@ func _toast(message: String, seconds := 1.6) -> void:
 
 # --- Test mode (scripts/tester.gd) -----------------------------------------------------
 
+## Goes in or out of it: the setups are swapped for the ones there.
+func _set_test_mode(on: bool) -> void:
+	if on == test_mode.on:
+		return
+	setups = test_mode.enter(setups) if on else test_mode.leave()
+	_derive_setups()
+	menu.refresh(_menu_state())
+
+
 ## Is your car using a test driver's settings? Never online: everyone there
 ## drives the standard cars.
 func _testing() -> bool:
-	return online == null and tester.unlocked_now and tester.changes(CarPhysics.feel_of(speed_class))
+	return online == null and test_mode.on and tester.changes(CarPhysics.feel_of(speed_class))
 
 
 ## The numbers your own car drives with (the computer's cars use `derived`).
@@ -4121,13 +4155,12 @@ func _own_wheelbase() -> float:
 
 func _class_label() -> String:
 	# (the MTC's and Modified's say which motor it has)
-	return ("TEST · " if _testing() else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor)).replace("Open", str(setup.motor))
+	return ("TEST · " if test_mode.on and online == null else "") + str(CarPhysics.SPEED_CLASSES[speed_class].label).replace("21.5T/17.5T", str(setup.motor)).replace("Open", str(setup.motor))
 
 
 ## What a class drives with ("": every class), now its setup's changed: held to the race meeting's rules, and with Test
 ## mode's numbers on it.
 func _derive_setups(only := "") -> void:
-	tester.unlocked_now = tester.unlocked()
 	for c: String in setups if only == "" else [only]:
 		_derived[c] = CarSetup.derive(CarSetup.held_to(setups[c], c, online.limits(c) if online != null else {}))
 		_derived_test[c] = CarSetup.derive(setups[c], tester.values)
@@ -4161,19 +4194,7 @@ func _follow_meeting() -> void:
 
 
 func _tester_changed() -> void:
-	tester.unlocked_now = tester.unlocked()
 	_derived_test = CarSetup.derive_all(setups, tester.values)
-
-
-## Laps with test settings don't set lap records or ghosts, even if the
-## settings go back to standard later in the session.
-func _keep_test_laps_out() -> void:
-	record_track = ""
-	if ghost_on:
-		ghost_on = false
-		_toast("No ghost or lap records with test settings on")
-		if ghost.visual != null and is_instance_valid(ghost.visual):
-			ghost.visual.visible = false
 
 
 func _tester_drive(cls: String) -> void:
@@ -4182,22 +4203,42 @@ func _tester_drive(cls: String) -> void:
 	if session_mode in ["open", "timed", "race"] and session_state != "done" and speed_class == cls:
 		_set_menu(false)
 		return
+	from_designer = false
+	if menu.start_test(cls):
+		return
 	settings.single.speed_class = cls
 	_save_settings()
-	from_designer = false
 	var track: Dictionary = current_track
 	if not CarPhysics.suits_track(cls, track):
 		track = outdoor_tracks.filter(func(t) -> bool: return CarPhysics.suits_track(cls, t))[0]
-	_start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": cls})
+	_start_session({"track": track, "mode": "open", "minutes": 5, "speed_class": cls, "test": true})
 
 
-func _tester_report() -> void:
-	var here: bool = _testing() and speed_class == tester.speed_class() and best_lap != null
-	var text := tester.report(setups[tester.speed_class()], str(CarPhysics.SPEED_CLASSES[tester.speed_class()].label), Version.current(),
-		float(best_lap) if here else 0.0, str(current_track.get("name", "")))
-	DisplayServer.clipboard_set(text)
-	var file := Tester.save_report(text, str(tester.names[tester.car]))
-	menu.tester.say("Copied: paste it into a message." + ("" if file == "" else " Also saved in Documents, RC Track Sim, Test reports."))
+## The report of the settings on the page, and this session's best lap with them: [its words, as it's sent].
+func _tester_report() -> Array:
+	var cls := tester.speed_class()
+	var label := str(CarPhysics.SPEED_CLASSES[cls].label)
+	var here := {}
+	if test_mode.on and session_mode != "none" and speed_class == cls and best_lap != null:
+		here = {"best": float(best_lap), "laps": laps, "track": _here().get("id", ""), "title": _here().get("title", "")}
+	return [tester.report(setups[cls], label, Version.current(), here.get("best", 0.0), str(here.get("title", ""))),
+		tester.sent(setups[cls], label, Version.current(), "%d.%d" % [OnlineRace.DRIVES, OutdoorRooms.RULES], here)]
+
+
+func _tester_copy() -> void:
+	DisplayServer.clipboard_set(_tester_report()[0])
+	menu.tester.say("Copied: paste it into a message")
+
+
+## Sends it, and keeps a copy on this computer whether or not it gets there.
+func _tester_send() -> void:
+	var report := _tester_report()
+	var file := Tester.save_report(report[0], str(tester.names[tester.car]))
+	var kept := "" if file == "" else " There's a copy in Documents, RC Track Sim, Test reports."
+	menu.tester.sending(true)
+	var why: String = await menu.replay_cloud.send_report(report[1])
+	menu.tester.sending(false)
+	menu.tester.say(("Sent: thank you!" if why == "" else "Not sent. " + why) + kept)
 
 
 # --- Sessions (open / timed practice) -------------------------------------------------
@@ -4207,6 +4248,8 @@ func _tester_report() -> void:
 func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	_end_recording()
 	last_replay = {}
+	var test := bool(cfg.get("test", false))
+	_set_test_mode(test)
 	session = cfg.duplicate()
 	session_mode = cfg.mode
 	_pick_class(cfg.speed_class, cfg.track)
@@ -4220,10 +4263,10 @@ func _start_session(cfg: Dictionary, with_countdown := true) -> void:
 	record_track = ""
 	record_best = INF
 	var info: Dictionary = CarPhysics.SPEED_CLASSES[speed_class]
-	if bool(cfg.get("leaderboard", false)) and client.is_signed_in() and not info.get("trial", false):
+	if bool(cfg.get("leaderboard", false)) and not test and client.is_signed_in() and not info.get("trial", false):
 		record_track = str(current_track.get("id", ""))
 		_load_record.call_deferred(record_track, speed_class)
-	ghost_on = bool(cfg.get("ghost", false)) and session_mode in ["open", "timed"] and built.has_start_line
+	ghost_on = bool(cfg.get("ghost", false)) and not test and session_mode in ["open", "timed"] and built.has_start_line
 	if ghost_on:
 		# (by its leaderboard, so a class whose motor's changed doesn't chase a lap from before)
 		ghost.open(Ghost.key_for(current_track, CarPhysics.board_of(speed_class)), str(cfg.get("ghost_of", "session")) == "session")
@@ -5735,7 +5778,7 @@ func _begin_recording() -> void:
 	if not _rec_cars.is_empty():
 		var info := {"what": what, "track": current_track.duplicate(true), "speedClass": speed_class, "minutes": minutes, "laps": over, "cars": _rec_cars,
 			"fine_cars": range(_rec_cars.size()).filter(func(i) -> bool: return online == null or _rec_cars[i].you),
-			"setup": setup.duplicate(true), "version": Version.current(), "test": _testing(), "fuel": fuel_minutes}
+			"setup": setup.duplicate(true), "version": Version.current(), "test": test_mode.on and online == null, "fuel": fuel_minutes}
 		if built.has_start_line:
 			info.line = [built.line_cx, built.line_cy, built.line_dx, built.line_dy]
 		recorder.begin(info, Replay.LONGEST if session_mode == "open" else 0.0)

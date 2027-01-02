@@ -19,6 +19,9 @@ An administrator (`role: "admin"` in their Firestore profile, as on the website)
 Setup sheets are shared here as well (`/setups`): each is a row in D1, with no file. 50 each, 60 a day, 20,000 in all.
 The game's side of those: `shared_setups_page.gd` and `share_setup_page.gd`.
 
+Test mode's reports come here too (`/reports`): a row in D1 each, 30 a day each and 10,000 in all. Anyone signed in can send one; only
+administrators can read or delete them, on the website's Admin page, which compares them. What's in one: `sent` in `scripts/tester.gd`.
+
 ## Trying it
 
     npm install

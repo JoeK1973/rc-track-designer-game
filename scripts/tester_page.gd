@@ -1,5 +1,5 @@
-## The Test mode page: a password, then a slider for everything in
-## CarFeel.FIELDS on either car, with saved sets and reports to copy.
+## Test mode's settings: a slider for everything in CarFeel.FIELDS on any
+## car, with saved sets, and reports to send or copy.
 extends VBoxContainer
 
 const CarFeel = preload("res://scripts/car_feel.gd")
@@ -9,7 +9,7 @@ const OptionsPage = preload("res://scripts/options_page.gd")
 const UiStyle = preload("res://scripts/ui_style.gd")
 
 ## "changed" (sliders or car), "drive" (speed class), "setup" (a setup
-## dictionary to use), "sheet" (open the setup sheet), "report", "back".
+## dictionary to use), "sheet" (open the setup sheet), "send" and "copy" (a report), "back".
 signal request(what: String, arg)
 
 const TC_CLASSES := ["beginner", "club", "modified"]
@@ -17,12 +17,7 @@ const MOVED := Color(1.0, 0.68, 0.3)
 
 var tester: Tester
 var setups: Dictionary = {} # each class's setup sheet
-var online := false
 
-var _lock: VBoxContainer
-var _open: VBoxContainer
-var _password: LineEdit
-var _wrong: Label
 var _car: OptionButton
 var _class: OptionButton
 var _on: TextureButton
@@ -35,6 +30,7 @@ var _notes: LineEdit
 var _load: MenuButton
 var _delete: Button
 var _drive: Button
+var _send: Button
 var _status: Label
 var _group := 0
 var _message_until := 0
@@ -43,18 +39,10 @@ var _store_at := 0
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 8)
-	UiStyle.header(self, "Test mode", "adjustments-horizontal", func() -> void:
+	UiStyle.header(self, "Test settings", "adjustments-horizontal", func() -> void:
 		_store_now()
 		request.emit("back", null))
-	_lock = VBoxContainer.new()
-	_lock.add_theme_constant_override("separation", 12)
-	add_child(_lock)
-	_build_lock()
-	_open = VBoxContainer.new()
-	_open.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_open.add_theme_constant_override("separation", 8)
-	add_child(_open)
-	_build_open()
+	_build()
 	refresh()
 
 
@@ -82,32 +70,8 @@ func _store_now() -> void:
 	_store_at = 0
 
 
-func _build_lock() -> void:
-	_lock.add_child(UiStyle.wrapped("For the test drivers: change how the cars drive with sliders, then send back what you think. Enter the password you were given.", 20, UiStyle.TEXT))
-	var r := UiStyle.row(_lock)
-	_password = LineEdit.new()
-	_password.secret = true
-	_password.placeholder_text = "Password"
-	_password.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_password.text_submitted.connect(func(_t: String) -> void: _unlock())
-	r.add_child(_password)
-	UiStyle.primary(UiStyle.button("Open", _unlock, r))
-	_wrong = UiStyle.wrapped("", 18, MOVED)
-	_lock.add_child(_wrong)
-
-
-func _unlock() -> void:
-	if tester.unlock(_password.text):
-		_wrong.text = ""
-		refresh()
-		request.emit("changed", null)
-	else:
-		_wrong.text = "That isn't the password."
-	_password.text = ""
-
-
-func _build_open() -> void:
-	var top := UiStyle.row(_open)
+func _build() -> void:
+	var top := UiStyle.row(self)
 	_car = UiStyle.select(func(i: int) -> void:
 		tester.car = CarFeel.CARS[i]
 		_changed()
@@ -139,13 +103,13 @@ func _build_open() -> void:
 		_scroll.scroll_vertical = 0)
 	for b: Button in _tabs.get_meta("buttons"):
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_open.add_child(_tabs)
+	add_child(_tabs)
 	_about = UiStyle.wrapped("", 16, UiStyle.DIM)
-	_open.add_child(_about)
+	add_child(_about)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_open.add_child(_scroll)
+	add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 4)
@@ -157,8 +121,8 @@ func _build_open() -> void:
 	_notes.text_changed.connect(func(t: String) -> void:
 		tester.notes[tester.car] = t
 		_store_soon())
-	_open.add_child(_notes)
-	var r := UiStyle.row(_open)
+	add_child(_notes)
+	var r := UiStyle.row(self)
 	_name = LineEdit.new()
 	_name.placeholder_text = "Name for these settings"
 	_name.max_length = Tester.NAME_MAX
@@ -183,12 +147,16 @@ func _build_open() -> void:
 		tester.delete_saved(n)
 		_refresh_saved()
 		say("Deleted \"%s\"" % n), r)
-	r = UiStyle.row(_open)
+	r = UiStyle.row(self)
 	_drive = UiStyle.primary(UiStyle.button("Drive", func() -> void:
 		_store_now()
 		request.emit("drive", tester.speed_class()), r), "steering-wheel")
 	UiStyle.button("Setup Sheet…", func() -> void: request.emit("sheet", null), r)
-	UiStyle.button("Copy report", func() -> void: request.emit("report", null), r)
+	_send = UiStyle.button("Send report", func() -> void:
+		_store_now()
+		request.emit("send", null), r)
+	_send.tooltip_text = "Sends these settings and what you've said about them to the people who make the game, with your username"
+	UiStyle.button("Copy", func() -> void: request.emit("copy", null), r).tooltip_text = "Copies the report, to paste into a message to another driver"
 	UiStyle.button("Paste", func() -> void:
 		var e := Tester.read_report(DisplayServer.clipboard_get())
 		if e.is_empty():
@@ -201,7 +169,7 @@ func _build_open() -> void:
 		refresh()
 		say("The %s is back to standard" % CarFeel.CAR_NAMES[tester.car].to_lower()), r)
 	_status = UiStyle.wrapped("", 16, UiStyle.DIM)
-	_open.add_child(_status)
+	add_child(_status)
 
 
 func _use(e: Dictionary, did: String) -> void:
@@ -217,6 +185,12 @@ func _changed() -> void:
 	request.emit("changed", null)
 
 
+## While a report's on its way.
+func sending(on: bool) -> void:
+	_send.disabled = on
+	_send.text = "Sending…" if on else "Send report"
+
+
 func say(text: String) -> void:
 	_status.text = text
 	_status.add_theme_color_override("font_color", MOVED)
@@ -227,11 +201,6 @@ func say(text: String) -> void:
 func refresh() -> void:
 	if tester == null or not is_node_ready():
 		return
-	var open := tester.unlocked()
-	_lock.visible = not open
-	_open.visible = open
-	if not open:
-		return
 	_car.select(CarFeel.CARS.find(tester.car))
 	UiStyle.segmented_select(_tabs, _group)
 	_class.visible = tester.car == "tc"
@@ -241,7 +210,6 @@ func refresh() -> void:
 		_name.text = tester.names[tester.car]
 	if _notes.text != tester.notes[tester.car]:
 		_notes.text = tester.notes[tester.car]
-	_drive.disabled = online
 	_refresh_saved()
 	_build_rows()
 	_refresh_status()
@@ -265,12 +233,10 @@ func _refresh_status() -> void:
 		return
 	_status.add_theme_color_override("font_color", UiStyle.DIM)
 	var n: int = tester.values[tester.car].size()
-	if online:
-		_status.text = "You're in an online room, where everyone drives the standard cars. Leave it to test."
-	elif n == 0:
+	if n == 0:
 		_status.text = "Nothing changed: this is the standard %s." % CarFeel.CAR_NAMES[tester.car].to_lower()
 	else:
-		_status.text = "%d slider%s moved (orange)%s. Test laps don't count for ghosts or the leaderboard." % [n, "" if n == 1 else "s", "" if tester.on else ", but switched off"]
+		_status.text = "%d slider%s moved (orange)%s. They're only on your car in Test mode." % [n, "" if n == 1 else "s", "" if tester.on else ", but switched off"]
 
 
 func _build_rows() -> void:
