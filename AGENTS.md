@@ -261,5 +261,6 @@ sentences. The setup sheet's labels come from the website (above), so change the
 ## Still open
 
 - `tester_test`'s "60 cars at the ends of the sliders" fails and has for a while.
-- The other 1:12 cars slow very little with no drag brake set. Nobody has checked that against real ones.
+- An LMP12 slows very little with no drag brake set. The GT12 and the Evo slow as the LMGT3 does, so that they steer alike. Nobody has
+  checked either against real ones.
 - Real figures wanted: a GT12's rear axle, brake strength, GT12 and Evo gearing.
